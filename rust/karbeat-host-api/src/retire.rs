@@ -405,6 +405,16 @@ pub fn leak<T>(value: T, what: &'static str) {
     }
 }
 
+/// Like [`leak`], for a value that is expected to outlive its owner during shutdown.
+///
+/// It is not counted in [`leaked_objects`] and only traces at debug level off the audio thread.
+pub fn leak_expected<T>(value: T, what: &'static str) {
+    forget(value);
+    if !is_realtime_thread() {
+        tracing::debug!("Leaked {what} to keep it from being destroyed on the wrong thread");
+    }
+}
+
 /// Values leaked through [`leak`] since the process started.
 pub fn leaked_objects() -> u64 {
     LEAKED.load(Ordering::Relaxed)

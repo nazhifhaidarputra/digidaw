@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 
@@ -13,11 +12,13 @@ import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/core/widgets/overlap_shade.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 import 'package:karbeat/features/piano_roll/view/scrollable_virtual_keyboard.dart';
 import 'package:karbeat/features/piano_roll/view/note_param_editor.dart';
 import 'package:karbeat/features/piano_roll/view/pattern_ruler.dart';
 import 'package:karbeat/features/piano_roll/view/piano_roll_actions.dart';
 import 'package:karbeat/features/plugins/services/plugin_ui_launcher.dart';
+import 'package:karbeat/features/track/services/timeline_pointer.dart';
 import 'package:karbeat/features/track/view/playhead.dart';
 import 'package:karbeat/core/widgets/shortcut_focus_anchor.dart';
 import 'package:karbeat/shared/enums/global.dart';
@@ -77,7 +78,17 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
   final Set<int> _stampedSlots = {};
   int? _strokeOriginTick;
   final Set<int> _brushDeleteNoteIds = {};
-  Timer? _autoScrollTimer;
+
+  /// The grid content, whose context places a drag inside the grid's
+  /// scroll views.
+  final GlobalKey _gridContentKey = GlobalKey();
+
+  /// Follows a draw, delete, or select drag on the grid in absolute content
+  /// pixels and scrolls the grid while the pointer nears one of its edges.
+  late final TimelineDragTracker _gridDragTracker = TimelineDragTracker(
+    onMoved: (_, globalPosition) => _handleGridDragMoved(globalPosition),
+  );
+
   double _lastZoomDragY = 0;
   Offset? _selectionStart;
   Offset? _selectionEnd;
@@ -108,6 +119,7 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
 
   @override
   void dispose() {
+    _gridDragTracker.stop();
     _gridHorizontalController.removeListener(_handleTimelineExpansion);
     _keysController.dispose();
     _gridVerticalController.dispose();
@@ -472,87 +484,41 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
     _brushDeleteNoteIds.clear();
   }
 
-  void _handleHorizontalAutoScroll(double globalX) {
-    const double edgeThreshold = 50.0;
-    const double maxSpeed = 14.0;
-
-    // Width of the piano-key sidebar so we can compute the grid's screen rect
-    final double gridLeft = _keyWidth; // same constant used for SizedBox width
-    final double screenWidth = MediaQuery.of(context).size.width;
-
-    double dx = 0;
-    if (globalX < gridLeft + edgeThreshold) {
-      // Near / past left edge — scroll left, faster the closer to the edge
-      final ratio = ((gridLeft + edgeThreshold) - globalX) / edgeThreshold;
-      dx = -maxSpeed * ratio.clamp(0.0, 1.0);
-    } else if (globalX > screenWidth - edgeThreshold) {
-      // Near / past right edge — scroll right
-      final ratio = (globalX - (screenWidth - edgeThreshold)) / edgeThreshold;
-      dx = maxSpeed * ratio.clamp(0.0, 1.0);
-    }
-
-    if (dx != 0) {
-      if (_gridHorizontalController.hasClients) {
-        _gridHorizontalController.jumpTo(
-          (_gridHorizontalController.offset + dx).clamp(
-            0.0,
-            _gridHorizontalController.position.maxScrollExtent,
-          ),
-        );
-      }
-    }
+  /// The pattern open in the editor, or null when none is.
+  UiPattern? _editingPattern() {
+    final patternId = ref.read(pianoRollProvider).editingPatternId;
+    if (patternId == null) return null;
+    return ref.read(projectProvider).value?.patterns[patternId];
   }
 
-  void _handleAutoScroll(Offset globalPos, Size screenSize) {
-    const double edgeThreshold = 40.0;
-    const double scrollSpeed = 10.0;
-    final double gridLeft = _keyWidth;
-
-    double dx = 0;
-    double dy = 0;
-
-    if (globalPos.dx < gridLeft + edgeThreshold) {
-      dx = -scrollSpeed;
-    } else if (globalPos.dx > screenSize.width - edgeThreshold) {
-      dx = scrollSpeed;
-    }
-
-    if (globalPos.dy < edgeThreshold) {
-      dy = -scrollSpeed;
-    } else if (globalPos.dy > screenSize.height - edgeThreshold) {
-      dy = scrollSpeed;
-    }
-
-    if (dx != 0 || dy != 0) {
-      if (_autoScrollTimer?.isActive ?? false) return;
-      _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 16), (
-        timer,
-      ) {
-        if (dx != 0 && _gridHorizontalController.hasClients) {
-          _gridHorizontalController.jumpTo(
-            (_gridHorizontalController.offset + dx).clamp(
-              0.0,
-              _gridHorizontalController.position.maxScrollExtent,
-            ),
-          );
-        }
-        if (dy != 0 && _gridVerticalController.hasClients) {
-          _gridVerticalController.jumpTo(
-            (_gridVerticalController.offset + dy).clamp(
-              0.0,
-              _gridVerticalController.position.maxScrollExtent,
-            ),
-          );
-        }
-      });
-    } else {
-      _stopAutoScroll();
-    }
+  /// Moves the grid drag to the pointer at [globalPosition] and scrolls the
+  /// grid while the pointer is held near one of its edges.
+  void _updateGridDrag(Offset globalPosition) {
+    final gridContext = _gridContentKey.currentContext;
+    if (gridContext == null) return;
+    _gridDragTracker.update(gridContext, globalPosition);
   }
 
-  void _stopAutoScroll() {
-    _autoScrollTimer?.cancel();
-    _autoScrollTimer = null;
+  /// Applies the draw, delete, or select drag at the pointer, in absolute
+  /// grid content pixels, so the edit follows the grid while it scrolls.
+  void _handleGridDragMoved(Offset globalPosition) {
+    final gridContext = _gridContentKey.currentContext;
+    if (gridContext == null) return;
+    final position = scrollContentPositionOf(gridContext, globalPosition);
+    final pattern = _editingPattern();
+    if (position == null || pattern == null) return;
+    switch (ref.read(pianoRollProvider).tool) {
+      case PianoRollToolSelection.draw:
+        _handleBrushAdd(position, pattern);
+      case PianoRollToolSelection.delete:
+        _handleBrushDelete(position, pattern);
+      case PianoRollToolSelection.select:
+        if (_selectionStart != null) {
+          setState(() => _selectionEnd = position);
+        }
+      default:
+        break;
+    }
   }
 
   void _handleEditorPointerSignal(PointerSignalEvent event) {
@@ -674,7 +640,8 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
             style: TextStyle(color: colors.onSurface),
           ),
           const SizedBox(height: 12),
-          DropdownButton<int>(
+          PopupSelect<int>(
+            value: null,
             hint: Text(
               entries.isEmpty
                   ? tr('piano-roll-no-patterns')
@@ -682,30 +649,21 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
             menuMaxHeight: 320,
-            dropdownColor: colors.surfaceContainerHigh,
-            underline: const SizedBox(),
-            items: entries
-                .map(
-                  (entry) => DropdownMenuItem<int>(
-                    value: entry.key,
-                    child: Text(entry.value.name),
-                  ),
-                )
-                .toList(growable: false),
-            onChanged: entries.isEmpty
-                ? null
-                : (patternId) {
-                    if (patternId == null) return;
-                    final previewGeneratorId = ref
-                        .read(pianoRollProvider)
-                        .previewGeneratorId;
-                    ref
-                        .read(pianoRollProvider.notifier)
-                        .openPattern(
-                          patternId,
-                          previewGeneratorId: previewGeneratorId,
-                        );
-                  },
+            items: [
+              for (final entry in entries)
+                PopupSelectItem(value: entry.key, label: entry.value.name),
+            ],
+            onChanged: (patternId) {
+              final previewGeneratorId = ref
+                  .read(pianoRollProvider)
+                  .previewGeneratorId;
+              ref
+                  .read(pianoRollProvider.notifier)
+                  .openPattern(
+                    patternId,
+                    previewGeneratorId: previewGeneratorId,
+                  );
+            },
           ),
         ],
       ),
@@ -978,16 +936,11 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                                 0) {
                                               return;
                                             }
-                                            if (isDrawing) {
-                                              _handleBrushAdd(
-                                                event.localPosition,
-                                                pattern,
-                                              );
-                                            } else if (isDeleting) {
-                                              _handleBrushDelete(
-                                                event.localPosition,
-                                                pattern,
-                                              );
+                                            if (isDrawing ||
+                                                isDeleting ||
+                                                (isSelecting &&
+                                                    _selectionStart != null)) {
+                                              _updateGridDrag(event.position);
                                             } else if (isZoom) {
                                               double deltaY =
                                                   event.localPosition.dy -
@@ -1008,29 +961,10 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                                   focalPointX: focalX,
                                                 );
                                               }
-                                            } else if (isSelecting &&
-                                                _selectionStart != null) {
-                                              setState(() {
-                                                _selectionEnd =
-                                                    event.localPosition;
-                                              });
-
-                                              _handleHorizontalAutoScroll(
-                                                event.position.dx, // global X
-                                              );
-
-                                              // Also handle vertical auto-scroll for selection
-                                              final screenSize = MediaQuery.of(
-                                                context,
-                                              ).size;
-                                              _handleAutoScroll(
-                                                event.position, // global Offset
-                                                screenSize,
-                                              );
                                             }
                                           },
                                           onPointerUp: (event) {
-                                            _stopAutoScroll();
+                                            _gridDragTracker.stop();
                                             if (_isInteracting) {
                                               setState(
                                                 () => _isInteracting = false,
@@ -1045,11 +979,13 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                             }
                                           },
                                           onPointerCancel: (event) {
-                                            if (_isInteracting) {
-                                              setState(
-                                                () => _isInteracting = false,
-                                              );
-                                            }
+                                            _gridDragTracker.stop();
+                                            setState(() {
+                                              _isInteracting = false;
+                                              _resetPaintState();
+                                              _selectionStart = null;
+                                              _selectionEnd = null;
+                                            });
                                           },
                                           child: DawInputDetector(
                                             onCtrlScroll:
@@ -1106,6 +1042,7 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                                           .resizeLeftRight
                                                     : SystemMouseCursors.basic,
                                                 child: SizedBox(
+                                                  key: _gridContentKey,
                                                   height: 128 * _keyHeight,
                                                   width: timelineWidth,
                                                   child: ContextMenuWrapper(
@@ -1200,26 +1137,6 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                                                 : 0.8,
                                                             borderColor: colors
                                                                 .outlineVariant,
-                                                            onDragUpdate: (globalPos) {
-                                                              if (selectedTool ==
-                                                                  PianoRollToolSelection
-                                                                      .grab) {
-                                                                final screenSize =
-                                                                    MediaQuery.of(
-                                                                      context,
-                                                                    ).size;
-                                                                _handleAutoScroll(
-                                                                  globalPos,
-                                                                  screenSize,
-                                                                );
-                                                                _handleHorizontalAutoScroll(
-                                                                  globalPos.dx,
-                                                                );
-                                                              }
-                                                            },
-                                                            onDragEnd: () {
-                                                              _stopAutoScroll();
-                                                            },
                                                             onTapOverride: () {
                                                               if (selectedTool ==
                                                                       PianoRollToolSelection
@@ -1262,26 +1179,6 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                                             ),
                                                             pendingDeleteIds:
                                                                 _brushDeleteNoteIds,
-                                                            onDragUpdate: (globalPos) {
-                                                              if (selectedTool ==
-                                                                  PianoRollToolSelection
-                                                                      .grab) {
-                                                                final screenSize =
-                                                                    MediaQuery.of(
-                                                                      context,
-                                                                    ).size;
-                                                                _handleAutoScroll(
-                                                                  globalPos,
-                                                                  screenSize,
-                                                                );
-                                                                _handleHorizontalAutoScroll(
-                                                                  globalPos.dx,
-                                                                );
-                                                              }
-                                                            },
-                                                            onDragEnd: () {
-                                                              _stopAutoScroll();
-                                                            },
                                                           ),
 
                                                         // LAYER B3: Stacked note markers
@@ -1692,47 +1589,36 @@ class _PianoRollToolbar extends ConsumerWidget {
             const SizedBox(width: 8),
 
             // Pattern name, with a scrollable selector to switch patterns in place.
-            Tooltip(
-              message: tr('piano-roll-switch-pattern'),
-              child: DropdownButton<int>(
-                value: patterns.containsKey(patternId) ? patternId : null,
-                hint: Text(
-                  name,
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                isDense: true,
-                menuMaxHeight: 320,
-                dropdownColor: colors.surfaceContainerHigh,
-                underline: const SizedBox(),
-                icon: Icon(
-                  Icons.arrow_drop_down,
-                  color: colors.primary,
-                  size: 20,
-                ),
+            PopupSelect<int>(
+              tooltip: tr('piano-roll-switch-pattern'),
+              value: patterns.containsKey(patternId) ? patternId : null,
+              hint: Text(
+                name,
                 style: TextStyle(
                   color: colors.onSurface,
                   fontWeight: FontWeight.bold,
                 ),
-                items: [
-                  for (final entry in sortedPatterns)
-                    DropdownMenuItem<int>(
-                      value: entry.key,
-                      child: Text(entry.value.name),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value == null || value == patternId) return;
-                  ref
-                      .read(pianoRollProvider.notifier)
-                      .openPattern(
-                        value,
-                        previewGeneratorId: previewGeneratorId,
-                      );
-                },
               ),
+              menuMaxHeight: 320,
+              icon: Icon(
+                Icons.arrow_drop_down,
+                color: colors.primary,
+                size: 20,
+              ),
+              style: TextStyle(
+                color: colors.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
+              items: [
+                for (final entry in sortedPatterns)
+                  PopupSelectItem(value: entry.key, label: entry.value.name),
+              ],
+              onChanged: (value) {
+                if (value == patternId) return;
+                ref
+                    .read(pianoRollProvider.notifier)
+                    .openPattern(value, previewGeneratorId: previewGeneratorId);
+              },
             ),
             const SizedBox(width: 16),
             _buildDivider(context),
@@ -1855,14 +1741,11 @@ class _PianoRollToolbar extends ConsumerWidget {
               tr('piano-roll-grid-label'),
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
-            DropdownButton<GridSize>(
+            PopupSelect<GridSize>(
               value: gridDenom,
-              dropdownColor: colors.surfaceContainerHigh,
-              style: TextStyle(color: colors.onSurface, fontSize: 12),
-              underline: const SizedBox(),
               items: [
                 for (final size in GridSize.values)
-                  DropdownMenuItem(value: size, child: Text(_gridLabel(size))),
+                  PopupSelectItem(value: size, label: _gridLabel(size)),
               ],
               onChanged: onGridDenomChanged,
             ),
@@ -1876,21 +1759,12 @@ class _PianoRollToolbar extends ConsumerWidget {
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
               ),
             ),
-            DropdownButton<GridSize?>(
+            PopupSelect<GridSize?>(
               value: pianoRollState.drawStep,
-              dropdownColor: colors.surfaceContainerHigh,
-              style: TextStyle(color: colors.onSurface, fontSize: 12),
-              underline: const SizedBox(),
               items: [
-                DropdownMenuItem<GridSize?>(
-                  value: null,
-                  child: Text(tr('piano-roll-grid')),
-                ),
+                PopupSelectItem(value: null, label: tr('piano-roll-grid')),
                 for (final size in GridSize.values)
-                  DropdownMenuItem<GridSize?>(
-                    value: size,
-                    child: Text(_gridLabel(size)),
-                  ),
+                  PopupSelectItem(value: size, label: _gridLabel(size)),
               ],
               onChanged: notifier.setDrawStep,
             ),
@@ -1903,34 +1777,23 @@ class _PianoRollToolbar extends ConsumerWidget {
               tr('piano-roll-generator-label'),
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
-            DropdownButton<int?>(
+            PopupSelect<int?>(
               value: previewGeneratorId,
               hint: Text(
                 tr('workspace-tool-select'),
-                style: TextStyle(color: colors.onSurfaceVariant),
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
               ),
-              dropdownColor: colors.surfaceContainerHigh,
-              style: TextStyle(color: colors.onSurface, fontSize: 12),
-              underline: const SizedBox(),
               items: [
-                DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text(tr('common-none')),
-                ),
-                ...generators.entries.map(
-                  (entry) => DropdownMenuItem<int?>(
-                    value: entry.key,
-                    child: Text(() {
-                      final instanceType = entry.value.instanceType;
-                      final name = switch (instanceType) {
-                        UiGeneratorInstanceType_Plugin(:final field0) =>
-                          field0.label,
-                        _ => tr('app-automation-sampler'),
-                      };
-                      return name;
-                    }()),
+                PopupSelectItem(value: null, label: tr('common-none')),
+                for (final MapEntry(:key, :value) in generators.entries)
+                  PopupSelectItem(
+                    value: key,
+                    label: switch (value.instanceType) {
+                      UiGeneratorInstanceType_Plugin(:final field0) =>
+                        field0.label,
+                      _ => tr('app-automation-sampler'),
+                    },
                   ),
-                ),
               ],
               onChanged: (value) {
                 ref
@@ -2132,8 +1995,6 @@ class _InteractiveNote extends ConsumerStatefulWidget {
   final double keyHeight;
   final PianoRollToolSelection selectedTool;
   final int snapTicks;
-  final ValueChanged<Offset>? onDragUpdate;
-  final VoidCallback? onDragEnd;
   final double opacity;
   final Color? borderColor;
   final VoidCallback? onTapOverride;
@@ -2148,8 +2009,6 @@ class _InteractiveNote extends ConsumerStatefulWidget {
     required this.keyHeight,
     required this.selectedTool,
     required this.snapTicks,
-    this.onDragUpdate,
-    this.onDragEnd,
     this.opacity = 1.0,
     this.borderColor,
     this.onTapOverride,
@@ -2165,9 +2024,21 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
   late double _localLeft;
   late double _localWidth;
   late double _localTop;
-  // double _startDragX = 0;
-  // double _startDragY = 0;
   _NoteDragMode _mode = _NoteDragMode.none;
+
+  /// Where the drag was pressed and the note's box then, in absolute grid
+  /// content pixels. The drag derives the box from the pointer's distance to
+  /// this press, so scrolling the grid never shifts it.
+  Offset _dragOrigin = Offset.zero;
+  double _dragBaseLeft = 0;
+  double _dragBaseTop = 0;
+  double _dragBaseWidth = 0;
+
+  /// Follows a move, resize, or stretch in absolute grid content pixels and
+  /// scrolls the grid while the pointer nears one of its edges.
+  late final TimelineDragTracker _dragTracker = TimelineDragTracker(
+    onMoved: (_, globalPosition) => _dragTo(globalPosition),
+  );
 
   /// Horizontal drag of the stretch tool and the preview scale it produces.
   double _stretchDragDeltaX = 0;
@@ -2193,10 +2064,59 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
     }
   }
 
+  @override
+  void dispose() {
+    _dragTracker.stop();
+    super.dispose();
+  }
+
   void _syncFromProps() {
     _localLeft = widget.note.startTick * widget.zoomX;
     _localWidth = widget.note.duration * widget.zoomX;
     _localTop = (127 - widget.note.key) * widget.keyHeight;
+  }
+
+  /// Records the press at [globalPosition] as the origin of the drag.
+  void _startDrag(Offset globalPosition) {
+    _dragOrigin =
+        scrollContentPositionOf(context, globalPosition) ?? Offset.zero;
+    _dragBaseLeft = _localLeft;
+    _dragBaseTop = _localTop;
+    _dragBaseWidth = _localWidth;
+  }
+
+  /// Previews the drag with the pointer at [globalPosition].
+  void _dragTo(Offset globalPosition) {
+    if (_mode == _NoteDragMode.none) return;
+    final position = scrollContentPositionOf(context, globalPosition);
+    if (position == null) return;
+    final delta = position - _dragOrigin;
+    setState(() {
+      if (_mode == _NoteDragMode.move) {
+        _localLeft = _dragBaseLeft + delta.dx;
+        _localTop = _dragBaseTop + delta.dy;
+
+        int keyIndex = (_localTop / widget.keyHeight).round();
+        int newKey = (127 - keyIndex).clamp(0, 127);
+
+        if (newKey != _currentPreviewKey) {
+          if (_currentPreviewKey != null) {
+            _playNote(_currentPreviewKey!, false);
+          }
+          _currentPreviewKey = newKey;
+          _playNote(_currentPreviewKey!, true);
+        }
+      } else if (_mode == _NoteDragMode.resizeRight) {
+        _localWidth = max(5.0, _dragBaseWidth + delta.dx);
+      } else if (_mode == _NoteDragMode.stretch) {
+        _stretchDragDeltaX = delta.dx;
+        final baseWidth = max(5.0, _localWidth);
+        _stretchFactor = ((baseWidth + _stretchDragDeltaX) / baseWidth).clamp(
+          0.05,
+          20.0,
+        );
+      }
+    });
   }
 
   void _playNote(int key, bool on) {
@@ -2309,6 +2229,7 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
                   }
                 },
                 onPanStart: (details) {
+                  _startDrag(details.globalPosition);
                   if (widget.selectedTool == PianoRollToolSelection.stretch) {
                     ref
                         .read(pianoRollProvider.notifier)
@@ -2346,37 +2267,10 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
 
                 onPanUpdate: (details) {
                   if (_mode == _NoteDragMode.none) return;
-                  setState(() {
-                    if (_mode == _NoteDragMode.move) {
-                      _localLeft += details.delta.dx;
-                      _localTop += details.delta.dy;
-
-                      int keyIndex = (_localTop / widget.keyHeight).round();
-                      int newKey = (127 - keyIndex).clamp(0, 127);
-
-                      if (newKey != _currentPreviewKey) {
-                        if (_currentPreviewKey != null) {
-                          _playNote(_currentPreviewKey!, false);
-                        }
-                        _currentPreviewKey = newKey;
-                        _playNote(_currentPreviewKey!, true);
-                      }
-                    } else if (_mode == _NoteDragMode.resizeRight) {
-                      _localWidth += details.delta.dx;
-                      if (_localWidth < 5) _localWidth = 5;
-                    } else if (_mode == _NoteDragMode.stretch) {
-                      _stretchDragDeltaX += details.delta.dx;
-                      final baseWidth = max(5.0, _localWidth);
-                      _stretchFactor =
-                          ((baseWidth + _stretchDragDeltaX) / baseWidth).clamp(
-                            0.05,
-                            20.0,
-                          );
-                    }
-                  });
-                  widget.onDragUpdate?.call(details.globalPosition);
+                  _dragTracker.update(context, details.globalPosition);
                 },
                 onPanEnd: (details) {
+                  _dragTracker.stop();
                   if (_currentPreviewKey != null) {
                     _playNote(_currentPreviewKey!, false);
                     _currentPreviewKey = null;
@@ -2509,7 +2403,6 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
                     // _localTop =
                     //     (_localTop / widget.keyHeight).round() * widget.keyHeight;
                   });
-                  widget.onDragEnd?.call();
                 },
                 child: Container(
                   decoration: BoxDecoration(
@@ -2655,8 +2548,6 @@ class _InteractiveNoteGroup extends ConsumerStatefulWidget {
   final PianoRollToolSelection selectedTool;
   final int snapTicks;
   final Set<int> pendingDeleteIds;
-  final ValueChanged<Offset>? onDragUpdate;
-  final VoidCallback? onDragEnd;
 
   const _InteractiveNoteGroup({
     required this.notes,
@@ -2667,8 +2558,6 @@ class _InteractiveNoteGroup extends ConsumerStatefulWidget {
     required this.selectedTool,
     required this.snapTicks,
     required this.pendingDeleteIds,
-    this.onDragUpdate,
-    this.onDragEnd,
   });
 
   @override
@@ -2691,6 +2580,23 @@ class _InteractiveNoteGroupState extends ConsumerState<_InteractiveNoteGroup> {
 
   int? _currentPreviewKey;
 
+  /// Where the drag was pressed, in absolute grid content pixels. The drag
+  /// derives its offsets from the pointer's distance to this press, so
+  /// scrolling the grid never shifts it.
+  Offset _dragOrigin = Offset.zero;
+
+  /// Follows a move, resize, or stretch in absolute grid content pixels and
+  /// scrolls the grid while the pointer nears one of its edges.
+  late final TimelineDragTracker _dragTracker = TimelineDragTracker(
+    onMoved: (_, globalPosition) => _dragTo(globalPosition),
+  );
+
+  @override
+  void dispose() {
+    _dragTracker.stop();
+    super.dispose();
+  }
+
   void _playNote(int key, bool on) {
     if (widget.generatorId != null) {
       try {
@@ -2706,6 +2612,30 @@ class _InteractiveNoteGroupState extends ConsumerState<_InteractiveNoteGroup> {
         ref.read(notificationProvider.notifier).error(e);
       }
     }
+  }
+
+  /// Previews the drag with the pointer at [globalPosition].
+  void _dragTo(Offset globalPosition) {
+    if (_mode == _NoteDragMode.none || widget.notes.isEmpty) return;
+    final position = scrollContentPositionOf(context, globalPosition);
+    if (position == null) return;
+    final delta = position - _dragOrigin;
+    setState(() {
+      if (_mode == _NoteDragMode.move) {
+        _dragOffsetX = delta.dx;
+        _dragOffsetY = delta.dy;
+      } else if (_mode == _NoteDragMode.resizeRight) {
+        _dragWidthDelta = delta.dx;
+      } else if (_mode == _NoteDragMode.stretch) {
+        _stretchDragDeltaX = delta.dx;
+        final minTick = widget.notes.map((n) => n.startTick).reduce(min);
+        final maxTick = widget.notes
+            .map((n) => n.startTick + n.duration)
+            .reduce(max);
+        final span = max(1.0, (maxTick - minTick) * widget.zoomX);
+        _stretchFactor = ((span + _stretchDragDeltaX) / span).clamp(0.05, 20.0);
+      }
+    });
   }
 
   @override
@@ -2813,6 +2743,12 @@ class _InteractiveNoteGroupState extends ConsumerState<_InteractiveNoteGroup> {
                         }
                       },
                       onPanStart: (details) {
+                        _dragOrigin =
+                            scrollContentPositionOf(
+                              context,
+                              details.globalPosition,
+                            ) ??
+                            Offset.zero;
                         if (widget.selectedTool ==
                             PianoRollToolSelection.stretch) {
                           ref
@@ -2851,26 +2787,11 @@ class _InteractiveNoteGroupState extends ConsumerState<_InteractiveNoteGroup> {
                       },
                       onPanUpdate: (details) {
                         if (_mode == _NoteDragMode.none) return;
-                        setState(() {
-                          if (_mode == _NoteDragMode.move) {
-                            _dragOffsetX += details.delta.dx;
-                            _dragOffsetY += details.delta.dy;
-                          } else if (_mode == _NoteDragMode.resizeRight) {
-                            _dragWidthDelta += details.delta.dx;
-                          } else if (_mode == _NoteDragMode.stretch) {
-                            _stretchDragDeltaX += details.delta.dx;
-                            final span = max(1.0, baseWidth);
-                            _stretchFactor =
-                                ((span + _stretchDragDeltaX) / span).clamp(
-                                  0.05,
-                                  20.0,
-                                );
-                          }
-                        });
-                        widget.onDragUpdate?.call(details.globalPosition);
+                        _dragTracker.update(context, details.globalPosition);
                       },
 
                       onPanEnd: (details) {
+                        _dragTracker.stop();
                         if (_currentPreviewKey != null) {
                           _playNote(_currentPreviewKey!, false);
                           _currentPreviewKey = null;
@@ -2936,7 +2857,6 @@ class _InteractiveNoteGroupState extends ConsumerState<_InteractiveNoteGroup> {
                           _stretchDragDeltaX = 0;
                           _stretchFactor = 1;
                         });
-                        widget.onDragEnd?.call();
                       },
                       child: Container(
                         decoration: BoxDecoration(

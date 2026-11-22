@@ -5,6 +5,7 @@ import 'package:karbeat/app/providers/piano_roll_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 
 /// Note parameters shown in the [NoteParamEditorPanel] lane.
 enum NoteParameter {
@@ -137,24 +138,14 @@ class _NoteParamEditorPanelState extends ConsumerState<NoteParamEditorPanel> {
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
-              DropdownButtonHideUnderline(
-                child: DropdownButton<NoteParameter>(
-                  value: _parameter,
-                  isDense: true,
-                  dropdownColor: colors.surfaceContainerHigh,
-                  items: [
-                    for (final parameter in NoteParameter.values)
-                      DropdownMenuItem(
-                        value: parameter,
-                        child: Text(parameter.label),
-                      ),
-                  ],
-                  onChanged: (parameter) {
-                    if (parameter != null) {
-                      setState(() => _parameter = parameter);
-                    }
-                  },
-                ),
+              PopupSelect<NoteParameter>(
+                value: _parameter,
+                items: [
+                  for (final parameter in NoteParameter.values)
+                    PopupSelectItem(value: parameter, label: parameter.label),
+                ],
+                onChanged: (parameter) =>
+                    setState(() => _parameter = parameter),
               ),
               const SizedBox(width: 12),
               Expanded(

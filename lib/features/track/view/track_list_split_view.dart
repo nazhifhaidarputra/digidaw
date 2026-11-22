@@ -388,23 +388,14 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
             const SizedBox(width: 8),
-            DropdownButton<GridSize>(
+            PopupSelect<GridSize>(
               value: workspaceState.gridSize,
-              dropdownColor: colors.surfaceContainerHigh,
-              style: TextStyle(color: colors.onSurface, fontSize: 12),
-              underline: const SizedBox(),
-              items: GridSize.values.map((size) {
-                final label = size.label;
-                return DropdownMenuItem<GridSize>(
-                  value: size,
-                  child: Text(label),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  ref.read(workspaceStateProvider.notifier).setGridSize(val);
-                }
-              },
+              items: [
+                for (final size in GridSize.values)
+                  PopupSelectItem(value: size, label: size.label),
+              ],
+              onChanged: (size) =>
+                  ref.read(workspaceStateProvider.notifier).setGridSize(size),
             ),
             const SizedBox(width: 16),
             _buildToolbarToggle(
@@ -1582,7 +1573,6 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
-        _buildToolbar(),
         Expanded(
           child: Stack(
             fit: StackFit.expand,
@@ -1625,6 +1615,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
             ],
           ),
         ),
+        _buildToolbar(),
       ],
     );
   }

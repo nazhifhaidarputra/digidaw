@@ -18,6 +18,7 @@ import 'package:karbeat/features/track/view/gain_envelope_editor.dart';
 import 'package:karbeat/features/track/view/waveform_painter.dart';
 import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 
 /// Modulation that leaves a clip untouched. The loop time is what the engine
 /// assumes for a clip that has never looped.
@@ -668,11 +669,8 @@ class _ClipAutomationSectionState
             style: TextStyle(color: colors.primary, fontSize: 12),
           )
         else ...[
-          DropdownButton<String>(
+          PopupSelect<String>(
             value: note ?? 'custom',
-            underline: const SizedBox(),
-            style: TextStyle(color: colors.onSurface, fontSize: 12),
-            dropdownColor: colors.surfaceContainerHigh,
             onChanged: looping.enabled
                 ? (value) {
                     if (value == 'custom') {
@@ -688,11 +686,8 @@ class _ClipAutomationSectionState
                 : null,
             items: [
               for (final (label, _) in _loopNoteValues)
-                DropdownMenuItem(value: label, child: Text(label)),
-              DropdownMenuItem(
-                value: 'custom',
-                child: Text(tr('track-custom')),
-              ),
+                PopupSelectItem(value: label, label: label),
+              PopupSelectItem(value: 'custom', label: tr('track-custom')),
             ],
           ),
           const SizedBox(width: 8),

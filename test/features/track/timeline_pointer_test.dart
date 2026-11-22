@@ -74,6 +74,47 @@ void main() {
     expect(timelineXOf(context, const Offset(50, 10)), 350);
   });
 
+  testWidgets('scrollContentPositionOf adds both scroll offsets', (
+    tester,
+  ) async {
+    final horizontal = ScrollController();
+    final vertical = ScrollController();
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 200,
+            height: 100,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              controller: horizontal,
+              child: SingleChildScrollView(
+                controller: vertical,
+                child: SizedBox(key: key, width: 2000, height: 1000),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final context = key.currentContext!;
+    expect(
+      scrollContentPositionOf(context, const Offset(50, 10)),
+      const Offset(50, 10),
+    );
+
+    horizontal.jumpTo(300);
+    vertical.jumpTo(400);
+    // Same screen position, no relayout yet: the scroll offsets alone move it.
+    expect(
+      scrollContentPositionOf(context, const Offset(50, 10)),
+      const Offset(350, 410),
+    );
+  });
+
   testWidgets('a row that is dragging survives scrolling out of view', (
     tester,
   ) async {

@@ -14,6 +14,7 @@ import 'package:karbeat/src/rust/api/audio.dart' as audio_api;
 import 'package:karbeat/core/utils/formatter.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/widgets/shortcut_focus_anchor.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 
 class FloatingMidiKeyboard extends ConsumerStatefulWidget {
   const FloatingMidiKeyboard({super.key});
@@ -308,39 +309,34 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
                             border: Border.all(color: colors.outlineVariant),
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<int>(
-                              value: activeGeneratorId,
-                              isExpanded: true,
-                              hint: Text(
-                                tr('piano-roll-select-synth'),
-                                style: TextStyle(
-                                  color: colors.onSurfaceVariant,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              dropdownColor: colors.surfaceContainerHigh,
-                              icon: Icon(
-                                Icons.arrow_drop_down,
-                                color: colors.primary,
-                              ),
+                          child: PopupSelect<int>(
+                            value: activeGeneratorId,
+                            isExpanded: true,
+                            hint: Text(
+                              tr('piano-roll-select-synth'),
                               style: TextStyle(
-                                color: colors.primary,
+                                color: colors.onSurfaceVariant,
                                 fontSize: 12,
                               ),
-                              onChanged: (val) {
-                                workspaceNotifier.setMidiKeyboardGenerator(val);
-                              },
-                              items: generators.entries.map((e) {
-                                return DropdownMenuItem(
-                                  value: e.key,
-                                  child: Text(
-                                    _getGeneratorName(e.value),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              }).toList(),
                             ),
+                            icon: Icon(
+                              Icons.arrow_drop_down,
+                              color: colors.primary,
+                            ),
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontSize: 12,
+                            ),
+                            onChanged:
+                                workspaceNotifier.setMidiKeyboardGenerator,
+                            items: [
+                              for (final MapEntry(:key, :value)
+                                  in generators.entries)
+                                PopupSelectItem(
+                                  value: key,
+                                  label: _getGeneratorName(value),
+                                ),
+                            ],
                           ),
                         ),
                       ),
@@ -448,32 +444,22 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
             border: Border.all(color: colors.outlineVariant),
             borderRadius: BorderRadius.circular(4),
           ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<int>(
-              value: pitchClass,
-              isDense: true,
-              dropdownColor: colors.surfaceContainerHigh,
-              icon: Icon(
-                Icons.arrow_drop_down,
-                color: colors.primary,
-                size: 18,
-              ),
-              style: TextStyle(
-                color: colors.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-              onChanged: (value) {
-                if (value != null) onChanged(value);
-              },
-              items: [
-                for (var pitch = 0; pitch < midiPitchClassNames.length; pitch++)
-                  DropdownMenuItem<int>(
-                    value: pitch,
-                    child: Text(midiPitchClassNames[pitch]),
-                  ),
-              ],
+          child: PopupSelect<int>(
+            value: pitchClass,
+            icon: Icon(Icons.arrow_drop_down, color: colors.primary, size: 18),
+            style: TextStyle(
+              color: colors.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
             ),
+            onChanged: onChanged,
+            items: [
+              for (var pitch = 0; pitch < midiPitchClassNames.length; pitch++)
+                PopupSelectItem(
+                  value: pitch,
+                  label: midiPitchClassNames[pitch],
+                ),
+            ],
           ),
         ),
       ],

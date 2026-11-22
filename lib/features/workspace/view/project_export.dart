@@ -17,6 +17,7 @@ import 'package:karbeat/shared/models/export_audio.dart';
 import 'package:karbeat/src/rust/api/jobs.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/api/timeline.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 
 class ProjectExportPanel extends ConsumerStatefulWidget {
   final VoidCallback onClose;
@@ -333,11 +334,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                                     value: exportState.selectedFormat,
                                     items: SupportedAudioFormat.values,
                                     itemLabel: (f) => f.name.toUpperCase(),
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        exportNotifier.updateFormat(val);
-                                      }
-                                    },
+                                    onChanged: exportNotifier.updateFormat,
                                   ),
                                 ],
                               ),
@@ -358,11 +355,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                                         ? oggSampleRateOptions
                                         : SampleRate.values,
                                     itemLabel: (s) => s.label,
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        exportNotifier.updateSampleRate(val);
-                                      }
-                                    },
+                                    onChanged: exportNotifier.updateSampleRate,
                                   ),
                                 ],
                               ),
@@ -406,11 +399,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                                                 SupportedAudioFormat.flac
                                         ? "-bit"
                                         : " kbps",
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        exportNotifier.updateBitDepth(val);
-                                      }
-                                    },
+                                    onChanged: exportNotifier.updateBitDepth,
                                   ),
                                 ],
                               ),
@@ -437,11 +426,8 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                                         'workspace-export-tail-wrap',
                                       ),
                                     },
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        exportNotifier.updateTailHandling(val);
-                                      }
-                                    },
+                                    onChanged:
+                                        exportNotifier.updateTailHandling,
                                   ),
                                 ],
                               ),
@@ -460,11 +446,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                                 ? ExportRangeMode.values
                                 : const [ExportRangeMode.wholeSong],
                             itemLabel: (mode) => mode.label,
-                            onChanged: (val) {
-                              if (val != null) {
-                                exportNotifier.updateRangeMode(val);
-                              }
-                            },
+                            onChanged: exportNotifier.updateRangeMode,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -594,7 +576,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
   Widget _buildDropdown<T>({
     required T value,
     required List<T> items,
-    required ValueChanged<T?> onChanged,
+    required ValueChanged<T> onChanged,
     required String Function(T) itemLabel,
     String suffix = "",
   }) {
@@ -605,21 +587,15 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
         color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: value,
-          isExpanded: true,
-          dropdownColor: colors.surfaceContainerHigh,
-          icon: Icon(Icons.arrow_drop_down, color: colors.onSurfaceVariant),
-          style: TextStyle(color: colors.onSurface),
-          items: items.map((T item) {
-            return DropdownMenuItem<T>(
-              value: item,
-              child: Text("${itemLabel(item)}$suffix"),
-            );
-          }).toList(),
-          onChanged: _isExporting ? null : onChanged,
-        ),
+      child: PopupSelect<T>(
+        value: value,
+        isExpanded: true,
+        style: TextStyle(color: colors.onSurface, fontSize: 14),
+        items: [
+          for (final item in items)
+            PopupSelectItem(value: item, label: "${itemLabel(item)}$suffix"),
+        ],
+        onChanged: _isExporting ? null : onChanged,
       ),
     );
   }

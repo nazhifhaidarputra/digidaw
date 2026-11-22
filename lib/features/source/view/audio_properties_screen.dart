@@ -18,6 +18,7 @@ import 'package:karbeat/features/track/view/gain_envelope_editor.dart';
 import 'package:karbeat/features/track/view/waveform_painter.dart';
 import 'package:karbeat/src/rust/api/audio.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 
 class AudioPropertiesScreen extends ConsumerWidget {
   final int sourceId;
@@ -751,26 +752,25 @@ class _OfflineEditControls extends ConsumerWidget {
             props.reverse,
             (value) => _setEdits(ref, reverse: value),
           ),
-          Tooltip(
-            message: _modeHint(props.sampleMode),
-            child: DropdownButton<UiAudioSampleMode>(
-              value: props.sampleMode,
-              onChanged: (mode) {
-                if (mode == null || mode == props.sampleMode) return;
-                _apply(
-                  ref,
-                  (ctx) => setAudioSourceSampleMode(
-                    ctx: ctx,
-                    sourceId: sourceId,
-                    mode: mode,
-                  ),
-                );
-              },
-              items: [
-                for (final mode in UiAudioSampleMode.values)
-                  DropdownMenuItem(value: mode, child: Text(_modeLabel(mode))),
-              ],
-            ),
+          PopupSelect<UiAudioSampleMode>(
+            tooltip: _modeHint(props.sampleMode),
+            value: props.sampleMode,
+            style: const TextStyle(fontSize: 14),
+            onChanged: (mode) {
+              if (mode == props.sampleMode) return;
+              _apply(
+                ref,
+                (ctx) => setAudioSourceSampleMode(
+                  ctx: ctx,
+                  sourceId: sourceId,
+                  mode: mode,
+                ),
+              );
+            },
+            items: [
+              for (final mode in UiAudioSampleMode.values)
+                PopupSelectItem(value: mode, label: _modeLabel(mode)),
+            ],
           ),
           _CommitKnob(
             label: tr('source-pitch'),

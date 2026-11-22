@@ -64,11 +64,39 @@ TimelineRow? timelineRowAt(BuildContext context, Offset globalPosition) {
 /// keeps the transform from the pointer-down hit test for the whole gesture,
 /// so once the timeline scrolls the local position is off by the scrolled
 /// distance.
-double? timelineXOf(BuildContext context, Offset globalPosition) {
-  final scrollable = Scrollable.maybeOf(context, axis: Axis.horizontal);
+double? timelineXOf(BuildContext context, Offset globalPosition) =>
+    _scrolledPositionOf(context, globalPosition, Axis.horizontal);
+
+/// The absolute content position under [globalPosition] in a view that
+/// scrolls on both axes, such as the piano roll grid: [timelineXOf] for x,
+/// and the same for y with the nearest vertical scroll view. Null when
+/// [context] is not inside scroll views on both axes.
+///
+/// Like [timelineXOf], a drag must use this instead of a pointer event's
+/// local position once either axis can scroll under it.
+Offset? scrollContentPositionOf(BuildContext context, Offset globalPosition) {
+  final x = _scrolledPositionOf(context, globalPosition, Axis.horizontal);
+  final y = _scrolledPositionOf(context, globalPosition, Axis.vertical);
+  if (x == null || y == null) return null;
+  return Offset(x, y);
+}
+
+/// The pointer's position along [axis] in the visible part of the nearest
+/// [axis] scroll view, plus how far that view is scrolled.
+double? _scrolledPositionOf(
+  BuildContext context,
+  Offset globalPosition,
+  Axis axis,
+) {
+  final scrollable = Scrollable.maybeOf(context, axis: axis);
   final box = scrollable?.context.findRenderObject();
   if (scrollable == null || box is! RenderBox || !box.hasSize) return null;
-  return box.globalToLocal(globalPosition).dx + scrollable.position.pixels;
+  final local = box.globalToLocal(globalPosition);
+  return switch (axis) {
+        Axis.horizontal => local.dx,
+        Axis.vertical => local.dy,
+      } +
+      scrollable.position.pixels;
 }
 
 /// Follows a timeline drag in absolute timeline pixels and scrolls the
