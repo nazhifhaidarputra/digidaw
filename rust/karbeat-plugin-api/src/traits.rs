@@ -7,7 +7,7 @@ use std::{
 };
 
 // Import the newly defined types for non-interleaved audio and IO configuration
-use crate::types::{AudioBuffers, BusConfig, PluginCategory, ProcessContext, ZeroCopyBuffer};
+use crate::types::{AudioBuffers, BusConfig, PluginCategory, ProcessContext, SharedBuffer};
 
 // ============================================================================
 // CONTEXTS & TYPES
@@ -257,7 +257,7 @@ pub trait AudioPlugin: Any + Send {
     }
 
     /// Allows the plugin to expose a shared memory buffer by name
-    fn get_zero_copy_buffer(&self, _name: &str) -> Option<ZeroCopyBuffer> {
+    fn get_zero_copy_buffer(&self, _name: &str) -> Option<SharedBuffer> {
         None // Default implementation does nothing
     }
 

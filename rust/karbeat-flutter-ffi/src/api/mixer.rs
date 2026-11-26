@@ -4,6 +4,7 @@ use flutter_rust_bridge::frb;
 use karbeat_audio::{
     commands::{EffectTarget, MixerChannelSnapshot},
     engine::MixerTelemetrySnapshot,
+    message::MasterScopeView,
 };
 use karbeat_core::shared::id::*;
 pub use karbeat_core::{
@@ -121,6 +122,24 @@ impl From<MixerTelemetrySnapshot> for MixerTelemetrySnapshotDto {
                 .map(|(id, snap)| (id.to_u64(), snap.clone().into()))
                 .collect(),
             master: snapshot.master.map(|s| s.into()),
+        }
+    }
+}
+
+/// The master output for the workspace scope.
+#[derive(Clone, Debug)]
+pub struct MasterScopeDto {
+    /// The most recent mono frames, oldest first, in -1..1 at full scale.
+    pub waveform: Vec<f32>,
+    /// Log-spaced band levels from 20 Hz to Nyquist, each 0..1.
+    pub spectrum: Vec<f32>,
+}
+
+impl From<MasterScopeView> for MasterScopeDto {
+    fn from(view: MasterScopeView) -> Self {
+        Self {
+            waveform: view.waveform,
+            spectrum: view.spectrum,
         }
     }
 }
@@ -1068,6 +1087,30 @@ pub fn get_mixer_telemetry_sync(ctx: &DawContext) -> MixerTelemetrySnapshotDto {
 pub fn set_mixer_telemetry_subs(ctx: &DawContext, active: bool) -> Result<(), String> {
     runtime_ctx!(ctx);
     mixer_api::set_mixer_telemetry_subs(ctx, active).map_err(|e| e.to_string())
+}
+
+/// Get the latest master scope: the last `waveform_frames` mono frames and `bands` spectrum
+/// levels. `None` until the engine publishes one, which it does only while subscribed.
+///
+/// Reads the telemetry hub without the core lock, so it is safe to call every frame.
+#[frb(sync)]
+pub fn get_master_scope_sync(
+    ctx: &DawContext,
+    waveform_frames: u32,
+    bands: u32,
+) -> Option<MasterScopeDto> {
+    mixer_api::get_master_scope_sync(
+        ctx.telemetry(),
+        usize::try_from(waveform_frames).unwrap_or(usize::MAX),
+        usize::try_from(bands).unwrap_or(usize::MAX),
+    )
+    .map(Into::into)
+}
+
+/// Starts or stops master scope snapshots on the audio thread.
+pub fn set_master_scope_subs(ctx: &DawContext, active: bool) -> Result<(), String> {
+    runtime_ctx!(ctx);
+    mixer_api::set_master_scope_subs(ctx, active).map_err(|e| e.to_string())
 }
 
 // ======================================

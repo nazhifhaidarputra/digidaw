@@ -141,7 +141,7 @@ See [LICENSE.txt](LICENSE.txt) for the full license text.
 
 The project was renamed from Karbeat to DigiDAW. The internal name `karbeat` remains in package names, crate names, and imports, so you will still see it throughout the codebase.
 
-Today the desktop application is built with Flutter and Rust, with Linux x64 as the released platform. Windows and Android support is buildable from source, and macOS/iOS support plus a touch-first mobile interface remain on the roadmap. The desktop app keeps broad plugin-format support as a priority, which is why VST3, CLAP, and LV2 hosting landed before mobile releases.
+Today the desktop application is built with Flutter and Rust, with Linux x64 and Windows x64 as the released platform. Android support is buildable from source, and macOS/iOS support plus a touch-first mobile interface remain on the roadmap. The desktop app keeps broad plugin-format support as a priority, which is why VST3, CLAP, and LV2 hosting landed before mobile releases.
 
 ## Supporting this Project
 

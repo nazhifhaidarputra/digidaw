@@ -12,7 +12,7 @@ use karbeat_audio::{
     context::DawContext,
     engine::MixerTelemetrySnapshot,
     event::PluginTarget,
-    message::TelemetryHub,
+    message::{MasterScopeView, TelemetryHub},
 };
 use karbeat_core::{
     core::{
@@ -767,6 +767,22 @@ pub fn get_mixer_telemetry_sync(telemetry: &TelemetryHub) -> MixerTelemetrySnaps
 /// Enables or disables mixer telemetry production on the audio thread.
 pub fn set_mixer_telemetry_subs(ctx: &mut DawContext, active: bool) -> anyhow::Result<()> {
     ctx.send_audio_command(AudioCommand::SetMixerTelemetrySubscription { active })
+}
+
+/// Reads the latest master scope: its last `waveform_frames` mono frames and `bands` spectrum
+/// levels. Like [`get_mixer_telemetry_sync`] it never takes the core lock. `None` until the
+/// engine publishes a scope, which it does only while subscribed.
+pub fn get_master_scope_sync(
+    telemetry: &TelemetryHub,
+    waveform_frames: usize,
+    bands: usize,
+) -> Option<MasterScopeView> {
+    telemetry.master_scope(waveform_frames, bands)
+}
+
+/// Enables or disables master scope production on the audio thread.
+pub fn set_master_scope_subs(ctx: &mut DawContext, active: bool) -> anyhow::Result<()> {
+    ctx.send_audio_command(AudioCommand::SetMasterScopeSubscription { active })
 }
 
 // =================================================

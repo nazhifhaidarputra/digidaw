@@ -12,7 +12,7 @@ import 'project.dart';
 part 'mixer.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `add_effect_to_bus_blocking`, `add_effect_to_master_bus_blocking`, `add_effect_to_mixer_channel_by_id_blocking`, `delete_bus_blocking`, `load_channel_template_blocking`, `remove_effect_from_master_bus_blocking`, `remove_effect_from_mixer_channel_blocking`, `remove_effect_from_target_mixer_channel_blocking`, `save_channel_template_blocking`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Set a single DSP parameter on a mixer channel.
 /// Routes through the audio thread ring buffer; AppState is only updated on save.
@@ -308,6 +308,29 @@ Future<void> setMixerTelemetrySubs({
   active: active,
 );
 
+/// Get the latest master scope: the last `waveform_frames` mono frames and `bands` spectrum
+/// levels. `None` until the engine publishes one, which it does only while subscribed.
+///
+/// Reads the telemetry hub without the core lock, so it is safe to call every frame.
+MasterScopeDto? getMasterScopeSync({
+  required DawContext ctx,
+  required int waveformFrames,
+  required int bands,
+}) => RustLib.instance.api.crateApiMixerGetMasterScopeSync(
+  ctx: ctx,
+  waveformFrames: waveformFrames,
+  bands: bands,
+);
+
+/// Starts or stops master scope snapshots on the audio thread.
+Future<void> setMasterScopeSubs({
+  required DawContext ctx,
+  required bool active,
+}) => RustLib.instance.api.crateApiMixerSetMasterScopeSubs(
+  ctx: ctx,
+  active: active,
+);
+
 /// Get all track channels and bus channels, and also
 /// its current sidechain properties
 Future<List<UiSidechainSource>> getSidechainSources({
@@ -333,6 +356,28 @@ Future<void> setSidechainSource({
   sendLevel: sendLevel,
   tap: tap,
 );
+
+/// The master output for the workspace scope.
+class MasterScopeDto {
+  /// The most recent mono frames, oldest first, in -1..1 at full scale.
+  final Float32List waveform;
+
+  /// Log-spaced band levels from 20 Hz to Nyquist, each 0..1.
+  final Float32List spectrum;
+
+  const MasterScopeDto({required this.waveform, required this.spectrum});
+
+  @override
+  int get hashCode => waveform.hashCode ^ spectrum.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MasterScopeDto &&
+          runtimeType == other.runtimeType &&
+          waveform == other.waveform &&
+          spectrum == other.spectrum;
+}
 
 @freezed
 sealed class MixerTelemetrySnapshotDto with _$MixerTelemetrySnapshotDto {

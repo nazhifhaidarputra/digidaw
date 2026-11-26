@@ -2,12 +2,16 @@ use std::sync::{Arc, mpsc::Receiver};
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 use hashbrown::HashMap;
+use karbeat_dsp::spectrum::SpectrumAnalyzer;
 use parking_lot::Mutex;
 use triple_buffer::Output;
 
 use crate::{
     commands::TelemetryRegistration,
-    engine::{MixerTelemetrySnapshot, PluginTelemetrySnapshot},
+    engine::{
+        MasterScopeSnapshot, MixerTelemetrySnapshot, PluginTelemetrySnapshot, SCOPE_FRAMES,
+        TelemetryConsumers,
+    },
     event::PluginTarget,
 };
 
@@ -48,10 +52,26 @@ pub struct TelemetryHub {
     channels: ArcSwapOption<TelemetryChannels>,
 }
 
+/// The master output as the workspace scope draws it.
+pub struct MasterScopeView {
+    /// The most recent mono frames, oldest first.
+    pub waveform: Vec<f32>,
+    /// Log-spaced band levels from low to high frequency, each 0..1.
+    pub spectrum: Vec<f32>,
+}
+
+/// Master scope consumer and the analyzer that turns its frames into a spectrum.
+struct ScopeReader {
+    output: Output<MasterScopeSnapshot>,
+    analyzer: SpectrumAnalyzer,
+}
+
 /// Consumers belonging to one engine instance.
 struct TelemetryChannels {
     /// Consumer for the full mixer snapshot.
     mixer: Mutex<Output<MixerTelemetrySnapshot>>,
+    /// Consumer for the master scope.
+    scope: Mutex<ScopeReader>,
     /// Per-plugin parameter telemetry consumers, copied on write.
     plugins: ArcSwap<PluginConsumers>,
     /// Consumers the audio thread hands over as plugins are added or removed.
@@ -117,11 +137,15 @@ impl TelemetryHub {
     /// Attaches the consumers of a newly started engine, replacing those of any previous one.
     pub fn attach(
         &self,
-        mixer: Output<MixerTelemetrySnapshot>,
+        consumers: TelemetryConsumers,
         registrations: Receiver<TelemetryRegistration>,
     ) {
         self.channels.store(Some(Arc::new(TelemetryChannels {
-            mixer: Mutex::new(mixer),
+            mixer: Mutex::new(consumers.mixer),
+            scope: Mutex::new(ScopeReader {
+                output: consumers.scope,
+                analyzer: SpectrumAnalyzer::new(SCOPE_FRAMES),
+            }),
             plugins: ArcSwap::from_pointee(PluginConsumers::new()),
             registrations: Mutex::new(registrations),
         })));
@@ -144,6 +168,26 @@ impl TelemetryHub {
         let mut mixer = channels.mixer.lock();
         mixer.update();
         mixer.read().clone()
+    }
+
+    /// Latest master scope: its last `waveform_frames` mono frames and `bands` spectrum levels.
+    /// `None` when no engine is attached or it has not published a scope yet.
+    pub fn master_scope(&self, waveform_frames: usize, bands: usize) -> Option<MasterScopeView> {
+        let channels = self.channels.load_full()?;
+        let mut reader = channels.scope.lock();
+        let ScopeReader { output, analyzer } = &mut *reader;
+        let snapshot = output.read();
+        if snapshot.sample_rate == 0 {
+            return None;
+        }
+        let samples = &snapshot.samples;
+        let start = samples.len().saturating_sub(waveform_frames);
+        let mut spectrum = vec![0.0; bands.min(SCOPE_FRAMES / 2)];
+        analyzer.analyze_bands(samples, snapshot.sample_rate, &mut spectrum);
+        Some(MasterScopeView {
+            waveform: samples.get(start..).unwrap_or_default().to_vec(),
+            spectrum,
+        })
     }
 
     /// Latest snapshot of one plugin, or `None` when it has no consumer yet.
@@ -196,7 +240,7 @@ mod tests {
     use super::TelemetryHub;
     use crate::{
         commands::TelemetryRegistration,
-        engine::{MixerTelemetrySnapshot, PluginTelemetrySnapshot},
+        engine::{AudioEngineTelemetry, PluginTelemetrySnapshot},
         event::PluginTarget,
     };
 
@@ -235,8 +279,8 @@ mod tests {
     fn registrations_from_the_audio_thread_are_applied_on_read() {
         let hub = TelemetryHub::new();
         let (sender, receiver) = sync_channel(8);
-        let (_mixer_input, mixer) = triple_buffer(&MixerTelemetrySnapshot::default());
-        hub.attach(mixer, receiver);
+        let (_telemetry, consumers) = AudioEngineTelemetry::new();
+        hub.attach(consumers, receiver);
         let first = PluginTarget::MasterEffect(EffectId::from(1));
         let second = PluginTarget::MasterEffect(EffectId::from(2));
 
@@ -271,8 +315,8 @@ mod tests {
     fn consumers_inserted_after_a_drain_survive_the_batch() {
         let hub = TelemetryHub::new();
         let (sender, receiver) = sync_channel(8);
-        let (_mixer_input, mixer) = triple_buffer(&MixerTelemetrySnapshot::default());
-        hub.attach(mixer, receiver);
+        let (_telemetry, consumers) = AudioEngineTelemetry::new();
+        hub.attach(consumers, receiver);
         let built_in = PluginTarget::MasterEffect(EffectId::from(1));
         let hosted = PluginTarget::MasterEffect(EffectId::from(2));
 
@@ -294,18 +338,36 @@ mod tests {
     }
 
     #[test]
+    fn master_scope_reads_the_published_frames() {
+        let hub = TelemetryHub::new();
+        assert!(hub.master_scope(4, 8).is_none());
+        let (_sender, receiver) = sync_channel(8);
+        let (mut telemetry, consumers) = AudioEngineTelemetry::new();
+        hub.attach(consumers, receiver);
+        // Nothing is published while the scope has no subscriber.
+        assert!(hub.master_scope(4, 8).is_none());
+
+        telemetry.scope_active = true;
+        telemetry.capture_scope(&[0.5, 0.5, -0.25, -0.25], 2);
+        telemetry.emit_scope_snapshot(48_000);
+        let scope = hub.master_scope(4, 8).unwrap();
+        assert_eq!(scope.waveform, [0.0, 0.0, 0.5, -0.25]);
+        assert_eq!(scope.spectrum.len(), 8);
+    }
+
+    #[test]
     fn attaching_a_new_engine_drops_the_old_consumers() {
         let hub = TelemetryHub::new();
         let (_old_sender, receiver) = sync_channel(8);
-        let (_mixer_input, mixer) = triple_buffer(&MixerTelemetrySnapshot::default());
-        hub.attach(mixer, receiver);
+        let (_telemetry, consumers) = AudioEngineTelemetry::new();
+        hub.attach(consumers, receiver);
         let target = PluginTarget::MasterEffect(EffectId::from(1));
         let (_input, consumer) = plugin(0.25);
         hub.insert_plugin_consumer(target, *consumer);
 
         let (_new_sender, receiver) = sync_channel(8);
-        let (_mixer_input, mixer) = triple_buffer(&MixerTelemetrySnapshot::default());
-        hub.attach(mixer, receiver);
+        let (_telemetry, consumers) = AudioEngineTelemetry::new();
+        hub.attach(consumers, receiver);
         assert_eq!(parameter(&hub, target), None);
     }
 }

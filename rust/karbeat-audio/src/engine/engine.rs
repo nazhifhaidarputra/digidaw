@@ -38,7 +38,7 @@ use karbeat_host::{
     HostError, HostInstanceId, HostedProcessor, PreparedProcessor,
     retire::{Owner, Retiree},
 };
-use karbeat_plugin_api::prelude::ZeroCopyBuffer;
+use karbeat_plugin_api::prelude::SharedBuffer;
 use karbeat_plugins::registry::PluginRegistry;
 use rtrb::{Consumer, Producer};
 use smallvec::SmallVec;
@@ -632,10 +632,13 @@ impl AudioEngine {
         // Always Render Previews (Metronome, Browser Preview)
         self.render_previews_to_buffer(output_buffer, channels);
 
+        self.telemetry.capture_scope(output_buffer, channels);
+
         // Clock the mixer state snapshot
         if self.telemetry.advance(frame_count, self.config.sample_rate) {
             self.emit_all_mixer_snapshots();
             self.emit_plugin_telemetry();
+            self.telemetry.emit_scope_snapshot(self.config.sample_rate);
         }
 
         self.transport.render_frame = block_start_frame + frame_count as u64;
@@ -1785,7 +1788,7 @@ impl AudioEngine {
         peak_updates.clear();
         for (id, (source, _)) in self.modulation.active_sources.iter() {
             if let LiveModulationSource::PeakController { source: p_tgt } = source {
-                if let Some(ZeroCopyBuffer::Float32(control_buf)) = self
+                if let Some(SharedBuffer::Float32(control_buf)) = self
                     .get_plugin(p_tgt)
                     .and_then(|p| p.get_zero_copy_buffer("control"))
                 {

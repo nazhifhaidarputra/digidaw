@@ -146,20 +146,20 @@ pub struct ProcessContext<'a> {
 
 /// Zero copy buffer used for FFI interoperability
 #[derive(Clone, Debug)]
-pub enum ZeroCopyBuffer {
+pub enum SharedBuffer {
     Float32(Arc<[f32]>),
     Uint8(Arc<[u8]>),
     Int32(Arc<[i32]>),
     Int8(Arc<[i8]>),
 }
 
-impl ZeroCopyBuffer {
+impl SharedBuffer {
     pub fn len(&self) -> usize {
         match self {
-            ZeroCopyBuffer::Float32(items) => items.len(),
-            ZeroCopyBuffer::Uint8(items) => items.len(),
-            ZeroCopyBuffer::Int32(items) => items.len(),
-            ZeroCopyBuffer::Int8(items) => items.len(),
+            SharedBuffer::Float32(items) => items.len(),
+            SharedBuffer::Uint8(items) => items.len(),
+            SharedBuffer::Int32(items) => items.len(),
+            SharedBuffer::Int8(items) => items.len(),
         }
     }
 }

@@ -781,10 +781,10 @@ impl AudioPlugin for DigiParametricEQ {
         }
     }
 
-    fn get_zero_copy_buffer(&self, name: &str) -> Option<ZeroCopyBuffer> {
+    fn get_zero_copy_buffer(&self, name: &str) -> Option<SharedBuffer> {
         if name == "telemetry" {
             // tracing::debug!("received request for \"telemetry\" buffer for Parametric EQ");
-            Some(ZeroCopyBuffer::Float32(self.telemetry_buffer.clone()))
+            Some(SharedBuffer::Float32(self.telemetry_buffer.clone()))
         } else {
             tracing::warn!("Does not send any buffer");
             None

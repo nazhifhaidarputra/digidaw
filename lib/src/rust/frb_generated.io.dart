@@ -362,6 +362,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterScopeDto dco_decode_box_autoadd_master_scope_dto(dynamic raw);
+
+  @protected
   MixerChannelParamTargetDto
   dco_decode_box_autoadd_mixer_channel_param_target_dto(dynamic raw);
 
@@ -766,6 +769,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterScopeDto dco_decode_master_scope_dto(dynamic raw);
+
+  @protected
   MixerChannelParamTargetDto dco_decode_mixer_channel_param_target_dto(
     dynamic raw,
   );
@@ -841,6 +847,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  MasterScopeDto? dco_decode_opt_box_autoadd_master_scope_dto(dynamic raw);
 
   @protected
   ModulationLinkDto? dco_decode_opt_box_autoadd_modulation_link_dto(
@@ -1733,6 +1742,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterScopeDto sse_decode_box_autoadd_master_scope_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   MixerChannelParamTargetDto
   sse_decode_box_autoadd_mixer_channel_param_target_dto(
     SseDeserializer deserializer,
@@ -2251,6 +2265,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterScopeDto sse_decode_master_scope_dto(SseDeserializer deserializer);
+
+  @protected
   MixerChannelParamTargetDto sse_decode_mixer_channel_param_target_dto(
     SseDeserializer deserializer,
   );
@@ -2336,6 +2353,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  MasterScopeDto? sse_decode_opt_box_autoadd_master_scope_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ModulationLinkDto? sse_decode_opt_box_autoadd_modulation_link_dto(
@@ -3427,6 +3449,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_master_scope_dto(
+    MasterScopeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_mixer_channel_param_target_dto(
     MixerChannelParamTargetDto self,
     SseSerializer serializer,
@@ -4059,6 +4087,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_master_scope_dto(
+    MasterScopeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_mixer_channel_param_target_dto(
     MixerChannelParamTargetDto self,
     SseSerializer serializer,
@@ -4157,6 +4191,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_master_scope_dto(
+    MasterScopeDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_modulation_link_dto(

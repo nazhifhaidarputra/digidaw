@@ -117,9 +117,9 @@
 //     }
 
 //     // Expose the control buffer so the DAW/UI can query it
-//     fn get_zero_copy_buffer(&self, name: &str) -> Option<ZeroCopyBuffer> {
+//     fn get_zero_copy_buffer(&self, name: &str) -> Option<SharedBuffer> {
 //         if name == "control" {
-//             Some(ZeroCopyBuffer::Float32(self.control_out.clone()))
+//             Some(SharedBuffer::Float32(self.control_out.clone()))
 //         } else {
 //             None
 //         }

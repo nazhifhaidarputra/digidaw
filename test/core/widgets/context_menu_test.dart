@@ -51,7 +51,13 @@ void main() {
   });
 
   group('floating context panel', () {
-    Future<List<String>> pumpPanel(WidgetTester tester, double width) async {
+    const defaultNames = ['Copy', 'Cut', 'Delete', 'Rename this clip'];
+
+    Future<List<String>> pumpPanel(
+      WidgetTester tester,
+      double width, {
+      List<String> names = defaultNames,
+    }) async {
       final tapped = <String>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -66,12 +72,7 @@ void main() {
                       title: 'Selected',
                       onClose: () {},
                       actions: [
-                        for (final name in [
-                          'Copy',
-                          'Cut',
-                          'Delete',
-                          'Rename this clip',
-                        ])
+                        for (final name in names)
                           DawContextAction(
                             title: name,
                             icon: Icons.circle,
@@ -110,6 +111,24 @@ void main() {
       await tester.tap(find.text('Rename this clip'));
       await tester.pumpAndSettle();
       expect(tapped, ['Rename this clip']);
+    });
+
+    testWidgets('shows at most five actions even when more fit', (
+      tester,
+    ) async {
+      final names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+      final tapped = await pumpPanel(tester, 2000, names: names);
+      for (final name in names.take(5)) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('F'), findsNothing);
+      expect(find.text('G'), findsNothing);
+
+      await tester.tap(find.text('More…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('G'));
+      await tester.pumpAndSettle();
+      expect(tapped, ['G']);
     });
   });
 }

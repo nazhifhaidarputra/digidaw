@@ -2,7 +2,7 @@ use hashbrown::{HashMap, HashSet};
 use indexmap::IndexMap;
 use karbeat_host::retire::{Owner, Retiree};
 use karbeat_plugin_api::types::MidiEvent;
-use karbeat_plugin_api::types::ZeroCopyBuffer;
+use karbeat_plugin_api::types::SharedBuffer;
 use karbeat_plugins::registry::PluginFactory;
 use karbeat_utils::types::NormalizedF32;
 
@@ -262,7 +262,7 @@ pub enum AudioCommand {
         effect_id: EffectId,
     },
 
-    /// Request a ZeroCopyBuffer from a specific plugin
+    /// Request a SharedBuffer from a specific plugin
     QueryZeroCopyBuffer {
         /// Plugin exposing the named telemetry buffer.
         target: PluginTarget,
@@ -505,6 +505,11 @@ pub enum AudioCommand {
         /// New mixer telemetry subscription state.
         active: bool,
     },
+    /// Enables or disables periodic master scope snapshots.
+    SetMasterScopeSubscription {
+        /// New master scope subscription state.
+        active: bool,
+    },
     /// Releases an automation target from a suspended manual edit.
     ResumeAutomation {
         /// Target returned to automatic evaluation.
@@ -644,7 +649,7 @@ pub enum AudioFeedback {
         /// Correlation identifier from the query.
         request_id: u32,
         /// Requested buffer, or `None` when the plugin did not expose it.
-        buffer: Option<ZeroCopyBuffer>,
+        buffer: Option<SharedBuffer>,
     },
 }
 

@@ -1007,10 +1007,10 @@ pub fn start_audio_stream(
 
     let initial_bpm = ctx.app_state.transport.bpm;
 
-    let (engine_telemetry, mixer_consumer) = AudioEngineTelemetry::new();
+    let (engine_telemetry, telemetry_consumers) = AudioEngineTelemetry::new();
     let (telemetry_reg_sender, telemetry_reg_receiver) = sync_channel::<TelemetryRegistration>(64);
 
-    ctx.telemetry.attach(mixer_consumer, telemetry_reg_receiver);
+    ctx.telemetry.attach(telemetry_consumers, telemetry_reg_receiver);
 
     let (dsp_control_tx, dsp_control_rx) = sync_channel::<DspControl>(1);
 

@@ -69,6 +69,9 @@ workspace-loading-project = Loading project...
 workspace-untitled = Untitled
 workspace-sample-folder-dialog = Add sample source directory
 workspace-mixer-telemetry-unavailable = Mixer telemetry unavailable
+workspace-master-scope-unavailable = Master output scope unavailable
+workspace-master-scope-waveform = Master output waveform. Click to show the spectrum.
+workspace-master-scope-spectrum = Master output spectrum. Click to show the waveform.
 
 ## Control panel
 

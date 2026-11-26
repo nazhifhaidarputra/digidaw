@@ -1352,6 +1352,9 @@ impl AudioEngine {
             AudioCommand::SetMixerTelemetrySubscription { active } => {
                 self.telemetry.mixer_snapshot_active = active
             }
+            AudioCommand::SetMasterScopeSubscription { active } => {
+                self.telemetry.scope_active = active
+            }
             AudioCommand::MarkParameterManual { target } => {
                 self.modulation.suspended_targets.insert(target);
             }
