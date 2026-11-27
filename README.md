@@ -13,7 +13,7 @@ The project is desktop-first today: **Linux x64 and Windows x64 are released**. 
 - **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers, plus Parametric EQ, Delay, Pitch Shifter, and Sidechain Compressor effects.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.
 - **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and Rubber Band for offline renders.
-- **Tempo tools**: Tempo, beat, and downbeat detection with [Beat This!](https://github.com/CPJKU/beat_this), plus fit-to-tempo for audio sources.
+- **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, plus fit-to-tempo for audio sources.
 - **Recording and input**: Audio input recording and monitoring, with auxiliary input handling.
 - **Projects and export**: `.dgdaw` project files, and WAV, MP3, FLAC, and OGG export with metadata.
 - **Audio and device setup**: Host and device selection through CPAL, including ASIO, WASAPI, JACK, ALSA, and CoreAudio where available.
@@ -31,7 +31,6 @@ See [INSTALLATION.md](INSTALLATION.md) for installation, uninstallation, prerequ
 For development on Linux, the short version is:
 
 ```sh
-./scripts/fetch_beat_models.sh
 flutter pub get
 flutter run -d linux
 ```

@@ -12,16 +12,6 @@ part 'audio_analysis.freezed.dart';
 // These functions are ignored because they are not marked as `pub`: `render_current_recipe`, `render`, `schedule_render`, `schedule_source_renders`, `source_spec`, `started`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`, `from`
 
-/// Sets the Beat This! model files, the mel front end and the small beat model; call once
-/// at startup with the bundled asset paths.
-Future<void> configureTempoModels({
-  required String melPath,
-  required String beatPath,
-}) => RustLib.instance.api.crateApiAudioAnalysisConfigureTempoModels(
-  melPath: melPath,
-  beatPath: beatPath,
-);
-
 /// Detects the tempo, beats and downbeats of an audio source in the background.
 ///
 /// Stores them on the source as one undoable step. Returns the job id.

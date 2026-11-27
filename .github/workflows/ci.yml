@@ -64,8 +64,21 @@ jobs:
         run: cargo machete
         working-directory: rust
 
+      # Real music loops with annotated tempos for the tempo detection golden test. They are
+      # not in the repository; the cache keeps the download to one per fetch script change.
+      - name: Cache tempo golden set
+        uses: actions/cache@v4
+        with:
+          path: rust/karbeat-analysis/golden-data
+          key: tempo-golden-${{ hashFiles('scripts/fetch_tempo_golden.py') }}
+
+      - name: Fetch tempo golden set
+        run: python3 -I scripts/fetch_tempo_golden.py
+
       - name: Rust tests
         working-directory: rust
+        env:
+          KARBEAT_REQUIRE_GOLDEN: "1"
         run: cargo test --workspace --locked
 
       - name: Flutter tests

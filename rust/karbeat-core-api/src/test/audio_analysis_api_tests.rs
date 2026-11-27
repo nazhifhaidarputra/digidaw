@@ -20,7 +20,7 @@ mod tests {
         audio_analysis_api::{
             begin_fit_to_tempo, begin_refresh_render, cancel_stale_renders, commit_beat_grid,
             commit_render, execute_render, set_sample_mode, set_source_tempo, set_waveform_edits,
-            set_waveform_pitch, set_waveform_realtime, sources_needing_render,
+            set_waveform_pitch, set_waveform_realtime, sources_needing_render, warp_key_frames,
         },
         redo,
         transport_api::set_bpm,
@@ -81,6 +81,79 @@ mod tests {
         redo(&mut ctx).unwrap();
         let redone = source(&ctx, id).edited.as_ref().unwrap();
         assert!(Arc::ptr_eq(redone.buffer.as_ref().unwrap(), &rendered));
+    }
+
+    /// A source whose tempo detection found `detected` BPM, with beats from 0.1 s on, in a
+    /// `project` BPM project.
+    fn detected_setup(detected: f32, project: f32) -> (DawContext, AudioSourceId) {
+        let mut ctx = make_ctx();
+        ctx.app_state.transport.bpm = project;
+        let id = add_dc_audio_source(&mut ctx);
+        let beat = 60.0 / detected;
+        assert!(commit_beat_grid(
+            &mut ctx,
+            id,
+            BeatGrid {
+                bpm: detected,
+                confidence: 1.0,
+                beats: vec![0.1, 0.1 + beat],
+                downbeats: vec![0.1],
+            }
+        ));
+        (ctx, id)
+    }
+
+    #[test]
+    fn fit_uses_the_octave_of_the_detected_tempo_nearest_the_project_tempo() {
+        // (detected, project, fitted source tempo)
+        for (detected, project, fitted) in [
+            (87.0, 174.0, 174.0),
+            (60.0, 100.0, 120.0),
+            (170.0, 90.0, 85.0),
+        ] {
+            let (mut ctx, id) = detected_setup(detected, project);
+            fit(&mut ctx, id, false);
+            let waveform = source(&ctx, id);
+            assert_eq!(
+                waveform.original_bpm,
+                Some(fitted),
+                "{detected} BPM in {project} BPM"
+            );
+            // An exact octave needs no stretch, so no render is kept.
+            let ratio = waveform
+                .edited
+                .as_ref()
+                .map_or(1.0, |edited| edited.edits.time_ratio);
+            assert!(
+                (ratio - fitted / project).abs() < 1e-6,
+                "time ratio {ratio}"
+            );
+            assert!((waveform.playback_bpm().unwrap() - project).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn warp_puts_half_time_beats_on_every_second_project_beat() {
+        // At 174 BPM, each beat detected at 87 BPM spans two project beats, so the second
+        // detected beat stays where it is instead of moving to the next project beat.
+        let (ctx, id) = detected_setup(87.0, 174.0);
+        let pending = begin_fit_to_tempo(&ctx, id, true).unwrap();
+        let key_frames = warp_key_frames(&pending, 48_000);
+        assert_eq!(key_frames.len(), 2, "{key_frames:?}");
+        for (input, output) in key_frames {
+            assert!(input.abs_diff(output) < 50, "{input} moves to {output}");
+        }
+    }
+
+    #[test]
+    fn tempo_following_modes_follow_the_nearest_octave_of_the_detected_tempo() {
+        let (mut ctx, id) = detected_setup(87.0, 174.0);
+        set_sample_mode(&mut ctx, id, AudioSampleMode::Resampled).unwrap();
+        assert_eq!(source(&ctx, id).original_bpm, Some(174.0));
+        assert_eq!(source(&ctx, id).tempo_rate(174.0), 1.0);
+        // Default keeps the tempo as detected.
+        set_sample_mode(&mut ctx, id, AudioSampleMode::Default).unwrap();
+        assert_eq!(source(&ctx, id).original_bpm, Some(87.0));
     }
 
     #[test]

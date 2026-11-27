@@ -1,492 +1,266 @@
-//! Tempo, beat and downbeat detection over long audio, in overlapping segments analyzed in
-//! parallel.
+//! Tempo, beat and downbeat detection: the full pipeline from audio to beat grid.
 
-use std::{
-    path::{Path, PathBuf},
-    sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-    },
-    thread::sleep,
-    time::{Duration, Instant},
-};
-
-use beat_this::{BeatAnalysis, BeatThis, Tensor};
-use karbeat_utils::audio_utils::resample_interleaved_buffer;
-use parking_lot::Mutex;
-use rayon::ThreadPool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::{
     AnalysisError,
-    budget::{AnalysisPlan, DeviceResources, OVERLAP_SECONDS},
-    model::{CANCELLED, RunControl, ThrottledRtenModel},
+    beats::{downbeats, track_beats},
+    input::{AudioInput, stream_mono},
+    onset::{FRAME_RATE, OnsetDetector},
+    periodicity::{band_autocorrelation, bpm_of, extract_candidates, period_of},
+    scoring::{LOOP_MAX_SECONDS, decide, refine_period},
 };
 
-/// Beats closer than this after merging segments are one beat seen by both segments.
-const DUPLICATE_BEAT_SECONDS: f32 = 0.07;
-/// Sample rate the Beat This! mel front end expects.
-const MODEL_SAMPLE_RATE: u32 = 22_050;
+/// Share of the progress taken by the STFT front end; the rest is much faster.
+const FRONT_END_SHARE: f32 = 0.9;
+/// Shortest audio analyzed, in seconds.
+const MIN_SECONDS: f64 = 1.0;
+/// A loop's tempo snaps to a whole number of beats over its length when the beat count is
+/// this close to whole.
+const LOOP_SNAP_BEATS: f64 = 0.1;
 
-/// ONNX files of the Beat This! mel front end and the small beat model.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ModelPaths {
-    pub mel: PathBuf,
-    pub beat: PathBuf,
-}
-
-/// Interleaved audio to analyze.
-#[derive(Clone, Copy, Debug)]
-pub struct AudioInput<'a> {
-    pub samples: &'a [f32],
-    pub channels: usize,
-    pub sample_rate: u32,
-}
-
-impl AudioInput<'_> {
-    fn frames(&self) -> usize {
-        self.samples.len() / self.channels.max(1)
-    }
-
-    fn duration(&self) -> f32 {
-        self.frames() as f32 / self.sample_rate.max(1) as f32
-    }
-
-    /// Mono mix of the frames between `start` and `end` seconds.
-    fn mono(&self, start: f32, end: f32) -> Vec<f32> {
-        let channels = self.channels.max(1);
-        let rate = self.sample_rate as f32;
-        let first = ((start * rate) as usize).min(self.frames());
-        let last = ((end * rate) as usize).clamp(first, self.frames());
-        let scale = 1.0 / channels as f32;
-        self.samples
-            .get(first * channels..last * channels)
-            .unwrap_or_default()
-            .chunks_exact(channels)
-            .map(|frame| frame.iter().sum::<f32>() * scale)
-            .collect()
-    }
+/// A tempo the analysis considered, with its final score.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TempoCandidate {
+    pub bpm: f32,
+    /// Relative to the best scoring candidate, from 0.0 to 1.0.
+    pub score: f32,
 }
 
 /// Detected tempo, beats and downbeats, in seconds from the start of the audio.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TempoAnalysis {
     pub bpm: f32,
-    /// Regularity of the beats, from 0.0 (erratic) to 1.0 (steady).
+    /// How clear and steady the detected pulse is, from 0.0 (unclear) to 1.0 (steady).
     pub confidence: f32,
     pub beats: Vec<f32>,
+    /// Bar starts, assuming four beats to the bar.
     pub downbeats: Vec<f32>,
+    /// Every tempo candidate, best scoring first. The chosen tempo may be the half or double
+    /// of the best one after octave resolution.
+    pub candidates: Vec<TempoCandidate>,
 }
 
-/// A tracker for one worker: its own inference thread and cancellation, sharing the loaded
-/// graphs with the other workers.
-struct Tracker {
-    tracker: BeatThis<ThrottledRtenModel>,
-    control: Arc<RunControl>,
-}
-
-struct LoadedModels {
-    paths: ModelPaths,
-    /// The loaded graphs; worker trackers share them.
-    mel: ThrottledRtenModel,
-    beat: ThrottledRtenModel,
-    trackers: Vec<Tracker>,
-    last_used: Instant,
-}
-
-impl LoadedModels {
-    /// Makes sure there are `workers` trackers, all watching `cancel`.
-    fn prepare(&mut self, workers: usize, cancel: &Arc<AtomicBool>) {
-        while self.trackers.len() < workers {
-            let control = Arc::new(RunControl::new(1));
-            let tracker = BeatThis::from_models(
-                self.mel.share(Arc::clone(&control)),
-                self.beat.share(Arc::clone(&control)),
-            );
-            self.trackers.push(Tracker { tracker, control });
-        }
-        for tracker in &self.trackers {
-            // Models kept from an earlier job still hold that job's cancellation flag.
-            tracker.control.begin(Arc::clone(cancel), 1);
-        }
+/// Snaps the tempo of a short loop to fit a whole number of beats into its length.
+fn snap_to_loop(bpm: f64, duration: f64) -> f64 {
+    if duration > LOOP_MAX_SECONDS {
+        return bpm;
     }
-}
-
-static PATHS: Mutex<Option<ModelPaths>> = Mutex::new(None);
-static MODELS: Mutex<Option<LoadedModels>> = Mutex::new(None);
-
-/// Sets the model files used by [`analyze_tempo`]. Unloads models loaded from other files.
-pub fn configure_models(paths: ModelPaths) -> Result<(), AnalysisError> {
-    for path in [&paths.mel, &paths.beat] {
-        if !path.is_file() {
-            return Err(AnalysisError::ModelsUnavailable(format!(
-                "model file not found: {}",
-                path.display()
-            )));
-        }
-    }
-    let mut models = MODELS.lock();
-    if models.as_ref().is_some_and(|loaded| loaded.paths != paths) {
-        *models = None;
-    }
-    *PATHS.lock() = Some(paths);
-    Ok(())
-}
-
-/// Unloads the models if no analysis used them for `idle`. Returns whether they were unloaded.
-pub fn release_models_if_idle(idle: Duration) -> bool {
-    let Some(mut models) = MODELS.try_lock() else {
-        return false;
-    };
-    if models
-        .as_ref()
-        .is_some_and(|loaded| loaded.last_used.elapsed() >= idle)
-    {
-        *models = None;
-        tracing::info!("Unloaded idle tempo analysis models");
-        return true;
-    }
-    false
-}
-
-fn load(paths: &ModelPaths) -> Result<LoadedModels, AnalysisError> {
-    // The prototypes never run; each worker runs a shared copy under its own control.
-    let control = Arc::new(RunControl::new(1));
-    let load = |path: &Path| {
-        ThrottledRtenModel::load(path, Arc::clone(&control))
-            .map_err(|error| AnalysisError::ModelsUnavailable(format!("{error:#}")))
-    };
-    let models = LoadedModels {
-        paths: paths.clone(),
-        mel: load(&paths.mel)?,
-        beat: load(&paths.beat)?,
-        trackers: Vec::new(),
-        last_used: Instant::now(),
-    };
-    tracing::info!("Loaded tempo analysis models from {}", paths.beat.display());
-    Ok(models)
-}
-
-/// Stretch of audio analyzed in one model call, with the part whose beats are kept.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Segment {
-    /// Audio sent to the model, including overlap.
-    start: f32,
-    end: f32,
-    /// Beats in `[keep_start, keep_end)` are kept.
-    keep_start: f32,
-    keep_end: f32,
-}
-
-impl Segment {
-    fn at(keep_start: f32, length: f32, duration: f32) -> Self {
-        let keep_end = (keep_start + length).min(duration);
-        let last = keep_end >= duration;
-        Self {
-            start: (keep_start - OVERLAP_SECONDS).max(0.0),
-            end: (keep_end + OVERLAP_SECONDS).min(duration),
-            keep_start,
-            // The last segment keeps everything to the end of the audio.
-            keep_end: if last { f32::INFINITY } else { keep_end },
-        }
-    }
-
-    /// Every segment of `duration` seconds of audio, in order.
-    fn all(length: f32, duration: f32) -> Vec<Self> {
-        let mut segments = Vec::new();
-        let mut position = 0.0_f32;
-        while position < duration {
-            segments.push(Self::at(position, length, duration));
-            position += length;
-        }
-        segments
-    }
-}
-
-/// Appends segment-relative `times` that fall in the kept part, skipping repeats of the last
-/// merged beat.
-fn merge(merged: &mut Vec<f32>, times: &[f32], segment: &Segment) {
-    for time in times.iter().map(|time| time + segment.start) {
-        if time < segment.keep_start || time >= segment.keep_end {
-            continue;
-        }
-        if merged
-            .last()
-            .is_some_and(|last| time - last < DUPLICATE_BEAT_SECONDS)
-        {
-            continue;
-        }
-        merged.push(time);
-    }
-}
-
-/// Regularity of the beat intervals: 1.0 for a perfectly steady tempo.
-fn confidence(beats: &[f32]) -> f32 {
-    let intervals: Vec<f32> = beats.windows(2).map(|pair| pair[1] - pair[0]).collect();
-    if intervals.is_empty() {
-        return 0.0;
-    }
-    let count = intervals.len() as f32;
-    let mean = intervals.iter().sum::<f32>() / count;
-    if mean <= 0.0 {
-        return 0.0;
-    }
-    let variance = intervals.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / count;
-    (1.0 - 4.0 * variance.sqrt() / mean).clamp(0.0, 1.0)
-}
-
-fn bpm(beats: &[f32]) -> Option<f32> {
-    beat_this::calculate_bpm(&BeatAnalysis {
-        beats: beats.to_vec(),
-        downbeats: Vec::new(),
-        mel: Tensor {
-            shape: Vec::new(),
-            data: Vec::new(),
-        },
-        beat_logits: Vec::new(),
-        downbeat_logits: Vec::new(),
-    })
-}
-
-fn inference_error(error: &anyhow::Error, control: &RunControl) -> AnalysisError {
-    if control.is_cancelled() || error.to_string() == CANCELLED {
-        AnalysisError::Cancelled
+    let beats = duration * bpm / 60.0;
+    let whole = beats.round();
+    if whole >= 4.0 && (beats - whole).abs() < LOOP_SNAP_BEATS {
+        60.0 * whole / duration
     } else {
-        AnalysisError::Inference(format!("{error:#}"))
+        bpm
     }
 }
 
-/// Beats and downbeats of one segment, relative to the segment's start.
-type SegmentBeats = (Vec<f32>, Vec<f32>);
-
-/// Analyzes one segment with `tracker`.
-fn analyze_segment(
-    tracker: &mut Tracker,
-    input: AudioInput<'_>,
-    segment: &Segment,
-) -> Result<SegmentBeats, AnalysisError> {
-    if tracker.control.is_cancelled() {
-        return Err(AnalysisError::Cancelled);
-    }
-    // Resample here rather than in `beat-this`: this FFT resampler compensates its filter
-    // delay, so beat times line up with the source audio.
-    let audio = resample_interleaved_buffer(
-        &input.mono(segment.start, segment.end),
-        1,
-        input.sample_rate,
-        MODEL_SAMPLE_RATE,
-    )
-    .map_err(|error| AnalysisError::Inference(error.err_source))?;
-    let analysis = tracker
-        .tracker
-        .analyze_audio(&audio, MODEL_SAMPLE_RATE)
-        .map_err(|error| inference_error(&error, &tracker.control))?;
-    Ok((analysis.beats, analysis.downbeats))
-}
-
-/// How often progress and cancellation are checked while workers run.
-const POLL: Duration = Duration::from_millis(50);
-
-/// Analyzes `segments` with one worker per tracker, on `pool` when there is more than one.
-/// Returns each segment's result in segment order.
-fn run_segments(
-    trackers: &mut [Tracker],
-    pool: Option<&ThreadPool>,
-    input: AudioInput<'_>,
-    segments: &[Segment],
-    cancel: &AtomicBool,
-    progress: &mut dyn FnMut(f32),
-) -> Vec<Result<SegmentBeats, AnalysisError>> {
-    let count = segments.len().max(1) as f32;
-    let (Some(pool), [_, _, ..]) = (pool, &*trackers) else {
-        // One worker: analyze in order on this thread.
-        let Some(tracker) = trackers.first_mut() else {
-            return vec![Err(AnalysisError::ModelsUnavailable(
-                "no model loaded".into(),
-            ))];
-        };
-        return segments
-            .iter()
-            .enumerate()
-            .map(|(index, segment)| {
-                let result = analyze_segment(tracker, input, segment);
-                progress(index.saturating_add(1) as f32 / count);
-                result
-            })
-            .collect();
-    };
-
-    let next = AtomicUsize::new(0);
-    let finished = AtomicUsize::new(0);
-    let failed = AtomicBool::new(false);
-    let results: Vec<Mutex<Option<Result<SegmentBeats, AnalysisError>>>> =
-        segments.iter().map(|_| Mutex::new(None)).collect();
-    pool.in_place_scope(|scope| {
-        for tracker in trackers.iter_mut() {
-            let (next, finished, failed, results) = (&next, &finished, &failed, &results);
-            scope.spawn(move |_| {
-                while !failed.load(Ordering::Acquire) {
-                    let index = next.fetch_add(1, Ordering::AcqRel);
-                    let (Some(segment), Some(slot)) = (segments.get(index), results.get(index))
-                    else {
-                        return;
-                    };
-                    let result = analyze_segment(tracker, input, segment);
-                    if result.is_err() {
-                        failed.store(true, Ordering::Release);
-                    }
-                    *slot.lock() = Some(result);
-                    finished.fetch_add(1, Ordering::AcqRel);
-                }
-            });
-        }
-        // Report progress on this thread while the workers run.
-        loop {
-            let done = finished.load(Ordering::Acquire);
-            progress(done as f32 / count);
-            if done >= segments.len()
-                || failed.load(Ordering::Acquire)
-                || cancel.load(Ordering::Acquire)
-            {
-                break;
-            }
-            sleep(POLL);
-        }
-    });
-    results
-        .into_iter()
-        .map(|slot| {
-            slot.into_inner()
-                .unwrap_or(Err(if cancel.load(Ordering::Acquire) {
-                    AnalysisError::Cancelled
-                } else {
-                    AnalysisError::Inference("a segment was not analyzed".into())
-                }))
-        })
+fn seconds(frames: &[f64]) -> Vec<f32> {
+    frames
+        .iter()
+        .map(|frame| (frame / FRAME_RATE) as f32)
         .collect()
 }
 
-/// Detects the tempo, beats and downbeats of `input` with the small Beat This! model.
+/// Detects the tempo, beats and downbeats of `input`.
 ///
-/// The audio is split into overlapping segments. Audio of
-/// [`PARALLEL_MIN_SECONDS`](crate::budget::PARALLEL_MIN_SECONDS) or longer has several
-/// segments analyzed at once on `pool`, as many as its threads and the free memory allow;
-/// when not even one segment fits in memory, the analysis stops with
-/// [`AnalysisError::InsufficientMemory`] instead of exhausting it. The result is the same
-/// however many segments run at once. `cancel` is checked before every model call.
+/// Runs on the calling thread; a three minute song takes well under a second. `cancel` is
+/// checked between blocks of audio, and `progress` receives the fraction done.
 pub fn analyze_tempo(
     input: AudioInput<'_>,
-    pool: Option<&ThreadPool>,
-    cancel: Arc<AtomicBool>,
+    cancel: &AtomicBool,
     progress: &mut dyn FnMut(f32),
 ) -> Result<TempoAnalysis, AnalysisError> {
     if input.channels == 0 || input.sample_rate == 0 || input.frames() == 0 {
         return Err(AnalysisError::InvalidInput("the audio is empty"));
     }
-    let paths = PATHS.lock().clone().ok_or_else(|| {
-        AnalysisError::ModelsUnavailable("tempo analysis models are not configured".into())
-    })?;
-
-    // Held for the whole analysis: one analysis runs at a time.
-    let mut slot = MODELS.lock();
-    if slot.as_ref().is_some_and(|loaded| loaded.paths != paths) {
-        *slot = None;
-    }
     let duration = input.duration();
-    let plan = AnalysisPlan::select(
-        DeviceResources::probe(),
-        slot.is_some(),
-        pool.map_or(1, ThreadPool::current_num_threads),
-        duration,
+    if duration < MIN_SECONDS {
+        return Err(AnalysisError::InvalidInput(
+            "the audio is too short to detect a tempo",
+        ));
+    }
+
+    let mut detector = OnsetDetector::new();
+    stream_mono(
+        input,
+        cancel,
+        &mut |fraction| progress(fraction * FRONT_END_SHARE),
+        &mut |block| detector.push(block),
     )?;
-    let models = match &mut *slot {
-        Some(models) => models,
-        empty @ None => empty.insert(load(&paths)?),
-    };
-    models.prepare(plan.workers, &cancel);
-    tracing::info!(
-        "Analyzing tempo of {duration:.1} s of audio, {} segment(s) at a time",
-        plan.workers
-    );
-
-    let segments = Segment::all(plan.segment_seconds, duration);
-    let trackers = models.trackers.get_mut(..plan.workers).unwrap_or_default();
-    let results = run_segments(trackers, pool, input, &segments, &cancel, progress);
-    models.last_used = Instant::now();
-    if !plan.keep_models_loaded {
-        *slot = None;
+    let envelopes = detector.finish();
+    if cancel.load(Ordering::Acquire) {
+        return Err(AnalysisError::Cancelled);
     }
-    drop(slot);
-
-    let mut beats = Vec::new();
-    let mut downbeats = Vec::new();
-    for (segment, result) in segments.iter().zip(results) {
-        let (segment_beats, segment_downbeats) = result?;
-        merge(&mut beats, &segment_beats, segment);
-        merge(&mut downbeats, &segment_downbeats, segment);
+    if envelopes.is_silent() {
+        return Err(AnalysisError::NoBeats);
     }
+
+    let acf = band_autocorrelation(&envelopes).ok_or(AnalysisError::NoBeats)?;
+    let candidates = extract_candidates(&acf, envelopes.frames());
+    let decision = decide(&envelopes, &acf, &candidates, duration).ok_or(AnalysisError::NoBeats)?;
+    let period = refine_period(&envelopes.combined, decision.period);
+    let bpm = snap_to_loop(bpm_of(period), duration);
+
+    let beat_frames = track_beats(&envelopes.combined, period_of(bpm));
+    if beat_frames.len() < 2 {
+        return Err(AnalysisError::NoBeats);
+    }
+    let low_band = envelopes.bands.first().map_or(&[][..], Vec::as_slice);
+    let downbeat_frames = downbeats(&beat_frames, low_band, &envelopes.combined);
     progress(1.0);
 
-    let bpm = bpm(&beats).ok_or(AnalysisError::NoBeats)?;
+    tracing::debug!(
+        "Tempo {bpm:.2} BPM (confidence {:.2}) from {} candidates",
+        decision.confidence,
+        decision.candidates.len()
+    );
     Ok(TempoAnalysis {
-        bpm,
-        confidence: confidence(&beats),
-        beats,
-        downbeats,
+        bpm: bpm as f32,
+        confidence: decision.confidence as f32,
+        beats: seconds(&beat_frames),
+        downbeats: seconds(&downbeat_frames),
+        candidates: decision
+            .candidates
+            .iter()
+            .map(|candidate| TempoCandidate {
+                bpm: bpm_of(candidate.period) as f32,
+                score: candidate.score as f32,
+            })
+            .collect(),
     })
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    clippy::indexing_slicing,
-    reason = "test fixtures fail immediately on unexpected results"
-)]
+#[allow(clippy::unwrap_used, reason = "test fixtures fail immediately")]
 mod tests {
-    use super::{AudioInput, Segment, confidence, merge};
+    use std::{f32::consts::TAU, sync::atomic::AtomicBool};
 
-    #[test]
-    fn segments_overlap_and_keep_disjoint_ranges() {
-        let first = Segment::at(0.0, 26.0, 100.0);
-        assert_eq!((first.start, first.end), (0.0, 28.0));
-        assert_eq!((first.keep_start, first.keep_end), (0.0, 26.0));
+    use super::{TempoAnalysis, analyze_tempo, snap_to_loop};
+    use crate::{AnalysisError, AudioInput};
 
-        let middle = Segment::at(26.0, 26.0, 100.0);
-        assert_eq!((middle.start, middle.end), (24.0, 54.0));
+    const RATE: u32 = 44_100;
 
-        let last = Segment::at(78.0, 26.0, 100.0);
-        assert_eq!((last.start, last.end), (76.0, 100.0));
-        assert!(last.keep_end.is_infinite());
-    }
-
-    #[test]
-    fn merge_keeps_each_segments_own_range_and_drops_repeats() {
-        let mut beats = Vec::new();
-        let first = Segment::at(0.0, 10.0, 30.0);
-        merge(&mut beats, &[1.0, 5.0, 9.99, 11.0], &first);
-        let second = Segment::at(10.0, 10.0, 30.0);
-        // Segment starts at 8 s: 2.0 → 10.0 s repeats 9.99, 3.0 → 11.0 s is kept.
-        merge(&mut beats, &[1.0, 2.0, 3.0], &second);
-        assert_eq!(beats, vec![1.0, 5.0, 9.99, 11.0]);
-    }
-
-    #[test]
-    fn steady_beats_are_confident_and_erratic_ones_are_not() {
-        let steady: Vec<f32> = (0..16).map(|beat| beat as f32 * 0.5).collect();
-        assert!(confidence(&steady) > 0.99);
-        let erratic = [0.0, 0.3, 1.1, 1.3, 2.4, 2.5];
-        assert!(confidence(&erratic) < 0.2);
-        assert_eq!(confidence(&[1.0]), 0.0);
-    }
-
-    #[test]
-    fn mono_mix_averages_channels_within_the_range() {
-        let samples = [1.0, 0.0, 0.5, 0.5, 0.0, 1.0, 1.0, 1.0];
-        let input = AudioInput {
-            samples: &samples,
-            channels: 2,
-            sample_rate: 2,
+    /// Stereo drum loop: kick on beats 1 and 3, snare on 2 and 4, noisy hats on eighths.
+    fn drum_loop(bpm: f32, seconds: f32) -> Vec<f32> {
+        let frames = (seconds * RATE as f32) as usize;
+        let eighth = 30.0 / bpm * RATE as f32;
+        let mut seed = 0x2545_f491_u32;
+        let mut noise = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed as f32 / u32::MAX as f32) * 2.0 - 1.0
         };
-        assert_eq!(input.mono(0.5, 1.5), vec![0.5, 0.5]);
-        assert!(input.mono(3.0, 4.0).is_empty());
+        let mut mono = vec![0.0_f32; frames];
+        for step in 0.. {
+            let start = (step as f32 * eighth) as usize;
+            if start >= frames {
+                break;
+            }
+            let beat = step / 2;
+            for (offset, sample) in mono[start..].iter_mut().take(RATE as usize / 5).enumerate() {
+                let t = offset as f32 / RATE as f32;
+                let mut value = 0.3 * noise() * (-t * 60.0).exp();
+                if step % 2 == 0 && beat % 2 == 0 {
+                    let phase = TAU * (50.0 * t + 60.0 * (1.0 - (-t * 30.0).exp()));
+                    value += 0.9 * phase.sin() * (-t * 12.0).exp();
+                }
+                if step % 2 == 0 && beat % 2 == 1 {
+                    value += 0.6 * noise() * (-t * 20.0).exp();
+                }
+                *sample += value;
+            }
+        }
+        mono.iter().flat_map(|sample| [*sample, *sample]).collect()
+    }
+
+    fn analyze(samples: &[f32]) -> Result<TempoAnalysis, AnalysisError> {
+        analyze_tempo(
+            AudioInput {
+                samples,
+                channels: 2,
+                sample_rate: RATE,
+            },
+            &AtomicBool::new(false),
+            &mut |_| {},
+        )
+    }
+
+    #[test]
+    fn detects_the_tempo_of_drum_loops() {
+        for bpm in [85.0, 100.0, 120.0, 128.0, 140.0, 174.0] {
+            let analysis = analyze(&drum_loop(bpm, 20.0)).unwrap();
+            // Fast tempos may be read at half time, as many listeners hear them.
+            let accepted = if bpm > 160.0 {
+                &[bpm, bpm / 2.0][..]
+            } else {
+                &[bpm][..]
+            };
+            assert!(
+                accepted
+                    .iter()
+                    .any(|tempo| (analysis.bpm - tempo).abs() < 1.0),
+                "{bpm} BPM detected as {}",
+                analysis.bpm
+            );
+            assert!(
+                analysis.confidence > 0.5,
+                "confidence {}",
+                analysis.confidence
+            );
+            assert!(analysis.candidates.len() > 1);
+        }
+    }
+
+    #[test]
+    fn beats_land_on_the_drum_hits() {
+        let bpm = 120.0;
+        let analysis = analyze(&drum_loop(bpm, 20.0)).unwrap();
+        assert!(analysis.beats.len() >= 36, "{} beats", analysis.beats.len());
+        let period = 60.0 / bpm;
+        for beat in &analysis.beats {
+            let error = (beat / period - (beat / period).round()) * period;
+            assert!(error.abs() < 0.02, "beat at {beat} s is {error} s off");
+        }
+        // Kicks on beats 1 and 3: downbeats are on even beats.
+        for downbeat in &analysis.downbeats {
+            let index = (downbeat / period).round() as i32;
+            assert_eq!(index % 2, 0, "downbeat at {downbeat} s");
+        }
+    }
+
+    #[test]
+    fn silence_has_no_beats_and_short_audio_is_rejected() {
+        assert_eq!(
+            analyze(&vec![0.0; RATE as usize * 8]),
+            Err(AnalysisError::NoBeats)
+        );
+        assert!(matches!(
+            analyze(&vec![0.0; 1000]),
+            Err(AnalysisError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn cancellation_stops_the_analysis() {
+        let samples = drum_loop(120.0, 10.0);
+        let result = analyze_tempo(
+            AudioInput {
+                samples: &samples,
+                channels: 2,
+                sample_rate: RATE,
+            },
+            &AtomicBool::new(true),
+            &mut |_| {},
+        );
+        assert_eq!(result, Err(AnalysisError::Cancelled));
+    }
+
+    #[test]
+    fn loop_tempos_snap_to_whole_beats() {
+        // 8 beats in 4.01 s is 119.7 BPM.
+        assert!((snap_to_loop(119.5, 4.01) - 119.700_75).abs() < 1e-3);
+        assert_eq!(snap_to_loop(119.5, 60.0), 119.5);
     }
 }
