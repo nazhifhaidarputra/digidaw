@@ -1,5 +1,22 @@
 source-could-not-select-audio = Could not select audio
 source-loading-audio = Loading audio...
+source-could-not-select-midi = Could not select a MIDI file
+source-importing-midi = Importing MIDI...
+source-midi-imported-title = MIDI file imported
+source-midi-imported = Added { $tracks ->
+    [one] 1 sampler track
+   *[other] { $tracks } sampler tracks
+} with { $notes ->
+    [one] 1 note
+   *[other] { $notes } notes
+}.
+source-midi-imported-with-tempo = Added { $tracks ->
+    [one] 1 sampler track
+   *[other] { $tracks } sampler tracks
+} with { $notes ->
+    [one] 1 note
+   *[other] { $notes } notes
+}. The file is at { $bpm } BPM; the project tempo is unchanged.
 source-rename = Rename { $plugin }
 source-instrument-name = Instrument name
 source-empty-shows = Empty shows { $plugin }

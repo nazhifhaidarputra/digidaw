@@ -62,7 +62,6 @@ app-project-saved-message = Proyek berhasil disimpan ke { $path }
 ## Automation targets
 
 app-automation-missing-effect = Efek hilang
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Instrumen hilang
 app-automation-track = Trek
 app-automation-bus = Bus

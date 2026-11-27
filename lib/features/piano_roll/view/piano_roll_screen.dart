@@ -1532,7 +1532,7 @@ class _PianoRollToolbar extends ConsumerWidget {
     final sortedPatterns = patterns.entries.toList()
       ..sort((a, b) => a.value.name.compareTo(b.value.name));
     final previewGeneratorId = pianoRollState.previewGeneratorId;
-    // Samplers have no plugin screen, so only plugin generators can be opened.
+    // Only a generator that still exists has a plugin screen to open.
     final previewPlugin = previewGeneratorId == null
         ? null
         : switch (generators[previewGeneratorId]?.instanceType) {
@@ -1791,7 +1791,6 @@ class _PianoRollToolbar extends ConsumerWidget {
                     label: switch (value.instanceType) {
                       UiGeneratorInstanceType_Plugin(:final field0) =>
                         field0.label,
-                      _ => tr('app-automation-sampler'),
                     },
                   ),
               ],

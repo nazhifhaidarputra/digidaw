@@ -26,9 +26,8 @@ use karbeat_utils::types::NormalizedF32;
 pub(super) fn plugins(app: &ApplicationState) -> Vec<(PluginTarget, &PluginInstance)> {
     let mut plugins = Vec::new();
     for (id, generator) in &app.generator_pool {
-        if let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type {
-            plugins.push((PluginTarget::Generator(id), plugin));
-        }
+        let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
+        plugins.push((PluginTarget::Generator(id), plugin));
     }
     for (track, channel) in &app.mixer.channels {
         plugins.extend(channel.channel.effects.iter().map(|effect| {

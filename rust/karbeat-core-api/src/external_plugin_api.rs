@@ -761,7 +761,6 @@ pub(crate) fn plugin_instance(ctx: &DawContext, target: PluginTarget) -> Option<
     match target {
         PluginTarget::Generator(id) => match &ctx.app_state.generator_pool.get(id)?.instance_type {
             GeneratorInstanceType::Plugin(plugin) => Some(plugin),
-            _ => None,
         },
         PluginTarget::TrackEffect(track, effect) => ctx
             .app_state
@@ -796,7 +795,6 @@ fn plugin_instance_mut(ctx: &mut DawContext, target: PluginTarget) -> Option<&mu
         PluginTarget::Generator(id) => {
             match &mut ctx.app_state.generator_pool.get_mut(id)?.instance_type {
                 GeneratorInstanceType::Plugin(plugin) => Some(plugin),
-                _ => None,
             }
         }
         PluginTarget::TrackEffect(track, effect) => ctx

@@ -866,7 +866,6 @@ impl From<PluginInstance> for UiPluginInstance {
 
 pub enum UiGeneratorInstanceType {
     Plugin(UiPluginInstance),
-    Sampler { asset_id: u32, root_note: u8 },
 }
 
 impl From<GeneratorInstanceType> for UiGeneratorInstanceType {
@@ -875,36 +874,15 @@ impl From<GeneratorInstanceType> for UiGeneratorInstanceType {
             GeneratorInstanceType::Plugin(plugin_instance) => {
                 Self::Plugin(UiPluginInstance::from(plugin_instance))
             }
-            GeneratorInstanceType::Sampler {
-                asset_id,
-                root_note,
-            } => Self::Sampler {
-                asset_id,
-                root_note,
-            },
         }
     }
 }
 
 impl From<&GeneratorInstance> for UiGeneratorInstance {
     fn from(generator_instance: &GeneratorInstance) -> Self {
-        match &generator_instance.instance_type {
-            GeneratorInstanceType::Plugin(plugin_instance) => Self {
-                id: generator_instance.id.to_u64(),
-                instance_type: UiGeneratorInstanceType::Plugin(UiPluginInstance::from(
-                    plugin_instance.to_owned(),
-                )),
-            },
-            GeneratorInstanceType::Sampler {
-                asset_id,
-                root_note,
-            } => Self {
-                id: generator_instance.id.to_u64(),
-                instance_type: UiGeneratorInstanceType::Sampler {
-                    asset_id: *asset_id,
-                    root_note: *root_note,
-                },
-            },
+        Self {
+            id: generator_instance.id.to_u64(),
+            instance_type: UiGeneratorInstanceType::from(generator_instance.instance_type.clone()),
         }
     }
 }

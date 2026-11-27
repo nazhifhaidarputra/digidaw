@@ -49,7 +49,6 @@ fn plugin_mut(app: &mut ApplicationState, target: PluginTarget) -> Option<&mut P
     match target {
         PluginTarget::Generator(id) => match &mut app.generator_pool.get_mut(id)?.instance_type {
             GeneratorInstanceType::Plugin(plugin) => Some(plugin),
-            _ => None,
         },
         PluginTarget::TrackEffect(track, effect) => app
             .mixer
@@ -356,9 +355,7 @@ mod tests {
                     responder.join().unwrap();
                     let loaded = load_daw_project(&path).unwrap();
                     let generator = loaded.generator_pool.values().next().unwrap();
-                    let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type else {
-                        panic!("expected plugin");
-                    };
+                    let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
                     assert_eq!(
                         plugin.external.as_ref().unwrap().state.as_ref(),
                         Some(&fresh)
@@ -395,10 +392,7 @@ mod tests {
                         .values()
                         .next()
                         .unwrap()
-                        .instance_type
-                    else {
-                        panic!("expected plugin");
-                    };
+                        .instance_type;
                     assert_eq!(
                         plugin.external.as_ref().unwrap().state.as_ref(),
                         Some(&before)
@@ -645,10 +639,7 @@ mod tests {
         .unwrap();
         let loaded = load_daw_project(&path).unwrap();
         let GeneratorInstanceType::Plugin(plugin) =
-            &loaded.generator_pool.values().next().unwrap().instance_type
-        else {
-            panic!("expected plugin");
-        };
+            &loaded.generator_pool.values().next().unwrap().instance_type;
         assert_eq!(
             plugin.external.as_ref().unwrap().state.as_ref(),
             Some(&stored)

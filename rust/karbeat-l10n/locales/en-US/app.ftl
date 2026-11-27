@@ -49,6 +49,7 @@ app-project-audio-load-failed = Could not load audio
 app-project-source-delete-failed = Could not delete the audio source
 app-project-source-replace-failed = Could not replace the audio source
 app-project-pattern-delete-failed = Could not delete the pattern
+app-project-midi-import-failed = Could not import the MIDI file
 app-project-info-update-failed = Could not update project information
 app-project-undo-failed = Could not undo
 app-project-redo-failed = Could not redo
@@ -60,7 +61,6 @@ app-project-envelope-edit-failed = Could not edit the waveform envelope
 ## Automation targets
 
 app-automation-missing-effect = Missing effect
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Missing instrument
 app-automation-track = Track
 app-automation-bus = Bus
@@ -101,7 +101,9 @@ app-menu-open-project = Open project
 app-menu-open-recent = Open recent
 app-menu-save-project = Save Project
 app-menu-save-as = Save As...
+app-menu-import = Import...
 app-menu-import-audio = Import Audio
+app-menu-import-midi = Import MIDI
 app-menu-export-project = Export Project
 app-menu-settings = Settings
 app-menu-quit = Quit { -app-name }

@@ -438,6 +438,35 @@ pub fn execute_live_plugin_command(
 }
 
 // ============================================================================
+// SAMPLER
+// ============================================================================
+
+/// The audio source the sampler of generator `generator_id` plays; `None` while it plays its
+/// built-in tone.
+pub fn get_sampler_source(ctx: &DawContext, generator_id: u64) -> Result<Option<u64>, String> {
+    read_ctx!(ctx);
+    plugin_api::sampler_source(ctx, GeneratorId::from_u64(generator_id))
+        .map(|source| source.map(AudioSourceId::to_u64))
+        .map_err(|error| error.to_string())
+}
+
+/// Makes the sampler of generator `generator_id` play the audio source `source_id` of the
+/// project, or its built-in tone for `None`.
+pub fn set_sampler_source(
+    ctx: &DawContext,
+    generator_id: u64,
+    source_id: Option<u64>,
+) -> Result<(), String> {
+    project_ctx!(ctx);
+    plugin_api::set_sampler_source(
+        ctx,
+        GeneratorId::from_u64(generator_id),
+        source_id.map(AudioSourceId::from_u64),
+    )
+    .map_err(|error| error.to_string())
+}
+
+// ============================================================================
 // ZERO-QUEUE / LOCK-FREE TELEMETRY API
 // ============================================================================
 

@@ -40,6 +40,7 @@ The plugin architecture is split into modular crates with clear responsibilities
 2. **`karbeat-plugin-api`** (License: Apache-2.0 / MIT)
    - Defines the universal `AudioPlugin` trait (replacing legacy `KarbeatEffect`/`KarbeatGenerator`).
    - Non-interleaved channel buffers (`AudioBuffers`), high-precision transport, and sample-accurate automation contexts (`ProcessContext`).
+   - Project audio for plugins that play it: a plugin names a source with `audio_source()`, and the engine lends that source's samples through `ProcessContext::audio_source` on every process call, so the audio stays owned by the project and the plugin state only keeps the handle.
    - Plugin Delay Compensation (PDC) hooks (`latency_samples()`, `tail_samples()`, `has_latency_changed()`).
    - Factory trait `AudioPluginBuilder` and JSON export trait `Manifestable`.
 
@@ -52,7 +53,7 @@ The plugin architecture is split into modular crates with clear responsibilities
 
 4. **`karbeat-plugins`** (License: GPL-3.0 with Linking Exception)
    - Contains concrete first-party plugins:
-     - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `DigiWavetable`.
+     - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `DigiWavetable`, `Sampler` (plays one project audio source, realtime pitch shifted per note).
      - **Effects**: `DigiParametricEQ`, `Pitcher` (real-time pitch shifting), `DigidawSidechainCompressor`, `PeakController`.
    - `PluginRegistry`: Central factory registering plugins and instantiating them by `u32` ID.
    - `export_manifest`: CLI binary that exports JSON parameter schemas for the Flutter frontend.

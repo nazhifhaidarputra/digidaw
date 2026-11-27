@@ -62,7 +62,6 @@ app-project-saved-message = Proyecto guardado en { $path }
 ## Automation targets
 
 app-automation-missing-effect = Efecto no encontrado
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Instrumento no encontrado
 app-automation-track = Pista
 app-automation-bus = Bus

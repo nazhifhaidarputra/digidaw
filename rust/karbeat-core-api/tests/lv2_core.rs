@@ -214,7 +214,6 @@ mod lv2 {
                 .instance_type
             {
                 GeneratorInstanceType::Plugin(plugin) => plugin.parameter_specs[0].id,
-                _ => panic!("Wrong generator type"),
             };
             external_plugin_api::set_parameter(&mut ctx, target, parameter, 0.25).unwrap();
             let directory = tempfile::tempdir().unwrap();
@@ -223,9 +222,7 @@ mod lv2 {
             let mut loaded = load_daw_project(&path).unwrap();
             assert_eq!(loaded.generator_pool.len(), 2);
             for (_, generator) in &loaded.generator_pool {
-                let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type else {
-                    panic!("Wrong generator type");
-                };
+                let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
                 let external = plugin.external.as_ref().unwrap();
                 assert_eq!(external.descriptor.identity, instrument.identity);
                 let state = external.state.as_ref().unwrap();
@@ -355,10 +352,9 @@ mod lv2 {
 
             // A project whose plugin has gone missing keeps its saved state and can be retried.
             for (_, generator) in &mut loaded.generator_pool {
-                if let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type {
-                    plugin.external.as_mut().unwrap().descriptor.path =
-                        directory.path().join("Absent.lv2");
-                }
+                let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
+                plugin.external.as_mut().unwrap().descriptor.path =
+                    directory.path().join("Absent.lv2");
             }
             ctx.plugin_catalog.mark_missing(&instrument.identity);
             save_daw_project(&path, &loaded).unwrap();

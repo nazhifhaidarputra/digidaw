@@ -62,7 +62,6 @@ app-project-saved-message = 프로젝트를 { $path }에 저장했습니다
 ## Automation targets
 
 app-automation-missing-effect = 없는 이펙트
-app-automation-sampler = 샘플러
 app-automation-missing-instrument = 없는 악기
 app-automation-track = 트랙
 app-automation-bus = 버스

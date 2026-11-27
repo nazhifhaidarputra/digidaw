@@ -151,6 +151,35 @@ impl PatternRemoved {
 
 swap_action!(PatternRemoved, "Delete Pattern");
 
+/// MIDI patterns an edit created, such as the patterns of an imported MIDI file.
+///
+/// Undo detaches the patterns and redo reattaches them under the same keys. Batch it before the
+/// clips that play the patterns, so those clips never point at a missing pattern.
+#[derive(Debug)]
+pub struct PatternsAdded {
+    label: &'static str,
+    patterns: PoolSwap<PatternId, Pattern>,
+}
+
+impl PatternsAdded {
+    /// Records the patterns `pattern_ids`, which the edit created.
+    pub fn new(label: &'static str, pattern_ids: impl IntoIterator<Item = PatternId>) -> Self {
+        Self {
+            label,
+            patterns: PoolSwap::from_entries(
+                pattern_ids.into_iter().map(|id| (id, None)).collect(),
+            ),
+        }
+    }
+
+    fn swap(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        self.patterns.swap(&mut app.pattern_pool, "Pattern")?;
+        Ok(EngineSync::track_graph())
+    }
+}
+
+swap_action!(PatternsAdded, field label);
+
 /// Captures the tracks and clips a clip edit is about to touch, then builds the
 /// [`ClipsChanged`] record once the edit has run.
 ///

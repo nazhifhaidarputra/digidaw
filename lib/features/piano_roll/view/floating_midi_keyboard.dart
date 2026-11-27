@@ -49,10 +49,9 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
   }
 
   String _getGeneratorName(UiGeneratorInstance instance) {
-    return instance.instanceType.when(
-      plugin: (p) => p.label,
-      sampler: (assetId, rootNote) => tr('app-automation-sampler'),
-    );
+    return switch (instance.instanceType) {
+      UiGeneratorInstanceType_Plugin(:final field0) => field0.label,
+    };
   }
 
   // Safe resolver that doesn't mutate state during build

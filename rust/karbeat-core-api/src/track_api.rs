@@ -8,14 +8,33 @@ use karbeat_audio::commands::MixerChannelTarget;
 use karbeat_audio::commands::{AudioCommand, EffectTarget};
 use karbeat_audio::context::DawContext;
 use karbeat_audio::event::PluginTarget;
+use karbeat_core::core::file_manager::midi::MidiFile;
 use karbeat_core::core::history::actions::{
-    StructureRecorder, TrackRecolored, TrackRenamed, TracksReordered,
+    Batch, ClipEditRecorder, PatternsAdded, StructureRecorder, TrackRecolored, TrackRenamed,
+    TracksReordered,
 };
 use karbeat_core::core::project::track::RemovedTrackType;
-use karbeat_core::core::project::{AudioTrack, TrackInputSettings, TrackType};
-use karbeat_core::shared::id::*;
-use karbeat_utils::color::Color;
+use karbeat_core::core::project::{
+    AudioTrack, Pattern, TrackInputSettings, TrackType, clip::ClipSourceType,
+};
+use karbeat_core::shared::{constants::f64::PPQ, id::*};
+use karbeat_plugins::generator::sampler::SAMPLER_ID;
+use karbeat_utils::{color::Color, hash::hash_str};
 use std::mem::replace;
+
+/// History label of a MIDI file import.
+const IMPORT_MIDI: &str = "Import MIDI";
+
+/// What a MIDI file import added to the project.
+#[derive(Debug, Clone)]
+pub struct ImportedMidi {
+    /// The new MIDI tracks, in file order.
+    pub tracks: Vec<AudioTrack>,
+    /// Notes the new clips play.
+    pub notes: usize,
+    /// Tempo the file starts at, in BPM. The project tempo is left as it is.
+    pub bpm: Option<f32>,
+}
 
 /// Looks up a track and maps it while borrowed from project state.
 pub fn get_track<T, F>(ctx: &DawContext, track_id: TrackId, mapper: F) -> Option<T>
@@ -53,6 +72,77 @@ pub fn add_midi_track_with_generator_id(
     ctx.broadcast_track_graph();
     ctx.broadcast_routing();
     Ok(audio_track)
+}
+
+/// Puts every track of `file` into the project as a new MIDI track played by a new sampler,
+/// with one clip of the track's notes from the song start. The clips last whole bars of the
+/// project's meter. Undone as one step.
+pub fn import_midi(ctx: &mut DawContext, file: MidiFile) -> anyhow::Result<ImportedMidi> {
+    anyhow::ensure!(!file.tracks.is_empty(), "The MIDI file contains no notes");
+    let registry_id = hash_str(SAMPLER_ID);
+    let structure_before = StructureRecorder::begin(&ctx.app_state, &[], &[]);
+    let mut track_ids = Vec::with_capacity(file.tracks.len());
+    for midi_track in &file.tracks {
+        let (track, generator_id, factory) = ctx
+            .app_state
+            .add_new_midi_track_with_generator_id(&mut ctx.plugin_registry, registry_id)?;
+        if let Some(track) = ctx.app_state.tracks.get_mut(track.id) {
+            track.name.clone_from(&midi_track.name);
+        }
+        let (plugin, telemetry) = ctx.prepare_plugin_install(factory);
+        let _ = ctx.send_audio_command(AudioCommand::InstallGenerator {
+            generator_id,
+            track_id: track.id,
+            registry_id,
+            plugin,
+            telemetry: Some(telemetry),
+        });
+        track_ids.push(track.id);
+    }
+    let structure = structure_before.finish(&ctx.app_state, IMPORT_MIDI);
+
+    let (numerator, denominator) = ctx.app_state.transport.time_signature;
+    let bar_ticks = (PPQ * 4.0 * f64::from(numerator.max(1)) / f64::from(denominator.max(1)))
+        .round()
+        .max(1.0) as u64;
+    let clips_before = ClipEditRecorder::begin(&ctx.app_state, IMPORT_MIDI, &track_ids, &[]);
+    let mut pattern_ids = Vec::with_capacity(track_ids.len());
+    let mut notes = 0;
+    for (track_id, midi_track) in track_ids.iter().zip(file.tracks) {
+        let length = midi_track.end_tick().div_ceil(bar_ticks).max(1) * bar_ticks;
+        notes += midi_track.notes.len();
+        let pattern_id = ctx.app_state.pattern_pool.insert_with_key(|id| {
+            Pattern::from_notes(id, midi_track.name, midi_track.notes, length)
+        });
+        pattern_ids.push(pattern_id);
+        ctx.app_state.create_new_clip(
+            Some(pattern_id.to_u64()),
+            ClipSourceType::Midi,
+            *track_id,
+            0,
+        )?;
+    }
+    let clips = clips_before.finish(&mut ctx.app_state);
+
+    ctx.push_history(Batch::new(
+        IMPORT_MIDI,
+        vec![
+            Box::new(PatternsAdded::new(IMPORT_MIDI, pattern_ids)),
+            Box::new(structure),
+            Box::new(clips),
+        ],
+    ));
+    ctx.broadcast_track_graph();
+    ctx.broadcast_routing();
+    let tracks = track_ids
+        .iter()
+        .filter_map(|id| ctx.app_state.tracks.get(*id).cloned())
+        .collect();
+    Ok(ImportedMidi {
+        tracks,
+        notes,
+        bpm: file.bpm,
+    })
 }
 
 /// Swaps the generator of a MIDI track for a built-in generator, keeping the track's clips,

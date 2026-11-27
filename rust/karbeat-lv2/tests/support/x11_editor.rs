@@ -161,6 +161,7 @@ pub fn exercise_native_editor(
                         loop_end_beat: None,
                         midi_events: &[],
                         param_changes: &[],
+                        audio_source: None,
                     },
                 );
                 assert!(out_l.iter().chain(&out_r).all(|sample| sample.is_finite()));

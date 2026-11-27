@@ -1160,6 +1160,7 @@ mod tests {
             loop_end_beat: None,
             midi_events: midi,
             param_changes: &[],
+            audio_source: None,
         }
     }
 

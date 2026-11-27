@@ -7,9 +7,9 @@ import 'package:karbeat/core/input/shortcut_models.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/setting/services/general_settings_provider.dart';
 import 'package:karbeat/features/setting/view/setting_screen.dart';
-import 'package:karbeat/features/source/services/audio_source_import.dart';
 import 'package:karbeat/features/workspace/services/project_file_actions.dart';
 import 'package:karbeat/features/workspace/services/project_file_dialogs.dart';
+import 'package:karbeat/features/workspace/view/import_menu.dart';
 import 'package:karbeat/features/workspace/view/recent_projects_menu.dart';
 import 'package:karbeat/features/workspace/view/unsaved_changes_guard.dart';
 import 'package:karbeat/generated/shortcuts/shortcut_keys.dart';
@@ -125,9 +125,8 @@ class DawToolbarMenuGroupFactory {
         },
       ),
       DawToolbarMenuAction(
-        'app-menu-import-audio',
-        shortcut: WorkspaceShortcutKeys.importAudio,
-        callback: (context, ref) => importAudioSource(context, ref),
+        'app-menu-import',
+        submenu: (run) => [ImportMenuItems(run: run)],
       ),
       DawToolbarMenuAction(
         'app-menu-export-project',

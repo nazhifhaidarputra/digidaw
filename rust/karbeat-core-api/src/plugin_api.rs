@@ -1,5 +1,9 @@
+use karbeat_plugin_api::traits::AudioPlugin;
 use karbeat_plugin_types::ParameterSpec;
-use karbeat_plugins::registry::PluginInfo;
+use karbeat_plugins::{
+    generator::sampler::{SAMPLER_ID, SET_SOURCE_COMMAND},
+    registry::PluginInfo,
+};
 
 use karbeat_audio::{
     commands::{AudioCommand, EffectTarget, retiring},
@@ -19,9 +23,11 @@ use karbeat_core::{
 };
 use karbeat_utils::hash::hash_str;
 
-use super::external_plugin_api::{
-    descriptor, plugin_instance as external_plugin_api_plugin_instance,
+use super::{
+    external_plugin_api::{descriptor, plugin_instance as external_plugin_api_plugin_instance},
+    project_api::capture_live_state,
 };
+use serde_json::json;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 // ============================================================================
@@ -110,7 +116,6 @@ pub fn rename_generator(
         .ok_or_else(|| anyhow::anyhow!("Generator {generator_id} not found"))?;
     let changed = match &generator.instance_type {
         GeneratorInstanceType::Plugin(plugin) => plugin.display_name != previous,
-        GeneratorInstanceType::Sampler { .. } => false,
     };
     if changed {
         ctx.push_history(GeneratorRenamed::new(generator_id, previous));
@@ -205,28 +210,25 @@ where
 
     let generator = generator_arc;
 
-    if let GeneratorInstanceType::Plugin(ref plugin_instance) = generator.instance_type {
-        let specs = ctx
-            .plugin_registry
-            .get_plugin_parameter_specs_by_id(plugin_instance.registry_id);
+    let GeneratorInstanceType::Plugin(ref plugin_instance) = generator.instance_type;
+    let specs = ctx
+        .plugin_registry
+        .get_plugin_parameter_specs_by_id(plugin_instance.registry_id);
 
-        if let Some(specs) = specs {
-            let result: Vec<T> = specs
-                .into_iter()
-                .map(|p| {
-                    let value = p.default_value as f32;
-                    mapper(p, value)
-                })
-                .collect();
-            Ok(result)
-        } else {
-            Err(format!(
-                "Generator '{}' (registry_id={}) not found in registry",
-                plugin_instance.name, plugin_instance.registry_id
-            ))
-        }
+    if let Some(specs) = specs {
+        let result: Vec<T> = specs
+            .into_iter()
+            .map(|p| {
+                let value = p.default_value as f32;
+                mapper(p, value)
+            })
+            .collect();
+        Ok(result)
     } else {
-        Err("Generator is not a plugin type".to_string())
+        Err(format!(
+            "Generator '{}' (registry_id={}) not found in registry",
+            plugin_instance.name, plugin_instance.registry_id
+        ))
     }
 }
 
@@ -355,11 +357,8 @@ where
                 .get(*gen_id)
                 .ok_or_else(|| anyhow::anyhow!("Generator {} not found", gen_id))?;
 
-            if let GeneratorInstanceType::Plugin(ref p) = generator.instance_type {
-                (p.name.clone(), p.registry_id)
-            } else {
-                return Err(anyhow::anyhow!("Generator is not a plugin type"));
-            }
+            let GeneratorInstanceType::Plugin(ref p) = generator.instance_type;
+            (p.name.clone(), p.registry_id)
         }
         PluginTarget::TrackEffect(track_id, effect_id) => {
             let channel = ctx
@@ -550,12 +549,8 @@ pub fn execute_plugin_instance_command(
                 .generator_pool
                 .get(*gen_id)
                 .ok_or_else(|| anyhow::anyhow!("Generator {} not found", gen_id))?;
-            match &generator.instance_type {
-                GeneratorInstanceType::Plugin(p) => {
-                    (p.name.clone(), p.registry_id, p.plugin_state.clone())
-                }
-                _ => return Err(anyhow::anyhow!("Generator is not a plugin")),
-            }
+            let GeneratorInstanceType::Plugin(p) = &generator.instance_type;
+            (p.name.clone(), p.registry_id, p.plugin_state.clone())
         }
         PluginTarget::TrackEffect(t_id, e_id) => {
             let ch = ctx
@@ -648,6 +643,89 @@ pub fn execute_live_plugin_command(
     })?;
 
     Ok(request_id)
+}
+
+// ============================================================================
+// SAMPLER
+// ============================================================================
+
+/// The sampler plugin of generator `generator_id`, restored from project state.
+fn sampler_from_project(
+    ctx: &DawContext,
+    generator_id: GeneratorId,
+) -> anyhow::Result<Box<dyn AudioPlugin>> {
+    let generator = ctx
+        .app_state
+        .generator_pool
+        .get(generator_id)
+        .ok_or_else(|| anyhow::anyhow!("Generator {generator_id} not found"))?;
+    let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
+    let registry_id = hash_str(SAMPLER_ID);
+    anyhow::ensure!(
+        plugin.registry_id == registry_id && plugin.external.is_none(),
+        "Generator {generator_id} is not a sampler"
+    );
+    let (factory, _) = ctx
+        .plugin_registry
+        .create_plugin_by_id(registry_id)
+        .ok_or_else(|| anyhow::anyhow!("The sampler is not registered"))?;
+    let mut sampler = factory();
+    sampler.set_state(&plugin.plugin_state);
+    Ok(sampler)
+}
+
+/// The audio source the sampler of generator `generator_id` plays; `None` when it plays its
+/// built-in tone.
+pub fn sampler_source(
+    ctx: &DawContext,
+    generator_id: GeneratorId,
+) -> anyhow::Result<Option<AudioSourceId>> {
+    let sampler = sampler_from_project(ctx, generator_id)?;
+    Ok(sampler.audio_source().map(AudioSourceId::from_u64))
+}
+
+/// Makes the sampler of generator `generator_id` play the project audio source `source`, or
+/// its built-in tone for `None`. Its sounding notes stop.
+pub fn set_sampler_source(
+    ctx: &mut DawContext,
+    generator_id: GeneratorId,
+    source: Option<AudioSourceId>,
+) -> anyhow::Result<()> {
+    if let Some(source) = source {
+        anyhow::ensure!(
+            ctx.app_state.asset_library.source_map.contains_key(source),
+            "Audio source {source} not found"
+        );
+    }
+    let target = PluginTarget::Generator(generator_id);
+    // The project copy of the state is written below, so take the live settings first.
+    if let Err(error) = capture_live_state(ctx, &[target], &[]) {
+        tracing::warn!("Setting the sampler source without its live state: {error:#}");
+    }
+    let mut sampler = sampler_from_project(ctx, generator_id)?;
+    let payload = json!({ "source": source.map(AudioSourceId::to_u64) });
+    sampler.execute_custom_command(SET_SOURCE_COMMAND, &payload);
+    let state = sampler.get_state();
+
+    for generator in ctx
+        .app_state
+        .tracks
+        .values_mut()
+        .filter_map(|track| track.generator.as_mut())
+        .filter(|generator| generator.id == generator_id)
+        .chain(ctx.app_state.generator_pool.get_mut(generator_id))
+    {
+        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
+        plugin.plugin_state.clone_from(&state);
+    }
+    // Without an audio stream the engine installs the sampler from the project state later.
+    if let Err(error) =
+        execute_live_plugin_command(ctx, target, SET_SOURCE_COMMAND.to_owned(), payload)
+    {
+        tracing::debug!("The live sampler keeps its source until it is reinstalled: {error:#}");
+    }
+    ctx.mark_project_modified();
+    Ok(())
 }
 
 // ============================================================================

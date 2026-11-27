@@ -5,7 +5,10 @@
     reason = "engine tests fail immediately when deterministic fixtures violate their invariants"
 )]
 
-use crate::engine::test_support::endpoint_returned;
+use crate::engine::test_support::{
+    SAMPLE_RATE, WaveformSpec, add_synth_track, add_waveform, endpoint_returned, engine,
+    install_generator, play, project, publish, render, tone,
+};
 use crate::engine::voices::VoiceState;
 use crate::engine::{AudioBuffer, AudioEngine, AudioEngineTelemetry};
 use crate::event::{PluginTarget, TransportFeedback};
@@ -57,11 +60,15 @@ use karbeat_plugin_api::{
         AudioBuffers, BusConfig, MidiMessage, NoteExpressionType, PluginCategory, ProcessContext,
     },
 };
-use karbeat_plugins::registry::PluginRegistry;
+use karbeat_plugins::{
+    generator::sampler::{SAMPLER_ID, SET_SOURCE_COMMAND},
+    registry::PluginRegistry,
+};
 use karbeat_utils::color::Color;
 use karbeat_utils::hash::hash_str;
 use karbeat_utils::types::NormalizedF64;
 use rtrb::RingBuffer;
+use serde_json::json;
 #[cfg(test)]
 use std::f32::consts::FRAC_1_SQRT_2;
 #[cfg(test)]
@@ -2278,4 +2285,53 @@ fn plugins_with_pending_work_are_processed_while_parked() {
     let calls = effect_calls.load(Ordering::Relaxed);
     render(8);
     assert_eq!(effect_calls.load(Ordering::Relaxed), calls);
+}
+
+/// Renders half a second of a sampler on a MIDI track that plays its root note, with the sampler
+/// pointed at the opaque source handle `source`.
+fn render_sampler(source: impl Fn(&mut ApplicationState) -> u64) -> Vec<f32> {
+    let mut app = project();
+    let handle = source(&mut app);
+    let (track, generator) = add_synth_track(&mut app, SAMPLER_ID);
+    let pattern = app.pattern_pool.insert_with_key(|id| Pattern {
+        id,
+        length_ticks: 960,
+        ..Pattern::default()
+    });
+    app.pattern_pool[pattern]
+        .add_note(60, 0, Some(960))
+        .expect("note");
+    app.create_new_clip(Some(pattern.to_u64()), ClipSourceType::Midi, track, 0)
+        .expect("pattern clip");
+    let mut engine = engine(512);
+    publish(&mut engine, &app);
+    install_generator(&mut engine, track, generator, SAMPLER_ID);
+    engine.process_command(AudioCommand::ExecutePluginCommand {
+        target: PluginTarget::Generator(generator),
+        command: SET_SOURCE_COMMAND.into(),
+        payload: json!({ "source": handle }),
+        request_id: 0,
+    });
+    play(&mut engine, 0);
+    render(&mut engine, SAMPLE_RATE as usize / 2, 512)
+}
+
+#[test]
+fn a_sampler_plays_the_project_source_it_names() {
+    let output = render_sampler(|app| {
+        let spec = WaveformSpec::stereo(SAMPLE_RATE as usize);
+        add_waveform(app, &spec, tone(SAMPLE_RATE, 300.0, 300.0)).to_u64()
+    });
+    let left: Vec<f32> = output.iter().step_by(2).copied().collect();
+    let heard = &left[4_800..19_200];
+    let crossings = heard
+        .windows(2)
+        .filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0)
+        .count();
+    let frequency = crossings as f32 * SAMPLE_RATE as f32 / heard.len() as f32;
+    // The root note plays the source at its own pitch, not the built-in tone's 261.6 Hz.
+    assert!((frequency - 300.0).abs() < 10.0, "played {frequency} Hz");
+
+    let missing = render_sampler(|_| u64::MAX);
+    assert!(missing.iter().all(|sample| *sample == 0.0));
 }

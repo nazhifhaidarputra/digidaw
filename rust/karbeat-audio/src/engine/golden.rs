@@ -26,8 +26,12 @@ use std::{
     },
 };
 
-use karbeat_plugins::registry::PluginRegistry;
+use karbeat_plugins::{
+    generator::sampler::{SAMPLER_ID, SET_SOURCE_COMMAND},
+    registry::PluginRegistry,
+};
 use rtrb::RingBuffer;
+use serde_json::json;
 
 use super::test_support::{
     SAMPLE_RATE, WaveformSpec, add_audio_clip, add_effect, add_synth_track, add_waveform, engine,
@@ -718,6 +722,48 @@ fn playing_projects_render_without_allocating() {
                 "{name} allocated while rendering blocks of {block}"
             );
         }
+    }
+}
+
+/// A sampler playing the chord pattern from a project source: one note at its root, two
+/// pitch shifted.
+fn sampler_chord() -> Scenario {
+    let mut app = project();
+    let spec = WaveformSpec::stereo(SAMPLE_RATE as usize);
+    let source = add_waveform(&mut app, &spec, tone(SAMPLE_RATE, 220.0, 330.0));
+    let (track, generator) = add_synth_track(&mut app, SAMPLER_ID);
+    let pattern = chord_pattern(&mut app);
+    app.create_new_clip(Some(pattern.to_u64()), ClipSourceType::Midi, track, 4)
+        .expect("pattern clip");
+    let mut engine = engine(512);
+    publish(&mut engine, &app);
+    install_generator(&mut engine, track, generator, SAMPLER_ID);
+    engine.process_command(AudioCommand::ExecutePluginCommand {
+        target: PluginTarget::Generator(generator),
+        command: SET_SOURCE_COMMAND.into(),
+        payload: json!({ "source": source.to_u64() }),
+        request_id: 0,
+    });
+    play(&mut engine, 0);
+    Scenario::new(engine)
+}
+
+/// The sampler starts, shifts, and ends notes without touching the heap: its voices and pitch
+/// shifters are built when it is prepared.
+#[test]
+fn a_sampler_renders_its_notes_without_allocating() {
+    let _serial = ALLOCATION_TESTS.lock().unwrap();
+    for block in BLOCKS {
+        let scenario = sampler_chord();
+        ALLOCATIONS.store(0, Ordering::Relaxed);
+        // The first block sizes the working buffers; two notes start after it.
+        let rendered = scenario.render_watched(block, 512);
+        assert_eq!(
+            ALLOCATIONS.load(Ordering::Relaxed),
+            0,
+            "the sampler allocated while rendering blocks of {block}"
+        );
+        assert!(rendered.iter().any(|sample| sample.abs() > 0.01));
     }
 }
 

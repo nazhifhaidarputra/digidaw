@@ -62,7 +62,6 @@ app-project-saved-message = 项目已保存到 { $path }
 ## Automation targets
 
 app-automation-missing-effect = 缺失的效果器
-app-automation-sampler = 采样器
 app-automation-missing-instrument = 缺失的乐器
 app-automation-track = 轨道
 app-automation-bus = 总线

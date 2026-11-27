@@ -151,6 +151,7 @@ mod mda {
                     loop_end_beat: None,
                     midi_events: events,
                     param_changes: &[],
+                    audio_source: None,
                 };
                 let mut channels: [&mut [f32]; 2] = [&mut left, &mut right];
                 let mut output = [AudioBusBuffer {

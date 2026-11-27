@@ -62,7 +62,6 @@ app-project-saved-message = Project opgeslagen in { $path }
 ## Automation targets
 
 app-automation-missing-effect = Ontbrekend effect
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Ontbrekend instrument
 app-automation-track = Track
 app-automation-bus = Bus

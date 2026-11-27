@@ -126,11 +126,25 @@ ApplicationDataStore _projectData() {
     generators: IMap({
       10: const UiGeneratorInstance(
         id: 10,
-        instanceType: UiGeneratorInstanceType.sampler(assetId: 1, rootNote: 60),
+        instanceType: UiGeneratorInstanceType.plugin(
+          UiPluginInstance(
+            registryId: 1,
+            name: 'Sampler',
+            label: 'Sampler',
+            bypass: false,
+          ),
+        ),
       ),
       20: const UiGeneratorInstance(
         id: 20,
-        instanceType: UiGeneratorInstanceType.sampler(assetId: 2, rootNote: 60),
+        instanceType: UiGeneratorInstanceType.plugin(
+          UiPluginInstance(
+            registryId: 2,
+            name: 'Sampler',
+            label: 'Sampler',
+            bypass: false,
+          ),
+        ),
       ),
     }),
     patterns: const IMapConst<int, UiPattern>({}),

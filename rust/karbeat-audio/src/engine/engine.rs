@@ -1377,6 +1377,7 @@ impl AudioEngine {
             loop_end_beat,
             midi_events: &[],
             param_changes: &[],
+            audio_source: None,
         };
 
         // Shared state is claimed here, in the order the graph renders in, so a parallel render
@@ -1426,6 +1427,7 @@ impl AudioEngine {
             bypass_master: self.bypass_master,
             input,
             input_channels,
+            sources: &self.current_state.graph.asset_library,
         };
         let job = RenderJob {
             plan: &self.render_plan,

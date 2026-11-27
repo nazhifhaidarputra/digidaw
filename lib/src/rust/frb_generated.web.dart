@@ -1236,6 +1236,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiMadeUnique dco_decode_ui_made_unique(dynamic raw);
 
   @protected
+  UiMidiImport dco_decode_ui_midi_import(dynamic raw);
+
+  @protected
   UiMixerChannel dco_decode_ui_mixer_channel(dynamic raw);
 
   @protected
@@ -2836,6 +2839,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiMadeUnique sse_decode_ui_made_unique(SseDeserializer deserializer);
+
+  @protected
+  UiMidiImport sse_decode_ui_midi_import(SseDeserializer deserializer);
 
   @protected
   UiMixerChannel sse_decode_ui_mixer_channel(SseDeserializer deserializer);
@@ -4771,6 +4777,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_made_unique(UiMadeUnique self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_midi_import(UiMidiImport self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_mixer_channel(

@@ -62,7 +62,6 @@ app-project-saved-message = Projet enregistré dans { $path }
 ## Automation targets
 
 app-automation-missing-effect = Effet introuvable
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Instrument introuvable
 app-automation-track = Piste
 app-automation-bus = Bus

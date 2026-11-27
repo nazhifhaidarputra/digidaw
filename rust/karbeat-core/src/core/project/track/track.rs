@@ -441,13 +441,11 @@ impl ApplicationState {
             track
                 .generator
                 .as_ref()
-                .and_then(|generator| match &generator.instance_type {
-                    GeneratorInstanceType::Plugin(plugin) => Some(plugin.name.clone()),
-                    _ => None,
+                .map(|generator| match &generator.instance_type {
+                    GeneratorInstanceType::Plugin(plugin) => plugin.name.clone(),
                 });
         let new_name = match &instance_type {
             GeneratorInstanceType::Plugin(plugin) => Some(plugin.name.clone()),
-            _ => None,
         };
 
         let previous = self.detach_track_generator(track_id)?;

@@ -19,16 +19,9 @@ pub struct GeneratorInstance {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 /// Supported project generator implementations.
 pub enum GeneratorInstanceType {
-    /// Built-in or externally hosted instrument plugin.
+    /// Built-in or externally hosted instrument plugin. Built-in instruments include the
+    /// sampler, which plays an audio source of the project.
     Plugin(PluginInstance),
-
-    /// Sampler source backed by an asset-library entry.
-    Sampler {
-        /// Asset-library identifier of the sampled audio.
-        asset_id: u32,
-        /// MIDI note that plays the sample at its original pitch.
-        root_note: u8,
-    },
 }
 
 // Default implementation for GeneratorInstanceType
@@ -56,9 +49,7 @@ impl ApplicationState {
             .generator_pool
             .get_mut(generator_id)
             .ok_or_else(|| anyhow::anyhow!("Generator {generator_id} not found"))?;
-        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type else {
-            anyhow::bail!("Only plugin generators can be renamed");
-        };
+        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
         let display_name = display_name
             .map(str::trim)
             .filter(|name| !name.is_empty() && *name != plugin.name);
@@ -86,9 +77,7 @@ impl ApplicationState {
             }
         }
         let generator = self.generator_pool.get_mut(generator_id)?;
-        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type else {
-            return None;
-        };
+        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
         replace(&mut plugin.display_name, display_name)
     }
 

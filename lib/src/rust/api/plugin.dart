@@ -171,6 +171,28 @@ Future<int> executeLivePluginCommand({
   payloadJson: payloadJson,
 );
 
+/// The audio source the sampler of generator `generator_id` plays; `None` while it plays its
+/// built-in tone.
+Future<int?> getSamplerSource({
+  required DawContext ctx,
+  required int generatorId,
+}) => RustLib.instance.api.crateApiPluginGetSamplerSource(
+  ctx: ctx,
+  generatorId: generatorId,
+);
+
+/// Makes the sampler of generator `generator_id` play the audio source `source_id` of the
+/// project, or its built-in tone for `None`.
+Future<void> setSamplerSource({
+  required DawContext ctx,
+  required int generatorId,
+  int? sourceId,
+}) => RustLib.instance.api.crateApiPluginSetSamplerSource(
+  ctx: ctx,
+  generatorId: generatorId,
+  sourceId: sourceId,
+);
+
 /// Get the snapshot telemetry from the audio engine.
 ///
 /// Reads the session's telemetry hub without the core lock: the plugin map is an `ArcSwap` and

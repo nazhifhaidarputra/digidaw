@@ -25,11 +25,14 @@ use std::{
 use crossbeam_utils::CachePadded;
 use hashbrown::HashMap;
 use karbeat_core::{
-    core::project::{RoutingConnection, RoutingNode, RoutingTap, SidechainRoute},
-    shared::{BusId, EffectId, TrackId},
+    core::project::{AssetLibrary, RoutingConnection, RoutingNode, RoutingTap, SidechainRoute},
+    shared::{AudioSourceId, BusId, EffectId, TrackId},
 };
 use karbeat_host::retire::Retiree;
-use karbeat_plugin_api::types::{ParamChange, ProcessContext};
+use karbeat_plugin_api::{
+    traits::AudioPlugin,
+    types::{AudioSourceView, ParamChange, ProcessContext},
+};
 
 use crate::{
     dsp_engine::{LevelJob, schedule::LevelSchedule},
@@ -222,6 +225,8 @@ pub(super) struct BlockCtx<'a> {
     /// Every device input channel of this pass, interleaved, and their count.
     pub input: &'a [f32],
     pub input_channels: usize,
+    /// Project audio sources, lent to plugins that play one.
+    pub sources: &'a AssetLibrary,
 }
 
 impl<'a> BlockCtx<'a> {
@@ -230,6 +235,20 @@ impl<'a> BlockCtx<'a> {
             .get(target)
             .map(Vec::as_slice)
             .unwrap_or(&[])
+    }
+
+    /// The project audio source `plugin` plays, such as a sampler's sample, when it is loaded.
+    fn audio_source(&self, plugin: &dyn AudioPlugin) -> Option<AudioSourceView<'a>> {
+        let waveform = self
+            .sources
+            .source_map
+            .get(AudioSourceId::from_u64(plugin.audio_source()?))?;
+        Some(AudioSourceView {
+            samples: waveform.active_samples()?,
+            channels: usize::from(waveform.channels).max(1),
+            sample_rate: waveform.sample_rate,
+            gain: waveform.playback_gain(),
+        })
     }
 }
 
@@ -1020,6 +1039,7 @@ impl RenderJob<'_> {
             let mut generator_ctx = ctx.base.clone();
             generator_ctx.midi_events = &voice.midi_events;
             generator_ctx.param_changes = ctx.changes(&PluginTarget::Generator(voice.id));
+            generator_ctx.audio_source = ctx.audio_source(&**generator.plugin);
             process_plugin_wrapper(
                 &mut **generator.plugin,
                 &mut slot.post,

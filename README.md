@@ -67,13 +67,14 @@ Building a release bundle is handled by `./scripts/builder/build_linux.sh`. Wind
 - [x] Auto-save
 - [x] Crash reporting and crash recovery
 - [x] Theme customization and configurable keyboard shortcuts
+- [x] Audio sampler: plays one audio file across the keyboard, with realtime pitch shifting
+- [x] MIDI file (`.mid`) import onto sampler tracks
 
 ### Planned
 
 - [ ] Tempo (BPM) automation in the UI; the engine already supports the automation target
 - [ ] Wavetable synthesizer (early work in progress)
 - [ ] Sample-based synthesizer for real instruments
-- [ ] Audio sampler
 - [ ] More audio effects (reverb, distortion, compressor, multiband compressor, flanger, phaser, chorus)
 - [ ] AU host support (macOS)
 - [ ] macOS version

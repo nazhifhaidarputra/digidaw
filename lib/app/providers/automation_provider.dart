@@ -73,7 +73,6 @@ String automationSourceName(
     AutomationTargetDto_Generator(:final generatorId) =>
       switch (project.generators[generatorId]?.instanceType) {
         UiGeneratorInstanceType_Plugin(:final field0) => field0.label,
-        UiGeneratorInstanceType_Sampler() => tr('app-automation-sampler'),
         null => tr('app-automation-missing-instrument'),
       },
     AutomationTargetDto_Track(

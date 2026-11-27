@@ -59,7 +59,6 @@ app-project-saved-message = プロジェクトを { $path } に保存しまし�
 ## Automation targets
 
 app-automation-missing-effect = 見つからないエフェクト
-app-automation-sampler = サンプラー
 app-automation-missing-instrument = 見つからないインストゥルメント
 app-automation-track = トラック
 app-automation-bus = バス

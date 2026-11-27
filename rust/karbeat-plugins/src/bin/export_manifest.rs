@@ -39,7 +39,8 @@ fn main() {
         PitchShifter,
         DigidawSidechainCompressor,
         DigidawDelay,
-        DigidawStereoShaper
+        DigidawStereoShaper,
+        Sampler
     );
 
     println!("INFO: All manifests exported successfully to Flutter assets!");

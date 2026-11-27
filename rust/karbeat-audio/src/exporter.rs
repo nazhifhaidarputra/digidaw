@@ -221,11 +221,8 @@ fn validate_external_plugins(
     let generators =
         app.generator_pool
             .iter()
-            .filter_map(|(id, generator)| match &generator.instance_type {
-                GeneratorInstanceType::Plugin(instance) => {
-                    Some((PluginTarget::Generator(id), instance))
-                }
-                _ => None,
+            .map(|(id, generator)| match &generator.instance_type {
+                GeneratorInstanceType::Plugin(instance) => (PluginTarget::Generator(id), instance),
             });
     let tracks = app.mixer.channels.iter().flat_map(|(track, channel)| {
         channel.channel.effects.iter().map(move |effect| {

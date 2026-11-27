@@ -91,6 +91,7 @@ mod lsp {
                 loop_end_beat: None,
                 midi_events: &[],
                 param_changes: &[],
+                audio_source: None,
             };
             processor.process(
                 &mut AudioBuffers {
