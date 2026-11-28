@@ -9,10 +9,13 @@ use std::{
 
 use glib::{ControlFlow, translate::FromGlib};
 
+use self::egl::without_current_egl;
 use super::{
     super::{NativeUiError, NativeUiWakeHandle},
     common::{self, NativeUiControlFlow, NativeUiDispatcher},
 };
+
+mod egl;
 
 static DRAIN_SCHEDULED: AtomicBool = AtomicBool::new(false);
 
@@ -51,7 +54,7 @@ fn drain_on_ui_owner() {
     if common::bind_owner_thread().is_err() {
         return;
     }
-    if common::drain_owner_tasks() {
+    if without_current_egl(common::drain_owner_tasks) {
         schedule_drain();
     }
 }
@@ -67,12 +70,13 @@ pub fn install_ui_interval(
     if !NativeUiDispatcher::is_owner_thread() {
         return Err(NativeUiError::WrongThread);
     }
-    Ok(glib::timeout_add_local(interval, move || {
-        match callback() {
+    Ok(glib::timeout_add_local(
+        interval,
+        move || match without_current_egl(&mut callback) {
             NativeUiControlFlow::Continue => ControlFlow::Continue,
             NativeUiControlFlow::Break => ControlFlow::Break,
-        }
-    }))
+        },
+    ))
 }
 
 /// RAII registration for a Unix file descriptor watched by the GLib UI loop.
@@ -153,7 +157,7 @@ unsafe extern "C" {
 unsafe extern "C" fn run_fd_source(_: c_int, _: c_uint, user_data: *mut c_void) -> c_int {
     // SAFETY: install_ui_fd_source created this exact double-boxed callback allocation.
     let callback = unsafe { &mut *user_data.cast::<Box<dyn FnMut() -> NativeUiControlFlow>>() };
-    i32::from(callback() == NativeUiControlFlow::Continue)
+    i32::from(without_current_egl(callback) == NativeUiControlFlow::Continue)
 }
 
 unsafe extern "C" fn drop_fd_source(user_data: *mut c_void) {

@@ -1,6 +1,53 @@
 #!/usr/bin/env bash
 set -e
 
+usage() {
+    cat <<EOF
+Usage: $0 [-j N | --jobs N]
+
+  -j, --jobs N   Run at most N parallel build jobs in Cargo and Ninja. Without it, each tool
+                 uses every CPU core.
+  -h, --help     Show this help and exit.
+EOF
+}
+
+unset JOBS
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -j|--jobs)
+            if [ $# -lt 2 ]; then
+                echo "Missing value for $1." >&2
+                usage >&2
+                exit 1
+            fi
+            JOBS="$2"
+            shift 2
+            ;;
+        --jobs=*) JOBS="${1#--jobs=}"; shift ;;
+        -j*) JOBS="${1#-j}"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *)
+            echo "Unknown argument: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done
+
+# Each tool takes the limit its own way: `-j` for cargo install and Ninja, and CARGO_BUILD_JOBS
+# for the cargo build that cargokit runs inside `flutter build`.
+JOBS_ARGS=()
+if [ -n "${JOBS+set}" ]; then
+    case "$JOBS" in
+        ""|*[!0-9]*|0*)
+            echo -e "\033[1;31m==> ERROR: --jobs needs a positive whole number, not '$JOBS'.\033[0m" >&2
+            exit 1
+            ;;
+    esac
+    JOBS_ARGS=(-j "$JOBS")
+    echo -e "\033[1;36m==> [Linux Build] Building with at most $JOBS parallel jobs.\033[0m"
+fi
+
 echo -e "\033[1;36m==> [Linux Build] Checking required audio backends...\033[0m"
 # Check for JACK or Pipewire
 HAS_JACK=false
@@ -59,7 +106,7 @@ command -v meson >/dev/null 2>&1 || { echo "Meson is not installed. Aborting."; 
 if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1; then
     echo -e "\033[1;33m==> Installing flutter_rust_bridge_codegen...\033[0m"
     # Keep in step with the flutter_rust_bridge runtime pinned in pubspec.yaml and karbeat-flutter-ffi.
-    cargo install flutter_rust_bridge_codegen --version 2.12.0 --locked
+    cargo install flutter_rust_bridge_codegen --version 2.12.0 --locked "${JOBS_ARGS[@]}"
 fi
 
 # Rubber Band is linked statically so the released app runs without it installed: many
@@ -82,7 +129,7 @@ if [ ! -f "$RUBBERBAND_PREFIX/lib/librubberband.a" ]; then
         --prefix="$RUBBERBAND_PREFIX" --libdir=lib --buildtype=release \
         -Ddefault_library=static -Dfft=fftw -Dresampler=libsamplerate \
         -Djni=disabled -Dladspa=disabled -Dvamp=disabled -Dcmdline=disabled -Dtests=disabled
-    ninja -C "$RUBBERBAND_DIR/build" install
+    ninja -C "$RUBBERBAND_DIR/build" "${JOBS_ARGS[@]}" install
 fi
 export PKG_CONFIG_PATH="$RUBBERBAND_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 # Ask for the static archive explicitly: the system library folder also ends up on the link
@@ -103,6 +150,9 @@ echo -e "\033[1;36m==> [Linux Build] Fetching Flutter dependencies...\033[0m"
 flutter pub get
 
 echo -e "\033[1;36m==> [Linux Build] Compiling Flutter Linux Release...\033[0m"
+if [ -n "$JOBS" ]; then
+    export CARGO_BUILD_JOBS="$JOBS"
+fi
 flutter build linux --release
 
 BUILD_DIR="build/linux/x64/release/bundle"

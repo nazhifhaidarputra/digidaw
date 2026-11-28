@@ -6,8 +6,13 @@
 # each with a .sha256 next to it. The bundle carries the Visual C++ runtime DLLs, so it runs on a
 # Windows without the Visual C++ Redistributable. The installer needs Inno Setup 6; without it only
 # the zip is built, unless -RequireInstaller is given (as the release workflow does).
+#
+# -Jobs N runs at most N parallel build jobs in vcpkg, Cargo and MSBuild. Without it, each tool
+# uses every CPU core.
 param(
-    [switch]$RequireInstaller
+    [switch]$RequireInstaller,
+    [ValidateRange(1, [int]::MaxValue)]
+    [int]$Jobs
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,6 +20,15 @@ $ErrorActionPreference = "Stop"
 # The paths below (rust\, build\, dist\) are relative to the repository root.
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $RepoRoot
+
+# Each tool takes the limit its own way: VCPKG_MAX_CONCURRENCY for vcpkg, --jobs for cargo install,
+# CARGO_BUILD_JOBS for the cargo build that cargokit runs inside `flutter build`, and
+# CMAKE_BUILD_PARALLEL_LEVEL for the `cmake --build` (MSBuild) that `flutter build` runs.
+$JobsArgs = @()
+if ($Jobs) {
+    $JobsArgs = @("--jobs", $Jobs)
+    Write-Host "==> [Windows Build] Building with at most $Jobs parallel jobs." -ForegroundColor Cyan
+}
 
 # Windows PowerShell does not stop on a failing native command, so check each exit code.
 function Assert-LastExitCode([string]$Step) {
@@ -89,6 +103,9 @@ if (-not ($VCPKG_ROOT -and (Test-Path "$VCPKG_ROOT\vcpkg.exe"))) {
 # karbeat-rb/build.rs links and generates bindings from rust\vcpkg_installed\x64-windows, so
 # install the manifest in rust\vcpkg.json there (not into vcpkg's classic-mode tree).
 Write-Host "==> [Windows Build] Installing rubberband with vcpkg ($VCPKG_ROOT)..." -ForegroundColor Cyan
+if ($Jobs) {
+    $env:VCPKG_MAX_CONCURRENCY = $Jobs
+}
 $RustDir = Join-Path $RepoRoot "rust"
 & "$VCPKG_ROOT\vcpkg.exe" install --triplet x64-windows "--x-manifest-root=$RustDir" "--x-install-root=$RustDir\vcpkg_installed"
 Assert-LastExitCode "vcpkg install"
@@ -97,7 +114,7 @@ Assert-LastExitCode "vcpkg install"
 $FrbVersion = "2.12.0"
 if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)) {
     Write-Host "==> Installing flutter_rust_bridge_codegen $FrbVersion..." -ForegroundColor Yellow
-    cargo install flutter_rust_bridge_codegen --version $FrbVersion --locked
+    cargo install flutter_rust_bridge_codegen --version $FrbVersion --locked @JobsArgs
     Assert-LastExitCode "cargo install flutter_rust_bridge_codegen"
 }
 
@@ -110,6 +127,10 @@ flutter pub get
 Assert-LastExitCode "flutter pub get"
 
 Write-Host "==> [Windows Build] Compiling Flutter Windows Release..." -ForegroundColor Cyan
+if ($Jobs) {
+    $env:CARGO_BUILD_JOBS = $Jobs
+    $env:CMAKE_BUILD_PARALLEL_LEVEL = $Jobs
+}
 flutter build windows --release
 Assert-LastExitCode "flutter build windows"
 

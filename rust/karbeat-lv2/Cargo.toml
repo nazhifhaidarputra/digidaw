@@ -40,3 +40,7 @@ harness = false
 name = "mda"
 harness = false
 
+[[test]]
+name = "dragonfly"
+harness = false
+

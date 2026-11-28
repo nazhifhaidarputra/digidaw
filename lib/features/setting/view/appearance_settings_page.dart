@@ -9,6 +9,7 @@ import 'package:karbeat/features/setting/models/app_fonts.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 import 'package:karbeat/features/setting/services/appearance_asset_service.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
+import 'package:karbeat/features/setting/services/font_preview_provider.dart';
 
 class AppearanceSettingsPage extends ConsumerWidget {
   const AppearanceSettingsPage({super.key});
@@ -428,8 +429,9 @@ String _backgroundFitLabel(AppBackgroundFit fit) => switch (fit) {
 
 /// A searchable, scrollable menu of the interface fonts: the system font,
 /// the bundled fonts, and the loaded font file when one is in use. Typing
-/// filters the list; each bundled font is shown in itself.
-class _FontMenu extends StatelessWidget {
+/// filters the list; each bundled font is shown in itself once its preview
+/// has loaded (see [FontPreviewNotifier]).
+class _FontMenu extends ConsumerWidget {
   const _FontMenu({
     required this.font,
     required this.fontFamily,
@@ -472,8 +474,9 @@ class _FontMenu extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final current = font;
+    final previews = ref.watch(fontPreviewProvider);
     final entries = [
       _entry(const AppFontChoice.system(), _systemLabel()),
       for (final family in AppFonts.bundled)
@@ -482,7 +485,9 @@ class _FontMenu extends StatelessWidget {
           family == AppFonts.defaultFamily
               ? tr('settings-appearance-font-default', {'family': family})
               : family,
-          previewFamily: family,
+          previewFamily: previews.contains(family)
+              ? FontPreviewNotifier.previewFamily(family)
+              : null,
         ),
       if (current case FileFontChoice(:final path))
         _entry(

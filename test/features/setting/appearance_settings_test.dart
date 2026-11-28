@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:karbeat/features/setting/services/appearance_asset_service.dart'
 import 'package:karbeat/features/setting/services/appearance_preferences_service.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
 import 'package:karbeat/features/setting/services/color_theme_parser.dart';
+import 'package:karbeat/features/setting/services/font_preview_provider.dart';
 import 'package:karbeat/features/setting/services/system_font_service.dart';
 import 'package:karbeat/features/setting/view/appearance_settings_page.dart';
 import 'package:karbeat/src/rust/api/settings.dart';
@@ -81,6 +83,15 @@ class _FakeAssetService extends AppearanceAssetService {
   @override
   Future<Result<void>> loadFont(String path, String family) async =>
       fontLoads ? Result.ok(null) : Result.error(Exception('font missing'));
+}
+
+class _LoadedFontPreviews extends FontPreviewNotifier {
+  _LoadedFontPreviews(this.loaded);
+
+  final Set<String> loaded;
+
+  @override
+  ISet<String> build() => loaded.lock;
 }
 
 class _FakeSystemFontService extends SystemFontService {
@@ -537,6 +548,91 @@ void main() {
         container.read(appearanceSettingsProvider).font,
         const AppFontChoice.bundled('Fira Sans'),
       );
+    });
+  });
+
+  group('font previews', () {
+    test('only the regular file of each family is previewed', () {
+      final assets = regularFontAssets(
+        jsonEncode([
+          {
+            'family': 'Roboto',
+            'fonts': [
+              {'asset': 'fonts/Roboto-Italic.ttf', 'style': 'italic'},
+              {'asset': 'fonts/Roboto-Bold.ttf', 'weight': 700},
+              {'asset': 'fonts/Roboto-Regular.ttf'},
+            ],
+          },
+          {
+            'family': 'Inter',
+            'fonts': [
+              {'asset': 'fonts/Inter-Regular.ttf', 'weight': 400},
+            ],
+          },
+          {
+            'family': 'Oswald',
+            'fonts': [
+              {'asset': 'fonts/Oswald-Bold.ttf', 'weight': 700},
+            ],
+          },
+        ]),
+      );
+
+      expect(assets.unlock, {
+        'Roboto': 'fonts/Roboto-Regular.ttf',
+        'Inter': 'fonts/Inter-Regular.ttf',
+      });
+    });
+
+    test('every bundled family gets a preview from the app assets', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await container.read(fontPreviewProvider.notifier).preload();
+
+      expect(
+        container.read(fontPreviewProvider).unlock,
+        AppFonts.bundled.toSet(),
+      );
+    });
+
+    testWidgets('the font menu previews only the families already loaded', (
+      tester,
+    ) async {
+      final container = ProviderContainer(
+        overrides: [
+          appearancePreferencesServiceProvider.overrideWithValue(
+            _FakeAppearanceService(),
+          ),
+          appearanceAssetServiceProvider.overrideWithValue(_FakeAssetService()),
+          fontPreviewProvider.overrideWith(
+            () => _LoadedFontPreviews({'Roboto'}),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(appearanceSettingsProvider.notifier).initialize();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(body: AppearanceSettingsPage()),
+          ),
+        ),
+      );
+
+      // The menu builds a hidden copy of its entries even while closed.
+      Iterable<String?> familiesOf(String label) => tester
+          .widgetList<Text>(find.byKey(ValueKey('font-entry-$label')))
+          .map((text) => text.style?.fontFamily);
+      expect(familiesOf('Roboto'), isNotEmpty);
+      expect(
+        familiesOf('Roboto'),
+        everyElement(FontPreviewNotifier.previewFamily('Roboto')),
+      );
+      expect(familiesOf('Fira Sans'), isNotEmpty);
+      expect(familiesOf('Fira Sans'), everyElement(isNull));
     });
   });
 
