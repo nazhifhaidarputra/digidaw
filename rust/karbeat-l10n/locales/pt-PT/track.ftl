@@ -89,6 +89,7 @@ track-marker-name = Nome do marcador
 track-cue-marker-color = Cor do marcador
 track-timeline = Linha temporal
 track-add-cue-marker-here = Adicionar marcador aqui
+track-make-range-loop-region = Usar este intervalo como região de ciclo
 track-set-loop-start-here = Definir início do ciclo aqui
 track-set-loop-end-here = Definir fim do ciclo aqui
 track-loop-selected-clips = Repetir os clips selecionados em ciclo
@@ -193,3 +194,27 @@ track-hint-volume = Arraste as pegas de Ataque, Decaimento, Sustentação e Libe
 track-hint-loop = Cada repetição dura a duração do ciclo no ponto onde começa, por isso uma linha descendente acelera o stutter. Arraste um anel para curvar um segmento. Shift + arrastar move um ponto livremente fora dos valores de nota.
 track-hint-curve = Faça duplo clique para adicionar um ponto e duplo clique num ponto para o eliminar. Arraste um anel para curvar um segmento e faça duplo clique nele para o endireitar. Clique com o botão direito num ponto para o valor e a curva. Shift + arrastar move um ponto livremente.
 track-loop-follows-curve = Segue a curva
+track-regions-selected = { $count ->
+    [one] { $count } região
+   *[other] { $count } regiões
+}
+track-loop-to-region = Usar a região como região de ciclo
+track-save-region-as-template = Guardar como modelo
+track-dissolve-regions = Dissolver (manter pontos)
+track-rename-region = Mudar o nome da região
+track-region-name = Nome da região
+track-paste-regions = Colar regiões
+track-create-region-from-range = Criar região a partir do intervalo
+track-clips-regions = Clips
+track-timeline-items-empty = Ainda não há clips nem regiões de automação.
+track-item-audio = Áudio
+track-item-midi = MIDI
+track-item-empty = Vazio
+track-item-region = Região de automação
+track-item-details = { $kind } · { $owner }
+track-item-id = #{ $id }
+track-items-selected = { $count } selecionados
+track-duplicate = Duplicar
+track-quantize-clips = Quantizar
+track-quantize-clip-starts = Quantizar inícios dos clips
+track-legato-clips = Legato

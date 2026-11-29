@@ -42,6 +42,7 @@ source-fine = Fine
 source-keep-the-voice-character-when = Keep the voice character when shifting pitch
 source-tempo = Tempo
 source-detect-tempo = Detect tempo
+source-tempo-range-hint = Choose the BPM range to search.
 source-set-tempo = Set tempo
 source-set-tempo-hint = Type the tempo the audio was recorded at. It replaces the detected tempo and beats.
 source-tempo-invalid = Enter a tempo from 20 to 400 BPM

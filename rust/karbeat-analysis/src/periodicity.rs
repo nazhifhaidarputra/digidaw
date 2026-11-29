@@ -5,15 +5,58 @@ use realfft::{RealFftPlanner, num_complex::Complex32};
 use crate::onset::{FRAME_RATE, OnsetEnvelopes};
 
 /// Slowest tempo considered as a candidate.
-pub(crate) const MIN_BPM: f64 = 30.0;
+pub const MIN_BPM: f64 = 30.0;
 /// Fastest tempo considered as a candidate.
-pub(crate) const MAX_BPM: f64 = 300.0;
+pub const MAX_BPM: f64 = 300.0;
 /// Autocorrelation peaks kept as candidates, strongest first.
 const MAX_PEAKS: usize = 12;
 /// Candidates closer than this relative distance are the same tempo.
 const SAME_TEMPO: f64 = 0.02;
 /// Metrical multiples of the slowest beat period the autocorrelation covers.
 const MAX_MULTIPLE: f64 = 4.0;
+
+/// The tempos a detection may choose from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TempoRange {
+    min_bpm: f64,
+    max_bpm: f64,
+}
+
+impl TempoRange {
+    /// Slowest tempo the analyzer supports.
+    pub const MIN_BPM: f64 = MIN_BPM;
+    /// Fastest tempo the analyzer supports.
+    pub const MAX_BPM: f64 = MAX_BPM;
+
+    /// Every tempo the analyzer supports.
+    pub const ALL: Self = Self {
+        min_bpm: MIN_BPM,
+        max_bpm: MAX_BPM,
+    };
+
+    /// A range clamped to what the analyzer supports, or `None` when it does not overlap.
+    pub fn new(min_bpm: f64, max_bpm: f64) -> Option<Self> {
+        if !min_bpm.is_finite() || !max_bpm.is_finite() {
+            return None;
+        }
+        let min_bpm = min_bpm.max(MIN_BPM);
+        let max_bpm = max_bpm.min(MAX_BPM);
+        (min_bpm < max_bpm).then_some(Self { min_bpm, max_bpm })
+    }
+
+    pub fn min_bpm(self) -> f64 {
+        self.min_bpm
+    }
+
+    pub fn max_bpm(self) -> f64 {
+        self.max_bpm
+    }
+
+    /// Whether `bpm` is inside this range.
+    pub(crate) fn contains(self, bpm: f64) -> bool {
+        (self.min_bpm..=self.max_bpm).contains(&bpm)
+    }
+}
 
 /// Beat period in envelope frames of a tempo.
 pub(crate) fn period_of(bpm: f64) -> f64 {
@@ -105,18 +148,21 @@ pub(crate) fn autocorrelate(signal: &[f32], max_lag: usize) -> Autocorrelation {
 
 /// Range of beat periods, in frames, that candidates may take for `frames` of envelope:
 /// at least two beats must fit.
-pub(crate) fn period_range(frames: usize) -> (f64, f64) {
-    let shortest = period_of(MAX_BPM).max(2.0);
-    let longest = period_of(MIN_BPM).min(frames as f64 / 2.0);
+pub(crate) fn period_range(frames: usize, range: TempoRange) -> (f64, f64) {
+    let shortest = period_of(range.max_bpm()).max(2.0);
+    let longest = period_of(range.min_bpm()).min(frames as f64 / 2.0);
     (shortest, longest)
 }
 
 /// Autocorrelation of every band, summed with weights by how periodic each band is.
 ///
 /// Returns `None` when no band repeats at all, such as for silence or noise.
-pub(crate) fn band_autocorrelation(envelopes: &OnsetEnvelopes) -> Option<Autocorrelation> {
+pub(crate) fn band_autocorrelation(
+    envelopes: &OnsetEnvelopes,
+    range: TempoRange,
+) -> Option<Autocorrelation> {
     let frames = envelopes.frames();
-    let (shortest, longest) = period_range(frames);
+    let (shortest, longest) = period_range(frames, range);
     if longest <= shortest {
         return None;
     }
@@ -160,8 +206,12 @@ pub(crate) struct Candidate {
 
 /// Autocorrelation peaks in the tempo range, strongest first, plus the half and double tempo
 /// of each, so octave errors can be resolved by scoring rather than by the peak picker.
-pub(crate) fn extract_candidates(acf: &Autocorrelation, frames: usize) -> Vec<Candidate> {
-    let (shortest, longest) = period_range(frames);
+pub(crate) fn extract_candidates(
+    acf: &Autocorrelation,
+    frames: usize,
+    range: TempoRange,
+) -> Vec<Candidate> {
+    let (shortest, longest) = period_range(frames, range);
     let low = (shortest.floor() as usize).max(1);
     let high = (longest.ceil() as usize).min(acf.max_lag().saturating_sub(1));
     let values = &acf.values;
@@ -215,7 +265,7 @@ pub(crate) fn extract_candidates(acf: &Autocorrelation, frames: usize) -> Vec<Ca
 
 #[cfg(test)]
 mod tests {
-    use super::{autocorrelate, bpm_of, extract_candidates, period_of, same_tempo};
+    use super::{TempoRange, autocorrelate, bpm_of, extract_candidates, period_of, same_tempo};
 
     /// Impulses every `period` frames.
     fn pulses(frames: usize, period: usize) -> Vec<f32> {
@@ -241,7 +291,7 @@ mod tests {
     #[test]
     fn candidates_include_the_peak_and_its_octaves() {
         let acf = autocorrelate(&pulses(2000, 43), 700);
-        let candidates = extract_candidates(&acf, 2000);
+        let candidates = extract_candidates(&acf, 2000, TempoRange::ALL);
         for octave in [43.0, 21.5, 86.0] {
             assert!(
                 candidates.iter().any(|c| same_tempo(c.period, octave)),

@@ -69,6 +69,9 @@ workspace-loading-project = プロジェクトを読み込み中...
 workspace-untitled = 無題
 workspace-sample-folder-dialog = サンプルフォルダーを追加
 workspace-mixer-telemetry-unavailable = ミキサーの計測データを取得できません
+workspace-master-scope-unavailable = マスター出力スコープを利用できません
+workspace-master-scope-waveform = マスター出力の波形。クリックでスペクトルを表示します。
+workspace-master-scope-spectrum = マスター出力のスペクトル。クリックで波形を表示します。
 
 ## Control panel
 
@@ -97,3 +100,6 @@ workspace-readout-signature = 拍子
 workspace-readout-bar = 小節
 workspace-readout-beat = 拍
 workspace-readout-time = 時間
+workspace-dock-switch-view = 表示を切り替え
+workspace-dock-pick-tool = ツールを選択
+workspace-dock-more = スナップ、追従、メトロノーム、鍵盤

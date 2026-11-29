@@ -1,5 +1,22 @@
 source-could-not-select-audio = Impossibile selezionare l’audio
 source-loading-audio = Caricamento dell’audio...
+source-could-not-select-midi = Impossibile selezionare un file MIDI
+source-importing-midi = Importazione MIDI...
+source-midi-imported-title = File MIDI importato
+source-midi-imported = { $tracks ->
+    [one] Aggiunta 1 traccia sampler
+   *[other] Aggiunte { $tracks } tracce sampler
+} con { $notes ->
+    [one] 1 nota
+   *[other] { $notes } note
+}.
+source-midi-imported-with-tempo = { $tracks ->
+    [one] Aggiunta 1 traccia sampler
+   *[other] Aggiunte { $tracks } tracce sampler
+} con { $notes ->
+    [one] 1 nota
+   *[other] { $notes } note
+}. Il file è a { $bpm } BPM; il tempo del progetto non cambia.
 source-rename = Rinomina { $plugin }
 source-instrument-name = Nome dello strumento
 source-empty-shows = Se vuoto mostra { $plugin }
@@ -25,6 +42,7 @@ source-fine = Fine
 source-keep-the-voice-character-when = Mantieni il carattere della voce quando cambi intonazione
 source-tempo = Tempo
 source-detect-tempo = Rileva tempo
+source-tempo-range-hint = Scegli l’intervallo di BPM da cercare.
 source-set-tempo = Imposta tempo
 source-set-tempo-hint = Digita il tempo a cui è stato registrato l'audio. Sostituisce il tempo e le battute rilevati.
 source-tempo-invalid = Inserisci un tempo da 20 a 400 BPM

@@ -32,6 +32,7 @@ mod scoring;
 mod tempo;
 
 pub use input::{ANALYSIS_RATE, AudioInput};
+pub use periodicity::{MAX_BPM, MIN_BPM, TempoRange};
 pub use tempo::{TempoAnalysis, TempoCandidate, analyze_tempo};
 
 /// Why tempo analysis did not produce a result.

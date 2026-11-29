@@ -69,3 +69,4 @@ common-reset-default = Standaardwaarde herstellen
 common-automation-create = Automatisering maken
 common-automation-remove = Automatisering verwijderen
 common-select = Selecteren
+common-more-actions = Meer…

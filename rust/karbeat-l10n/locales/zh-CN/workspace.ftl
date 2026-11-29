@@ -69,6 +69,9 @@ workspace-loading-project = 正在加载项目...
 workspace-untitled = 未命名
 workspace-sample-folder-dialog = 添加采样文件夹
 workspace-mixer-telemetry-unavailable = 混音器监测数据不可用
+workspace-master-scope-unavailable = 主输出示波器不可用
+workspace-master-scope-waveform = 主输出波形。点击显示频谱。
+workspace-master-scope-spectrum = 主输出频谱。点击显示波形。
 
 ## Control panel
 
@@ -97,3 +100,6 @@ workspace-readout-signature = 拍号
 workspace-readout-bar = 小节
 workspace-readout-beat = 拍
 workspace-readout-time = 时间
+workspace-dock-switch-view = 切换视图
+workspace-dock-pick-tool = 选择工具
+workspace-dock-more = 吸附、跟随、节拍器和键盘

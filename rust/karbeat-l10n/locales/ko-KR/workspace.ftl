@@ -69,6 +69,9 @@ workspace-loading-project = 프로젝트 불러오는 중...
 workspace-untitled = 제목 없음
 workspace-sample-folder-dialog = 샘플 폴더 추가
 workspace-mixer-telemetry-unavailable = 믹서 측정 데이터를 사용할 수 없습니다
+workspace-master-scope-unavailable = 마스터 출력 스코프를 사용할 수 없습니다
+workspace-master-scope-waveform = 마스터 출력 파형입니다. 클릭하면 스펙트럼을 표시합니다.
+workspace-master-scope-spectrum = 마스터 출력 스펙트럼입니다. 클릭하면 파형을 표시합니다.
 
 ## Control panel
 
@@ -97,3 +100,6 @@ workspace-readout-signature = 박자
 workspace-readout-bar = 마디
 workspace-readout-beat = 박
 workspace-readout-time = 시간
+workspace-dock-switch-view = 보기 전환
+workspace-dock-pick-tool = 도구 선택
+workspace-dock-more = 스냅, 따라가기, 메트로놈, 건반

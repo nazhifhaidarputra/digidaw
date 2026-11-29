@@ -1952,6 +1952,8 @@ abstract class RustLibApi extends BaseApi {
   Future<int> crateApiAudioAnalysisStartTempoDetection({
     required DawContext ctx,
     required int sourceId,
+    required double minBpm,
+    required double maxBpm,
   });
 
   Future<UiStartedTake> crateApiRecordingStartTrackRecording({
@@ -15376,6 +15378,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<int> crateApiAudioAnalysisStartTempoDetection({
     required DawContext ctx,
     required int sourceId,
+    required double minBpm,
+    required double maxBpm,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -15386,6 +15390,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_CastedPrimitive_u_64(sourceId, serializer);
+          sse_encode_f_64(minBpm, serializer);
+          sse_encode_f_64(maxBpm, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -15398,7 +15404,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiAudioAnalysisStartTempoDetectionConstMeta,
-        argValues: [ctx, sourceId],
+        argValues: [ctx, sourceId, minBpm, maxBpm],
         apiImpl: this,
       ),
     );
@@ -15407,7 +15413,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiAudioAnalysisStartTempoDetectionConstMeta =>
       const TaskConstMeta(
         debugName: "start_tempo_detection",
-        argNames: ["ctx", "sourceId"],
+        argNames: ["ctx", "sourceId", "minBpm", "maxBpm"],
       );
 
   @override

@@ -69,6 +69,9 @@ workspace-loading-project = A carregar o projeto...
 workspace-untitled = Sem título
 workspace-sample-folder-dialog = Adicionar pasta de amostras
 workspace-mixer-telemetry-unavailable = A telemetria da mesa de mistura não está disponível
+workspace-master-scope-unavailable = Visor de saída do master indisponível
+workspace-master-scope-waveform = Forma de onda da saída do master. Clica para mostrar o espetro.
+workspace-master-scope-spectrum = Espetro da saída do master. Clica para mostrar a forma de onda.
 
 ## Control panel
 
@@ -97,3 +100,6 @@ workspace-readout-signature = SIG
 workspace-readout-bar = COMP
 workspace-readout-beat = TEMPO
 workspace-readout-time = DURAÇÃO
+workspace-dock-switch-view = Mudar de vista
+workspace-dock-pick-tool = Escolher ferramenta
+workspace-dock-more = Ajuste, seguimento, metrónomo e teclado

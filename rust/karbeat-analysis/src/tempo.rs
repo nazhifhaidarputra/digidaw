@@ -7,7 +7,9 @@ use crate::{
     beats::{downbeats, track_beats},
     input::{AudioInput, stream_mono},
     onset::{FRAME_RATE, OnsetDetector},
-    periodicity::{band_autocorrelation, bpm_of, extract_candidates, period_of},
+    periodicity::{
+        TempoRange, band_autocorrelation, bpm_of, extract_candidates, period_of, period_range,
+    },
     scoring::{LOOP_MAX_SECONDS, decide, refine_period},
 };
 
@@ -62,12 +64,13 @@ fn seconds(frames: &[f64]) -> Vec<f32> {
         .collect()
 }
 
-/// Detects the tempo, beats and downbeats of `input`.
+/// Detects the tempo, beats and downbeats of `input`, choosing a tempo inside `range`.
 ///
 /// Runs on the calling thread; a three minute song takes well under a second. `cancel` is
 /// checked between blocks of audio, and `progress` receives the fraction done.
 pub fn analyze_tempo(
     input: AudioInput<'_>,
+    range: TempoRange,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(f32),
 ) -> Result<TempoAnalysis, AnalysisError> {
@@ -96,11 +99,18 @@ pub fn analyze_tempo(
         return Err(AnalysisError::NoBeats);
     }
 
-    let acf = band_autocorrelation(&envelopes).ok_or(AnalysisError::NoBeats)?;
-    let candidates = extract_candidates(&acf, envelopes.frames());
+    let acf = band_autocorrelation(&envelopes, range).ok_or(AnalysisError::NoBeats)?;
+    let candidates = extract_candidates(&acf, envelopes.frames(), range);
     let decision = decide(&envelopes, &acf, &candidates, duration).ok_or(AnalysisError::NoBeats)?;
-    let period = refine_period(&envelopes.combined, decision.period);
-    let bpm = snap_to_loop(bpm_of(period), duration);
+    let (shortest, longest) = period_range(envelopes.frames(), range);
+    let period = refine_period(&envelopes.combined, decision.period).clamp(shortest, longest);
+    let raw_bpm = bpm_of(period);
+    let snapped = snap_to_loop(raw_bpm, duration);
+    let bpm = if range.contains(snapped) {
+        snapped
+    } else {
+        raw_bpm
+    };
 
     let beat_frames = track_beats(&envelopes.combined, period_of(bpm));
     if beat_frames.len() < 2 {
@@ -137,7 +147,7 @@ mod tests {
     use std::{f32::consts::TAU, sync::atomic::AtomicBool};
 
     use super::{TempoAnalysis, analyze_tempo, snap_to_loop};
-    use crate::{AnalysisError, AudioInput};
+    use crate::{AnalysisError, AudioInput, TempoRange};
 
     const RATE: u32 = 44_100;
 
@@ -176,12 +186,20 @@ mod tests {
     }
 
     fn analyze(samples: &[f32]) -> Result<TempoAnalysis, AnalysisError> {
+        analyze_in_range(samples, TempoRange::ALL)
+    }
+
+    fn analyze_in_range(
+        samples: &[f32],
+        range: TempoRange,
+    ) -> Result<TempoAnalysis, AnalysisError> {
         analyze_tempo(
             AudioInput {
                 samples,
                 channels: 2,
                 sample_rate: RATE,
             },
+            range,
             &AtomicBool::new(false),
             &mut |_| {},
         )
@@ -211,6 +229,40 @@ mod tests {
             );
             assert!(analysis.candidates.len() > 1);
         }
+    }
+
+    #[test]
+    fn range_restricts_the_detected_tempo() {
+        let samples = drum_loop(120.0, 20.0);
+
+        let half_time = analyze_in_range(&samples, TempoRange::new(50.0, 70.0).unwrap()).unwrap();
+        assert!((half_time.bpm - 60.0).abs() < 1.0, "{} BPM", half_time.bpm);
+        assert!(
+            half_time
+                .candidates
+                .iter()
+                .all(|candidate| (50.0..=70.0).contains(&candidate.bpm))
+        );
+
+        let normal = analyze_in_range(&samples, TempoRange::new(100.0, 140.0).unwrap()).unwrap();
+        assert!((normal.bpm - 120.0).abs() < 1.0, "{} BPM", normal.bpm);
+        assert!(
+            normal
+                .candidates
+                .iter()
+                .all(|candidate| (100.0..=140.0).contains(&candidate.bpm))
+        );
+    }
+
+    #[test]
+    fn tempo_range_clamps_to_the_analyzer_limits() {
+        assert_eq!(
+            TempoRange::new(20.0, 400.0),
+            Some(TempoRange::new(30.0, 300.0).unwrap())
+        );
+        assert_eq!(TempoRange::new(20.0, 25.0), None);
+        assert_eq!(TempoRange::new(80.0, 80.0), None);
+        assert_eq!(TempoRange::new(f64::NAN, 100.0), None);
     }
 
     #[test]
@@ -251,6 +303,7 @@ mod tests {
                 channels: 2,
                 sample_rate: RATE,
             },
+            TempoRange::ALL,
             &AtomicBool::new(true),
             &mut |_| {},
         );

@@ -89,6 +89,7 @@ track-marker-name = Markeringsnaam
 track-cue-marker-color = Kleur van markering
 track-timeline = Tijdlijn
 track-add-cue-marker-here = Markering hier toevoegen
+track-make-range-loop-region = Dit bereik als lusgebied instellen
 track-set-loop-start-here = Lusbegin hier instellen
 track-set-loop-end-here = Luseinde hier instellen
 track-loop-selected-clips = Geselecteerde clips herhalen
@@ -193,3 +194,27 @@ track-hint-volume = Sleep de grepen Attack, Decay, Sustain en Release om de fade
 track-hint-loop = Elke herhaling duurt de lusduur op het punt waar hij begint, dus een dalende lijn versnelt de stutter. Sleep een ring om een segment te buigen. Shift-slepen verplaatst een punt vrij, los van de nootwaarden.
 track-hint-curve = Dubbelklik om een punt toe te voegen, dubbelklik op een punt om het te verwijderen. Sleep een ring om een segment te buigen, dubbelklik erop om het recht te maken. Rechtsklik op een punt voor de waarde en curve. Shift-slepen verplaatst een punt vrij.
 track-loop-follows-curve = Volgt de curve
+track-regions-selected = { $count ->
+    [one] { $count } gebied
+   *[other] { $count } gebieden
+}
+track-loop-to-region = Gebied als lusgebied instellen
+track-save-region-as-template = Opslaan als sjabloon
+track-dissolve-regions = Oplossen (punten behouden)
+track-rename-region = Gebied hernoemen
+track-region-name = Naam van gebied
+track-paste-regions = Gebieden plakken
+track-create-region-from-range = Gebied maken van bereik
+track-clips-regions = Clips
+track-timeline-items-empty = Nog geen clips of automatiseringsgebieden.
+track-item-audio = Audio
+track-item-midi = MIDI
+track-item-empty = Leeg
+track-item-region = Automatiseringsgebied
+track-item-details = { $kind } · { $owner }
+track-item-id = #{ $id }
+track-items-selected = { $count } geselecteerd
+track-duplicate = Dupliceren
+track-quantize-clips = Kwantiseren
+track-quantize-clip-starts = Begintijden van clips kwantiseren
+track-legato-clips = Legato

@@ -69,3 +69,4 @@ common-reset-default = 既定値に戻す
 common-automation-create = オートメーションを作成
 common-automation-remove = オートメーションを削除
 common-select = 選択
+common-more-actions = その他…

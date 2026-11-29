@@ -14,13 +14,18 @@ part 'audio_analysis.freezed.dart';
 
 /// Detects the tempo, beats and downbeats of an audio source in the background.
 ///
-/// Stores them on the source as one undoable step. Returns the job id.
+/// Only tempos from `min_bpm` to `max_bpm` are considered. Stores the result on the source as
+/// one undoable step. Returns the job id.
 Future<int> startTempoDetection({
   required DawContext ctx,
   required int sourceId,
+  required double minBpm,
+  required double maxBpm,
 }) => RustLib.instance.api.crateApiAudioAnalysisStartTempoDetection(
   ctx: ctx,
   sourceId: sourceId,
+  minBpm: minBpm,
+  maxBpm: maxBpm,
 );
 
 /// Stretches an audio source to the project tempo in the background, keeping its pitch.

@@ -158,6 +158,29 @@ Future<void> _drag(WidgetTester tester, Finder grip, double dx) async {
 }
 
 void main() {
+  testWidgets('Detect tempo asks for a BPM range before searching', (
+    tester,
+  ) async {
+    await _pump(tester, _Props());
+
+    await tester.tap(find.text('Detect tempo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose the BPM range to search.'), findsOneWidget);
+    for (final range in [
+      '50 – 100 BPM',
+      '75 – 150 BPM',
+      '100 – 200 BPM',
+      '150 – 300 BPM',
+    ]) {
+      expect(find.text(range), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose the BPM range to search.'), findsNothing);
+  });
+
   testWidgets('dragging the left grip moves only the trim start', (
     tester,
   ) async {

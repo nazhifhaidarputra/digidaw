@@ -18135,6 +18135,8 @@ fn wire__crate__api__audio_analysis__start_tempo_detection_impl(
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<DawContext>,
             >>::sse_decode(&mut deserializer);
             let api_source_id = <u64>::sse_decode(&mut deserializer);
+            let api_min_bpm = <f64>::sse_decode(&mut deserializer);
+            let api_max_bpm = <f64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, String>(
@@ -18158,6 +18160,8 @@ fn wire__crate__api__audio_analysis__start_tempo_detection_impl(
                         let output_ok = crate::api::audio_analysis::start_tempo_detection(
                             &*api_ctx_guard,
                             api_source_id,
+                            api_min_bpm,
+                            api_max_bpm,
                         )
                         .await?;
                         Ok(output_ok)

@@ -85,7 +85,6 @@ Building a release bundle is handled by `./scripts/builder/build_linux.sh`. Wind
 - [ ] iOS version
 - [ ] UI refactor for better UX and responsiveness on mobile
 - [ ] Comprehensive user and developer documentation
-- [x] Official logo and launcher icons
 
 ## Tech Stack
 

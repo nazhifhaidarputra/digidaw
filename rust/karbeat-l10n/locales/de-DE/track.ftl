@@ -89,6 +89,7 @@ track-marker-name = Markername
 track-cue-marker-color = Markerfarbe
 track-timeline = Zeitleiste
 track-add-cue-marker-here = Hier Marker hinzufügen
+track-make-range-loop-region = Diesen Bereich als Loop-Bereich festlegen
 track-set-loop-start-here = Loop-Start hier setzen
 track-set-loop-end-here = Loop-Ende hier setzen
 track-loop-selected-clips = Ausgewählte Clips loopen
@@ -193,3 +194,27 @@ track-hint-volume = Ziehe die Griffe für Attack, Decay, Sustain und Release, um
 track-hint-loop = Jede Wiederholung dauert so lange wie die Loop-Dauer an ihrem Startpunkt, eine fallende Linie beschleunigt also den Stutter. Ziehe einen Ring, um ein Segment zu biegen. Umschalt-Ziehen verschiebt einen Punkt frei, unabhängig von den Notenwerten.
 track-hint-curve = Doppelklicke, um einen Punkt hinzuzufügen, und doppelklicke auf einen Punkt, um ihn zu löschen. Ziehe einen Ring, um ein Segment zu biegen, und doppelklicke ihn, um es zu begradigen. Rechtsklicke auf einen Punkt für Wert und Kurve. Umschalt-Ziehen verschiebt einen Punkt frei.
 track-loop-follows-curve = Folgt der Kurve
+track-regions-selected = { $count ->
+    [one] { $count } Region
+   *[other] { $count } Regionen
+}
+track-loop-to-region = Loop-Bereich auf Region setzen
+track-save-region-as-template = Als Vorlage speichern
+track-dissolve-regions = Auflösen (Punkte behalten)
+track-rename-region = Region umbenennen
+track-region-name = Regionsname
+track-paste-regions = Regionen einfügen
+track-create-region-from-range = Region aus Bereich erstellen
+track-clips-regions = Clips
+track-timeline-items-empty = Noch keine Clips oder Automationsregionen.
+track-item-audio = Audio
+track-item-midi = MIDI
+track-item-empty = Leer
+track-item-region = Automationsregion
+track-item-details = { $kind } · { $owner }
+track-item-id = #{ $id }
+track-items-selected = { $count } ausgewählt
+track-duplicate = Duplizieren
+track-quantize-clips = Quantisieren
+track-quantize-clip-starts = Clipanfänge quantisieren
+track-legato-clips = Legato

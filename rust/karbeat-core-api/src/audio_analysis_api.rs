@@ -13,7 +13,7 @@ use std::{
 };
 
 use anyhow::Context;
-use karbeat_analysis::{AnalysisError, AudioInput, analyze_tempo};
+use karbeat_analysis::{AnalysisError, AudioInput, TempoRange, analyze_tempo};
 use karbeat_audio::context::DawContext;
 use karbeat_core::{
     core::{
@@ -1116,6 +1116,7 @@ pub struct PendingTempoDetection {
     buffer: Arc<Mmap>,
     channels: usize,
     sample_rate: u32,
+    range: TempoRange,
 }
 
 /// Detected beats for a source; store them with [`commit_detect_tempo`].
@@ -1131,11 +1132,20 @@ impl CompletedTempoDetection {
     }
 }
 
-/// Snapshots the source's original audio for tempo detection.
+/// Snapshots the source's original audio for tempo detection inside the given range.
 pub fn begin_detect_tempo(
     ctx: &DawContext,
     source_id: AudioSourceId,
+    min_bpm: f64,
+    max_bpm: f64,
 ) -> anyhow::Result<PendingTempoDetection> {
+    let range = TempoRange::new(min_bpm, max_bpm).with_context(|| {
+        format!(
+            "Tempo range must overlap {}–{} BPM",
+            TempoRange::MIN_BPM,
+            TempoRange::MAX_BPM
+        )
+    })?;
     let waveform = waveform(ctx, source_id)?;
     Ok(PendingTempoDetection {
         source_id,
@@ -1146,6 +1156,7 @@ pub fn begin_detect_tempo(
             .context("Audio source has no decoded audio")?,
         channels: usize::from(waveform.channels),
         sample_rate: waveform.sample_rate,
+        range,
     })
 }
 
@@ -1164,6 +1175,7 @@ pub fn execute_detect_tempo(
             channels: pending.channels,
             sample_rate: pending.sample_rate,
         },
+        pending.range,
         &cancel,
         progress,
     )?;

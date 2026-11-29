@@ -69,6 +69,9 @@ workspace-loading-project = Projekt wird geladen...
 workspace-untitled = Unbenannt
 workspace-sample-folder-dialog = Sample-Ordner hinzufügen
 workspace-mixer-telemetry-unavailable = Mixer-Messdaten nicht verfügbar
+workspace-master-scope-unavailable = Master-Ausgangs-Scope nicht verfügbar
+workspace-master-scope-waveform = Master-Ausgangs-Wellenform. Klicken, um das Spektrum anzuzeigen.
+workspace-master-scope-spectrum = Master-Ausgangs-Spektrum. Klicken, um die Wellenform anzuzeigen.
 
 ## Control panel
 
@@ -97,3 +100,6 @@ workspace-readout-signature = TAKTART
 workspace-readout-bar = TAKT
 workspace-readout-beat = SCHLAG
 workspace-readout-time = ZEIT
+workspace-dock-switch-view = Ansicht wechseln
+workspace-dock-pick-tool = Werkzeug wählen
+workspace-dock-more = Raster, Folgen, Metronom und Tastatur

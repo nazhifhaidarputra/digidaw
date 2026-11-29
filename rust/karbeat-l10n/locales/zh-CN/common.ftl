@@ -69,3 +69,4 @@ common-reset-default = 恢复默认值
 common-automation-create = 创建自动化
 common-automation-remove = 移除自动化
 common-select = 选择
+common-more-actions = 更多…

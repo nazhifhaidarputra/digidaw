@@ -61,15 +61,22 @@ fn source_spec(kind: JobKind, class: JobClass, source_id: AudioSourceId) -> JobS
 
 /// Detects the tempo, beats and downbeats of an audio source in the background.
 ///
-/// Stores them on the source as one undoable step. Returns the job id.
-pub async fn start_tempo_detection(ctx: &DawContext, source_id: u64) -> Result<u64, String> {
+/// Only tempos from `min_bpm` to `max_bpm` are considered. Stores the result on the source as
+/// one undoable step. Returns the job id.
+pub async fn start_tempo_detection(
+    ctx: &DawContext,
+    source_id: u64,
+    min_bpm: f64,
+    max_bpm: f64,
+) -> Result<u64, String> {
     let ctx = ctx.clone();
     let source = AudioSourceId::from_u64(source_id);
     let handle = jobs::global().submit(
         source_spec(JobKind::TempoDetection, JobClass::Heavy, source),
         move |job: &JobContext| -> Result<(), String> {
-            let pending = audio_analysis_api::begin_detect_tempo(&ctx.read(), source)
-                .map_err(|error| error.to_string())?;
+            let pending =
+                audio_analysis_api::begin_detect_tempo(&ctx.read(), source, min_bpm, max_bpm)
+                    .map_err(|error| error.to_string())?;
             let completed = audio_analysis_api::execute_detect_tempo(
                 pending,
                 job.cancel_flag(),

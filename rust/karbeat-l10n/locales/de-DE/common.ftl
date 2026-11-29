@@ -69,3 +69,4 @@ common-reset-default = Auf Standard zurücksetzen
 common-automation-create = Automation erstellen
 common-automation-remove = Automation entfernen
 common-select = Auswählen
+common-more-actions = Mehr…

@@ -32,7 +32,7 @@ use std::{
 };
 
 use hound::{SampleFormat, WavReader};
-use karbeat_analysis::{AudioInput, analyze_tempo};
+use karbeat_analysis::{AudioInput, TempoRange, analyze_tempo};
 
 /// Relative tolerance of a correct tempo.
 const TOLERANCE: f32 = 0.04;
@@ -147,7 +147,7 @@ fn evaluate(loops: &[Loop], prepare: impl Fn(Vec<f32>, usize, u32) -> Vec<f32>) 
             sample_rate,
         };
         audio_seconds += input.duration();
-        let result = analyze_tempo(input, &AtomicBool::new(false), &mut |_| {});
+        let result = analyze_tempo(input, TempoRange::ALL, &AtomicBool::new(false), &mut |_| {});
         let Ok(analysis) = result else {
             eprintln!("{:>8} {:>6.1}  failed: {result:?}", entry.id, entry.bpm);
             continue;
