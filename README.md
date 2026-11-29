@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon/app_icon.png" alt="DigiDAW application icon" width="160" height="160">
+</p>
+
 # DigiDAW
 
 DigiDAW (formerly "Karbeat") is a clean, simple, and minimal Digital Audio Workstation (DAW). It pairs a Flutter frontend with a Rust audio engine, so the interface stays flexible while the real-time audio path stays predictable.
@@ -81,7 +85,7 @@ Building a release bundle is handled by `./scripts/builder/build_linux.sh`. Wind
 - [ ] iOS version
 - [ ] UI refactor for better UX and responsiveness on mobile
 - [ ] Comprehensive user and developer documentation
-- [ ] Official logo and launcher icons; Currently it is still a placeholder
+- [x] Official logo and launcher icons
 
 ## Tech Stack
 

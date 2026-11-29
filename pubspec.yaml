@@ -372,12 +372,12 @@ package_rename_config:
 flutter_launcher_icons:
   image_path: assets/icon/app_icon.png
   android: true
-  adaptive_icon_background: "#14161c"
+  adaptive_icon_background: "#CCCCFF"
   adaptive_icon_foreground: assets/icon/app_icon_foreground.png
   adaptive_icon_foreground_inset: 0
   ios: true
   remove_alpha_ios: true
-  background_color_ios: "#14161c"
+  background_color_ios: "#CCCCFF"
   macos:
     generate: true
   windows:
