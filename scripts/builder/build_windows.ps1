@@ -180,9 +180,21 @@ function Write-Checksum([string]$File) {
 
 Get-ChildItem -LiteralPath $DistDir -Filter "digidaw-*-windows-x64*" | Remove-Item -Force
 
+# The app reads its package from a `distribution` file next to karbeat.exe (Settings > Info).
+# Each package gets its own, so the build folder itself carries none.
+function New-DistributionMarker([string]$Marker) {
+    $Dir = Join-Path $DistDir ".distribution-$Marker"
+    New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+    $File = Join-Path $Dir "distribution"
+    [IO.File]::WriteAllText($File, "$Marker`n")
+    return $File
+}
+
 Write-Host "==> [Windows Build] Archiving Release Bundle..." -ForegroundColor Cyan
 $Archive = Join-Path $DistDir "digidaw-$Version-windows-x64.zip"
-Compress-Archive -Path "$BuildDir\*" -DestinationPath $Archive -Force
+$ZipMarker = New-DistributionMarker "windows-zip"
+Compress-Archive -Path "$BuildDir\*", $ZipMarker -DestinationPath $Archive -Force
+Remove-Item -Recurse -Force (Split-Path -Parent $ZipMarker)
 Write-Checksum $Archive
 
 Write-Host "==> [Windows Build] Building the installer..." -ForegroundColor Cyan
@@ -194,7 +206,10 @@ if (-not $Iscc) {
     ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 }
 if ($Iscc) {
-    & $Iscc "/DAppVersion=$Version" "/DBundleDir=$BuildDir" "/DOutputDir=$DistDir" (Join-Path $RepoRoot "scripts\installer\digidaw.iss")
+    $InstallerMarker = New-DistributionMarker "windows-installer"
+    & $Iscc "/DAppVersion=$Version" "/DBundleDir=$BuildDir" "/DOutputDir=$DistDir" "/DDistributionFile=$InstallerMarker" (Join-Path $RepoRoot "scripts\installer\digidaw.iss")
+    # A cmdlet leaves $LASTEXITCODE as ISCC set it.
+    Remove-Item -Recurse -Force (Split-Path -Parent $InstallerMarker)
     Assert-LastExitCode "Inno Setup"
     $Installer = Join-Path $DistDir "digidaw-$Version-windows-x64-setup.exe"
     Write-Checksum $Installer

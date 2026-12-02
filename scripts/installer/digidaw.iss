@@ -14,6 +14,9 @@
 #ifndef BundleDir
   #error BundleDir must be defined: the flutter build windows Release folder
 #endif
+#ifndef DistributionFile
+  #error DistributionFile must be defined: a file holding the package marker, windows-installer
+#endif
 #ifndef OutputDir
   #define OutputDir "..\..\dist"
 #endif
@@ -64,6 +67,8 @@ Type: filesandordirs; Name: "{app}\data"
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Tells the app how it was installed (Settings > Info).
+Source: "{#DistributionFile}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

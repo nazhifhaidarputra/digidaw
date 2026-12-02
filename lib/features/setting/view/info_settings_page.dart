@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
+import 'package:karbeat/features/setting/models/app_distribution.dart';
 import 'package:karbeat/features/setting/services/app_info_service.dart';
 
 class InfoSettingsPage extends ConsumerWidget {
@@ -15,6 +16,7 @@ class InfoSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final infoState = ref.watch(infoSettingsProvider);
+    final distribution = ref.watch(appDistributionProvider).value;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(32),
@@ -65,6 +67,11 @@ class InfoSettingsPage extends ConsumerWidget {
                             label: tr('settings-info-version'),
                             value: infoState.version ?? tr('common-unknown'),
                           ),
+                          if (distribution case final distribution?)
+                            _InfoRow(
+                              label: tr('settings-info-distribution'),
+                              value: _distributionLabel(distribution),
+                            ),
                         ],
                       ),
               ),
@@ -170,3 +177,26 @@ class _InfoRow extends StatelessWidget {
     );
   }
 }
+
+/// The label of [distribution]; a marker this version does not know is shown
+/// as written.
+String _distributionLabel(AppDistributionInfo distribution) =>
+    switch (distribution.kind) {
+      AppDistribution.debian => tr('settings-info-distribution-debian'),
+      AppDistribution.rpm => tr('settings-info-distribution-rpm'),
+      AppDistribution.appImage => tr('settings-info-distribution-appimage'),
+      AppDistribution.archive => tr('settings-info-distribution-archive'),
+      AppDistribution.flatpak => tr('settings-info-distribution-flatpak'),
+      AppDistribution.snap => tr('settings-info-distribution-snap'),
+      AppDistribution.windowsInstaller => tr(
+        'settings-info-distribution-windows-installer',
+      ),
+      AppDistribution.windowsPortable => tr(
+        'settings-info-distribution-windows-portable',
+      ),
+      AppDistribution.chocolatey => tr('settings-info-distribution-chocolatey'),
+      AppDistribution.scoop => tr('settings-info-distribution-scoop'),
+      AppDistribution.winget => tr('settings-info-distribution-winget'),
+      AppDistribution.source => tr('settings-info-distribution-source'),
+      null => distribution.marker,
+    };
