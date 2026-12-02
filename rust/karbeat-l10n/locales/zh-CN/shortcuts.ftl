@@ -5,6 +5,7 @@ shortcuts-support-hint = 请将 Ctrl、Alt 或 Command 与非修饰键组合使�
 
 ## Shortcut categories
 
+shortcuts-category-navigation = 导航
 shortcuts-category-piano-roll = 钢琴卷帘
 shortcuts-category-piano-roll-tool = 钢琴卷帘工具
 shortcuts-category-track-list = 轨道列表
@@ -55,6 +56,7 @@ shortcuts-track-list-cut-clips = 剪切片段
 shortcuts-track-list-quantize-clips = 量化片段
 shortcuts-track-list-quantize-clip-starts = 量化片段起始位置
 shortcuts-track-list-legato-clips = 片段连奏
+shortcuts-track-list-toggle-stretch = 切换调整大小时拉伸
 shortcuts-transport-toggle-playback = 播放/暂停
 shortcuts-transport-stop-playback = 停止
 shortcuts-transport-toggle-loop = 切换循环
@@ -72,6 +74,12 @@ shortcuts-workspace-import-audio = 导入音频
 shortcuts-workspace-open-project = 打开项目
 shortcuts-workspace-new-project = 新建空项目
 shortcuts-workspace-cancel-selection = 取消选择
+shortcuts-workspace-toggle-snap-to-grid = 切换吸附到网格
+shortcuts-workspace-toggle-follow-playhead = 切换跟随播放头
+shortcuts-navigation-track-list = 转到轨道
+shortcuts-navigation-piano-roll = 转到钢琴卷帘
+shortcuts-navigation-mixer = 转到混音器
+shortcuts-navigation-source = 转到音源
 
 ## Shortcut settings
 

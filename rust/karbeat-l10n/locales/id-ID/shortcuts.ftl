@@ -5,6 +5,7 @@ shortcuts-support-hint = Gunakan Ctrl, Alt, atau Command dengan tombol non-modif
 
 ## Shortcut categories
 
+shortcuts-category-navigation = Navigasi
 shortcuts-category-piano-roll = Piano Roll
 shortcuts-category-piano-roll-tool = Alat Piano Roll
 shortcuts-category-track-list = Daftar Trek
@@ -55,6 +56,7 @@ shortcuts-track-list-cut-clips = Potong Klip
 shortcuts-track-list-quantize-clips = Kuantisasi Klip
 shortcuts-track-list-quantize-clip-starts = Kuantisasi Awal Klip
 shortcuts-track-list-legato-clips = Legato Klip
+shortcuts-track-list-toggle-stretch = Nyalakan/Matikan Regang saat Ubah Ukuran
 shortcuts-transport-toggle-playback = Putar/Jeda
 shortcuts-transport-stop-playback = Berhenti
 shortcuts-transport-toggle-loop = Nyalakan/Matikan Loop
@@ -72,6 +74,12 @@ shortcuts-workspace-import-audio = Impor Audio
 shortcuts-workspace-open-project = Buka Proyek
 shortcuts-workspace-new-project = Proyek Kosong Baru
 shortcuts-workspace-cancel-selection = Batalkan Pilihan
+shortcuts-workspace-toggle-snap-to-grid = Nyalakan/Matikan Tempel ke Grid
+shortcuts-workspace-toggle-follow-playhead = Nyalakan/Matikan Ikuti Playhead
+shortcuts-navigation-track-list = Buka Trek
+shortcuts-navigation-piano-roll = Buka Piano Roll
+shortcuts-navigation-mixer = Buka Mixer
+shortcuts-navigation-source = Buka Sumber
 
 ## Shortcut settings
 

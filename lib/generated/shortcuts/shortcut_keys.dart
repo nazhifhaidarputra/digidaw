@@ -110,6 +110,45 @@ abstract final class WorkspaceShortcutKeys {
     titleId: 'shortcuts-workspace-cancel-selection',
     categoryId: 'shortcuts-category-workspace',
   );
+
+  static const toggleSnapToGrid = ShortcutKey(
+    id: 'workspace.toggleSnapToGrid',
+    titleId: 'shortcuts-workspace-toggle-snap-to-grid',
+    categoryId: 'shortcuts-category-workspace',
+  );
+
+  static const toggleFollowPlayhead = ShortcutKey(
+    id: 'workspace.toggleFollowPlayhead',
+    titleId: 'shortcuts-workspace-toggle-follow-playhead',
+    categoryId: 'shortcuts-category-workspace',
+  );
+}
+
+/// Shortcuts of the `navigation` module.
+abstract final class NavigationShortcutKeys {
+  static const trackList = ShortcutKey(
+    id: 'navigation.trackList',
+    titleId: 'shortcuts-navigation-track-list',
+    categoryId: 'shortcuts-category-navigation',
+  );
+
+  static const pianoRoll = ShortcutKey(
+    id: 'navigation.pianoRoll',
+    titleId: 'shortcuts-navigation-piano-roll',
+    categoryId: 'shortcuts-category-navigation',
+  );
+
+  static const mixer = ShortcutKey(
+    id: 'navigation.mixer',
+    titleId: 'shortcuts-navigation-mixer',
+    categoryId: 'shortcuts-category-navigation',
+  );
+
+  static const source = ShortcutKey(
+    id: 'navigation.source',
+    titleId: 'shortcuts-navigation-source',
+    categoryId: 'shortcuts-category-navigation',
+  );
 }
 
 /// Shortcuts of the `trackList` module.
@@ -171,6 +210,12 @@ abstract final class TrackListShortcutKeys {
   static const legatoClips = ShortcutKey(
     id: 'trackList.legatoClips',
     titleId: 'shortcuts-track-list-legato-clips',
+    categoryId: 'shortcuts-category-track-list',
+  );
+
+  static const toggleStretch = ShortcutKey(
+    id: 'trackList.toggleStretch',
+    titleId: 'shortcuts-track-list-toggle-stretch',
     categoryId: 'shortcuts-category-track-list',
   );
 }
@@ -389,6 +434,12 @@ const allShortcutKeys = <ShortcutKey>[
   WorkspaceShortcutKeys.openProject,
   WorkspaceShortcutKeys.newProject,
   WorkspaceShortcutKeys.cancelSelection,
+  WorkspaceShortcutKeys.toggleSnapToGrid,
+  WorkspaceShortcutKeys.toggleFollowPlayhead,
+  NavigationShortcutKeys.trackList,
+  NavigationShortcutKeys.pianoRoll,
+  NavigationShortcutKeys.mixer,
+  NavigationShortcutKeys.source,
   TrackListShortcutKeys.nudgeLeft,
   TrackListShortcutKeys.nudgeRight,
   TrackListShortcutKeys.copyClips,
@@ -399,6 +450,7 @@ const allShortcutKeys = <ShortcutKey>[
   TrackListShortcutKeys.quantizeClips,
   TrackListShortcutKeys.quantizeClipStarts,
   TrackListShortcutKeys.legatoClips,
+  TrackListShortcutKeys.toggleStretch,
   TrackListToolShortcutKeys.panSelect,
   TrackListToolShortcutKeys.draw,
   TrackListToolShortcutKeys.resize,

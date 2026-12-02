@@ -55,7 +55,13 @@ const shortcutModules = <ShortcutModule>[
       'openProject',
       'newProject',
       'cancelSelection',
+      'toggleSnapToGrid',
+      'toggleFollowPlayhead',
     ],
+  ),
+  ShortcutModule(
+    'navigation',
+    commands: ['trackList', 'pianoRoll', 'mixer', 'source'],
   ),
   ShortcutModule(
     'trackList',
@@ -70,6 +76,7 @@ const shortcutModules = <ShortcutModule>[
       'quantizeClips',
       'quantizeClipStarts',
       'legatoClips',
+      'toggleStretch',
     ],
     modules: [
       ShortcutModule(

@@ -21,6 +21,7 @@ import 'package:karbeat/core/input/intents/track_list/track_list_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/action_history_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/export_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/intent.dart';
+import 'package:karbeat/core/input/intents/workspace/navigation_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/open_midi_keyboard_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/save_intent.dart';
 import 'package:karbeat/core/utils/logger.dart';
@@ -28,6 +29,7 @@ import 'package:karbeat/core/widgets/shortcut_focus_anchor.dart';
 import 'package:karbeat/features/setting/view/setting_screen.dart';
 import 'package:karbeat/features/source/services/audio_source_import.dart';
 import 'package:karbeat/features/workspace/services/project_file_actions.dart';
+import 'package:karbeat/features/workspace/services/workspace_navigation.dart';
 import 'package:karbeat/features/workspace/view/project_export.dart';
 import 'package:karbeat/features/workspace/view/startup_recovery_prompt.dart';
 import 'package:karbeat/features/workspace/view/unsaved_changes_guard.dart';
@@ -151,6 +153,54 @@ class MainScreen extends ConsumerWidget {
               ToggleMetronomeIntent: CallbackAction<ToggleMetronomeIntent>(
                 onInvoke: (_) {
                   ref.read(transportProvider.notifier).toggleMetronomeActive();
+                  return null;
+                },
+              ),
+              ToggleSnapToGridIntent: CallbackAction<ToggleSnapToGridIntent>(
+                onInvoke: (_) {
+                  ref.read(workspaceStateProvider.notifier).toggleSnapToGrid();
+                  return null;
+                },
+              ),
+              ToggleFollowPlayheadIntent:
+                  CallbackAction<ToggleFollowPlayheadIntent>(
+                    onInvoke: (_) {
+                      ref
+                          .read(workspaceStateProvider.notifier)
+                          .toggleFollowPlayhead();
+                      return null;
+                    },
+                  ),
+              ToggleResizeStretchIntent:
+                  CallbackAction<ToggleResizeStretchIntent>(
+                    onInvoke: (_) {
+                      ref
+                          .read(workspaceStateProvider.notifier)
+                          .toggleResizeStretches();
+                      return null;
+                    },
+                  ),
+              ToTrackListScreenIntent: CallbackAction<ToTrackListScreenIntent>(
+                onInvoke: (_) {
+                  _showView(ref, WorkspaceView.trackList);
+                  return null;
+                },
+              ),
+              ToPianoRollScreenIntent: CallbackAction<ToPianoRollScreenIntent>(
+                onInvoke: (_) {
+                  _showView(ref, WorkspaceView.pianoRoll);
+                  return null;
+                },
+              ),
+              ToMixerScreenIntent: CallbackAction<ToMixerScreenIntent>(
+                onInvoke: (_) {
+                  _showView(ref, WorkspaceView.mixer);
+                  return null;
+                },
+              ),
+              ToSourceScreenIntent: CallbackAction<ToSourceScreenIntent>(
+                onInvoke: (_) {
+                  _showView(ref, WorkspaceView.source);
                   return null;
                 },
               ),
@@ -348,6 +398,13 @@ class MainScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Shows [view]. Pressing the shortcut of the view already shown keeps the
+  /// piano roll's open pattern.
+  void _showView(WidgetRef ref, WorkspaceView view) {
+    if (ref.read(workspaceStateProvider).currentView == view) return;
+    showWorkspaceView(ref, view);
   }
 
   /// Clears every selection and ends a clip placement in progress. With

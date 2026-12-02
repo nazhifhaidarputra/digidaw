@@ -5,6 +5,7 @@ shortcuts-support-hint = Gebruik Ctrl, Alt of Command met een toets die geen mod
 
 ## Shortcut categories
 
+shortcuts-category-navigation = Navigatie
 shortcuts-category-piano-roll = Pianorol
 shortcuts-category-piano-roll-tool = Pianorolgereedschap
 shortcuts-category-track-list = Tracklijst
@@ -55,6 +56,7 @@ shortcuts-track-list-cut-clips = Clips knippen
 shortcuts-track-list-quantize-clips = Clips kwantiseren
 shortcuts-track-list-quantize-clip-starts = Begintijden van clips kwantiseren
 shortcuts-track-list-legato-clips = Clips legato
+shortcuts-track-list-toggle-stretch = Rekken bij formaat wijzigen aan/uit
 shortcuts-transport-toggle-playback = Afspelen/pauzeren
 shortcuts-transport-stop-playback = Stoppen
 shortcuts-transport-toggle-loop = Lus aan/uit
@@ -72,6 +74,12 @@ shortcuts-workspace-import-audio = Audio importeren
 shortcuts-workspace-open-project = Project openen
 shortcuts-workspace-new-project = Nieuw leeg project
 shortcuts-workspace-cancel-selection = Selectie annuleren
+shortcuts-workspace-toggle-snap-to-grid = Uitlijnen op raster aan/uit
+shortcuts-workspace-toggle-follow-playhead = Afspeelkop volgen aan/uit
+shortcuts-navigation-track-list = Naar tracks
+shortcuts-navigation-piano-roll = Naar pianorol
+shortcuts-navigation-mixer = Naar mixer
+shortcuts-navigation-source = Naar bronnen
 
 ## Shortcut settings
 

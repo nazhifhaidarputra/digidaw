@@ -59,6 +59,11 @@ class LegatoClipsIntent extends Intent {
   const LegatoClipsIntent();
 }
 
+/// Turns stretching the audio of resized audio clips on or off.
+class ToggleResizeStretchIntent extends Intent {
+  const ToggleResizeStretchIntent();
+}
+
 /// Track-list shortcuts. They are active only in the track list view.
 const trackListShortcuts = IListConst<DawShortcut>([
   DawShortcut(
@@ -162,5 +167,11 @@ const trackListShortcuts = IListConst<DawShortcut>([
     scope: ShortcutScope.trackList,
     intent: LegatoClipsIntent(),
     defaultKey: SingleActivator(LogicalKeyboardKey.keyL, control: true),
+  ),
+  DawShortcut(
+    key: TrackListShortcutKeys.toggleStretch,
+    scope: ShortcutScope.trackList,
+    intent: ToggleResizeStretchIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.keyT, alt: true),
   ),
 ]);

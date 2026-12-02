@@ -5,6 +5,7 @@ shortcuts-support-hint = Ctrl、Alt、Command のいずれかと修飾キー以�
 
 ## Shortcut categories
 
+shortcuts-category-navigation = ナビゲーション
 shortcuts-category-piano-roll = ピアノロール
 shortcuts-category-piano-roll-tool = ピアノロールのツール
 shortcuts-category-track-list = トラックリスト
@@ -55,6 +56,7 @@ shortcuts-track-list-cut-clips = クリップを切り取り
 shortcuts-track-list-quantize-clips = クリップをクオンタイズ
 shortcuts-track-list-quantize-clip-starts = クリップの開始位置をクオンタイズ
 shortcuts-track-list-legato-clips = クリップをレガート
+shortcuts-track-list-toggle-stretch = リサイズ時の伸縮の切り替え
 shortcuts-transport-toggle-playback = 再生/一時停止
 shortcuts-transport-stop-playback = 停止
 shortcuts-transport-toggle-loop = ループの切り替え
@@ -72,6 +74,12 @@ shortcuts-workspace-import-audio = オーディオを読み込む
 shortcuts-workspace-open-project = プロジェクトを開く
 shortcuts-workspace-new-project = 空のプロジェクトを新規作成
 shortcuts-workspace-cancel-selection = 選択を解除
+shortcuts-workspace-toggle-snap-to-grid = グリッドスナップの切り替え
+shortcuts-workspace-toggle-follow-playhead = 再生位置追従の切り替え
+shortcuts-navigation-track-list = トラックに移動
+shortcuts-navigation-piano-roll = ピアノロールに移動
+shortcuts-navigation-mixer = ミキサーに移動
+shortcuts-navigation-source = ソースに移動
 
 ## Shortcut settings
 
