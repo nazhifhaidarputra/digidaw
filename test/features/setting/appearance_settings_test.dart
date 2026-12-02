@@ -521,22 +521,13 @@ void main() {
         ),
       );
 
-      final field = find.descendant(
-        of: find.byType(DropdownMenu<AppFontChoice>),
-        matching: find.byType(TextField),
-      );
-      await tester.ensureVisible(field);
-      await tester.tap(field);
+      final menu = find.byKey(const ValueKey('font-menu'));
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
       await tester.pumpAndSettle();
-      // The menu also builds a hidden copy of its entries to size itself;
-      // only the shown ones can be hit.
-      final fira = find
-          .byKey(const ValueKey('font-entry-Fira Sans'))
-          .hitTestable();
-      final roboto = find
-          .byKey(const ValueKey('font-entry-Roboto'))
-          .hitTestable();
-      await tester.enterText(field, 'fira');
+      final fira = find.byKey(const ValueKey('font-entry-Fira Sans'));
+      final roboto = find.byKey(const ValueKey('font-entry-Roboto'));
+      await tester.enterText(find.byKey(const ValueKey('font-search')), 'fira');
       await tester.pumpAndSettle();
 
       expect(fira, findsOneWidget);
@@ -622,17 +613,22 @@ void main() {
         ),
       );
 
-      // The menu builds a hidden copy of its entries even while closed.
-      Iterable<String?> familiesOf(String label) => tester
-          .widgetList<Text>(find.byKey(ValueKey('font-entry-$label')))
-          .map((text) => text.style?.fontFamily);
-      expect(familiesOf('Roboto'), isNotEmpty);
-      expect(
-        familiesOf('Roboto'),
-        everyElement(FontPreviewNotifier.previewFamily('Roboto')),
-      );
-      expect(familiesOf('Fira Sans'), isNotEmpty);
-      expect(familiesOf('Fira Sans'), everyElement(isNull));
+      // The closed menu lays out no font at all.
+      expect(find.byKey(const ValueKey('font-entry-Roboto')), findsNothing);
+
+      final menu = find.byKey(const ValueKey('font-menu'));
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      String? familyOf(String label) => tester
+          .widget<Text>(find.byKey(ValueKey('font-entry-$label')))
+          .style
+          ?.fontFamily;
+      expect(familyOf('Roboto'), FontPreviewNotifier.previewFamily('Roboto'));
+      // Rows below the visible part are not built until they are needed.
+      await tester.enterText(find.byKey(const ValueKey('font-search')), 'fira');
+      await tester.pumpAndSettle();
+      expect(familyOf('Fira Sans'), isNull);
     });
   });
 

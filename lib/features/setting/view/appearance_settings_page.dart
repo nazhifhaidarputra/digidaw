@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/app_theme.dart';
@@ -59,35 +60,47 @@ class AppearanceSettingsPage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ColorThemeMenu(
-                      themes: [
-                        for (final source in colorThemeSources)
-                          if (appearance.colorThemes[source] case final theme?)
-                            (
-                              source: source,
-                              theme: theme,
-                              removable: appearance.customColorThemePaths
-                                  .contains(source),
-                            ),
-                      ],
-                      selected: appearance.colorThemeSource,
-                      onSelected: (source) =>
-                          unawaited(notifier.setColorTheme(source)),
-                      onRemove: (source) =>
-                          unawaited(_removeColorTheme(context, ref, source)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton.tonalIcon(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final menu = _ColorThemeMenu(
+                    themes: [
+                      for (final source in colorThemeSources)
+                        if (appearance.colorThemes[source] case final theme?)
+                          (
+                            source: source,
+                            theme: theme,
+                            removable: appearance.customColorThemePaths
+                                .contains(source),
+                          ),
+                    ],
+                    selected: appearance.colorThemeSource,
+                    onSelected: (source) =>
+                        unawaited(notifier.setColorTheme(source)),
+                    onRemove: (source) =>
+                        unawaited(_removeColorTheme(context, ref, source)),
+                  );
+                  final load = FilledButton.tonalIcon(
                     key: const ValueKey('choose-color-theme'),
                     onPressed: () => unawaited(notifier.chooseColorThemeFile()),
                     icon: const Icon(Icons.palette_outlined),
                     label: Text(tr('settings-appearance-load-theme')),
-                  ),
-                ],
+                  );
+                  // A narrow page leaves the menu too little room beside
+                  // the button, so the button goes below it.
+                  if (constraints.maxWidth < 480) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [menu, const SizedBox(height: 8), load],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: menu),
+                      const SizedBox(width: 12),
+                      load,
+                    ],
+                  );
+                },
               ),
               if (usesColorTheme) ...[
                 const SizedBox(height: 12),
@@ -427,11 +440,24 @@ String _backgroundFitLabel(AppBackgroundFit fit) => switch (fit) {
   AppBackgroundFit.fill => tr('settings-appearance-fit-fill'),
 };
 
-/// A searchable, scrollable menu of the interface fonts: the system font,
-/// the bundled fonts, and the loaded font file when one is in use. Typing
-/// filters the list; each bundled font is shown in itself once its preview
-/// has loaded (see [FontPreviewNotifier]).
-class _FontMenu extends ConsumerWidget {
+/// One font the menu offers.
+typedef _FontEntry = ({
+  AppFontChoice value,
+  String label,
+
+  /// Family to show [label] in, or null for the interface font.
+  String? previewFamily,
+});
+
+/// Picks the interface font: the system font, the bundled fonts, and the
+/// loaded font file when one is in use.
+///
+/// The closed field shows only the current font. The list is built when the
+/// menu opens, and only its visible rows are laid out, each in its own font
+/// once that preview has loaded (see [FontPreviewNotifier]). A menu that
+/// laid out every family up front, as `DropdownMenu` does even while closed,
+/// made the Appearance page slow to open.
+class _FontMenu extends StatefulWidget {
   const _FontMenu({
     required this.font,
     required this.fontFamily,
@@ -447,73 +473,199 @@ class _FontMenu extends ConsumerWidget {
 
   final ValueChanged<AppFontChoice> onSelected;
 
-  static const double _menuHeight = 360;
+  @override
+  State<_FontMenu> createState() => _FontMenuState();
+}
 
-  String _systemLabel() {
-    final family = fontFamily;
-    return font is SystemFontChoice && family != null
-        ? tr('settings-appearance-font-system-named', {'family': family})
-        : tr('settings-appearance-font-system');
-  }
+class _FontMenuState extends State<_FontMenu> {
+  final _controller = MenuController();
 
-  DropdownMenuEntry<AppFontChoice> _entry(
-    AppFontChoice value,
-    String label, {
-    String? previewFamily,
-  }) {
-    return DropdownMenuEntry(
-      value: value,
-      label: label,
-      labelWidget: Text(
-        label,
-        key: ValueKey('font-entry-$label'),
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontFamily: previewFamily),
-      ),
-    );
+  String _label(AppFontChoice font) => switch (font) {
+    SystemFontChoice() when widget.fontFamily != null => tr(
+      'settings-appearance-font-system-named',
+      {'family': widget.fontFamily!},
+    ),
+    SystemFontChoice() => tr('settings-appearance-font-system'),
+    BundledFontChoice(:final family) when family == AppFonts.defaultFamily =>
+      tr('settings-appearance-font-default', {'family': family}),
+    BundledFontChoice(:final family) => family,
+    FileFontChoice(:final path) => tr('settings-appearance-font-file', {
+      'file': _fileName(path),
+    }),
+  };
+
+  void _select(AppFontChoice choice) {
+    _controller.close();
+    if (choice != widget.font) widget.onSelected(choice);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final current = font;
-    final previews = ref.watch(fontPreviewProvider);
-    final entries = [
-      _entry(const AppFontChoice.system(), _systemLabel()),
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => MenuAnchor(
+        controller: _controller,
+        crossAxisUnconstrained: false,
+        menuChildren: [
+          _FontList(
+            width: constraints.maxWidth,
+            current: widget.font,
+            labelOf: _label,
+            onSelected: _select,
+          ),
+        ],
+        builder: (context, controller, _) => InkWell(
+          key: const ValueKey('font-menu'),
+          onTap: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: tr('settings-appearance-font'),
+              suffixIcon: Icon(
+                controller.isOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+              ),
+            ),
+            child: Text(
+              _label(widget.font),
+              key: const ValueKey('font-menu-current'),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The open font menu: a search field over a lazily built list.
+class _FontList extends ConsumerStatefulWidget {
+  const _FontList({
+    required this.width,
+    required this.current,
+    required this.labelOf,
+    required this.onSelected,
+  });
+
+  final double width;
+  final AppFontChoice current;
+  final String Function(AppFontChoice font) labelOf;
+  final ValueChanged<AppFontChoice> onSelected;
+
+  @override
+  ConsumerState<_FontList> createState() => _FontListState();
+}
+
+class _FontListState extends ConsumerState<_FontList> {
+  static const double _height = 360;
+  static const double _rowHeight = 40;
+
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    _search
+      ..removeListener(_refresh)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _refresh() => setState(() {});
+
+  List<_FontEntry> _entries(ISet<String> previews) {
+    final current = widget.current;
+    return [
+      (
+        value: const AppFontChoice.system(),
+        label: widget.labelOf(const AppFontChoice.system()),
+        previewFamily: null,
+      ),
       for (final family in AppFonts.bundled)
-        _entry(
-          AppFontChoice.bundled(family),
-          family == AppFonts.defaultFamily
-              ? tr('settings-appearance-font-default', {'family': family})
-              : family,
+        (
+          value: AppFontChoice.bundled(family),
+          label: widget.labelOf(AppFontChoice.bundled(family)),
           previewFamily: previews.contains(family)
               ? FontPreviewNotifier.previewFamily(family)
               : null,
         ),
-      if (current case FileFontChoice(:final path))
-        _entry(
-          current,
-          tr('settings-appearance-font-file', {'file': _fileName(path)}),
-          previewFamily: fontFamily,
+      if (current is FileFontChoice)
+        (
+          value: current,
+          label: widget.labelOf(current),
+          previewFamily: ref.read(appearanceSettingsProvider).fontFamily,
         ),
     ];
+  }
 
-    return LayoutBuilder(
-      builder: (context, constraints) => DropdownMenu<AppFontChoice>(
-        // A new selection from outside, such as a loaded file, rebuilds the
-        // field with its label.
-        key: ValueKey(('font-menu', current)),
-        initialSelection: current,
-        dropdownMenuEntries: entries,
-        width: constraints.maxWidth,
-        menuHeight: _menuHeight,
-        enableFilter: true,
-        enableSearch: true,
-        requestFocusOnTap: true,
-        leadingIcon: const Icon(Icons.search),
-        hintText: tr('settings-appearance-font-search'),
-        onSelected: (choice) {
-          if (choice != null && choice != current) onSelected(choice);
-        },
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final entries = _entries(ref.watch(fontPreviewProvider))
+        .where((entry) => entry.label.toLowerCase().contains(query))
+        .toList(growable: false);
+    final colors = Theme.of(context).colorScheme;
+
+    return SizedBox(
+      width: widget.width,
+      height: _height,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              key: const ValueKey('font-search'),
+              controller: _search,
+              autofocus: true,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                hintText: tr('settings-appearance-font-search'),
+              ),
+              onSubmitted: (_) {
+                if (entries.isNotEmpty) widget.onSelected(entries.first.value);
+              },
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              // The menu panel scrolls with the primary controller already.
+              primary: false,
+              itemCount: entries.length,
+              itemExtent: _rowHeight,
+              itemBuilder: (context, index) {
+                final entry = entries[index];
+                final selected = entry.value == widget.current;
+                return InkWell(
+                  onTap: () => widget.onSelected(entry.value),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry.label,
+                            key: ValueKey('font-entry-${entry.label}'),
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: entry.previewFamily,
+                              color: selected ? colors.primary : null,
+                            ),
+                          ),
+                        ),
+                        if (selected)
+                          Icon(Icons.check, size: 18, color: colors.primary),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -68,7 +68,12 @@ void main() {
 
   /// Scrolls the shortcut [id] into view, then taps its Change button.
   Future<void> tapChange(WidgetTester tester, String id) async {
-    await tester.ensureVisible(changeButton(id));
+    // Rows are built as they scroll into view.
+    await tester.scrollUntilVisible(
+      changeButton(id),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(changeButton(id));
   }

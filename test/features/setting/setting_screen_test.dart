@@ -47,6 +47,8 @@ void main() {
           );
         }
         await tester.tap(menuItem);
+        // A page opened for the first time is built one frame later.
+        await tester.pump();
         await tester.pump();
         expect(
           find.byKey(ValueKey('settings-page-${menu.name}')),
@@ -59,6 +61,33 @@ void main() {
         );
       }
     }
+  });
+
+  testWidgets('a page shows a spinner the first time it opens', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: SettingScreen())),
+    );
+    final spinner = find.byKey(const ValueKey('settings-page-loading'));
+    final general = find.byKey(const ValueKey('settings-page-general'));
+    final info = find.byKey(const ValueKey('settings-page-info'));
+
+    expect(spinner, findsOneWidget);
+    await tester.pump();
+    expect(general, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey(SettingMenu.info)));
+    await tester.pump();
+    expect(spinner, findsOneWidget);
+    await tester.pump();
+    expect(info, findsOneWidget);
+
+    // A page already opened in this session comes back at once.
+    await tester.tap(find.byKey(const ValueKey(SettingMenu.general)));
+    await tester.pump();
+    expect(spinner, findsNothing);
+    expect(general, findsOneWidget);
   });
 
   testWidgets('Project settings action pushes and closes the route', (

@@ -48,7 +48,7 @@ class SettingScreen extends ConsumerWidget {
                     thickness: 1,
                     color: colors.outlineVariant,
                   ),
-                  Expanded(child: _SettingsPlaceholder(menu: selectedMenu)),
+                  Expanded(child: _SettingsPage(menu: selectedMenu)),
                 ],
               ),
             ),
@@ -114,6 +114,34 @@ class _SettingsMenu extends StatelessWidget {
             })
             .toList(growable: false),
       ),
+    );
+  }
+}
+
+/// Shows the page of [menu]. The first time a page opens in this settings
+/// session, a spinner is painted first and the page is built on the next
+/// frame, so opening it shows progress instead of a frozen window.
+class _SettingsPage extends StatefulWidget {
+  const _SettingsPage({required this.menu});
+
+  final SettingMenu menu;
+
+  @override
+  State<_SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<_SettingsPage> {
+  final _opened = <SettingMenu>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final menu = widget.menu;
+    if (_opened.contains(menu)) return _SettingsPlaceholder(menu: menu);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _opened.add(menu));
+    });
+    return const Center(
+      child: CircularProgressIndicator(key: ValueKey('settings-page-loading')),
     );
   }
 }

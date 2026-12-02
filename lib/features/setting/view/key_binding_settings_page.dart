@@ -52,97 +52,144 @@ class _KeyBindingSettingsPageState
         )
         .toList(growable: false);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('settings-menu-key-bindings'),
-                key: const ValueKey('settings-page-keyBinding'),
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('shortcut-search'),
-                      controller: _searchController,
-                      decoration: InputDecoration(
-                        labelText: tr('settings-keys-search'),
-                        prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
+    // Only the rows in view are built: every row formats its messages, and
+    // building all of them made the page slow to open.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.all(32),
+          sliver: SliverConstrainedCrossAxis(
+            maxExtent: 820,
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('settings-menu-key-bindings'),
+                        key: const ValueKey('settings-page-keyBinding'),
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              key: const ValueKey('shortcut-search'),
+                              controller: _searchController,
+                              decoration: InputDecoration(
+                                labelText: tr('settings-keys-search'),
+                                prefixIcon: Icon(Icons.search),
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          OutlinedButton.icon(
+                            key: const ValueKey('reset-all-shortcuts'),
+                            onPressed: shortcutState.overrides.isEmpty
+                                ? null
+                                : _confirmResetAll,
+                            icon: const Icon(Icons.restart_alt),
+                            label: Text(tr('settings-keys-reset-all')),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      if (visible.isEmpty) Text(tr('settings-keys-no-match')),
+                    ],
+                  ),
+                ),
+                ..._buildGroups(visible, active, shortcutState.overrides),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Text(
+                      tr('settings-keys-capture-hint', {
+                        'hint': shortcutSupportHint,
+                      }),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  OutlinedButton.icon(
-                    key: const ValueKey('reset-all-shortcuts'),
-                    onPressed: shortcutState.overrides.isEmpty
-                        ? null
-                        : _confirmResetAll,
-                    icon: const Icon(Icons.restart_alt),
-                    label: Text(tr('settings-keys-reset-all')),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              if (visible.isEmpty)
-                Text(tr('settings-keys-no-match'))
-              else
-                ..._buildGroups(visible, active, shortcutState.overrides),
-              const SizedBox(height: 16),
-              Text(
-                tr('settings-keys-capture-hint', {'hint': shortcutSupportHint}),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
+  /// One sliver group per category: its heading, then its rows on a card.
   List<Widget> _buildGroups(
     List<DawShortcut> shortcuts,
     IMap<String, ShortcutChord> active,
     IMap<String, ShortcutChord> overrides,
   ) {
+    final theme = Theme.of(context);
+    final cardShape = ShapeDecoration(
+      color: theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow,
+      shape:
+          theme.cardTheme.shape ??
+          const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+          ),
+    );
     final categories = shortcuts.map((shortcut) => shortcut.category).toSet();
     return [
-      for (final category in categories) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 6),
-          child: Text(category, style: Theme.of(context).textTheme.titleMedium),
+      for (final category in categories)
+        SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 6),
+                child: Text(category, style: theme.textTheme.titleMedium),
+              ),
+            ),
+            _rows(
+              shortcuts
+                  .where((item) => item.category == category)
+                  .toList(growable: false),
+              active,
+              overrides,
+              cardShape,
+            ),
+          ],
         ),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (final shortcut in shortcuts.where(
-                (item) => item.category == category,
-              ))
-                _ShortcutRow(
-                  shortcut: shortcut,
-                  activeChord: active[shortcut.id]!,
-                  overridden: overrides.containsKey(shortcut.id),
-                  onChange: () => _capture(shortcut),
-                  onReset: () => unawaited(
-                    ref
-                        .read(shortcutManagerProvider.notifier)
-                        .resetOne(shortcut.id),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
     ];
+  }
+
+  Widget _rows(
+    List<DawShortcut> shortcuts,
+    IMap<String, ShortcutChord> active,
+    IMap<String, ShortcutChord> overrides,
+    ShapeDecoration cardShape,
+  ) {
+    return DecoratedSliver(
+      decoration: cardShape,
+      sliver: SliverList.builder(
+        itemCount: shortcuts.length,
+        itemBuilder: (context, index) {
+          final shortcut = shortcuts[index];
+          // Splashes paint on the card, not under it.
+          return Material(
+            type: MaterialType.transparency,
+            child: _ShortcutRow(
+              shortcut: shortcut,
+              activeChord: active[shortcut.id]!,
+              overridden: overrides.containsKey(shortcut.id),
+              onChange: () => _capture(shortcut),
+              onReset: () => unawaited(
+                ref
+                    .read(shortcutManagerProvider.notifier)
+                    .resetOne(shortcut.id),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _capture(DawShortcut shortcut) async {
