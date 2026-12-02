@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon/app_icon.png" alt="DigiDAW application icon" width="160" height="160">
+  <img src="assets/icon/app_icon_foreground.png" alt="DigiDAW application icon" width="160" height="160">
 </p>
 
 # DigiDAW
@@ -11,24 +11,24 @@ The project is desktop-first today: **Linux x64 and Windows x64 are released**. 
 ## Features
 
 - **Audio engine**: A real-time Rust engine built on [CPAL](https://github.com/RustAudio/cpal), with pre-allocated buffers, lock-free telemetry, and a dedicated DSP path.
-- **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. Undo and redo are backed by the engine's action history.
+- **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. Automation regions can be named, copied, saved as templates, and dissolved, and a Clips panel lists every clip and region in the project. Undo and redo are backed by the engine's action history.
 - **Piano roll**: MIDI note drawing and editing, note copy/paste, and an on-screen MIDI keyboard.
-- **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters.
-- **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers, plus Parametric EQ, Delay, Pitch Shifter, and Sidechain Compressor effects.
+- **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters. Every effect slot has an automatable wet/dry Mix, and a master scope shows the output as a waveform or a spectrum.
+- **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Delay, Pitch Shifter, Sidechain Compressor, and Stereo Shaper effects.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.
 - **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and Rubber Band for offline renders.
-- **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, plus fit-to-tempo for audio sources.
+- **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, a manual tempo for sources the detector gets wrong, and fit-to-tempo for audio sources.
 - **Recording and input**: Audio input recording and monitoring, with auxiliary input handling.
-- **Projects and export**: `.dgdaw` project files, and WAV, MP3, FLAC, and OGG export with metadata.
+- **Projects and export**: `.dgdaw` project files, MIDI file import, and WAV, MP3, FLAC, and OGG export with metadata.
 - **Audio and device setup**: Host and device selection through CPAL, including ASIO, WASAPI, JACK, ALSA, and CoreAudio where available.
 - **Reliability**: Auto-save, crash recovery, local crash reports, diagnostic logging, and a startup recovery prompt.
-- **Customization**: Light, dark, and Catppuccin themes, plus configurable keyboard shortcuts.
+- **Customization**: Light, dark, and Catppuccin themes, a choice of bundled or system fonts, and configurable keyboard shortcuts for editing, transport, view switching, and the snap, follow, and stretch toggles.
 - **Sample browsing**: A browser panel for dragging and dropping audio samples into the arrangement.
 - **Languages**: English, Indonesian, Japanese, French, Spanish, Portuguese, Dutch, Korean, Simplified Chinese, Italian, and German, chosen in Settings → General.
 
 ## Installation
 
-Released builds are published on the [GitHub releases page](https://github.com/nazhifhaidarputra/digidaw/releases). The current release targets **Linux x64 only**.
+Released builds are published on the [GitHub releases page](https://github.com/nazhifhaidarputra/digidaw/releases). The current release targets **Linux x64 and Windows x64**.
 
 See [INSTALLATION.md](INSTALLATION.md) for installation, uninstallation, prerequisites, and building from source.
 
@@ -73,6 +73,9 @@ Building a release bundle is handled by `./scripts/builder/build_linux.sh`. Wind
 - [x] Theme customization and configurable keyboard shortcuts
 - [x] Audio sampler: plays one audio file across the keyboard, with realtime pitch shifting
 - [x] MIDI file (`.mid`) import onto sampler tracks
+- [x] Automation regions and a Clips panel
+- [x] Stereo Shaper effect and a wet/dry Mix on every effect slot
+- [x] Master output waveform and spectrum scope
 
 ### Planned
 
@@ -144,7 +147,7 @@ See [LICENSE.txt](LICENSE.txt) for the full license text.
 
 The project was renamed from Karbeat to DigiDAW. The internal name `karbeat` remains in package names, crate names, and imports, so you will still see it throughout the codebase.
 
-Today the desktop application is built with Flutter and Rust, with Linux x64 and Windows x64 as the released platform. Android support is buildable from source, and macOS/iOS support plus a touch-first mobile interface remain on the roadmap. The desktop app keeps broad plugin-format support as a priority, which is why VST3, CLAP, and LV2 hosting landed before mobile releases.
+Today the desktop application is built with Flutter and Rust, with Linux x64 and Windows x64 as the released platforms. Android support is buildable from source, and macOS/iOS support plus a touch-first mobile interface remain on the roadmap. The desktop app keeps broad plugin-format support as a priority, which is why VST3, CLAP, and LV2 hosting landed before mobile releases.
 
 ## Supporting this Project
 
