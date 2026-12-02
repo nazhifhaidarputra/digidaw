@@ -8,10 +8,11 @@ use super::{
 };
 use anyhow::Context;
 use karbeat_audio::{
-    commands::{AudioCommand, EffectTarget, MixerChannelTarget},
+    commands::{AudioCommand, EffectTarget, MixerChannelTarget, retiring},
     context::DawContext,
     engine::MixerTelemetrySnapshot,
     event::PluginTarget,
+    message::{MasterScopeView, TelemetryHub},
 };
 use karbeat_core::{
     core::{
@@ -24,8 +25,9 @@ use karbeat_core::{
             },
         },
         project::{
-            AutomationTarget, MasterAutomationTarget, MixerChannelParamTarget, RemovedModulations,
-            SidechainRoute, TrackAutomationTarget, TrackId,
+            AutomationTarget, EffectAutomationTarget, MasterAutomationTarget,
+            MixerChannelParamTarget, RemovedModulations, SidechainRoute, TrackAutomationTarget,
+            TrackId,
             mixer::{
                 BusMixerChannel, EffectInstance, MixerChannel, MixerChannelParams, MixerState,
                 RoutingConnection, RoutingNode, RoutingTap,
@@ -36,7 +38,7 @@ use karbeat_core::{
     shared::id::*,
 };
 use karbeat_plugin_types::ParameterSpec;
-use karbeat_utils::color::Color;
+use karbeat_utils::{color::Color, types::NormalizedF32};
 use std::{mem::take, path::Path};
 
 #[derive(Clone, Debug)]
@@ -260,7 +262,15 @@ fn mixer_automation_target(
         | MixerChannelParams::Solo(_)
         | MixerChannelParams::InvertedPhase(_) => return None,
     };
-    Some(match target {
+    Some(channel_automation_target(target, mix_target))
+}
+
+/// The automation target of `mix_target` on the channel `target`.
+fn channel_automation_target(
+    target: &MixerChannelTarget,
+    mix_target: MixerChannelParamTarget,
+) -> AutomationTarget {
+    match target {
         MixerChannelTarget::Track(track_id) => AutomationTarget::Track {
             track_id: *track_id,
             track_target: TrackAutomationTarget::MixerChannel(mix_target),
@@ -272,7 +282,7 @@ fn mixer_automation_target(
         MixerChannelTarget::Master => {
             AutomationTarget::Master(MasterAutomationTarget::MixerChannel(mix_target))
         }
-    })
+    }
 }
 
 /// Ask the audio thread to emit a full MixerChannelSnapshot for the given
@@ -447,6 +457,49 @@ pub fn set_effect_bypass(
     Ok(())
 }
 
+/// Sets the host dry/wet mix of an effect slot, persisting it and publishing it to the audio
+/// thread. Works for every effect, including plugins without a mix control of their own.
+///
+/// Like the channel faders, a mix change is not an undo step: a knob drag sends many. The edit
+/// takes over from the slot's mix automation until the transport moves.
+pub fn set_effect_mix(
+    ctx: &mut DawContext,
+    mixer_channel_target: MixerChannelTarget,
+    effect_id: EffectId,
+    mix: NormalizedF32,
+) -> anyhow::Result<()> {
+    let effect_target = effect_target_from_mixer_target(&mixer_channel_target);
+    let exists = ctx
+        .app_state
+        .get_mixer_channel_from_target(mixer_channel_target.clone())
+        .and_then(|channel| channel.effects.get(effect_id))
+        .is_some();
+    anyhow::ensure!(exists, "Effect {effect_id:?} not found");
+
+    let mix_param = MixerChannelParamTarget::Plugin {
+        effect_id,
+        target: EffectAutomationTarget::Mix,
+    };
+    let _ = ctx.send_audio_command(AudioCommand::MarkParameterManual {
+        target: channel_automation_target(&mixer_channel_target, mix_param),
+    });
+    // Publish first so a rejected command leaves project state unchanged.
+    ctx.send_audio_command(AudioCommand::SetEffectMix {
+        target: effect_target,
+        effect_id,
+        mix,
+    })?;
+    if let Some(effect) = ctx
+        .app_state
+        .get_mixer_channel_from_target_mut(mixer_channel_target)
+        .and_then(|channel| channel.effects.get_mut(effect_id))
+    {
+        effect.instance.mix.set_base(mix.get());
+    }
+    ctx.mark_project_modified();
+    Ok(())
+}
+
 /// Removes an effect and every automation lane that drives it as one transaction.
 ///
 /// The mixer change is staged on a copy first, then a single `RemoveEffect` command removes the
@@ -570,7 +623,9 @@ pub fn delete_bus(ctx: &mut DawContext, bus_id: BusId) -> anyhow::Result<()> {
     let _ = ctx.send_audio_command(AudioCommand::RemoveBus { bus_id });
     // Removing the bus relinks its orphaned inputs to master.
     let routing = ctx.app_state.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting { routing });
+    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
+        routing: retiring(routing),
+    });
     let action = structure_before.finish(&ctx.app_state, "Delete Bus");
     ctx.push_history(action);
     Ok(())
@@ -656,7 +711,9 @@ pub fn set_routing(ctx: &mut DawContext, conn: RoutingConnection) -> anyhow::Res
     let app = &mut ctx.app_state;
     app.mixer.add_routing(conn, &app.tracks)?;
     let routing = app.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting { routing });
+    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
+        routing: retiring(routing),
+    });
     let action = routing_before.finish(&ctx.app_state, "Add Route");
     ctx.push_history(action);
     Ok(())
@@ -673,7 +730,9 @@ pub fn remove_routing(
     let app = &mut ctx.app_state;
     app.mixer.remove_routing(source, destination, is_send)?;
     let routing = app.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting { routing });
+    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
+        routing: retiring(routing),
+    });
     let action = routing_before.finish(&ctx.app_state, "Remove Route");
     ctx.push_history(action);
     Ok(())
@@ -684,7 +743,9 @@ pub fn update_routing(ctx: &mut DawContext, conn: RoutingConnection) -> anyhow::
     let routing_before = RoutingRecorder::begin(&ctx.app_state);
     let app = &mut ctx.app_state;
     let routing = app.mixer.update_routing(conn, &app.tracks)?;
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting { routing });
+    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
+        routing: retiring(routing),
+    });
     let action = routing_before.finish(&ctx.app_state, "Change Route");
     ctx.push_history(action);
     Ok(())
@@ -696,26 +757,32 @@ pub fn update_routing(ctx: &mut DawContext, conn: RoutingConnection) -> anyhow::
 
 /// Reads the latest lock-free mixer telemetry snapshot.
 ///
-/// Pending telemetry registrations are drained first. If telemetry is not initialized, an empty
+/// Takes the telemetry hub rather than the context, so callers read it without the core lock.
+/// Pending plugin telemetry registrations are applied first. If no engine is attached, an empty
 /// default snapshot is returned.
-pub fn get_mixer_telemetry_sync(ctx: &mut DawContext) -> MixerTelemetrySnapshot {
-    // Drain any pending telemetry consumer registrations first, so plugin consumers
-    // are up to date before anyone calls get_plugin_telemetry_sync.
-    ctx.drain_telemetry_registrations();
-
-    // triple_buffer::Output::read() requires &mut self but is lock-free and wait-free.
-    // .clone() gives the caller an owned copy safe to pass across the FFI boundary.
-    if let Some(reg) = ctx.telemetry_registry.as_mut() {
-        reg.mixer_telemetry_consumer.update();
-        reg.mixer_telemetry_consumer.read().clone()
-    } else {
-        MixerTelemetrySnapshot::default()
-    }
+pub fn get_mixer_telemetry_sync(telemetry: &TelemetryHub) -> MixerTelemetrySnapshot {
+    telemetry.mixer_snapshot()
 }
 
 /// Enables or disables mixer telemetry production on the audio thread.
 pub fn set_mixer_telemetry_subs(ctx: &mut DawContext, active: bool) -> anyhow::Result<()> {
     ctx.send_audio_command(AudioCommand::SetMixerTelemetrySubscription { active })
+}
+
+/// Reads the latest master scope: its last `waveform_frames` mono frames and `bands` spectrum
+/// levels. Like [`get_mixer_telemetry_sync`] it never takes the core lock. `None` until the
+/// engine publishes a scope, which it does only while subscribed.
+pub fn get_master_scope_sync(
+    telemetry: &TelemetryHub,
+    waveform_frames: usize,
+    bands: usize,
+) -> Option<MasterScopeView> {
+    telemetry.master_scope(waveform_frames, bands)
+}
+
+/// Enables or disables master scope production on the audio thread.
+pub fn set_master_scope_subs(ctx: &mut DawContext, active: bool) -> anyhow::Result<()> {
+    ctx.send_audio_command(AudioCommand::SetMasterScopeSubscription { active })
 }
 
 // =================================================
@@ -838,7 +905,9 @@ pub fn set_sidechain_source(
     }
 
     let routings = ctx.app_state.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting { routing: routings });
+    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
+        routing: retiring(routings),
+    });
     let action = routing_before.finish(&ctx.app_state, "Change Sidechain");
     ctx.push_history(action);
     Ok(())

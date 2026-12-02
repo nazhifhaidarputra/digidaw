@@ -66,9 +66,13 @@ workspace-file-open = Open
 workspace-file-export = Export
 workspace-saving-project = Saving project...
 workspace-loading-project = Loading project...
+workspace-creating-project = Creating project...
 workspace-untitled = Untitled
 workspace-sample-folder-dialog = Add sample source directory
 workspace-mixer-telemetry-unavailable = Mixer telemetry unavailable
+workspace-master-scope-unavailable = Master output scope unavailable
+workspace-master-scope-waveform = Master output waveform. Click to show the spectrum.
+workspace-master-scope-spectrum = Master output spectrum. Click to show the waveform.
 
 ## Control panel
 
@@ -97,3 +101,6 @@ workspace-readout-signature = SIG
 workspace-readout-bar = BAR
 workspace-readout-beat = BEAT
 workspace-readout-time = TIME
+workspace-dock-switch-view = Switch view
+workspace-dock-pick-tool = Pick tool
+workspace-dock-more = Snap, follow, metronome and keyboard

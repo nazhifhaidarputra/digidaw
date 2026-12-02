@@ -20,6 +20,7 @@ crossfire.workspace = true
 karbeat-rb.workspace = true
 karbeat-signalsmith.workspace = true
 tracing.workspace = true
+realfft = "3.5.0"
 
 [lints]
 workspace = true

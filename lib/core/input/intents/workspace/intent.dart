@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:karbeat/core/input/intents/song_timeline/playback_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/export_intent.dart';
+import 'package:karbeat/core/input/intents/workspace/navigation_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/open_midi_keyboard_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/save_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/action_history_intent.dart';
@@ -30,6 +31,16 @@ class OpenProjectIntent extends Intent {
 
 class NewProjectIntent extends Intent {
   const NewProjectIntent();
+}
+
+/// Turns snapping to the grid on or off.
+class ToggleSnapToGridIntent extends Intent {
+  const ToggleSnapToGridIntent();
+}
+
+/// Turns scrolling to follow the playhead on or off.
+class ToggleFollowPlayheadIntent extends Intent {
+  const ToggleFollowPlayheadIntent();
 }
 
 const workspaceShortcuts = IListConst<DawShortcut>([
@@ -137,5 +148,35 @@ const workspaceShortcuts = IListConst<DawShortcut>([
     key: WorkspaceShortcutKeys.cancelSelection,
     intent: CancelSelectionIntent(),
     defaultKey: SingleActivator(LogicalKeyboardKey.escape),
+  ),
+  DawShortcut(
+    key: WorkspaceShortcutKeys.toggleSnapToGrid,
+    intent: ToggleSnapToGridIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.keyG, alt: true),
+  ),
+  DawShortcut(
+    key: WorkspaceShortcutKeys.toggleFollowPlayhead,
+    intent: ToggleFollowPlayheadIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.keyF, alt: true),
+  ),
+  DawShortcut(
+    key: NavigationShortcutKeys.trackList,
+    intent: ToTrackListScreenIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.f5),
+  ),
+  DawShortcut(
+    key: NavigationShortcutKeys.pianoRoll,
+    intent: ToPianoRollScreenIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.f6),
+  ),
+  DawShortcut(
+    key: NavigationShortcutKeys.mixer,
+    intent: ToMixerScreenIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.f7),
+  ),
+  DawShortcut(
+    key: NavigationShortcutKeys.source,
+    intent: ToSourceScreenIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.f8),
   ),
 ]);

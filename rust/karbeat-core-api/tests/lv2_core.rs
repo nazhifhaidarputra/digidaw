@@ -23,7 +23,6 @@ mod lv2 {
     use karbeat_audio::{
         commands::{EffectTarget, MixerChannelTarget},
         context::DawContext,
-        message::TelemetryRegistry,
         {
             engine::{AudioEngine, AudioEngineTelemetry},
             event::PluginTarget,
@@ -89,9 +88,9 @@ mod lv2 {
         let (sender, commands) = rtrb::RingBuffer::new(256);
         let (feedback, responses) = rtrb::RingBuffer::new(256);
         let (position, _positions) = rtrb::RingBuffer::new(256);
-        let (registration, _registrations) = sync_channel(256);
+        let (registration, registrations) = sync_channel(256);
         let (telemetry, output) = AudioEngineTelemetry::new();
-        ctx.telemetry_registry = Some(TelemetryRegistry::new(output));
+        ctx.telemetry.attach(output, registrations);
         *ctx.command_sender.lock() = Some(sender);
         *ctx.feedback_consumer.lock() = Some(responses);
         let stop = Arc::new(AtomicBool::new(false));
@@ -215,7 +214,6 @@ mod lv2 {
                 .instance_type
             {
                 GeneratorInstanceType::Plugin(plugin) => plugin.parameter_specs[0].id,
-                _ => panic!("Wrong generator type"),
             };
             external_plugin_api::set_parameter(&mut ctx, target, parameter, 0.25).unwrap();
             let directory = tempfile::tempdir().unwrap();
@@ -224,9 +222,7 @@ mod lv2 {
             let mut loaded = load_daw_project(&path).unwrap();
             assert_eq!(loaded.generator_pool.len(), 2);
             for (_, generator) in &loaded.generator_pool {
-                let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type else {
-                    panic!("Wrong generator type");
-                };
+                let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
                 let external = plugin.external.as_ref().unwrap();
                 assert_eq!(external.descriptor.identity, instrument.identity);
                 let state = external.state.as_ref().unwrap();
@@ -356,10 +352,9 @@ mod lv2 {
 
             // A project whose plugin has gone missing keeps its saved state and can be retried.
             for (_, generator) in &mut loaded.generator_pool {
-                if let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type {
-                    plugin.external.as_mut().unwrap().descriptor.path =
-                        directory.path().join("Absent.lv2");
-                }
+                let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
+                plugin.external.as_mut().unwrap().descriptor.path =
+                    directory.path().join("Absent.lv2");
             }
             ctx.plugin_catalog.mark_missing(&instrument.identity);
             save_daw_project(&path, &loaded).unwrap();
@@ -375,8 +370,15 @@ mod lv2 {
             audible.store(false, Ordering::Release);
             audio_api::play_preview_note(&mut ctx, second.id, 67, 100, true).unwrap();
             wait_audible(&audible, "Recovered DX10 did not reach the core mixer");
+            let replaced = hosted_instance(&ctx, second_target);
             project_api::new_blank_project(&mut ctx).unwrap();
             assert!(ctx.app_state.generator_pool.is_empty());
+            // The replaced project's plugin is destroyed before the new project is published,
+            // not later on the native UI thread.
+            assert!(matches!(
+                block_on(call(move |owner| owner.host.parameters(replaced))),
+                Err(HostError::UnknownInstance(_))
+            ));
         }));
         stop.store(true, Ordering::Release);
         audio.join().unwrap();

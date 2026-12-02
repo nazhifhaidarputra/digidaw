@@ -7,7 +7,7 @@ use std::{
 };
 
 // Import the newly defined types for non-interleaved audio and IO configuration
-use crate::types::{AudioBuffers, BusConfig, PluginCategory, ProcessContext, ZeroCopyBuffer};
+use crate::types::{AudioBuffers, BusConfig, PluginCategory, ProcessContext, SharedBuffer};
 
 // ============================================================================
 // CONTEXTS & TYPES
@@ -137,6 +137,15 @@ pub trait AudioPlugin: Any + Send {
     /// export renders. Called on the audio thread; it must be real-time safe.
     fn settle_parameters(&mut self) {}
 
+    /// Opaque handle of the project audio source the plugin plays, such as a sampler's sample.
+    ///
+    /// The engine looks the source up before every process call and lends it through
+    /// [`ProcessContext::audio_source`], so the audio stays owned by the project and the plugin
+    /// state only stores the handle. Called on the audio thread; it must be real-time safe.
+    fn audio_source(&self) -> Option<u64> {
+        None
+    }
+
     fn set_parameter(&mut self, id: u32, value: f32);
     fn get_parameter(&self, id: u32) -> f32;
 
@@ -257,7 +266,7 @@ pub trait AudioPlugin: Any + Send {
     }
 
     /// Allows the plugin to expose a shared memory buffer by name
-    fn get_zero_copy_buffer(&self, _name: &str) -> Option<ZeroCopyBuffer> {
+    fn get_zero_copy_buffer(&self, _name: &str) -> Option<SharedBuffer> {
         None // Default implementation does nothing
     }
 

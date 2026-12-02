@@ -1,9 +1,11 @@
 use anyhow::Context;
+use karbeat_core::core::project::plugin::effect_mix_param;
 use karbeat_host::{
     ConvertParameterRequest, ExternalPluginInstanceHandle, HostCapabilities, HostClient,
     OpenEditorRequest, ParameterTextRequest, ParseParameterRequest, PluginKind, PrepareRequest,
     ProcessingConfig, ReconfigureRequest, SetParameterRequest,
 };
+use karbeat_utils::types::NormalizedF32;
 
 use karbeat_audio::{
     commands::{AudioCommand, EffectTarget},
@@ -204,11 +206,23 @@ enum PendingInstallTarget {
 }
 
 /// Saved settings an install starts from. The default is a fresh plugin.
-#[derive(Default)]
 struct InstallPreset {
     state: Option<karbeat_host::PluginState>,
     bypass: bool,
+    /// Host dry/wet mix of an effect slot.
+    mix: NormalizedF32,
     display_name: Option<String>,
+}
+
+impl Default for InstallPreset {
+    fn default() -> Self {
+        Self {
+            state: None,
+            bypass: false,
+            mix: NormalizedF32::new(NormalizedF32::MAX),
+            display_name: None,
+        }
+    }
 }
 
 pub struct PendingPluginInstall {
@@ -247,7 +261,7 @@ fn begin_install(
         "Audio engine is unavailable"
     );
     anyhow::ensure!(
-        ctx.telemetry_registry.is_some(),
+        ctx.telemetry.is_attached(),
         "Audio telemetry is not initialized"
     );
     let entry = ctx
@@ -354,6 +368,7 @@ pub fn begin_add_template_effect(
     pending.preset = InstallPreset {
         state: external.state.clone(),
         bypass: saved.bypass,
+        mix: saved.mix(),
         display_name: saved.display_name.clone(),
     };
     Ok(pending)
@@ -378,6 +393,7 @@ pub fn execute_install(
     }))?;
     let instance = prepared.instance;
     let bypass = pending.preset.bypass;
+    let mix = pending.preset.mix;
     let plugin = PluginInstance {
         registry_id: pending.registry_id,
         name: pending.descriptor.name.clone(),
@@ -389,6 +405,7 @@ pub fn execute_install(
             state: Some(prepared.state.clone()),
         }),
         display_name: pending.preset.display_name.take(),
+        mix: effect_mix_param(mix),
     };
 
     let mut replaced_generator = None;
@@ -475,7 +492,7 @@ pub fn execute_install(
             );
             (
                 InstalledPlugin::Effect(effect),
-                install.with_bypass(bypass),
+                install.with_bypass(bypass).with_mix(mix),
                 receipt,
             )
         }
@@ -505,10 +522,9 @@ pub fn execute_install(
 }
 
 pub fn commit_install(ctx: &mut DawContext, completed: CompletedPluginInstall) -> InstalledPlugin {
-    if let Some(output) = completed.telemetry
-        && let Some(registry) = &mut ctx.telemetry_registry
-    {
-        registry.insert_plugin_consumer(completed.target, output);
+    if let Some(output) = completed.telemetry {
+        ctx.telemetry
+            .insert_plugin_consumer(completed.target, output);
     }
     let session = take(&mut ctx.app_state.session);
     ctx.app_state = completed.staged;
@@ -725,11 +741,7 @@ pub fn commit_removal(
     ctx: &mut DawContext,
     completed: CompletedPluginRemoval,
 ) -> RemovedProjectItem {
-    if let Some(registry) = &mut ctx.telemetry_registry {
-        for target in &completed.targets {
-            registry.remove_plugin_consumer(target);
-        }
-    }
+    ctx.telemetry.remove_plugin_consumers(&completed.targets);
     for target in completed.targets {
         ctx.external_plugin_failures.remove(&target);
         ctx.hosted_targets.remove(&target);
@@ -749,7 +761,6 @@ pub(crate) fn plugin_instance(ctx: &DawContext, target: PluginTarget) -> Option<
     match target {
         PluginTarget::Generator(id) => match &ctx.app_state.generator_pool.get(id)?.instance_type {
             GeneratorInstanceType::Plugin(plugin) => Some(plugin),
-            _ => None,
         },
         PluginTarget::TrackEffect(track, effect) => ctx
             .app_state
@@ -784,7 +795,6 @@ fn plugin_instance_mut(ctx: &mut DawContext, target: PluginTarget) -> Option<&mu
         PluginTarget::Generator(id) => {
             match &mut ctx.app_state.generator_pool.get_mut(id)?.instance_type {
                 GeneratorInstanceType::Plugin(plugin) => Some(plugin),
-                _ => None,
             }
         }
         PluginTarget::TrackEffect(track, effect) => ctx
@@ -1011,6 +1021,7 @@ pub struct PendingPluginRetry {
     track: Option<TrackId>,
     registry_id: u32,
     bypass: bool,
+    mix: NormalizedF32,
     descriptor: karbeat_host::PluginDescriptor,
     config: ProcessingConfig,
     state: Option<karbeat_host::PluginState>,
@@ -1064,6 +1075,7 @@ pub fn begin_retry(ctx: &DawContext, target: PluginTarget) -> anyhow::Result<Pen
         track,
         registry_id: plugin.registry_id,
         bypass: plugin.bypass,
+        mix: plugin.mix(),
         descriptor,
         config,
         state: external.state.clone(),
@@ -1086,8 +1098,12 @@ pub fn execute_retry(pending: PendingPluginRetry) -> anyhow::Result<CompletedPlu
         prepared.processor,
     );
     block_on(pending.handles.external_plugins.resume(instance))?;
-    let (command, mut control_retirement) =
-        karbeat_host::ControlTransfer::new(install.replacing_missing().with_bypass(pending.bypass));
+    let (command, mut control_retirement) = karbeat_host::ControlTransfer::new(
+        install
+            .replacing_missing()
+            .with_bypass(pending.bypass)
+            .with_mix(pending.mix),
+    );
     {
         let mut sender = pending.handles.command_sender.lock();
         sender
@@ -1107,10 +1123,9 @@ pub fn execute_retry(pending: PendingPluginRetry) -> anyhow::Result<CompletedPlu
 }
 
 pub fn commit_retry(ctx: &mut DawContext, completed: CompletedPluginRetry) {
-    if let Some(output) = completed.telemetry
-        && let Some(registry) = &mut ctx.telemetry_registry
-    {
-        registry.insert_plugin_consumer(completed.target, output);
+    if let Some(output) = completed.telemetry {
+        ctx.telemetry
+            .insert_plugin_consumer(completed.target, output);
     }
     ctx.external_plugin_failures.remove(&completed.target);
     ctx.activate_hosted_target(completed.target, completed.instance);

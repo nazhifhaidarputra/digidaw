@@ -142,24 +142,50 @@ pub struct ProcessContext<'a> {
     /// Sample-accurate parameter changes that occur *within* this audio block.
     pub param_changes: &'a [ParamChange],
     // pub aux_buffer: Cell<Option<&'a [f32]>>,
+    /// The project audio source the plugin asked for with
+    /// [`crate::traits::AudioPlugin::audio_source`], when the project has it loaded.
+    pub audio_source: Option<AudioSourceView<'a>>,
+}
+
+/// Read-only view of a project audio source, lent to a plugin for one process call.
+#[derive(Clone, Copy, Debug)]
+pub struct AudioSourceView<'a> {
+    /// Interleaved samples.
+    pub samples: &'a [f32],
+    /// Channels interleaved in `samples`; at least 1.
+    pub channels: usize,
+    /// Sample rate of `samples`, which may differ from the rate the plugin runs at.
+    pub sample_rate: u32,
+    /// Gain the project plays the source at, such as its normalization.
+    pub gain: f32,
+}
+
+impl AudioSourceView<'_> {
+    /// Frames in [`Self::samples`].
+    pub fn frames(&self) -> usize {
+        self.samples
+            .len()
+            .checked_div(self.channels)
+            .unwrap_or_default()
+    }
 }
 
 /// Zero copy buffer used for FFI interoperability
 #[derive(Clone, Debug)]
-pub enum ZeroCopyBuffer {
+pub enum SharedBuffer {
     Float32(Arc<[f32]>),
     Uint8(Arc<[u8]>),
     Int32(Arc<[i32]>),
     Int8(Arc<[i8]>),
 }
 
-impl ZeroCopyBuffer {
+impl SharedBuffer {
     pub fn len(&self) -> usize {
         match self {
-            ZeroCopyBuffer::Float32(items) => items.len(),
-            ZeroCopyBuffer::Uint8(items) => items.len(),
-            ZeroCopyBuffer::Int32(items) => items.len(),
-            ZeroCopyBuffer::Int8(items) => items.len(),
+            SharedBuffer::Float32(items) => items.len(),
+            SharedBuffer::Uint8(items) => items.len(),
+            SharedBuffer::Int32(items) => items.len(),
+            SharedBuffer::Int8(items) => items.len(),
         }
     }
 }

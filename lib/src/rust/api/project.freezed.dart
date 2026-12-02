@@ -4149,30 +4149,70 @@ $UiGeneratorInstanceTypeCopyWith<$Res> get instanceType {
 /// @nodoc
 mixin _$UiGeneratorInstanceType {
 
-
+ UiPluginInstance get field0;
+/// Create a copy of UiGeneratorInstanceType
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiGeneratorInstanceTypeCopyWith<UiGeneratorInstanceType> get copyWith => _$UiGeneratorInstanceTypeCopyWithImpl<UiGeneratorInstanceType>(this as UiGeneratorInstanceType, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiGeneratorInstanceType);
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiGeneratorInstanceType&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode => Object.hash(runtimeType,field0);
 
 @override
 String toString() {
-  return 'UiGeneratorInstanceType()';
+  return 'UiGeneratorInstanceType(field0: $field0)';
 }
 
 
 }
 
 /// @nodoc
-class $UiGeneratorInstanceTypeCopyWith<$Res>  {
-$UiGeneratorInstanceTypeCopyWith(UiGeneratorInstanceType _, $Res Function(UiGeneratorInstanceType) __);
+abstract mixin class $UiGeneratorInstanceTypeCopyWith<$Res>  {
+  factory $UiGeneratorInstanceTypeCopyWith(UiGeneratorInstanceType value, $Res Function(UiGeneratorInstanceType) _then) = _$UiGeneratorInstanceTypeCopyWithImpl;
+@useResult
+$Res call({
+ UiPluginInstance field0
+});
+
+
+$UiPluginInstanceCopyWith<$Res> get field0;
+
+}
+/// @nodoc
+class _$UiGeneratorInstanceTypeCopyWithImpl<$Res>
+    implements $UiGeneratorInstanceTypeCopyWith<$Res> {
+  _$UiGeneratorInstanceTypeCopyWithImpl(this._self, this._then);
+
+  final UiGeneratorInstanceType _self;
+  final $Res Function(UiGeneratorInstanceType) _then;
+
+/// Create a copy of UiGeneratorInstanceType
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? field0 = null,}) {
+  return _then(_self.copyWith(
+field0: null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as UiPluginInstance,
+  ));
+}
+/// Create a copy of UiGeneratorInstanceType
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UiPluginInstanceCopyWith<$Res> get field0 {
+  
+  return $UiPluginInstanceCopyWith<$Res>(_self.field0, (value) {
+    return _then(_self.copyWith(field0: value));
+  });
+}
 }
 
 
@@ -4190,12 +4230,11 @@ extension UiGeneratorInstanceTypePatterns on UiGeneratorInstanceType {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UiGeneratorInstanceType_Plugin value)?  plugin,TResult Function( UiGeneratorInstanceType_Sampler value)?  sampler,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UiGeneratorInstanceType_Plugin value)?  plugin,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case UiGeneratorInstanceType_Plugin() when plugin != null:
-return plugin(_that);case UiGeneratorInstanceType_Sampler() when sampler != null:
-return sampler(_that);case _:
+return plugin(_that);case _:
   return orElse();
 
 }
@@ -4213,12 +4252,11 @@ return sampler(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UiGeneratorInstanceType_Plugin value)  plugin,required TResult Function( UiGeneratorInstanceType_Sampler value)  sampler,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UiGeneratorInstanceType_Plugin value)  plugin,}){
 final _that = this;
 switch (_that) {
 case UiGeneratorInstanceType_Plugin():
-return plugin(_that);case UiGeneratorInstanceType_Sampler():
-return sampler(_that);}
+return plugin(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -4232,12 +4270,11 @@ return sampler(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UiGeneratorInstanceType_Plugin value)?  plugin,TResult? Function( UiGeneratorInstanceType_Sampler value)?  sampler,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UiGeneratorInstanceType_Plugin value)?  plugin,}){
 final _that = this;
 switch (_that) {
 case UiGeneratorInstanceType_Plugin() when plugin != null:
-return plugin(_that);case UiGeneratorInstanceType_Sampler() when sampler != null:
-return sampler(_that);case _:
+return plugin(_that);case _:
   return null;
 
 }
@@ -4254,11 +4291,10 @@ return sampler(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( UiPluginInstance field0)?  plugin,TResult Function( int assetId,  int rootNote)?  sampler,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( UiPluginInstance field0)?  plugin,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case UiGeneratorInstanceType_Plugin() when plugin != null:
-return plugin(_that.field0);case UiGeneratorInstanceType_Sampler() when sampler != null:
-return sampler(_that.assetId,_that.rootNote);case _:
+return plugin(_that.field0);case _:
   return orElse();
 
 }
@@ -4276,11 +4312,10 @@ return sampler(_that.assetId,_that.rootNote);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( UiPluginInstance field0)  plugin,required TResult Function( int assetId,  int rootNote)  sampler,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( UiPluginInstance field0)  plugin,}) {final _that = this;
 switch (_that) {
 case UiGeneratorInstanceType_Plugin():
-return plugin(_that.field0);case UiGeneratorInstanceType_Sampler():
-return sampler(_that.assetId,_that.rootNote);}
+return plugin(_that.field0);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -4294,11 +4329,10 @@ return sampler(_that.assetId,_that.rootNote);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( UiPluginInstance field0)?  plugin,TResult? Function( int assetId,  int rootNote)?  sampler,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( UiPluginInstance field0)?  plugin,}) {final _that = this;
 switch (_that) {
 case UiGeneratorInstanceType_Plugin() when plugin != null:
-return plugin(_that.field0);case UiGeneratorInstanceType_Sampler() when sampler != null:
-return sampler(_that.assetId,_that.rootNote);case _:
+return plugin(_that.field0);case _:
   return null;
 
 }
@@ -4313,11 +4347,11 @@ class UiGeneratorInstanceType_Plugin extends UiGeneratorInstanceType {
   const UiGeneratorInstanceType_Plugin(this.field0): super._();
   
 
- final  UiPluginInstance field0;
+@override final  UiPluginInstance field0;
 
 /// Create a copy of UiGeneratorInstanceType
 /// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
+@override @JsonKey(includeFromJson: false, includeToJson: false)
 @pragma('vm:prefer-inline')
 $UiGeneratorInstanceType_PluginCopyWith<UiGeneratorInstanceType_Plugin> get copyWith => _$UiGeneratorInstanceType_PluginCopyWithImpl<UiGeneratorInstanceType_Plugin>(this, _$identity);
 
@@ -4343,13 +4377,13 @@ String toString() {
 /// @nodoc
 abstract mixin class $UiGeneratorInstanceType_PluginCopyWith<$Res> implements $UiGeneratorInstanceTypeCopyWith<$Res> {
   factory $UiGeneratorInstanceType_PluginCopyWith(UiGeneratorInstanceType_Plugin value, $Res Function(UiGeneratorInstanceType_Plugin) _then) = _$UiGeneratorInstanceType_PluginCopyWithImpl;
-@useResult
+@override @useResult
 $Res call({
  UiPluginInstance field0
 });
 
 
-$UiPluginInstanceCopyWith<$Res> get field0;
+@override $UiPluginInstanceCopyWith<$Res> get field0;
 
 }
 /// @nodoc
@@ -4362,7 +4396,7 @@ class _$UiGeneratorInstanceType_PluginCopyWithImpl<$Res>
 
 /// Create a copy of UiGeneratorInstanceType
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
   return _then(UiGeneratorInstanceType_Plugin(
 null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
 as UiPluginInstance,
@@ -4379,74 +4413,6 @@ $UiPluginInstanceCopyWith<$Res> get field0 {
     return _then(_self.copyWith(field0: value));
   });
 }
-}
-
-/// @nodoc
-
-
-class UiGeneratorInstanceType_Sampler extends UiGeneratorInstanceType {
-  const UiGeneratorInstanceType_Sampler({required this.assetId, required this.rootNote}): super._();
-  
-
- final  int assetId;
- final  int rootNote;
-
-/// Create a copy of UiGeneratorInstanceType
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$UiGeneratorInstanceType_SamplerCopyWith<UiGeneratorInstanceType_Sampler> get copyWith => _$UiGeneratorInstanceType_SamplerCopyWithImpl<UiGeneratorInstanceType_Sampler>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiGeneratorInstanceType_Sampler&&(identical(other.assetId, assetId) || other.assetId == assetId)&&(identical(other.rootNote, rootNote) || other.rootNote == rootNote));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,assetId,rootNote);
-
-@override
-String toString() {
-  return 'UiGeneratorInstanceType.sampler(assetId: $assetId, rootNote: $rootNote)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $UiGeneratorInstanceType_SamplerCopyWith<$Res> implements $UiGeneratorInstanceTypeCopyWith<$Res> {
-  factory $UiGeneratorInstanceType_SamplerCopyWith(UiGeneratorInstanceType_Sampler value, $Res Function(UiGeneratorInstanceType_Sampler) _then) = _$UiGeneratorInstanceType_SamplerCopyWithImpl;
-@useResult
-$Res call({
- int assetId, int rootNote
-});
-
-
-
-
-}
-/// @nodoc
-class _$UiGeneratorInstanceType_SamplerCopyWithImpl<$Res>
-    implements $UiGeneratorInstanceType_SamplerCopyWith<$Res> {
-  _$UiGeneratorInstanceType_SamplerCopyWithImpl(this._self, this._then);
-
-  final UiGeneratorInstanceType_Sampler _self;
-  final $Res Function(UiGeneratorInstanceType_Sampler) _then;
-
-/// Create a copy of UiGeneratorInstanceType
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? assetId = null,Object? rootNote = null,}) {
-  return _then(UiGeneratorInstanceType_Sampler(
-assetId: null == assetId ? _self.assetId : assetId // ignore: cast_nullable_to_non_nullable
-as int,rootNote: null == rootNote ? _self.rootNote : rootNote // ignore: cast_nullable_to_non_nullable
-as int,
-  ));
-}
-
-
 }
 
 /// @nodoc

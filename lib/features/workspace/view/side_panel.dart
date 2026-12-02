@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/core/input/input.dart';
@@ -171,6 +173,46 @@ class _SubmenuEntry extends StatefulWidget {
 
 class _SubmenuEntryState extends State<_SubmenuEntry> {
   final _controller = MenuController();
+  Timer? _closeTimer;
+  bool _triggerHovered = false;
+  bool _menuHovered = false;
+
+  /// How long the pointer may be between the entry and the submenu before the
+  /// submenu closes. It gives the pointer time to cross the gap between them.
+  static const _closeDelay = Duration(milliseconds: 250);
+
+  @override
+  void dispose() {
+    _closeTimer?.cancel();
+    super.dispose();
+  }
+
+  void _setTriggerHovered(bool hovered) {
+    _triggerHovered = hovered;
+    if (hovered) {
+      _closeTimer?.cancel();
+    } else {
+      _scheduleClose();
+    }
+  }
+
+  void _setMenuHovered(bool hovered) {
+    _menuHovered = hovered;
+    if (hovered) {
+      _closeTimer?.cancel();
+    } else {
+      _scheduleClose();
+    }
+  }
+
+  void _scheduleClose() {
+    _closeTimer?.cancel();
+    if (_triggerHovered || _menuHovered) return;
+    _closeTimer = Timer(_closeDelay, () {
+      if (!mounted) return;
+      _controller.close();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -181,9 +223,20 @@ class _SubmenuEntryState extends State<_SubmenuEntry> {
       // padding, with its first item level with the entry.
       style: const MenuStyle(alignment: AlignmentDirectional.topEnd),
       alignmentOffset: const Offset(8, -8),
-      menuChildren: widget.items,
+      menuChildren: [
+        for (final item in widget.items)
+          MouseRegion(
+            onEnter: (_) => _setMenuHovered(true),
+            onExit: (_) => _setMenuHovered(false),
+            child: item,
+          ),
+      ],
       child: MouseRegion(
-        onEnter: (_) => _controller.open(),
+        onEnter: (_) {
+          _setTriggerHovered(true);
+          _controller.open();
+        },
+        onExit: (_) => _setTriggerHovered(false),
         child: _ActionEntry(
           action: widget.action,
           onTap: () =>

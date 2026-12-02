@@ -438,19 +438,49 @@ pub fn execute_live_plugin_command(
 }
 
 // ============================================================================
+// SAMPLER
+// ============================================================================
+
+/// The audio source the sampler of generator `generator_id` plays; `None` while it plays its
+/// built-in tone.
+pub fn get_sampler_source(ctx: &DawContext, generator_id: u64) -> Result<Option<u64>, String> {
+    read_ctx!(ctx);
+    plugin_api::sampler_source(ctx, GeneratorId::from_u64(generator_id))
+        .map(|source| source.map(AudioSourceId::to_u64))
+        .map_err(|error| error.to_string())
+}
+
+/// Makes the sampler of generator `generator_id` play the audio source `source_id` of the
+/// project, or its built-in tone for `None`.
+pub fn set_sampler_source(
+    ctx: &DawContext,
+    generator_id: u64,
+    source_id: Option<u64>,
+) -> Result<(), String> {
+    project_ctx!(ctx);
+    plugin_api::set_sampler_source(
+        ctx,
+        GeneratorId::from_u64(generator_id),
+        source_id.map(AudioSourceId::from_u64),
+    )
+    .map_err(|error| error.to_string())
+}
+
+// ============================================================================
 // ZERO-QUEUE / LOCK-FREE TELEMETRY API
 // ============================================================================
 
 /// Get the snapshot telemetry from the audio engine.
-/// This utilizes an atomic ArcSwap which enables lock-free reading.
-/// If empty, it means that the snapshot is not currently available.
+///
+/// Reads the session's telemetry hub without the core lock: the plugin map is an `ArcSwap` and
+/// each plugin's triple buffer has its own leaf lock, so this never waits for a project
+/// operation. `None` means the plugin has no telemetry consumer yet.
 #[frb(sync)]
 pub fn get_plugin_snapshot_telemetry_sync(
     ctx: &DawContext,
     target: UiPluginTarget,
 ) -> Option<PluginTelemetrySnapshotDto> {
-    runtime_ctx!(ctx);
-    plugin_api::get_plugin_telemetry_sync(ctx, target.into()).map(|t| t.into())
+    plugin_api::get_plugin_telemetry_sync(ctx.telemetry(), target.into()).map(|t| t.into())
 }
 
 /// Start or stop the telemetry packing for a specific plugin on the audio thread.

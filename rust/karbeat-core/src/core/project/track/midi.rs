@@ -34,6 +34,37 @@ impl Default for Pattern {
 }
 
 impl Pattern {
+    /// A pattern of `notes`, which get fresh IDs, at least `length_ticks` long and long enough
+    /// for its last note.
+    pub fn from_notes(
+        id: PatternId,
+        name: String,
+        notes: impl IntoIterator<Item = Note>,
+        length_ticks: u64,
+    ) -> Self {
+        let mut next_note_id = 0;
+        let mut notes: Vec<Note> = notes
+            .into_iter()
+            .map(|note| Note {
+                id: NoteId::next(&mut next_note_id),
+                ..note
+            })
+            .collect();
+        notes.sort();
+        let end = notes
+            .iter()
+            .map(|note| note.start_tick.saturating_add(note.duration))
+            .max()
+            .unwrap_or(0);
+        Self {
+            id,
+            name,
+            length_ticks: length_ticks.max(end),
+            notes,
+            next_note_id,
+        }
+    }
+
     /// Recalculate the pattern length to be exactly the end of the last note.
     pub fn recalculate_length(&mut self) {
         let max_end = self

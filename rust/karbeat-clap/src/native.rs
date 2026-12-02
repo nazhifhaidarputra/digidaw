@@ -3,7 +3,7 @@
 //! The runtime itself is shared with the other formats; this module binds it to
 //! [`ClapPluginHost`] and owns the thread-local slot that keeps the host on the native UI thread.
 
-use std::{cell::RefCell, sync::atomic::AtomicBool};
+use std::{cell::RefCell, convert::Infallible, sync::atomic::AtomicBool};
 
 use karbeat_host_api::{
     HostError, HostInstanceId, PluginDescriptor, PluginInstanceManager, PluginState,
@@ -89,6 +89,14 @@ impl NativeBackend for ClapPluginHost {
 
     fn processing_config(&self, instance: HostInstanceId) -> Result<&ProcessingConfig, HostError> {
         Self::processing_config(self, instance)
+    }
+
+    // VST3 and CLAP restore on the thread their specifications name, the owner.
+    type RestoreJob = Infallible;
+    type Restored = Infallible;
+
+    fn run_off_owner_restore(job: Self::RestoreJob) -> Self::Restored {
+        match job {}
     }
 }
 

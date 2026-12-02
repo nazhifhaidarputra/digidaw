@@ -74,16 +74,10 @@ class SourceListScreen extends ConsumerWidget {
             delegate: SliverChildBuilderDelegate((context, index) {
               final id = generators.keys.elementAt(index);
               final gen = generators.values.elementAt(index);
-              final instanceType = gen.instanceType;
-              final name = switch (instanceType) {
-                UiGeneratorInstanceType_Plugin(:final field0) => field0.label,
-                _ => tr('app-automation-sampler'),
-              };
-
-              final genInstance = switch (instanceType) {
+              final genInstance = switch (gen.instanceType) {
                 UiGeneratorInstanceType_Plugin(:final field0) => field0,
-                _ => null,
               };
+              final name = genInstance.label;
 
               return _SourceTile(
                 title: name,
@@ -91,27 +85,19 @@ class SourceListScreen extends ConsumerWidget {
                 icon: Icons.piano,
                 color: colors.tertiary,
                 onTap: () async {
-                  final registryId = genInstance?.registryId;
-                  if (registryId == null) return;
                   await openPluginInterface(
                     context: context,
                     ref: ref,
                     target: UiPluginTarget.generator(id),
-                    registryId: registryId,
+                    registryId: genInstance.registryId,
                     instanceId: id,
                     pluginName: name,
                   );
                 },
                 onPlace: null,
-                renameIcon: genInstance != null,
-                onRename: genInstance == null
-                    ? null
-                    : () => renameGeneratorWithDialog(
-                        context,
-                        ref,
-                        id,
-                        genInstance,
-                      ),
+                renameIcon: true,
+                onRename: () =>
+                    renameGeneratorWithDialog(context, ref, id, genInstance),
               );
             }, childCount: generators.length),
           ),

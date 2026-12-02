@@ -66,9 +66,13 @@ workspace-file-open = Abrir
 workspace-file-export = Exportar
 workspace-saving-project = Guardando el proyecto...
 workspace-loading-project = Cargando el proyecto...
+workspace-creating-project = Creando el proyecto...
 workspace-untitled = Sin título
 workspace-sample-folder-dialog = Añadir carpeta de muestras
 workspace-mixer-telemetry-unavailable = La telemetría del mezclador no está disponible
+workspace-master-scope-unavailable = Visor de salida del máster no disponible
+workspace-master-scope-waveform = Forma de onda de salida del máster. Haz clic para mostrar el espectro.
+workspace-master-scope-spectrum = Espectro de salida del máster. Haz clic para mostrar la forma de onda.
 
 ## Control panel
 
@@ -97,3 +101,6 @@ workspace-readout-signature = SIG
 workspace-readout-bar = COMP
 workspace-readout-beat = TPO
 workspace-readout-time = TIEMPO
+workspace-dock-switch-view = Cambiar de vista
+workspace-dock-pick-tool = Elegir herramienta
+workspace-dock-more = Ajuste, seguimiento, metrónomo y teclado

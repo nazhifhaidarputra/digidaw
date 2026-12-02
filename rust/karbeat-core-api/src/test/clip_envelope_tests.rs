@@ -355,7 +355,6 @@ mod tests {
             .add_generator(GeneratorInstanceType::Plugin(PluginInstance::new("Vital")));
         let label = |ctx: &DawContext| match &ctx.app_state.generator_pool[id].instance_type {
             GeneratorInstanceType::Plugin(plugin) => plugin.label(),
-            GeneratorInstanceType::Sampler { .. } => panic!("expected a plugin"),
         };
         ctx.app_state.tracks[midi].generator = Some(ctx.app_state.generator_pool[id].clone());
 

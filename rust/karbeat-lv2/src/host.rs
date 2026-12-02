@@ -3,11 +3,14 @@
 use std::{
     collections::HashMap,
     fs::canonicalize,
-    mem::forget,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::{Arc, atomic::Ordering},
-    thread::{ThreadId, current},
+    sync::{
+        Arc,
+        atomic::Ordering,
+        mpsc::{Receiver, Sender, channel},
+    },
+    thread::{Builder, ThreadId, current},
 };
 
 use karbeat_host_api::{
@@ -16,12 +19,14 @@ use karbeat_host_api::{
     NativeSurfacePreference, NativeWindowConstraints, NativeWindowSize, PluginController,
     PluginDescriptor, PluginEditorManager, PluginFormat, PluginInstanceManager, PluginScanner,
     PluginState, ProcessingConfig, bypass::BypassDelay, native_host::EditorResizeHandler,
+    retire::leak,
 };
 use karbeat_plugin_api::prelude::ParameterSpec;
 
 use crate::{
-    instance::Lv2Instance,
+    instance::{Lv2Instance, Lv2RestoreJob, Lv2Restored},
     parameters::ControlPort,
+    plugin::RetiredInstance,
     world::{self, Lv2Bundle},
     wrapper::Lv2Processor,
 };
@@ -38,6 +43,13 @@ pub struct Lv2PluginHost {
     /// plugins used so far.
     bundles: HashMap<PathBuf, Rc<Lv2Bundle>>,
     closed_editors: Vec<HostInstanceId>,
+    /// Bundles of plugins being torn down off the owner, by teardown, kept loaded until lilv's
+    /// record of the plugin is freed.
+    retiring: HashMap<u64, Rc<Lv2Bundle>>,
+    next_retiring: u64,
+    /// Records of plugins whose own teardown finished, to free on the owner.
+    retired: Receiver<(u64, RetiredInstance)>,
+    retired_sender: Sender<(u64, RetiredInstance)>,
 }
 
 impl Default for Lv2PluginHost {
@@ -49,11 +61,67 @@ impl Default for Lv2PluginHost {
 impl Lv2PluginHost {
     /// Must be constructed on the native UI thread, which owns the host for its entire lifetime.
     pub fn new() -> Self {
+        let (retired_sender, retired) = channel();
         Self {
             owner: current().id(),
             instances: HashMap::new(),
             bundles: HashMap::new(),
             closed_editors: Vec::new(),
+            retiring: HashMap::new(),
+            next_retiring: 0,
+            retired,
+            retired_sender,
+        }
+    }
+
+    /// Starts restoring `state` into a prepared instance off the owner (see
+    /// [`Lv2Instance::begin_off_owner_restore`]).
+    pub fn begin_off_owner_restore(
+        &mut self,
+        id: HostInstanceId,
+        state: &PluginState,
+    ) -> Result<Lv2RestoreJob, HostError> {
+        self.instance_mut(id)?.begin_off_owner_restore(state)
+    }
+
+    /// Completes a restore that ran off the owner.
+    pub fn finish_off_owner_restore(
+        &mut self,
+        id: HostInstanceId,
+        restored: Lv2Restored,
+    ) -> Result<(), HostError> {
+        self.instance_mut(id)?.finish_off_owner_restore(restored)
+    }
+
+    /// Tears a removed instance down: the plugin's own teardown runs on a thread of its own,
+    /// since it can take seconds and LV2 allows it on any thread, and lilv's record comes back
+    /// to [`Self::free_retired`].
+    fn retire(&mut self, instance: Lv2Instance) {
+        let (bundle, dsp) = instance.into_retiring();
+        let Some(dsp) = dsp else {
+            return;
+        };
+        let token = self.next_retiring;
+        self.next_retiring = self.next_retiring.wrapping_add(1);
+        self.retiring.insert(token, bundle);
+        let sender = self.retired_sender.clone();
+        let spawned = Builder::new()
+            .name("lv2-teardown".to_owned())
+            .spawn(move || drop(sender.send((token, dsp.retire()))));
+        if let Err(error) = spawned {
+            // The closure, and the plugin with it, was dropped here; that tore it down on the
+            // owner while its bundle was still loaded.
+            tracing::warn!("LV2 teardown ran on the owner: {error}");
+            self.retiring.remove(&token);
+        }
+    }
+
+    /// Frees lilv's records of plugins whose own teardown finished, then lets their bundles go.
+    fn free_retired(&mut self) {
+        for (token, retired) in self.retired.try_iter() {
+            // SAFETY: This is the owner, and the bundle kept in `retiring` is still loaded.
+            unsafe { retired.free() };
+            self.retiring.remove(&token);
         }
     }
 
@@ -119,6 +187,7 @@ impl Lv2PluginHost {
     /// Returns [`HostError::WrongThread`] unless called from the host's owner thread.
     pub fn pump(&mut self) -> Result<(), HostError> {
         self.check_thread()?;
+        self.free_retired();
         for (&id, instance) in &mut self.instances {
             if instance.pump_editor() {
                 self.closed_editors.push(id);
@@ -256,7 +325,9 @@ impl PluginInstanceManager for Lv2PluginHost {
             return Err(HostError::Busy);
         }
         instance.suspend()?;
-        self.instances.remove(&id);
+        if let Some(instance) = self.instances.remove(&id) {
+            self.retire(instance);
+        }
         self.closed_editors.retain(|closed| *closed != id);
         Ok(())
     }
@@ -445,10 +516,10 @@ impl Drop for Lv2PluginHost {
                 .is_some_and(|slot| Arc::strong_count(slot) != 1)
             {
                 // Losing the UI owner before endpoint retirement cannot safely destroy the plugin.
-                tracing::error!(
-                    "LV2 host dropped before audio endpoint retirement; retaining instance for process lifetime"
+                leak(
+                    instance,
+                    "an LV2 instance whose audio endpoint was not returned before its host shut down",
                 );
-                forget(instance);
             }
         }
     }

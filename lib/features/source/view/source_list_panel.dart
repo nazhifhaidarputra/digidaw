@@ -34,18 +34,15 @@ class SourceListPanel extends ConsumerWidget {
   ) async {
     final instance = switch (generator.instanceType) {
       UiGeneratorInstanceType_Plugin(:final field0) => field0,
-      _ => null,
     };
-    final registryId = instance?.registryId;
-    if (registryId == null) return;
 
     await openPluginInterface(
       context: context,
       ref: ref,
       target: UiPluginTarget.generator(id),
-      registryId: registryId,
+      registryId: instance.registryId,
       instanceId: id,
-      pluginName: instance?.label ?? tr('app-automation-sampler'),
+      pluginName: instance.label,
     );
   }
 
@@ -90,7 +87,9 @@ class SourceListPanel extends ConsumerWidget {
     );
     final audioSourcesAsync = ref.watch(audioSourcesProvider);
 
-    return ColoredBox(
+    // A Material, not a ColoredBox: the tiles paint their hover and splash
+    // effects on the nearest Material, which a ColoredBox would cover.
+    return Material(
       color: colors.surfaceContainerLow,
       child: Scrollbar(
         controller: scrollController,
@@ -108,19 +107,16 @@ class SourceListPanel extends ConsumerWidget {
                 final generator = entry.value;
                 final plugin = switch (generator.instanceType) {
                   UiGeneratorInstanceType_Plugin(:final field0) => field0,
-                  _ => null,
                 };
                 return _SourcePanelTile(
                   icon: Icons.piano,
                   color: colors.tertiary,
-                  title: plugin?.label ?? tr('app-automation-sampler'),
+                  title: plugin.label,
                   subtitle: tr('mixer-effect-id', {'id': id}),
                   onTap: () => _openGenerator(context, ref, id, generator),
-                  renameIcon: plugin != null,
-                  onRename: plugin == null
-                      ? null
-                      : () =>
-                            renameGeneratorWithDialog(context, ref, id, plugin),
+                  renameIcon: true,
+                  onRename: () =>
+                      renameGeneratorWithDialog(context, ref, id, plugin),
                 );
               }),
             _divider(context),

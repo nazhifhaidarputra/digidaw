@@ -388,23 +388,14 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
             const SizedBox(width: 8),
-            DropdownButton<GridSize>(
+            PopupSelect<GridSize>(
               value: workspaceState.gridSize,
-              dropdownColor: colors.surfaceContainerHigh,
-              style: TextStyle(color: colors.onSurface, fontSize: 12),
-              underline: const SizedBox(),
-              items: GridSize.values.map((size) {
-                final label = size.label;
-                return DropdownMenuItem<GridSize>(
-                  value: size,
-                  child: Text(label),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  ref.read(workspaceStateProvider.notifier).setGridSize(val);
-                }
-              },
+              items: [
+                for (final size in GridSize.values)
+                  PopupSelectItem(value: size, label: size.label),
+              ],
+              onChanged: (size) =>
+                  ref.read(workspaceStateProvider.notifier).setGridSize(size),
             ),
             const SizedBox(width: 16),
             _buildToolbarToggle(
@@ -543,6 +534,23 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
       }
     }
     return null;
+  }
+
+  /// The row drawn at or nearest above [viewportY] in the timeline's vertical
+  /// scroll view; the first row when [viewportY] is above every row.
+  TimelineRow? _timelineRowNear(double viewportY) {
+    final scroll = _timelineController.hasClients
+        ? _timelineController.offset
+        : 0.0;
+    final y = viewportY + scroll;
+    TimelineRow? nearest;
+    for (final row in ref.read(timelineRowsProvider)) {
+      final top = _timelineRowOffset(row);
+      if (top == null) continue;
+      if (top > y) return nearest ?? row;
+      nearest = row;
+    }
+    return nearest;
   }
 
   /// Effective arranger row height of a track, honoring shrunk tracks.
@@ -1070,22 +1078,25 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
                                     },
                                   ),
                                 ],
-                                child: CustomScrollView(
-                                  controller: _timelineController,
-                                  physics: isZooming
-                                      ? const UnclampedNeverScrollableScrollPhysics()
-                                      : const ClampingScrollPhysics(),
-                                  slivers: [
-                                    SliverToBoxAdapter(
-                                      child:
-                                          _buildMasterTimelineAutomationLanes(),
-                                    ),
-                                    _buildBusAutomationTimelineSection(),
-                                    _buildTimelineTrackWidget(),
-                                    const SliverToBoxAdapter(
-                                      child: SizedBox(height: 60),
-                                    ),
-                                  ],
+                                child: TimelineRangeSelectArea(
+                                  rowNear: _timelineRowNear,
+                                  child: CustomScrollView(
+                                    controller: _timelineController,
+                                    physics: isZooming
+                                        ? const UnclampedNeverScrollableScrollPhysics()
+                                        : const ClampingScrollPhysics(),
+                                    slivers: [
+                                      SliverToBoxAdapter(
+                                        child:
+                                            _buildMasterTimelineAutomationLanes(),
+                                      ),
+                                      _buildBusAutomationTimelineSection(),
+                                      _buildTimelineTrackWidget(),
+                                      const SliverToBoxAdapter(
+                                        child: SizedBox(height: 60),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -1562,7 +1573,6 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
-        _buildToolbar(),
         Expanded(
           child: Stack(
             fit: StackFit.expand,
@@ -1605,6 +1615,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
             ],
           ),
         ),
+        _buildToolbar(),
       ],
     );
   }

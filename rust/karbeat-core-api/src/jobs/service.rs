@@ -628,7 +628,7 @@ impl JobService {
 
     /// Runs `task` on the blocking pool after `delay`, outside the job registry.
     ///
-    /// For housekeeping such as unloading idle models. Skipped once shutdown has begun.
+    /// For delayed housekeeping. Skipped once shutdown has begun.
     pub fn schedule(&self, delay: Duration, task: impl FnOnce() + Send + 'static) {
         if !self.shared.accepting.load(Ordering::Acquire) {
             return;

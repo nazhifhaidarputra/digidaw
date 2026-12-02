@@ -66,9 +66,13 @@ workspace-file-open = Buka
 workspace-file-export = Ekspor
 workspace-saving-project = Menyimpan proyek...
 workspace-loading-project = Memuat proyek...
+workspace-creating-project = Membuat proyek...
 workspace-untitled = Tanpa Judul
 workspace-sample-folder-dialog = Tambah folder sumber sampel
 workspace-mixer-telemetry-unavailable = Telemetri mixer tidak tersedia
+workspace-master-scope-unavailable = Tampilan keluaran master tidak tersedia
+workspace-master-scope-waveform = Bentuk gelombang keluaran master. Klik untuk menampilkan spektrum.
+workspace-master-scope-spectrum = Spektrum keluaran master. Klik untuk menampilkan bentuk gelombang.
 
 ## Control panel
 
@@ -97,3 +101,6 @@ workspace-readout-signature = SIG
 workspace-readout-bar = BAR
 workspace-readout-beat = KETUK
 workspace-readout-time = WAKTU
+workspace-dock-switch-view = Ganti tampilan
+workspace-dock-pick-tool = Pilih alat
+workspace-dock-more = Snap, ikuti, metronom, dan keyboard

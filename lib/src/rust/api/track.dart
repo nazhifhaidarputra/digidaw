@@ -5,10 +5,13 @@
 
 import '../frb_generated.dart';
 import 'automation.dart';
+import 'mixer.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'pattern.dart';
+import 'plugin.dart';
 import 'project.dart';
+import 'timeline.dart';
 part 'track.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `add_midi_track_with_generator_id_blocking`, `delete_track_blocking`, `replace_track_generator_blocking`, `retime_clips`, `timeline_selection`
@@ -91,6 +94,13 @@ Future<List<UiClip>> sliceClip({
   clipId: clipId,
   cutPoint: cutPoint,
 );
+
+/// Reads the MIDI file at `path` and puts each of its tracks into the project as a MIDI track
+/// played by a new sampler, with one clip of its notes from the song start. Undone as one step.
+Future<UiMidiImport> importMidiFile({
+  required DawContext ctx,
+  required String path,
+}) => RustLib.instance.api.crateApiTrackImportMidiFile(ctx: ctx, path: path);
 
 /// Add a MIDI track with a generator by its registry ID (preferred method).
 Future<UiTrack> addMidiTrackWithGeneratorId({
@@ -387,6 +397,42 @@ sealed class UiMadeUnique with _$UiMadeUnique {
     required Map<int, UiPattern> patterns,
     required Map<int, UiGainEnvelope> sourceEnvelopes,
   }) = _UiMadeUnique;
+}
+
+/// What importing a MIDI file added to the project.
+class UiMidiImport {
+  /// The project after the import.
+  final UiApplicationState state;
+
+  /// MIDI tracks added, one per channel of every file track that plays notes.
+  final int tracks;
+
+  /// Notes the new clips play.
+  final int notes;
+
+  /// Tempo the file starts at, in BPM; the project tempo is left as it is.
+  final double? bpm;
+
+  const UiMidiImport({
+    required this.state,
+    required this.tracks,
+    required this.notes,
+    this.bpm,
+  });
+
+  @override
+  int get hashCode =>
+      state.hashCode ^ tracks.hashCode ^ notes.hashCode ^ bpm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiMidiImport &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          tracks == other.tracks &&
+          notes == other.notes &&
+          bpm == other.bpm;
 }
 
 enum UiResizeEdge { left, right }

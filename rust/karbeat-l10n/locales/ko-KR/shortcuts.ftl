@@ -5,6 +5,7 @@ shortcuts-support-hint = Ctrl, Alt, Command 중 하나와 수정자가 아닌 �
 
 ## Shortcut categories
 
+shortcuts-category-navigation = 탐색
 shortcuts-category-piano-roll = 피아노 롤
 shortcuts-category-piano-roll-tool = 피아노 롤 도구
 shortcuts-category-track-list = 트랙 목록
@@ -55,6 +56,7 @@ shortcuts-track-list-cut-clips = 클립 잘라내기
 shortcuts-track-list-quantize-clips = 클립 퀀타이즈
 shortcuts-track-list-quantize-clip-starts = 클립 시작 위치 퀀타이즈
 shortcuts-track-list-legato-clips = 클립 레가토
+shortcuts-track-list-toggle-stretch = 크기 조절 시 늘이기 켜기/끄기
 shortcuts-transport-toggle-playback = 재생/일시 정지
 shortcuts-transport-stop-playback = 정지
 shortcuts-transport-toggle-loop = 루프 켜기/끄기
@@ -72,6 +74,12 @@ shortcuts-workspace-import-audio = 오디오 가져오기
 shortcuts-workspace-open-project = 프로젝트 열기
 shortcuts-workspace-new-project = 빈 프로젝트 새로 만들기
 shortcuts-workspace-cancel-selection = 선택 취소
+shortcuts-workspace-toggle-snap-to-grid = 그리드에 맞추기 켜기/끄기
+shortcuts-workspace-toggle-follow-playhead = 재생 위치 따라가기 켜기/끄기
+shortcuts-navigation-track-list = 트랙으로 이동
+shortcuts-navigation-piano-roll = 피아노 롤로 이동
+shortcuts-navigation-mixer = 믹서로 이동
+shortcuts-navigation-source = 소스로 이동
 
 ## Shortcut settings
 

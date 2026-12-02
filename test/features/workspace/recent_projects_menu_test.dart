@@ -169,6 +169,40 @@ void main() {
     expect(find.text('~/music/a.dgdaw'), findsOneWidget);
   });
 
+  testWidgets('the submenu stays open while the pointer is over it', (
+    tester,
+  ) async {
+    await _pumpProjectMenu(tester);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Open recent')));
+    await tester.pumpAndSettle();
+
+    await mouse.moveTo(tester.getCenter(find.text('~/music/a.dgdaw')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('~/music/a.dgdaw'), findsOneWidget);
+  });
+
+  testWidgets('the submenu closes when the pointer leaves it', (tester) async {
+    await _pumpProjectMenu(tester);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('Open recent')));
+    await tester.pumpAndSettle();
+    expect(find.text('~/music/a.dgdaw'), findsOneWidget);
+
+    await mouse.moveTo(const Offset(900, 700));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('~/music/a.dgdaw'), findsNothing);
+  });
+
   testWidgets('the list is read again each time the submenu opens', (
     tester,
   ) async {

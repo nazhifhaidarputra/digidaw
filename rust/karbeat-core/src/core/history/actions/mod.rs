@@ -60,6 +60,7 @@ pub use automation::{AutomationChanged, AutomationRecorder};
 pub use batch::Batch;
 pub use clips::{
     AudioSourceRemoved, ClipEditRecorder, ClipsChanged, ClipsMadeUnique, PatternRemoved,
+    PatternsAdded,
 };
 pub use names::{
     BusRecolored, BusRenamed, GeneratorRenamed, PatternRenamed, TrackRecolored, TrackRenamed,

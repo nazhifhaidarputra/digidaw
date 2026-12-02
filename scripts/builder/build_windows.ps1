@@ -6,8 +6,13 @@
 # each with a .sha256 next to it. The bundle carries the Visual C++ runtime DLLs, so it runs on a
 # Windows without the Visual C++ Redistributable. The installer needs Inno Setup 6; without it only
 # the zip is built, unless -RequireInstaller is given (as the release workflow does).
+#
+# -Jobs N runs at most N parallel build jobs in vcpkg, Cargo and MSBuild. Without it, each tool
+# uses every CPU core.
 param(
-    [switch]$RequireInstaller
+    [switch]$RequireInstaller,
+    [ValidateRange(1, [int]::MaxValue)]
+    [int]$Jobs
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,6 +20,15 @@ $ErrorActionPreference = "Stop"
 # The paths below (rust\, build\, dist\) are relative to the repository root.
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $RepoRoot
+
+# Each tool takes the limit its own way: VCPKG_MAX_CONCURRENCY for vcpkg, --jobs for cargo install,
+# CARGO_BUILD_JOBS for the cargo build that cargokit runs inside `flutter build`, and
+# CMAKE_BUILD_PARALLEL_LEVEL for the `cmake --build` (MSBuild) that `flutter build` runs.
+$JobsArgs = @()
+if ($Jobs) {
+    $JobsArgs = @("--jobs", $Jobs)
+    Write-Host "==> [Windows Build] Building with at most $Jobs parallel jobs." -ForegroundColor Cyan
+}
 
 # Windows PowerShell does not stop on a failing native command, so check each exit code.
 function Assert-LastExitCode([string]$Step) {
@@ -89,6 +103,9 @@ if (-not ($VCPKG_ROOT -and (Test-Path "$VCPKG_ROOT\vcpkg.exe"))) {
 # karbeat-rb/build.rs links and generates bindings from rust\vcpkg_installed\x64-windows, so
 # install the manifest in rust\vcpkg.json there (not into vcpkg's classic-mode tree).
 Write-Host "==> [Windows Build] Installing rubberband with vcpkg ($VCPKG_ROOT)..." -ForegroundColor Cyan
+if ($Jobs) {
+    $env:VCPKG_MAX_CONCURRENCY = $Jobs
+}
 $RustDir = Join-Path $RepoRoot "rust"
 & "$VCPKG_ROOT\vcpkg.exe" install --triplet x64-windows "--x-manifest-root=$RustDir" "--x-install-root=$RustDir\vcpkg_installed"
 Assert-LastExitCode "vcpkg install"
@@ -97,7 +114,7 @@ Assert-LastExitCode "vcpkg install"
 $FrbVersion = "2.12.0"
 if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)) {
     Write-Host "==> Installing flutter_rust_bridge_codegen $FrbVersion..." -ForegroundColor Yellow
-    cargo install flutter_rust_bridge_codegen --version $FrbVersion --locked
+    cargo install flutter_rust_bridge_codegen --version $FrbVersion --locked @JobsArgs
     Assert-LastExitCode "cargo install flutter_rust_bridge_codegen"
 }
 
@@ -109,21 +126,11 @@ Write-Host "==> [Windows Build] Fetching Flutter dependencies..." -ForegroundCol
 flutter pub get
 Assert-LastExitCode "flutter pub get"
 
-Write-Host "==> [Windows Build] Fetching tempo detection models..." -ForegroundColor Cyan
-# Pinned to the same files as scripts/fetch_beat_models.sh; mel_spectrogram.onnx is committed.
-# The small beat model; the FP32 model is no longer used.
-$SmallModel = Join-Path $PSScriptRoot "..\..\assets\models\beat_this_small.onnx"
-$SmallSha256 = "a5f8d39d989f31859454ba27afe61c5317ca95e4d9373e6853e5361b8937172f"
-if (-not (Test-Path $SmallModel) -or (Get-FileHash $SmallModel -Algorithm SHA256).Hash.ToLower() -ne $SmallSha256) {
-    Invoke-WebRequest -Uri "https://raw.githubusercontent.com/danigb/beat-this-rs/089b509247e6fdcec666511c0dcf0d5f39c21e73/models/beat_this_small.onnx" -OutFile $SmallModel
-    if ((Get-FileHash $SmallModel -Algorithm SHA256).Hash.ToLower() -ne $SmallSha256) {
-        Remove-Item $SmallModel
-        Write-Host "ERROR: beat_this_small.onnx checksum mismatch." -ForegroundColor Red
-        exit 1
-    }
-}
-
 Write-Host "==> [Windows Build] Compiling Flutter Windows Release..." -ForegroundColor Cyan
+if ($Jobs) {
+    $env:CARGO_BUILD_JOBS = $Jobs
+    $env:CMAKE_BUILD_PARALLEL_LEVEL = $Jobs
+}
 flutter build windows --release
 Assert-LastExitCode "flutter build windows"
 
@@ -173,9 +180,21 @@ function Write-Checksum([string]$File) {
 
 Get-ChildItem -LiteralPath $DistDir -Filter "digidaw-*-windows-x64*" | Remove-Item -Force
 
+# The app reads its package from a `distribution` file next to karbeat.exe (Settings > Info).
+# Each package gets its own, so the build folder itself carries none.
+function New-DistributionMarker([string]$Marker) {
+    $Dir = Join-Path $DistDir ".distribution-$Marker"
+    New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+    $File = Join-Path $Dir "distribution"
+    [IO.File]::WriteAllText($File, "$Marker`n")
+    return $File
+}
+
 Write-Host "==> [Windows Build] Archiving Release Bundle..." -ForegroundColor Cyan
 $Archive = Join-Path $DistDir "digidaw-$Version-windows-x64.zip"
-Compress-Archive -Path "$BuildDir\*" -DestinationPath $Archive -Force
+$ZipMarker = New-DistributionMarker "windows-zip"
+Compress-Archive -Path "$BuildDir\*", $ZipMarker -DestinationPath $Archive -Force
+Remove-Item -Recurse -Force (Split-Path -Parent $ZipMarker)
 Write-Checksum $Archive
 
 Write-Host "==> [Windows Build] Building the installer..." -ForegroundColor Cyan
@@ -187,7 +206,10 @@ if (-not $Iscc) {
     ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 }
 if ($Iscc) {
-    & $Iscc "/DAppVersion=$Version" "/DBundleDir=$BuildDir" "/DOutputDir=$DistDir" (Join-Path $RepoRoot "scripts\installer\digidaw.iss")
+    $InstallerMarker = New-DistributionMarker "windows-installer"
+    & $Iscc "/DAppVersion=$Version" "/DBundleDir=$BuildDir" "/DOutputDir=$DistDir" "/DDistributionFile=$InstallerMarker" (Join-Path $RepoRoot "scripts\installer\digidaw.iss")
+    # A cmdlet leaves $LASTEXITCODE as ISCC set it.
+    Remove-Item -Recurse -Force (Split-Path -Parent $InstallerMarker)
     Assert-LastExitCode "Inno Setup"
     $Installer = Join-Path $DistDir "digidaw-$Version-windows-x64-setup.exe"
     Write-Checksum $Installer

@@ -49,6 +49,7 @@ app-project-audio-load-failed = 无法加载音频
 app-project-source-delete-failed = 无法删除音频源
 app-project-source-replace-failed = 无法替换音频源
 app-project-pattern-delete-failed = 无法删除样式
+app-project-midi-import-failed = 无法导入 MIDI 文件
 app-project-info-update-failed = 无法更新项目信息
 app-project-undo-failed = 无法撤销
 app-project-redo-failed = 无法重做
@@ -62,7 +63,6 @@ app-project-saved-message = 项目已保存到 { $path }
 ## Automation targets
 
 app-automation-missing-effect = 缺失的效果器
-app-automation-sampler = 采样器
 app-automation-missing-instrument = 缺失的乐器
 app-automation-track = 轨道
 app-automation-bus = 总线
@@ -100,7 +100,9 @@ app-menu-open-project = 打开项目
 app-menu-open-recent = 打开最近的项目
 app-menu-save-project = 保存项目
 app-menu-save-as = 另存为...
+app-menu-import = 导入…
 app-menu-import-audio = 导入音频
+app-menu-import-midi = 导入 MIDI
 app-menu-export-project = 导出项目
 app-menu-settings = 设置
 app-menu-quit = 退出 { -app-name }

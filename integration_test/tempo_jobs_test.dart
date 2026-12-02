@@ -157,30 +157,17 @@ void main() {
     ))!;
     debugPrint('[tempo-e2e] imported source $sourceId');
 
-    // Models configure asynchronously at startup; retry until they are ready.
-    int? detection;
-    for (var attempt = 0; attempt < 40 && detection == null; attempt++) {
-      try {
-        final id = await tester.runAsync(
-          () => analysis_api.startTempoDetection(ctx: ctx, sourceId: sourceId),
-        );
-        final outcome = await tester.runAsync(() => jobs.awaitJob(id!));
-        if (outcome!.isOk()) {
-          detection = id;
-        } else {
-          debugPrint('[tempo-e2e] detection attempt failed: ${outcome.err()}');
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 500)),
-          );
-        }
-      } catch (error) {
-        debugPrint('[tempo-e2e] detection not started: $error');
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 500)),
-        );
-      }
-    }
-    expect(detection, isNotNull, reason: 'tempo detection never succeeded');
+    final detection = (await tester.runAsync(
+      () => analysis_api.startTempoDetection(ctx: ctx, sourceId: sourceId),
+    ))!;
+    final detectionOutcome = await tester.runAsync(
+      () => jobs.awaitJob(detection),
+    );
+    expect(
+      detectionOutcome!.isOk(),
+      isTrue,
+      reason: '${detectionOutcome.err()}',
+    );
 
     var props = (await tester.runAsync(
       () => audio_api.getAudioProperties(ctx: ctx, id: sourceId),

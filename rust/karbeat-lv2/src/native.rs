@@ -11,7 +11,10 @@ use karbeat_host_api::{
     native_host::{self as shared, EditorResizeHandler, NativeBackend},
 };
 
-use crate::Lv2PluginHost;
+use crate::{
+    Lv2PluginHost,
+    instance::{Lv2RestoreJob, Lv2Restored},
+};
 
 pub use shared::PreparedNativeInstance;
 
@@ -91,6 +94,30 @@ impl NativeBackend for Lv2PluginHost {
 
     fn processing_config(&self, instance: HostInstanceId) -> Result<&ProcessingConfig, HostError> {
         Self::processing_config(self, instance)
+    }
+
+    // LV2 puts state restore in the instantiation class, which may run on any thread.
+    type RestoreJob = Lv2RestoreJob;
+    type Restored = Lv2Restored;
+
+    fn begin_off_owner_restore(
+        &mut self,
+        instance: HostInstanceId,
+        state: &PluginState,
+    ) -> Result<Option<Self::RestoreJob>, HostError> {
+        Self::begin_off_owner_restore(self, instance, state).map(Some)
+    }
+
+    fn run_off_owner_restore(job: Self::RestoreJob) -> Self::Restored {
+        job.run()
+    }
+
+    fn finish_off_owner_restore(
+        &mut self,
+        instance: HostInstanceId,
+        restored: Self::Restored,
+    ) -> Result<(), HostError> {
+        Self::finish_off_owner_restore(self, instance, restored)
     }
 }
 

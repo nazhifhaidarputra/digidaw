@@ -568,10 +568,6 @@ sealed class UiGeneratorInstanceType with _$UiGeneratorInstanceType {
 
   const factory UiGeneratorInstanceType.plugin(UiPluginInstance field0) =
       UiGeneratorInstanceType_Plugin;
-  const factory UiGeneratorInstanceType.sampler({
-    required int assetId,
-    required int rootNote,
-  }) = UiGeneratorInstanceType_Sampler;
 }
 
 @freezed

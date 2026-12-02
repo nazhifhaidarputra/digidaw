@@ -8,7 +8,9 @@ use crate::api::pattern::UiPattern;
 use crate::api::{
     audio_analysis::schedule_source_renders,
     context::{project_ctx, read_ctx},
-    project::{UiClip, UiClipModulation, UiGainEnvelope, UiTrack, UiTrackInput},
+    project::{
+        UiApplicationState, UiClip, UiClipModulation, UiGainEnvelope, UiTrack, UiTrackInput,
+    },
 };
 use flutter_rust_bridge::frb;
 use karbeat_audio::event::PluginTarget;
@@ -16,7 +18,7 @@ use karbeat_core::core::project::{
     TrackType,
     clip::{ClipSourceType, ResizeEdge},
 };
-use karbeat_core::shared::id::*;
+use karbeat_core::{core::file_manager::midi::load_mid_file, shared::id::*};
 use karbeat_core_api::{
     clip_api::{self, ClipRetiming},
     external_plugin_api::{
@@ -179,6 +181,41 @@ pub fn slice_clip(
         .map_err(|e| format!("{}", e))?;
 
     Ok(vec![UiClip::from(&c1), UiClip::from(&c2)])
+}
+
+/// What importing a MIDI file added to the project.
+pub struct UiMidiImport {
+    /// The project after the import.
+    pub state: UiApplicationState,
+    /// MIDI tracks added, one per channel of every file track that plays notes.
+    pub tracks: u32,
+    /// Notes the new clips play.
+    pub notes: u32,
+    /// Tempo the file starts at, in BPM; the project tempo is left as it is.
+    pub bpm: Option<f32>,
+}
+
+/// Reads the MIDI file at `path` and puts each of its tracks into the project as a MIDI track
+/// played by a new sampler, with one clip of its notes from the song start. Undone as one step.
+pub async fn import_midi_file(ctx: &DawContext, path: String) -> Result<UiMidiImport, String> {
+    let ctx = ctx.clone();
+    run_job(
+        JobSpec::new(JobKind::PluginInstall, JobClass::Control),
+        move |_| {
+            let file = load_mid_file(&path).map_err(|error| error.to_string())?;
+            let operation = ctx.begin_project_operation();
+            let mut core = operation.write_core();
+            let imported =
+                track_api::import_midi(&mut core, file).map_err(|error| error.to_string())?;
+            Ok::<_, String>(UiMidiImport {
+                state: UiApplicationState::from(core.app_state.clone()),
+                tracks: u32::try_from(imported.tracks.len()).unwrap_or(u32::MAX),
+                notes: u32::try_from(imported.notes).unwrap_or(u32::MAX),
+                bpm: imported.bpm,
+            })
+        },
+    )
+    .await
 }
 
 /// Add a MIDI track with a generator by its registry ID (preferred method).

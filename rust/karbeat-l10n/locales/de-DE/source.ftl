@@ -1,5 +1,22 @@
 source-could-not-select-audio = Audio konnte nicht ausgewählt werden
 source-loading-audio = Audio wird geladen...
+source-could-not-select-midi = MIDI-Datei konnte nicht ausgewählt werden
+source-importing-midi = MIDI wird importiert...
+source-midi-imported-title = MIDI-Datei importiert
+source-midi-imported = Hinzugefügt: { $tracks ->
+    [one] 1 Sampler-Spur
+   *[other] { $tracks } Sampler-Spuren
+} mit { $notes ->
+    [one] 1 Note
+   *[other] { $notes } Noten
+}.
+source-midi-imported-with-tempo = Hinzugefügt: { $tracks ->
+    [one] 1 Sampler-Spur
+   *[other] { $tracks } Sampler-Spuren
+} mit { $notes ->
+    [one] 1 Note
+   *[other] { $notes } Noten
+}. Die Datei hat { $bpm } BPM; das Projekt-Tempo bleibt unverändert.
 source-rename = { $plugin } umbenennen
 source-instrument-name = Instrumentname
 source-empty-shows = Leer zeigt { $plugin }
@@ -25,6 +42,7 @@ source-fine = Fein
 source-keep-the-voice-character-when = Stimmcharakter beim Verschieben der Tonhöhe erhalten
 source-tempo = Tempo
 source-detect-tempo = Tempo erkennen
+source-tempo-range-hint = Wähle den BPM-Bereich für die Suche.
 source-set-tempo = Tempo festlegen
 source-set-tempo-hint = Gib das Tempo ein, in dem die Aufnahme entstand. Es ersetzt das erkannte Tempo und die Beats.
 source-tempo-invalid = Gib ein Tempo von 20 bis 400 BPM ein

@@ -49,6 +49,7 @@ app-project-audio-load-failed = Tidak dapat memuat audio
 app-project-source-delete-failed = Tidak dapat menghapus sumber audio
 app-project-source-replace-failed = Tidak dapat mengganti sumber audio
 app-project-pattern-delete-failed = Tidak dapat menghapus pola
+app-project-midi-import-failed = Tidak dapat mengimpor file MIDI
 app-project-info-update-failed = Tidak dapat memperbarui informasi proyek
 app-project-undo-failed = Tidak dapat mengurungkan
 app-project-redo-failed = Tidak dapat mengulangi
@@ -62,7 +63,6 @@ app-project-saved-message = Proyek berhasil disimpan ke { $path }
 ## Automation targets
 
 app-automation-missing-effect = Efek hilang
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Instrumen hilang
 app-automation-track = Trek
 app-automation-bus = Bus
@@ -100,7 +100,9 @@ app-menu-open-project = Buka proyek
 app-menu-open-recent = Buka terbaru
 app-menu-save-project = Simpan Proyek
 app-menu-save-as = Simpan Sebagai...
+app-menu-import = Impor…
 app-menu-import-audio = Impor Audio
+app-menu-import-midi = Impor MIDI
 app-menu-export-project = Ekspor Proyek
 app-menu-settings = Pengaturan
 app-menu-quit = Keluar dari { -app-name }

@@ -89,6 +89,7 @@ track-marker-name = Nombre del marcador
 track-cue-marker-color = Color del marcador
 track-timeline = Línea de tiempo
 track-add-cue-marker-here = Añadir marcador aquí
+track-make-range-loop-region = Usar este rango como región de bucle
 track-set-loop-start-here = Poner inicio del bucle aquí
 track-set-loop-end-here = Poner final del bucle aquí
 track-loop-selected-clips = Repetir clips seleccionados en bucle
@@ -193,3 +194,27 @@ track-hint-volume = Arrastra los tiradores de Ataque, Caída, Sostenido y Libera
 track-hint-loop = Cada repetición dura lo que marca la duración de bucle donde empieza, así que una línea descendente acelera el stutter. Arrastra un anillo para curvar un tramo. Mayús + arrastrar mueve un punto libremente fuera de los valores de nota.
 track-hint-curve = Haz doble clic para añadir un punto y doble clic sobre un punto para eliminarlo. Arrastra un anillo para curvar un tramo y haz doble clic en él para enderezarlo. Haz clic derecho en un punto para su valor y su curva. Mayús + arrastrar mueve un punto libremente.
 track-loop-follows-curve = Sigue la curva
+track-regions-selected = { $count ->
+    [one] { $count } región
+   *[other] { $count } regiones
+}
+track-loop-to-region = Usar la región como región de bucle
+track-save-region-as-template = Guardar como plantilla
+track-dissolve-regions = Disolver (conservar puntos)
+track-rename-region = Cambiar nombre de la región
+track-region-name = Nombre de la región
+track-paste-regions = Pegar regiones
+track-create-region-from-range = Crear región a partir del rango
+track-clips-regions = Clips
+track-timeline-items-empty = Aún no hay clips ni regiones de automatización.
+track-item-audio = Audio
+track-item-midi = MIDI
+track-item-empty = Vacío
+track-item-region = Región de automatización
+track-item-details = { $kind } · { $owner }
+track-item-id = #{ $id }
+track-items-selected = { $count } seleccionados
+track-duplicate = Duplicar
+track-quantize-clips = Cuantizar
+track-quantize-clip-starts = Cuantizar inicios de clips
+track-legato-clips = Legato

@@ -16,6 +16,7 @@ pub mod oscillator;
 pub mod pitch_shift;
 pub mod prelude;
 pub mod reverb;
+pub mod spectrum;
 pub mod stretcher;
 pub mod voice;
 pub mod windowing;

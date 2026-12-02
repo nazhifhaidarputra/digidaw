@@ -1,12 +1,12 @@
 use flutter_rust_bridge::frb;
-pub use karbeat_plugin_api::types::{BufferDataType, ZeroCopyBuffer};
+use karbeat_plugin_api::types::{BufferDataType, SharedBuffer};
 
 use crate::api::plugins::BufferDataTypeDto;
 
 #[frb(opaque)]
 #[derive(Clone)]
 pub struct ZeroCopyHandle {
-    buffer: ZeroCopyBuffer,
+    buffer: SharedBuffer,
 }
 
 impl ZeroCopyHandle {
@@ -14,10 +14,10 @@ impl ZeroCopyHandle {
     #[frb(sync)]
     pub fn data_type(&self) -> BufferDataTypeDto {
         let data_type_want = match &self.buffer {
-            ZeroCopyBuffer::Float32(_) => BufferDataType::Float32,
-            ZeroCopyBuffer::Uint8(_) => BufferDataType::Uint8,
-            ZeroCopyBuffer::Int32(_) => BufferDataType::Int32,
-            ZeroCopyBuffer::Int8(_) => BufferDataType::Int8,
+            SharedBuffer::Float32(_) => BufferDataType::Float32,
+            SharedBuffer::Uint8(_) => BufferDataType::Uint8,
+            SharedBuffer::Int32(_) => BufferDataType::Int32,
+            SharedBuffer::Int8(_) => BufferDataType::Int8,
         };
         data_type_want.into()
     }
@@ -25,25 +25,26 @@ impl ZeroCopyHandle {
     #[frb(sync)]
     pub fn memory_address(&self) -> usize {
         match &self.buffer {
-            ZeroCopyBuffer::Float32(b) => b.as_ptr() as usize,
-            ZeroCopyBuffer::Uint8(b) => b.as_ptr() as usize,
-            ZeroCopyBuffer::Int32(b) => b.as_ptr() as usize,
-            ZeroCopyBuffer::Int8(b) => b.as_ptr() as usize,
+            SharedBuffer::Float32(b) => b.as_ptr() as usize,
+            SharedBuffer::Uint8(b) => b.as_ptr() as usize,
+            SharedBuffer::Int32(b) => b.as_ptr() as usize,
+            SharedBuffer::Int8(b) => b.as_ptr() as usize,
         }
     }
     /// Gets the number of elements
     #[frb(sync)]
     pub fn length_elements(&self) -> usize {
         match &self.buffer {
-            ZeroCopyBuffer::Float32(b) => b.len(),
-            ZeroCopyBuffer::Uint8(b) => b.len(),
-            ZeroCopyBuffer::Int32(b) => b.len(),
-            ZeroCopyBuffer::Int8(b) => b.len(),
+            SharedBuffer::Float32(b) => b.len(),
+            SharedBuffer::Uint8(b) => b.len(),
+            SharedBuffer::Int32(b) => b.len(),
+            SharedBuffer::Int8(b) => b.len(),
         }
     }
 
-    #[frb(sync)]
-    pub fn new(buffer: ZeroCopyBuffer) -> Self {
+    /// Rust-side constructor; Dart only ever receives handles from the engine.
+    #[frb(ignore)]
+    pub fn new(buffer: SharedBuffer) -> Self {
         Self { buffer }
     }
 }

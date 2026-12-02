@@ -6,6 +6,8 @@ pub mod channel_template;
 pub mod format;
 /// Safe ownership wrapper for memory-mapped audio data.
 pub mod memmap;
+/// Loader for Loaded Midi File
+pub mod midi;
 /// Project archive loading, migration, and extraction.
 pub mod project_loader;
 

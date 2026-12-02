@@ -4,12 +4,14 @@ use flutter_rust_bridge::frb;
 use karbeat_audio::{
     commands::{EffectTarget, MixerChannelSnapshot},
     engine::MixerTelemetrySnapshot,
+    message::MasterScopeView,
 };
 use karbeat_core::shared::id::*;
 pub use karbeat_core::{
     core::project::TrackId,
     plugin_types::{ParameterSpec, ParameterValueType},
 };
+use karbeat_utils::types::NormalizedF32;
 
 use crate::api::jobs::run_job;
 use crate::api::{
@@ -124,6 +126,24 @@ impl From<MixerTelemetrySnapshot> for MixerTelemetrySnapshotDto {
     }
 }
 
+/// The master output for the workspace scope.
+#[derive(Clone, Debug)]
+pub struct MasterScopeDto {
+    /// The most recent mono frames, oldest first, in -1..1 at full scale.
+    pub waveform: Vec<f32>,
+    /// Log-spaced band levels from 20 Hz to Nyquist, each 0..1.
+    pub spectrum: Vec<f32>,
+}
+
+impl From<MasterScopeView> for MasterScopeDto {
+    fn from(view: MasterScopeView) -> Self {
+        Self {
+            waveform: view.waveform,
+            spectrum: view.spectrum,
+        }
+    }
+}
+
 /// UI representation of a mixer channel.
 /// #[frb(dart_metadata=("freezed"))]
 pub struct UiMixerChannel {
@@ -142,6 +162,8 @@ pub struct UiEffectSummary {
     pub name: String,
     /// Whether the effect slot passes audio through untouched.
     pub bypass: bool,
+    /// Host dry/wet mix of the slot, from 0.0 (dry) to 1.0 (wet).
+    pub mix: f32,
 }
 
 impl From<&MixerChannel> for UiMixerChannel {
@@ -161,6 +183,7 @@ impl From<&MixerChannel> for UiMixerChannel {
                     registry_id: instance.instance.registry_id,
                     name: instance.instance.name.clone(),
                     bypass: instance.instance.bypass,
+                    mix: instance.instance.mix().get(),
                 })
                 .collect(),
         }
@@ -680,6 +703,24 @@ pub fn set_effect_bypass(
     .map_err(|error| error.to_string())
 }
 
+/// Sets the host dry/wet mix (0.0 dry to 1.0 wet) of an effect slot in a track, bus, or master
+/// chain. Works whether or not the plugin has a mix control of its own.
+pub fn set_effect_mix(
+    ctx: &DawContext,
+    target: UiMixerChannelTarget,
+    effect_instance_id: u64,
+    mix: f32,
+) -> Result<(), String> {
+    project_ctx!(ctx);
+    mixer_api::set_effect_mix(
+        ctx,
+        MixerChannelTarget::from(&target),
+        EffectId::from_u64(effect_instance_id),
+        NormalizedF32::new(mix),
+    )
+    .map_err(|error| error.to_string())
+}
+
 /// Saves a channel's effect chain, as it currently sounds, to a `.effch` template file.
 pub async fn save_channel_template(
     ctx: &DawContext,
@@ -1034,16 +1075,42 @@ pub fn update_routing(ctx: &DawContext, conn: UiRoutingConnection) -> Result<(),
     mixer_api::update_routing(ctx, conn.into()).map_err(|e| e.to_string())
 }
 
-/// Get the mixer snapshot telemetry. this uses a triple buffer last snapshot
+/// Get the latest mixer telemetry snapshot from the engine's triple buffer.
+///
+/// Reads the session's telemetry hub without the core lock, so it never waits for a project
+/// operation and is safe to call from the UI thread every frame.
 #[frb(sync)]
 pub fn get_mixer_telemetry_sync(ctx: &DawContext) -> MixerTelemetrySnapshotDto {
-    runtime_ctx!(ctx);
-    mixer_api::get_mixer_telemetry_sync(ctx).into()
+    mixer_api::get_mixer_telemetry_sync(ctx.telemetry()).into()
 }
 
 pub fn set_mixer_telemetry_subs(ctx: &DawContext, active: bool) -> Result<(), String> {
     runtime_ctx!(ctx);
     mixer_api::set_mixer_telemetry_subs(ctx, active).map_err(|e| e.to_string())
+}
+
+/// Get the latest master scope: the last `waveform_frames` mono frames and `bands` spectrum
+/// levels. `None` until the engine publishes one, which it does only while subscribed.
+///
+/// Reads the telemetry hub without the core lock, so it is safe to call every frame.
+#[frb(sync)]
+pub fn get_master_scope_sync(
+    ctx: &DawContext,
+    waveform_frames: u32,
+    bands: u32,
+) -> Option<MasterScopeDto> {
+    mixer_api::get_master_scope_sync(
+        ctx.telemetry(),
+        usize::try_from(waveform_frames).unwrap_or(usize::MAX),
+        usize::try_from(bands).unwrap_or(usize::MAX),
+    )
+    .map(Into::into)
+}
+
+/// Starts or stops master scope snapshots on the audio thread.
+pub fn set_master_scope_subs(ctx: &DawContext, active: bool) -> Result<(), String> {
+    runtime_ctx!(ctx);
+    mixer_api::set_master_scope_subs(ctx, active).map_err(|e| e.to_string())
 }
 
 // ======================================

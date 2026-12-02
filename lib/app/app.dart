@@ -16,7 +16,6 @@ import 'package:karbeat/core/l10n/fluent_localizer.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/services/crash_report_service.dart';
 import 'package:karbeat/core/services/rust_log_bridge.dart';
-import 'package:karbeat/core/services/tempo_model_installer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/core/widgets/blocking_task_overlay.dart';
@@ -26,6 +25,7 @@ import 'package:karbeat/features/misc/loading_screen.dart';
 import 'package:karbeat/features/plugins/services/audio_plugins_service.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
 import 'package:karbeat/features/setting/services/audio_settings_provider.dart';
+import 'package:karbeat/features/setting/services/font_preview_provider.dart';
 import 'package:karbeat/features/setting/services/general_settings_provider.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
 import 'package:karbeat/features/setting/services/language_provider.dart';
@@ -140,13 +140,6 @@ class _KarbeatAppState extends ConsumerState<KarbeatApp> {
       if (!mounted) return;
       // Subscribe before any project work so every job's events are seen.
       ref.read(backgroundJobsProvider);
-      unawaited(
-        TempoModelInstaller.install().then((result) {
-          if (result case Error<void>(:final error)) {
-            AppLogger.warn('Tempo detection is unavailable: $error');
-          }
-        }),
-      );
       final rustLogs = ref.read(rustLogBridgeProvider).start();
       if (rustLogs.isErr()) {
         AppLogger.warn(
@@ -190,6 +183,8 @@ class _KarbeatAppState extends ConsumerState<KarbeatApp> {
       setState(() {
         _isRustInitialized = true;
       });
+      // Off the startup path: the font menu shows each family once loaded.
+      unawaited(ref.read(fontPreviewProvider.notifier).preload());
     } catch (e, stackTrace) {
       if (mounted) {
         ref
@@ -243,7 +238,7 @@ class _KarbeatAppState extends ConsumerState<KarbeatApp> {
         (state) => (
           themeMode: state.themeMode,
           palette: state.colorPalette,
-          fontFamily: state.customFontFamily,
+          fontFamily: state.fontFamily,
           colorTheme: state.colorTheme,
         ),
       ),

@@ -89,6 +89,7 @@ track-marker-name = Nome del marcatore
 track-cue-marker-color = Colore del marcatore
 track-timeline = Timeline
 track-add-cue-marker-here = Aggiungi marcatore qui
+track-make-range-loop-region = Imposta questo intervallo come regione di loop
 track-set-loop-start-here = Imposta qui l’inizio del loop
 track-set-loop-end-here = Imposta qui la fine del loop
 track-loop-selected-clips = Ripeti le clip selezionate in loop
@@ -193,3 +194,27 @@ track-hint-volume = Trascina le maniglie Attacco, Decadimento, Sustain e Rilasci
 track-hint-loop = Ogni ripetizione dura la durata del loop nel punto in cui inizia, quindi una linea discendente accelera lo stutter. Trascina un anello per curvare un segmento. Maiusc + trascina sposta un punto liberamente, fuori dai valori di nota.
 track-hint-curve = Fai doppio clic per aggiungere un punto e doppio clic su un punto per eliminarlo. Trascina un anello per curvare un segmento e fai doppio clic su di esso per raddrizzarlo. Fai clic destro su un punto per valore e curva. Maiusc + trascina sposta un punto liberamente.
 track-loop-follows-curve = Segue la curva
+track-regions-selected = { $count ->
+    [one] { $count } regione
+   *[other] { $count } regioni
+}
+track-loop-to-region = Imposta la regione come regione di loop
+track-save-region-as-template = Salva come modello
+track-dissolve-regions = Dissolvi (mantieni i punti)
+track-rename-region = Rinomina regione
+track-region-name = Nome regione
+track-paste-regions = Incolla regioni
+track-create-region-from-range = Crea regione dall’intervallo
+track-clips-regions = Clip
+track-timeline-items-empty = Nessuna clip o regione di automazione.
+track-item-audio = Audio
+track-item-midi = MIDI
+track-item-empty = Vuoto
+track-item-region = Regione di automazione
+track-item-details = { $kind } · { $owner }
+track-item-id = #{ $id }
+track-items-selected = { $count } selezionati
+track-duplicate = Duplica
+track-quantize-clips = Quantizza
+track-quantize-clip-starts = Quantizza gli inizi delle clip
+track-legato-clips = Legato

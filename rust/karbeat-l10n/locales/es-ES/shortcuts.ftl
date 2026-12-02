@@ -5,6 +5,7 @@ shortcuts-support-hint = Usa Ctrl, Alt o Comando con una tecla que no sea modifi
 
 ## Shortcut categories
 
+shortcuts-category-navigation = Navegación
 shortcuts-category-piano-roll = Piano roll
 shortcuts-category-piano-roll-tool = Herramientas del piano roll
 shortcuts-category-track-list = Lista de pistas
@@ -55,6 +56,7 @@ shortcuts-track-list-cut-clips = Cortar clips
 shortcuts-track-list-quantize-clips = Cuantizar clips
 shortcuts-track-list-quantize-clip-starts = Cuantizar inicios de clips
 shortcuts-track-list-legato-clips = Clips en legato
+shortcuts-track-list-toggle-stretch = Activar/desactivar estirar al redimensionar
 shortcuts-transport-toggle-playback = Reproducir/Pausa
 shortcuts-transport-stop-playback = Detener
 shortcuts-transport-toggle-loop = Activar/desactivar bucle
@@ -72,6 +74,12 @@ shortcuts-workspace-import-audio = Importar audio
 shortcuts-workspace-open-project = Abrir proyecto
 shortcuts-workspace-new-project = Nuevo proyecto vacío
 shortcuts-workspace-cancel-selection = Cancelar selección
+shortcuts-workspace-toggle-snap-to-grid = Activar/desactivar ajuste a la cuadrícula
+shortcuts-workspace-toggle-follow-playhead = Activar/desactivar seguir el cabezal
+shortcuts-navigation-track-list = Ir a Pistas
+shortcuts-navigation-piano-roll = Ir al piano roll
+shortcuts-navigation-mixer = Ir al mezclador
+shortcuts-navigation-source = Ir a Fuentes
 
 ## Shortcut settings
 

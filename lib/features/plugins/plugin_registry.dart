@@ -28,6 +28,8 @@ class PluginRegistryFlutter {
         DigidawSidechainCompressor(target: target),
     DigidawDelaySpecs.id: (target, pluginId) =>
         DigidawDelay(target: target),
+    DigidawStereoShaperSpecs.id: (target, pluginId) =>
+        DigidawStereoShaper(target: target),
   };
 
   // ===========================================================================
@@ -36,6 +38,7 @@ class PluginRegistryFlutter {
   static final Map<int, PluginScreenBuilder> _generators = {
     KarbeatzerV2Specs.id: (target, id) => KarbeatzerScreen(target: target),
     MyRetroSpecs.id: (target, id) => MyRetroSynth(target: target),
+    SamplerSpecs.id: (target, id) => SamplerScreen(target: target),
   };
 
   // ===========================================================================

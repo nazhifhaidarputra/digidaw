@@ -23,8 +23,10 @@ use std::{
     mem::take,
     rc::Rc,
     sync::atomic::{AtomicBool, Ordering},
+    thread::Builder,
     time::{Duration, Instant},
 };
+use tokio::sync::oneshot;
 
 type NativeBinding = NativeEditorBinding<<SystemNativeUi as NativeUiPlatform>::Window>;
 
@@ -73,6 +75,37 @@ pub trait NativeBackend: DigidawPluginHost + Sized + 'static {
     fn descriptor(&self, instance: HostInstanceId) -> Result<&PluginDescriptor, HostError>;
     /// Returns the processing configuration `instance` is prepared for.
     fn processing_config(&self, instance: HostInstanceId) -> Result<&ProcessingConfig, HostError>;
+
+    /// The plugin's own state-restore work, for formats that allow it on any thread.
+    type RestoreJob: Send + 'static;
+    /// What a finished [`Self::RestoreJob`] hands back to the owner.
+    type Restored: Send + 'static;
+
+    /// Starts restoring `state` into a prepared, suspended `instance`.
+    ///
+    /// Returns a job when the format lets the plugin's restore code run on another thread, or
+    /// `None` to restore on the owner. A restore can take seconds for a sampler loading its
+    /// samples; off the owner, it runs beside the preparation of other plugins. Until
+    /// [`Self::finish_off_owner_restore`], the owner must not use `instance`.
+    fn begin_off_owner_restore(
+        &mut self,
+        _instance: HostInstanceId,
+        _state: &PluginState,
+    ) -> Result<Option<Self::RestoreJob>, HostError> {
+        Ok(None)
+    }
+
+    /// Runs a restore job, on a thread that is not the owner.
+    fn run_off_owner_restore(job: Self::RestoreJob) -> Self::Restored;
+
+    /// Completes, on the owner, a restore whose job has returned.
+    fn finish_off_owner_restore(
+        &mut self,
+        _instance: HostInstanceId,
+        _restored: Self::Restored,
+    ) -> Result<(), HostError> {
+        Err(HostError::InvalidTransition)
+    }
 }
 
 /// Native-UI-thread runtime that owns one format backend, its editor windows, and pending
@@ -97,6 +130,22 @@ pub struct NativeHost<B: NativeBackend> {
 struct NativeRetirement {
     queue: ProcessorRetirement,
     returned: bool,
+}
+
+impl NativeRetirement {
+    /// Drops the endpoint if the audio side handed it back. Returns whether the instance is
+    /// free to destroy: the endpoint came back, or its sender is gone without it.
+    fn collect(&mut self) -> bool {
+        if let Some(endpoint) = self.queue.take() {
+            drop(endpoint);
+            self.returned = true;
+        }
+        let abandoned = self.queue.is_abandoned();
+        if abandoned {
+            self.returned = true;
+        }
+        self.returned && abandoned
+    }
 }
 
 /// A suspended instance ready for acknowledged engine publication. The native owner retains
@@ -352,12 +401,21 @@ impl<B: NativeBackend> NativeHost<B> {
     }
 
     /// Closes the editor and destroys a native instance after state work has finished.
+    ///
+    /// An instance published to the engine is destroyed only once its endpoint came back from
+    /// the audio side; until then this returns [`HostError::Busy`].
     pub fn destroy(&mut self, id: HostInstanceId) -> Result<(), HostError> {
         if self.state_operations.contains(&id) {
             return Err(HostError::Busy);
         }
+        if let Some(retirement) = self.retirements.get_mut(&id)
+            && !retirement.collect()
+        {
+            return Err(HostError::Busy);
+        }
         self.close_editor(id)?;
         self.host.destroy(id)?;
+        self.retirements.remove(&id);
         self.editor_contexts.remove(&id);
         self.parameter_flush_due.remove(&id);
         Ok(())
@@ -395,14 +453,7 @@ impl<B: NativeBackend> NativeHost<B> {
             .retain_mut(|retirement| !retirement());
         let mut retired = Vec::new();
         for (&id, retirement) in &mut self.retirements {
-            if let Some(endpoint) = retirement.queue.take() {
-                drop(endpoint);
-                retirement.returned = true;
-            }
-            if retirement.queue.is_abandoned() {
-                retirement.returned = true;
-            }
-            if retirement.returned && retirement.queue.is_abandoned() {
+            if retirement.collect() {
                 retired.push(id);
             }
         }
@@ -767,22 +818,65 @@ async fn prepare_on_owner<B: NativeBackend>(
             Err(operation) => Err(owner.cleanup_failed_creation(instance, operation)),
         }
     })?;
+    let cleanup = |operation| {
+        with_native_host::<B, _>(|owner| Ok(owner.cleanup_failed_creation(instance, operation)))
+    };
     loop {
         match with_native_host::<B, _>(|owner| owner.host.advance_prepare(instance, &mut job)) {
             Ok(false) => yield_now().await,
             Ok(true) => break,
-            Err(operation) => {
-                let cleanup = with_native_host::<B, _>(|owner| {
-                    Ok(owner.cleanup_failed_creation(instance, operation))
+            Err(operation) => return Err(cleanup(operation)?),
+        }
+    }
+    let mut state = state;
+    if let Some(saved) = &state {
+        let job =
+            with_native_host::<B, _>(|owner| owner.host.begin_off_owner_restore(instance, saved));
+        match job {
+            Ok(Some(job)) => {
+                let restored = match off_owner::<B>(job).await {
+                    Ok(restored) => restored,
+                    Err(operation) => return Err(cleanup(operation)?),
+                };
+                with_native_host::<B, _>(|owner| {
+                    owner
+                        .host
+                        .finish_off_owner_restore(instance, restored)
+                        .map_err(|operation| owner.cleanup_failed_creation(instance, operation))
                 })?;
-                return Err(cleanup);
+                state = None;
             }
+            Ok(None) => {}
+            Err(operation) => return Err(cleanup(operation)?),
         }
     }
     with_native_host::<B, _>(|owner| {
         owner
             .finish_prepared(instance, state.as_ref())
             .map_err(|operation| owner.cleanup_failed_creation(instance, operation))
+    })
+}
+
+/// Runs `job` on a thread of its own and waits for it without holding the owner, which keeps
+/// serving other work meanwhile.
+async fn off_owner<B: NativeBackend>(job: B::RestoreJob) -> Result<B::Restored, HostError> {
+    let (reply, restored) = oneshot::channel();
+    Builder::new()
+        .name("karbeat-plugin-restore".to_owned())
+        .spawn(move || {
+            drop(reply.send(B::run_off_owner_restore(job)));
+            // The owner's executor only runs when the owner drains its queue; an empty task
+            // makes it drain, which resumes the waiting preparation. A full queue drains soon
+            // anyway.
+            if NativeUiDispatcher::post(Box::new(|| {})).is_err() {
+                tracing::debug!("{} restore finished without waking the owner", B::LABEL);
+            }
+        })
+        .map_err(|error| {
+            HostError::NativeDispatch(format!("could not start a restore thread: {error}"))
+        })?;
+    restored.await.map_err(|_| {
+        HostError::NativeDispatch("the restore thread stopped without a result".into())
     })
 }
 

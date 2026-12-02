@@ -18,6 +18,7 @@ import 'package:karbeat/features/track/view/gain_envelope_editor.dart';
 import 'package:karbeat/features/track/view/waveform_painter.dart';
 import 'package:karbeat/src/rust/api/audio.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 
 class AudioPropertiesScreen extends ConsumerWidget {
   final int sourceId;
@@ -751,26 +752,25 @@ class _OfflineEditControls extends ConsumerWidget {
             props.reverse,
             (value) => _setEdits(ref, reverse: value),
           ),
-          Tooltip(
-            message: _modeHint(props.sampleMode),
-            child: DropdownButton<UiAudioSampleMode>(
-              value: props.sampleMode,
-              onChanged: (mode) {
-                if (mode == null || mode == props.sampleMode) return;
-                _apply(
-                  ref,
-                  (ctx) => setAudioSourceSampleMode(
-                    ctx: ctx,
-                    sourceId: sourceId,
-                    mode: mode,
-                  ),
-                );
-              },
-              items: [
-                for (final mode in UiAudioSampleMode.values)
-                  DropdownMenuItem(value: mode, child: Text(_modeLabel(mode))),
-              ],
-            ),
+          PopupSelect<UiAudioSampleMode>(
+            tooltip: _modeHint(props.sampleMode),
+            value: props.sampleMode,
+            style: const TextStyle(fontSize: 14),
+            onChanged: (mode) {
+              if (mode == props.sampleMode) return;
+              _apply(
+                ref,
+                (ctx) => setAudioSourceSampleMode(
+                  ctx: ctx,
+                  sourceId: sourceId,
+                  mode: mode,
+                ),
+              );
+            },
+            items: [
+              for (final mode in UiAudioSampleMode.values)
+                PopupSelectItem(value: mode, label: _modeLabel(mode)),
+            ],
           ),
           _CommitKnob(
             label: tr('source-pitch'),
@@ -904,6 +904,23 @@ class _TempoControlsState extends ConsumerState<_TempoControls> {
     }
   }
 
+  /// Asks for the tempo range to search, then detects inside it.
+  Future<void> _detectTempo() async {
+    final range = await showDialog<({double minBpm, double maxBpm})>(
+      context: context,
+      builder: (_) => const _TempoRangeDialog(),
+    );
+    if (range == null || !mounted) return;
+    await _start(
+      (ctx) => startTempoDetection(
+        ctx: ctx,
+        sourceId: widget.sourceId,
+        minBpm: range.minBpm,
+        maxBpm: range.maxBpm,
+      ),
+    );
+  }
+
   /// Asks for the tempo the audio was recorded at and stores it, replacing a
   /// detected tempo and its beats.
   Future<void> _setTempo(double? current) async {
@@ -984,11 +1001,7 @@ class _TempoControlsState extends ConsumerState<_TempoControls> {
             label: Text(tr('source-set-tempo')),
           ),
           OutlinedButton.icon(
-            onPressed: detecting
-                ? null
-                : () => _start(
-                    (ctx) => startTempoDetection(ctx: ctx, sourceId: sourceId),
-                  ),
+            onPressed: detecting ? null : _detectTempo,
             icon: detecting ? busy() : const Icon(Icons.graphic_eq, size: 16),
             label: Text(tr('source-detect-tempo')),
           ),
@@ -1026,6 +1039,57 @@ class _TempoControlsState extends ConsumerState<_TempoControls> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Asks for the BPM range to search before tempo detection, as FL Studio's
+/// detection wizard does.
+class _TempoRangeDialog extends StatelessWidget {
+  const _TempoRangeDialog();
+
+  static const _ranges = <({double minBpm, double maxBpm})>[
+    (minBpm: 50.0, maxBpm: 100.0),
+    (minBpm: 75.0, maxBpm: 150.0),
+    (minBpm: 100.0, maxBpm: 200.0),
+    (minBpm: 150.0, maxBpm: 300.0),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text(tr('source-detect-tempo')),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('source-tempo-range-hint')),
+            const SizedBox(height: 16),
+            for (final range in _ranges)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton(
+                  key: ValueKey(
+                    'tempo-range-${range.minBpm.toInt()}-${range.maxBpm.toInt()}',
+                  ),
+                  onPressed: () => Navigator.of(context).pop(range),
+                  child: Text(
+                    '${range.minBpm.toInt()} – ${range.maxBpm.toInt()} BPM',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('common-cancel')),
+        ),
+      ],
     );
   }
 }

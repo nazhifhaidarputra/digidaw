@@ -66,9 +66,13 @@ workspace-file-open = Openen
 workspace-file-export = Exporteren
 workspace-saving-project = Project opslaan...
 workspace-loading-project = Project laden...
+workspace-creating-project = Project aanmaken...
 workspace-untitled = Naamloos
 workspace-sample-folder-dialog = Samplemap toevoegen
 workspace-mixer-telemetry-unavailable = Mixertelemetrie niet beschikbaar
+workspace-master-scope-unavailable = Scope voor masteruitgang niet beschikbaar
+workspace-master-scope-waveform = Golfvorm van de masteruitgang. Klik om het spectrum te tonen.
+workspace-master-scope-spectrum = Spectrum van de masteruitgang. Klik om de golfvorm te tonen.
 
 ## Control panel
 
@@ -97,3 +101,6 @@ workspace-readout-signature = MAATS
 workspace-readout-bar = MAAT
 workspace-readout-beat = TEL
 workspace-readout-time = TIJD
+workspace-dock-switch-view = Weergave wisselen
+workspace-dock-pick-tool = Gereedschap kiezen
+workspace-dock-more = Uitlijnen, volgen, metronoom en toetsenbord

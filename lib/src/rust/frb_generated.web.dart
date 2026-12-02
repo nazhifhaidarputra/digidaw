@@ -364,6 +364,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterScopeDto dco_decode_box_autoadd_master_scope_dto(dynamic raw);
+
+  @protected
   MixerChannelParamTargetDto
   dco_decode_box_autoadd_mixer_channel_param_target_dto(dynamic raw);
 
@@ -768,6 +771,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterScopeDto dco_decode_master_scope_dto(dynamic raw);
+
+  @protected
   MixerChannelParamTargetDto dco_decode_mixer_channel_param_target_dto(
     dynamic raw,
   );
@@ -843,6 +849,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  MasterScopeDto? dco_decode_opt_box_autoadd_master_scope_dto(dynamic raw);
 
   @protected
   ModulationLinkDto? dco_decode_opt_box_autoadd_modulation_link_dto(
@@ -1173,6 +1182,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiFlutterCrashKind dco_decode_ui_flutter_crash_kind(dynamic raw);
 
   @protected
+  UiFontChoice dco_decode_ui_font_choice(dynamic raw);
+
+  @protected
   UiGainEnvelope dco_decode_ui_gain_envelope(dynamic raw);
 
   @protected
@@ -1222,6 +1234,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiMadeUnique dco_decode_ui_made_unique(dynamic raw);
+
+  @protected
+  UiMidiImport dco_decode_ui_midi_import(dynamic raw);
 
   @protected
   UiMixerChannel dco_decode_ui_mixer_channel(dynamic raw);
@@ -1728,6 +1743,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MasterAutomationTargetDto sse_decode_box_autoadd_master_automation_target_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MasterScopeDto sse_decode_box_autoadd_master_scope_dto(
     SseDeserializer deserializer,
   );
 
@@ -2250,6 +2270,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterScopeDto sse_decode_master_scope_dto(SseDeserializer deserializer);
+
+  @protected
   MixerChannelParamTargetDto sse_decode_mixer_channel_param_target_dto(
     SseDeserializer deserializer,
   );
@@ -2335,6 +2358,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  MasterScopeDto? sse_decode_opt_box_autoadd_master_scope_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ModulationLinkDto? sse_decode_opt_box_autoadd_modulation_link_dto(
@@ -2751,6 +2779,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiFontChoice sse_decode_ui_font_choice(SseDeserializer deserializer);
+
+  @protected
   UiGainEnvelope sse_decode_ui_gain_envelope(SseDeserializer deserializer);
 
   @protected
@@ -2808,6 +2839,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiMadeUnique sse_decode_ui_made_unique(SseDeserializer deserializer);
+
+  @protected
+  UiMidiImport sse_decode_ui_midi_import(SseDeserializer deserializer);
 
   @protected
   UiMixerChannel sse_decode_ui_mixer_channel(SseDeserializer deserializer);
@@ -3419,6 +3453,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_master_automation_target_dto(
     MasterAutomationTargetDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_master_scope_dto(
+    MasterScopeDto self,
     SseSerializer serializer,
   );
 
@@ -4055,6 +4095,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_master_scope_dto(
+    MasterScopeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_mixer_channel_param_target_dto(
     MixerChannelParamTargetDto self,
     SseSerializer serializer,
@@ -4153,6 +4199,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_master_scope_dto(
+    MasterScopeDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_modulation_link_dto(
@@ -4655,6 +4707,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_font_choice(UiFontChoice self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ui_gain_envelope(
     UiGainEnvelope self,
     SseSerializer serializer,
@@ -4722,6 +4777,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_made_unique(UiMadeUnique self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_midi_import(UiMidiImport self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_mixer_channel(

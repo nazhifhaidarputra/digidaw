@@ -309,6 +309,11 @@ impl AudioWaveform {
             .or(self.buffer.as_ref())
     }
 
+    /// Samples of [`Self::active_buffer`], interleaved.
+    pub fn active_samples(&self) -> Option<&[f32]> {
+        bytemuck::try_cast_slice(&self.active_buffer()?[..]).ok()
+    }
+
     /// The rendered buffer, when an offline render of the edits is loaded.
     fn rendered_buffer(&self) -> Option<&Arc<Mmap>> {
         self.edited

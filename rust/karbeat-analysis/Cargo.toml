@@ -3,19 +3,16 @@ name = "karbeat-analysis"
 version.workspace = true
 edition.workspace = true
 license = "GPL-3.0-only"
-description = "Music analysis for Karbeat: beat, downbeat and tempo detection with Beat This!"
+description = "Music analysis for Karbeat: tempo, beat and downbeat detection with spectral flux and autocorrelation"
 
 [dependencies]
-anyhow.workspace = true
-beat-this = "1.0"
-karbeat-utils.workspace = true
-rten = { version = "0.24", features = ["fft"] }
-rten-tensor = "0.24"
-tracing.workspace = true
-parking_lot.workspace = true
-sysinfo = "0.38.4"
-rayon.workspace = true
+realfft = "3.5.0"
+rubato.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+hound.workspace = true
 
 [lints]
 workspace = true

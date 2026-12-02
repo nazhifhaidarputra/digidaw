@@ -25,10 +25,14 @@ use std::{
 use crossbeam_utils::CachePadded;
 use hashbrown::HashMap;
 use karbeat_core::{
-    core::project::{RoutingConnection, RoutingNode, RoutingTap, SidechainRoute},
-    shared::{BusId, EffectId, TrackId},
+    core::project::{AssetLibrary, RoutingConnection, RoutingNode, RoutingTap, SidechainRoute},
+    shared::{AudioSourceId, BusId, EffectId, TrackId},
 };
-use karbeat_plugin_api::types::{ParamChange, ProcessContext};
+use karbeat_host::retire::Retiree;
+use karbeat_plugin_api::{
+    traits::AudioPlugin,
+    types::{AudioSourceView, ParamChange, ProcessContext},
+};
 
 use crate::{
     dsp_engine::{LevelJob, schedule::LevelSchedule},
@@ -197,6 +201,8 @@ struct WorkerScratch {
     channels_in: Vec<Vec<f32>>,
     channels_out: Vec<Vec<f32>>,
     aux_channels: Vec<Vec<f32>>,
+    /// Dry input of the effect being blended by its host mix.
+    dry_channels: Vec<Vec<f32>>,
     /// Holds one delayed connection.
     edge: Vec<f32>,
 }
@@ -219,6 +225,8 @@ pub(super) struct BlockCtx<'a> {
     /// Every device input channel of this pass, interleaved, and their count.
     pub input: &'a [f32],
     pub input_channels: usize,
+    /// Project audio sources, lent to plugins that play one.
+    pub sources: &'a AssetLibrary,
 }
 
 impl<'a> BlockCtx<'a> {
@@ -227,6 +235,20 @@ impl<'a> BlockCtx<'a> {
             .get(target)
             .map(Vec::as_slice)
             .unwrap_or(&[])
+    }
+
+    /// The project audio source `plugin` plays, such as a sampler's sample, when it is loaded.
+    fn audio_source(&self, plugin: &dyn AudioPlugin) -> Option<AudioSourceView<'a>> {
+        let waveform = self
+            .sources
+            .source_map
+            .get(AudioSourceId::from_u64(plugin.audio_source()?))?;
+        Some(AudioSourceView {
+            samples: waveform.active_samples()?,
+            channels: usize::from(waveform.channels).max(1),
+            sample_rate: waveform.sample_rate,
+            gain: waveform.playback_gain(),
+        })
     }
 }
 
@@ -241,8 +263,8 @@ pub(super) struct GatherSources<'a> {
     pub master_tail: &'a mut u32,
     pub track_input_delays: &'a mut HashMap<TrackId, DelayLine>,
     pub edge_delays: &'a mut HashMap<(RoutingNode, RoutingNode), DelayLine>,
-    pub bus_buffers: &'a mut HashMap<BusId, Vec<f32>>,
-    pub sidechain_buffers: &'a mut HashMap<SidechainRoute, Vec<f32>>,
+    pub bus_buffers: &'a mut HashMap<BusId, Retiree<Vec<f32>>>,
+    pub sidechain_buffers: &'a mut HashMap<SidechainRoute, Retiree<Vec<f32>>>,
 }
 
 /// What the plan is built from.
@@ -485,6 +507,7 @@ impl RenderPlan {
                         channels_in: planar(),
                         channels_out: planar(),
                         aux_channels: planar(),
+                        dry_channels: planar(),
                         edge: Vec::with_capacity(graph.block_samples),
                     })))
                 })
@@ -580,7 +603,7 @@ impl RenderPlan {
                     refs.tail = SendPtr::of(track_tails.get_mut(&id));
                 }
                 PlanNodeKind::Bus(id) => {
-                    refs.bus = SendPtr::of(bus_buffers.get_mut(&id));
+                    refs.bus = SendPtr::of(bus_buffers.get_mut(&id).map(|buffer| &mut **buffer));
                     if !refs.bus.0.is_null() {
                         refs.channel = SendPtr::of(mixer.bus_channels.get_mut(&id));
                         refs.effects =
@@ -603,7 +626,7 @@ impl RenderPlan {
             .iter()
             .zip(self.sidechain_buffers.iter_mut())
         {
-            *buffer = SendPtr::of(sidechain_buffers.get_mut(route));
+            *buffer = SendPtr::of(sidechain_buffers.get_mut(route).map(|buffer| &mut **buffer));
         }
     }
 
@@ -867,8 +890,14 @@ impl RenderJob<'_> {
                 buffer.fill(0.0);
                 return;
             };
+            let blends = effect.mix.capture_dry(
+                &scratch.channels_in,
+                &mut scratch.dry_channels,
+                channels,
+                frames,
+            );
             if !process_plugin_planar(
-                &mut *effect.plugin,
+                &mut **effect.plugin,
                 aux,
                 channels,
                 frames,
@@ -879,6 +908,14 @@ impl RenderJob<'_> {
             ) {
                 buffer.fill(0.0);
                 return;
+            }
+            if blends {
+                effect.mix.blend(
+                    &mut scratch.channels_in,
+                    &mut scratch.dry_channels,
+                    channels,
+                    frames,
+                );
             }
         }
         if let Some(frames) = frames {
@@ -1002,8 +1039,9 @@ impl RenderJob<'_> {
             let mut generator_ctx = ctx.base.clone();
             generator_ctx.midi_events = &voice.midi_events;
             generator_ctx.param_changes = ctx.changes(&PluginTarget::Generator(voice.id));
+            generator_ctx.audio_source = ctx.audio_source(&**generator.plugin);
             process_plugin_wrapper(
-                &mut *generator.plugin,
+                &mut **generator.plugin,
                 &mut slot.post,
                 aux,
                 channels,

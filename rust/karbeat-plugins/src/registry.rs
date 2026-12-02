@@ -2,9 +2,13 @@
 use crate::{
     effect::{
         delay::DigidawDelay, parametric_eq::DigiParametricEQ, pitch_shifter::PitchShifter,
-        sidechain::DigidawSidechainCompressor,
+        sidechain::DigidawSidechainCompressor, stereo_shaper::DigidawStereoShaper,
     },
-    generator::{karbeatzer_v2::KarbeatzerV2, my_retro::MyRetro},
+    generator::{
+        karbeatzer_v2::KarbeatzerV2,
+        my_retro::MyRetro,
+        sampler::{SAMPLER_ID, Sampler},
+    },
 };
 use hashbrown::HashMap;
 use karbeat_plugin_api::{
@@ -60,6 +64,7 @@ impl PluginRegistry {
             registry,
             ("synth_karbeatzer_v2", "Karbeatzer V2", KarbeatzerV2),
             ("synth_my_retro", "My Retro", MyRetro),
+            (SAMPLER_ID, "Sampler", Sampler),
             ("effect_param_eq", "Parametric EQ", DigiParametricEQ),
             ("effect_pitch_shifter", "Pitch Shifter", PitchShifter),
             (
@@ -68,6 +73,11 @@ impl PluginRegistry {
                 DigidawSidechainCompressor
             ),
             ("effect_delay", "DigiDAW Delay", DigidawDelay),
+            (
+                "effect_stereo_shaper",
+                "DigiDAW Stereo Shaper",
+                DigidawStereoShaper
+            ),
         );
         registry
     }

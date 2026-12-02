@@ -9,7 +9,6 @@ use karbeat_audio::{
     context::DawContext,
     engine::{AudioEngine, AudioEngineTelemetry},
     event::PluginTarget,
-    message::TelemetryRegistry,
 };
 use karbeat_core::core::{
     file_manager::project_loader::{load_daw_project, save_daw_project},
@@ -45,9 +44,9 @@ fn workflow(descriptor: PluginDescriptor) {
     let (sender, commands) = rtrb::RingBuffer::new(256);
     let (feedback, responses) = rtrb::RingBuffer::new(256);
     let (position, _positions) = rtrb::RingBuffer::new(256);
-    let (registration, _registrations) = sync_channel(256);
+    let (registration, registrations) = sync_channel(256);
     let (telemetry, output) = AudioEngineTelemetry::new();
-    ctx.telemetry_registry = Some(TelemetryRegistry::new(output));
+    ctx.telemetry.attach(output, registrations);
     *ctx.command_sender.lock() = Some(sender);
     *ctx.feedback_consumer.lock() = Some(responses);
     let stop = Arc::new(AtomicBool::new(false));
@@ -116,9 +115,7 @@ fn workflow(descriptor: PluginDescriptor) {
         let mut loaded = load_daw_project(&path).unwrap();
         assert_eq!(loaded.generator_pool.len(), 2);
         for (_, generator) in &loaded.generator_pool {
-            let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type else {
-                panic!("Wrong generator type");
-            };
+            let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
             let external = plugin.external.as_ref().unwrap();
             assert_eq!(external.descriptor.identity, descriptor.identity);
             assert!(!external.state.as_ref().unwrap().component.is_empty());
@@ -133,7 +130,6 @@ fn workflow(descriptor: PluginDescriptor) {
             .instance_type
         {
             GeneratorInstanceType::Plugin(plugin) => plugin.parameter_specs[0].id,
-            _ => panic!("Wrong generator type"),
         };
         let text = external_plugin_api::parameter_text(&mut ctx, target, parameter, 0.5).unwrap();
         assert!(!text.is_empty());
@@ -168,21 +164,17 @@ fn workflow(descriptor: PluginDescriptor) {
             .generator_pool
             .values()
             .filter_map(|generator| {
-                if let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type {
-                    plugin
-                        .external
-                        .as_ref()
-                        .and_then(|external| external.state.clone())
-                } else {
-                    None
-                }
+                let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
+                plugin
+                    .external
+                    .as_ref()
+                    .and_then(|external| external.state.clone())
             })
             .collect();
         for (_, generator) in &mut loaded.generator_pool {
-            if let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type {
-                plugin.external.as_mut().unwrap().descriptor.path =
-                    directory.path().join("Absent.vst3");
-            }
+            let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
+            plugin.external.as_mut().unwrap().descriptor.path =
+                directory.path().join("Absent.vst3");
         }
         ctx.plugin_catalog.mark_missing(&descriptor.identity);
         save_daw_project(&path, &loaded).unwrap();
@@ -195,14 +187,11 @@ fn workflow(descriptor: PluginDescriptor) {
             .generator_pool
             .values()
             .filter_map(|generator| {
-                if let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type {
-                    plugin
-                        .external
-                        .as_ref()
-                        .and_then(|external| external.state.clone())
-                } else {
-                    None
-                }
+                let GeneratorInstanceType::Plugin(plugin) = &generator.instance_type;
+                plugin
+                    .external
+                    .as_ref()
+                    .and_then(|external| external.state.clone())
             })
             .collect();
         assert_eq!(stored_states, original_states);

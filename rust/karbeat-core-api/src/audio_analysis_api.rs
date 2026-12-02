@@ -6,16 +6,14 @@
 
 use std::{
     ops::RangeInclusive,
-    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::Duration,
 };
 
 use anyhow::Context;
-use karbeat_analysis::{AnalysisError, AudioInput, ModelPaths, analyze_tempo};
+use karbeat_analysis::{AnalysisError, AudioInput, TempoRange, analyze_tempo};
 use karbeat_audio::context::DawContext;
 use karbeat_core::{
     core::{
@@ -238,6 +236,21 @@ fn project_bpm(ctx: &DawContext) -> f32 {
     ctx.app_state.transport.bpm
 }
 
+/// The octave of `source_bpm`, doubled or halved as often as needed, nearest `target_bpm`.
+///
+/// Double and half tempos describe the same beat felt at double or half time, so fitting
+/// 87 BPM audio into a 174 BPM project needs no stretch at all. The result stretches by at
+/// most a factor of √2; `source_bpm` is kept when its nearest octave leaves [`BPM_RANGE`].
+fn nearest_octave(source_bpm: f32, target_bpm: f32) -> f32 {
+    let octaves = (target_bpm / source_bpm).log2().round();
+    let fitted = source_bpm * octaves.exp2();
+    if octaves.is_finite() && BPM_RANGE.contains(&fitted) {
+        fitted
+    } else {
+        source_bpm
+    }
+}
+
 fn pending(
     ctx: &DawContext,
     waveform: &AudioWaveform,
@@ -263,7 +276,8 @@ fn pending(
 /// Prepares fitting a source to the project tempo.
 ///
 /// The source tempo is the detected tempo when tempo detection ran, else the source's stored
-/// tempo. `warp` stretches beat by beat and requires detected beats and offline stretching.
+/// tempo, doubled or halved to the octave nearest the project tempo (see [`nearest_octave`]).
+/// `warp` stretches beat by beat and requires detected beats and offline stretching.
 /// With realtime stretching the fit only sets the tempo, and playback follows it.
 pub fn begin_fit_to_tempo(
     ctx: &DawContext,
@@ -284,6 +298,7 @@ pub fn begin_fit_to_tempo(
         BPM_RANGE.start(),
         BPM_RANGE.end()
     );
+    let source_bpm = nearest_octave(source_bpm, target_bpm);
     anyhow::ensure!(
         !warp
             || waveform
@@ -393,10 +408,11 @@ fn tempo_state(waveform: &AudioWaveform) -> SourceTempo {
 /// Changes how a source follows the project tempo, as one undoable step. Returns whether it
 /// needs a render.
 ///
-/// Entering a tempo-following mode with no known source tempo anchors it to the current
-/// project tempo, so the audio keeps playing as placed and later tempo changes stretch it
-/// relative to that. Returning to [`AudioSampleMode::Default`] forgets such an anchor; a
-/// detected tempo is kept.
+/// Entering a tempo-following mode follows the detected tempo at its octave nearest the
+/// project tempo (see [`nearest_octave`]). With no known source tempo it anchors to the
+/// current project tempo, so the audio keeps playing as placed and later tempo changes
+/// stretch it relative to that. Returning to [`AudioSampleMode::Default`] forgets such an
+/// anchor; a detected tempo is kept.
 ///
 /// Entering [`AudioSampleMode::Stretch`] keeps any render: realtime stretching follows the
 /// tempo until a render fits it. Leaving it drops the tempo fit, and a render stretched by it.
@@ -429,6 +445,7 @@ pub fn set_sample_mode(
     waveform.original_bpm = match mode {
         AudioSampleMode::Default => detected,
         AudioSampleMode::Stretch | AudioSampleMode::Resampled => detected
+            .map(|bpm| nearest_octave(bpm, project_bpm))
             .or(anchor)
             .or(Some(project_bpm).filter(|bpm| BPM_RANGE.contains(bpm))),
     };
@@ -771,7 +788,10 @@ pub fn stretch_resize_clips(
 /// Maps each detected beat to its place on the target tempo grid, keeping the first beat
 /// where a constant stretch would put it. With `reverse`, beats are mirrored to match the
 /// reversed audio.
-fn warp_key_frames(pending: &PendingRender, input_frames: usize) -> Vec<(usize, usize)> {
+///
+/// A source fitted at double or half its detected tempo has each detected beat span two
+/// project beats, or half of one.
+pub(crate) fn warp_key_frames(pending: &PendingRender, input_frames: usize) -> Vec<(usize, usize)> {
     let Some(grid) = &pending.beat_grid else {
         return Vec::new();
     };
@@ -783,7 +803,17 @@ fn warp_key_frames(pending: &PendingRender, input_frames: usize) -> Vec<(usize, 
     }
     let ratio = f64::from(pending.edits.time_ratio);
     let output_frames = input_frames as f64 * ratio;
-    let frames_per_beat = 60.0 / f64::from(pending.target_bpm) * rate;
+    let target_bpm = f64::from(pending.target_bpm);
+    let project_beats_per_beat = (ratio * target_bpm / f64::from(grid.bpm))
+        .log2()
+        .round()
+        .exp2();
+    let project_beats_per_beat = if project_beats_per_beat.is_finite() {
+        project_beats_per_beat
+    } else {
+        1.0
+    };
+    let frames_per_beat = 60.0 / target_bpm * rate * project_beats_per_beat;
     let Some(first) = beats.first() else {
         return Vec::new();
     };
@@ -1079,17 +1109,6 @@ pub fn set_source_tempo(
     Ok(begin_refresh_render(ctx, source_id)?.is_some())
 }
 
-/// Sets the Beat This! model files used for tempo detection: the mel front end and the
-/// small beat model.
-pub fn configure_tempo_models(mel: PathBuf, beat: PathBuf) -> Result<(), AnalysisError> {
-    karbeat_analysis::configure_models(ModelPaths { mel, beat })
-}
-
-/// Unloads the tempo detection models if unused for `idle`, freeing their memory.
-pub fn release_idle_tempo_models(idle: Duration) -> bool {
-    karbeat_analysis::release_models_if_idle(idle)
-}
-
 /// Tempo detection captured from the project; run it with [`execute_detect_tempo`].
 pub struct PendingTempoDetection {
     source_id: AudioSourceId,
@@ -1097,6 +1116,7 @@ pub struct PendingTempoDetection {
     buffer: Arc<Mmap>,
     channels: usize,
     sample_rate: u32,
+    range: TempoRange,
 }
 
 /// Detected beats for a source; store them with [`commit_detect_tempo`].
@@ -1112,11 +1132,20 @@ impl CompletedTempoDetection {
     }
 }
 
-/// Snapshots the source's original audio for tempo detection.
+/// Snapshots the source's original audio for tempo detection inside the given range.
 pub fn begin_detect_tempo(
     ctx: &DawContext,
     source_id: AudioSourceId,
+    min_bpm: f64,
+    max_bpm: f64,
 ) -> anyhow::Result<PendingTempoDetection> {
+    let range = TempoRange::new(min_bpm, max_bpm).with_context(|| {
+        format!(
+            "Tempo range must overlap {}–{} BPM",
+            TempoRange::MIN_BPM,
+            TempoRange::MAX_BPM
+        )
+    })?;
     let waveform = waveform(ctx, source_id)?;
     Ok(PendingTempoDetection {
         source_id,
@@ -1127,14 +1156,12 @@ pub fn begin_detect_tempo(
             .context("Audio source has no decoded audio")?,
         channels: usize::from(waveform.channels),
         sample_rate: waveform.sample_rate,
+        range,
     })
 }
 
-/// Detects beats, downbeats and tempo. Holds no project lock.
-///
-/// Long audio is analyzed in segments on the shared compute pool, as many at once as free
-/// memory allows; the analysis stops with [`AnalysisError::InsufficientMemory`] rather than
-/// exhausting it.
+/// Detects beats, downbeats and tempo with spectral flux and autocorrelation. Holds no
+/// project lock.
 pub fn execute_detect_tempo(
     pending: PendingTempoDetection,
     cancel: Arc<AtomicBool>,
@@ -1148,8 +1175,8 @@ pub fn execute_detect_tempo(
             channels: pending.channels,
             sample_rate: pending.sample_rate,
         },
-        jobs::compute_pool(),
-        cancel,
+        pending.range,
+        &cancel,
         progress,
     )?;
     Ok(CompletedTempoDetection {

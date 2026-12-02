@@ -69,3 +69,4 @@ common-reset-default = Kembalikan ke bawaan
 common-automation-create = Buat otomasi
 common-automation-remove = Hapus otomasi
 common-select = Pilih
+common-more-actions = Lainnya…

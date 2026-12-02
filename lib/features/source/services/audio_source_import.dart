@@ -7,6 +7,7 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
+import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/source/services/audio_waveform_services.dart';
 
 /// Opens the audio picker and imports the chosen file into the source list.
@@ -14,8 +15,18 @@ import 'package:karbeat/features/source/services/audio_waveform_services.dart';
 /// Shared by the Source view's add button and the Ctrl+I shortcut so both
 /// paths use the same blocking task, error reporting, and cache refresh.
 Future<void> importAudioSource(BuildContext context, WidgetRef ref) async {
+  await pickAndImportAudioSource(context, ref);
+}
+
+/// Opens the audio picker, imports the chosen file into the source list, and
+/// returns the new source's id; `null` when the user cancels or the import
+/// fails, which is reported.
+Future<int?> pickAndImportAudioSource(
+  BuildContext context,
+  WidgetRef ref,
+) async {
   final path = await _pickAudioFile(ref);
-  if (path == null || !context.mounted) return;
+  if (path == null || !context.mounted) return null;
 
   final projectNotifier = ref.read(projectProvider.notifier);
   final importResult = await ref
@@ -25,9 +36,12 @@ Future<void> importAudioSource(BuildContext context, WidgetRef ref) async {
         task: () => projectNotifier.loadAudioSource(path),
       );
 
-  if (context.mounted && importResult.isOk()) {
+  if (!context.mounted) return null;
+  if (importResult case Ok(:final value)) {
     ref.invalidate(audioSourcesProvider);
+    return value;
   }
+  return null;
 }
 
 /// Opens the audio picker and swaps the audio of source [sourceId] for the

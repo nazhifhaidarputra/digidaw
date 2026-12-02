@@ -1,5 +1,22 @@
 source-could-not-select-audio = Kan audio niet selecteren
 source-loading-audio = Audio laden...
+source-could-not-select-midi = Kan geen MIDI-bestand selecteren
+source-importing-midi = MIDI importeren...
+source-midi-imported-title = MIDI-bestand geïmporteerd
+source-midi-imported = { $tracks ->
+    [one] 1 samplertrack
+   *[other] { $tracks } samplertracks
+} met { $notes ->
+    [one] 1 noot
+   *[other] { $notes } noten
+} toegevoegd.
+source-midi-imported-with-tempo = { $tracks ->
+    [one] 1 samplertrack
+   *[other] { $tracks } samplertracks
+} met { $notes ->
+    [one] 1 noot
+   *[other] { $notes } noten
+} toegevoegd. Het bestand staat op { $bpm } BPM; het projecttempo blijft ongewijzigd.
 source-rename = { $plugin } hernoemen
 source-instrument-name = Instrumentnaam
 source-empty-shows = Leeg toont { $plugin }
@@ -25,6 +42,7 @@ source-fine = Fijn
 source-keep-the-voice-character-when = Stemkarakter behouden bij toonhoogteverschuiving
 source-tempo = Tempo
 source-detect-tempo = Tempo detecteren
+source-tempo-range-hint = Kies het BPM-bereik om in te zoeken.
 source-set-tempo = Tempo instellen
 source-set-tempo-hint = Typ het tempo waarin de audio is opgenomen. Het vervangt het gedetecteerde tempo en de beats.
 source-tempo-invalid = Voer een tempo in van 20 tot 400 BPM

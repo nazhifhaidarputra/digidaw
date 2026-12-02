@@ -1,6 +1,53 @@
 #!/usr/bin/env bash
 set -e
 
+usage() {
+    cat <<EOF
+Usage: $0 [-j N | --jobs N]
+
+  -j, --jobs N   Run at most N parallel build jobs in Cargo and Ninja. Without it, each tool
+                 uses every CPU core.
+  -h, --help     Show this help and exit.
+EOF
+}
+
+unset JOBS
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -j|--jobs)
+            if [ $# -lt 2 ]; then
+                echo "Missing value for $1." >&2
+                usage >&2
+                exit 1
+            fi
+            JOBS="$2"
+            shift 2
+            ;;
+        --jobs=*) JOBS="${1#--jobs=}"; shift ;;
+        -j*) JOBS="${1#-j}"; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *)
+            echo "Unknown argument: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done
+
+# Each tool takes the limit its own way: `-j` for cargo install and Ninja, and CARGO_BUILD_JOBS
+# for the cargo build that cargokit runs inside `flutter build`.
+JOBS_ARGS=()
+if [ -n "${JOBS+set}" ]; then
+    case "$JOBS" in
+        ""|*[!0-9]*|0*)
+            echo -e "\033[1;31m==> ERROR: --jobs needs a positive whole number, not '$JOBS'.\033[0m" >&2
+            exit 1
+            ;;
+    esac
+    JOBS_ARGS=(-j "$JOBS")
+    echo -e "\033[1;36m==> [Android Build] Building with at most $JOBS parallel jobs.\033[0m"
+fi
+
 echo -e "\033[1;36m==> [Android Build] Checking environment...\033[0m"
 
 # Check for Android SDK
@@ -62,7 +109,7 @@ command -v cargo >/dev/null 2>&1 || { echo "Rust/Cargo is not installed. Abortin
 # Install FRB codegen if missing
 if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1; then
     echo -e "\033[1;33m==> Installing flutter_rust_bridge_codegen...\033[0m"
-    cargo install flutter_rust_bridge_codegen
+    cargo install flutter_rust_bridge_codegen "${JOBS_ARGS[@]}"
 fi
 
 # Add Android targets to Rust
@@ -89,7 +136,7 @@ cmake .. \
     -DBUILD_SHARED_LIBS=ON \
     -G Ninja
 
-ninja
+ninja "${JOBS_ARGS[@]}"
 popd > /dev/null
 
 # Copy the compiled shared library to the Flutter Android jniLibs folder so it gets bundled
@@ -105,11 +152,11 @@ flutter_rust_bridge_codegen generate
 echo -e "\033[1;36m==> [Android Build] Fetching Flutter dependencies...\033[0m"
 flutter pub get
 
-echo -e "\033[1;36m==> [Android Build] Fetching tempo detection models...\033[0m"
-"$(dirname "$0")/../fetch_beat_models.sh"
-
 echo -e "\033[1;36m==> [Android Build] Compiling Flutter Android Release (APK)...\033[0m"
 # You can also use --aab for App Bundle if publishing to Play Store
+if [ -n "$JOBS" ]; then
+    export CARGO_BUILD_JOBS="$JOBS"
+fi
 flutter build apk --release --target-platform android-arm64
 
 echo -e "\033[1;36m==> [Android Build] Archiving Release...\033[0m"

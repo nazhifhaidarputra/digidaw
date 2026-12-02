@@ -525,34 +525,34 @@ mod tests {
 
     use super::*;
     use crate::native_ui::{NativeSurfacePreference, NativeUiDispatcher};
+    use futures_lite::future::block_on;
 
     #[test]
     #[ignore = "requires a live Wayland display"]
     fn creates_and_destroys_a_live_toplevel() -> Result<(), NativeUiError> {
-        NativeUiDispatcher::initialize()?;
-        while !NativeUiDispatcher::is_owner_thread() {
-            glib::MainContext::default().iteration(true);
-        }
-        let mut backend = WaylandBackend::connect()?;
-        let mut window = backend.create_window(
-            NativeWindowId::new(NonZeroU64::MIN),
-            &NativeWindowSpec {
-                title: "DigiDAW Wayland integration test",
-                initial_size: NativeWindowSize::new(320, 200)?,
-                constraints: NativeWindowConstraints::resizable(),
-                initially_visible: false,
-                preferred_surface: NativeSurfacePreference::Require(NativeSurfaceKind::Wayland),
-                stay_on_top: false,
-            },
-        )?;
-        assert!(matches!(
-            window.parent_handle()?.window,
-            RawWindowHandle::Wayland(_)
-        ));
-        window.show()?;
-        window.set_client_size(NativeWindowSize::new(360, 240)?)?;
-        backend.flush()?;
-        drop(window);
-        Ok(())
+        // Native windows live on the owner thread.
+        block_on(NativeUiDispatcher::initialize()?.dispatch(|| {
+            let mut backend = WaylandBackend::connect()?;
+            let mut window = backend.create_window(
+                NativeWindowId::new(NonZeroU64::MIN),
+                &NativeWindowSpec {
+                    title: "DigiDAW Wayland integration test",
+                    initial_size: NativeWindowSize::new(320, 200)?,
+                    constraints: NativeWindowConstraints::resizable(),
+                    initially_visible: false,
+                    preferred_surface: NativeSurfacePreference::Require(NativeSurfaceKind::Wayland),
+                    stay_on_top: false,
+                },
+            )?;
+            assert!(matches!(
+                window.parent_handle()?.window,
+                RawWindowHandle::Wayland(_)
+            ));
+            window.show()?;
+            window.set_client_size(NativeWindowSize::new(360, 240)?)?;
+            backend.flush()?;
+            drop(window);
+            Ok(())
+        }))
     }
 }

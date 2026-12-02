@@ -88,6 +88,8 @@ if wants tar; then
     cp -a "$STAGE_DIR/app" "$STAGE_DIR/tar"
     cp "$ROOT/scripts/installer/install_linux.sh" "$STAGE_DIR/tar/install.sh"
     cp "$ROOT/scripts/installer/uninstall_linux.sh" "$STAGE_DIR/tar/uninstall.sh"
+    # The app reads its package from this file, next to its executable (Settings > Info).
+    printf 'archive\n' > "$STAGE_DIR/tar/distribution"
     ARCHIVE="digidaw-$VERSION-linux-x64.tar.gz"
     tar -czf "$DIST_DIR/$ARCHIVE" -C "$STAGE_DIR/tar" .
     checksum "$ARCHIVE"
@@ -118,8 +120,10 @@ if wants deb || wants rpm; then
     for packager in deb rpm; do
         wants "$packager" || continue
         step "Building the .$packager package (needs glibc $GLIBC_VERSION or newer)..."
+        printf '%s\n' "$packager" > "$STAGE_DIR/app/distribution"
         "$NFPM" package --config "$RESOURCES/nfpm.yaml" --packager "$packager" --target "$DIST_DIR/"
     done
+    rm -f "$STAGE_DIR/app/distribution"
     for package in "$DIST_DIR"/digidaw_*_amd64.deb "$DIST_DIR"/digidaw-*.x86_64.rpm; do
         if [ -f "$package" ]; then
             checksum "$(basename "$package")"
@@ -142,6 +146,7 @@ if wants appimage; then
     APPDIR="$STAGE_DIR/AppDir"
     mkdir -p "$APPDIR/usr/lib"
     cp -a "$STAGE_DIR/app" "$APPDIR/usr/lib/digidaw"
+    printf 'appimage\n' > "$APPDIR/usr/lib/digidaw/distribution"
     install -m 755 "$RESOURCES/AppRun" "$APPDIR/AppRun"
     cp "$RESOURCES/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
     cp "$STAGE_DIR/app/data/app_icon.png" "$APPDIR/$APP_ID.png"

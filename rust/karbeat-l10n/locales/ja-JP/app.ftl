@@ -46,6 +46,7 @@ app-project-audio-load-failed = オーディオを読み込めませんでした
 app-project-source-delete-failed = オーディオソースを削除できませんでした
 app-project-source-replace-failed = オーディオソースを置き換えられませんでした
 app-project-pattern-delete-failed = パターンを削除できませんでした
+app-project-midi-import-failed = MIDI ファイルを読み込めませんでした
 app-project-info-update-failed = プロジェクト情報を更新できませんでした
 app-project-undo-failed = 元に戻せませんでした
 app-project-redo-failed = やり直せませんでした
@@ -59,7 +60,6 @@ app-project-saved-message = プロジェクトを { $path } に保存しまし�
 ## Automation targets
 
 app-automation-missing-effect = 見つからないエフェクト
-app-automation-sampler = サンプラー
 app-automation-missing-instrument = 見つからないインストゥルメント
 app-automation-track = トラック
 app-automation-bus = バス
@@ -97,7 +97,9 @@ app-menu-open-project = プロジェクトを開く
 app-menu-open-recent = 最近使ったプロジェクト
 app-menu-save-project = プロジェクトを保存
 app-menu-save-as = 名前を付けて保存...
+app-menu-import = 読み込む…
 app-menu-import-audio = オーディオを読み込む
+app-menu-import-midi = MIDI を読み込む
 app-menu-export-project = プロジェクトを書き出す
 app-menu-settings = 設定
 app-menu-quit = { -app-name } を終了

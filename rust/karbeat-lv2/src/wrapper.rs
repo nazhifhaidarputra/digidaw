@@ -30,7 +30,7 @@ use crate::{
         pitch_bend_bytes, position_body,
     },
     parameters::ControlPort,
-    plugin::PluginInstance,
+    plugin::{PluginInstance, RetiredInstance},
     ports::{AtomPort, AudioRole, PluginModel},
 };
 
@@ -168,6 +168,12 @@ impl Dsp {
     /// Borrows the plugin instance for control-side work while processing is suspended.
     pub const fn instance(&self) -> &PluginInstance {
         &self.instance
+    }
+
+    /// Runs the plugin's own teardown (see [`PluginInstance::retire`]). The buffers its ports
+    /// were connected to are dropped after it returns.
+    pub fn retire_plugin(self) -> RetiredInstance {
+        self.instance.retire()
     }
 
     /// Writes a plain value to a control input while processing is suspended.

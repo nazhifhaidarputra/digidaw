@@ -49,6 +49,7 @@ app-project-audio-load-failed = Não foi possível carregar o áudio
 app-project-source-delete-failed = Não foi possível eliminar a fonte de áudio
 app-project-source-replace-failed = Não foi possível substituir a fonte de áudio
 app-project-pattern-delete-failed = Não foi possível eliminar o padrão
+app-project-midi-import-failed = Não foi possível importar o ficheiro MIDI
 app-project-info-update-failed = Não foi possível atualizar as informações do projeto
 app-project-undo-failed = Não foi possível anular
 app-project-redo-failed = Não foi possível refazer
@@ -62,7 +63,6 @@ app-project-saved-message = Projeto guardado em { $path }
 ## Automation targets
 
 app-automation-missing-effect = Efeito em falta
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Instrumento em falta
 app-automation-track = Faixa
 app-automation-bus = Bus
@@ -103,7 +103,9 @@ app-menu-open-project = Abrir projeto
 app-menu-open-recent = Abrir recente
 app-menu-save-project = Guardar projeto
 app-menu-save-as = Guardar como...
+app-menu-import = Importar…
 app-menu-import-audio = Importar áudio
+app-menu-import-midi = Importar MIDI
 app-menu-export-project = Exportar projeto
 app-menu-settings = Definições
 app-menu-quit = Sair do { -app-name }

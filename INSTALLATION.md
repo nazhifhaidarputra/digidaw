@@ -153,9 +153,10 @@ The script:
 1. Installs the build dependencies with your package manager: clang, CMake, Ninja, Meson, pkg-config, and the GTK 3, ALSA, JACK, Rubber Band, FFTW, libsamplerate, and lilv development packages.
 2. Builds Rubber Band 4.0 from source as a static library in `build/rubberband`, so the app does not depend on the distribution's Rubber Band. This only happens the first time, or after `build/` is cleaned.
 3. Installs `flutter_rust_bridge_codegen` if it is missing, and regenerates the Flutter Rust Bridge bindings.
-4. Downloads the tempo detection models into `assets/models`.
-5. Builds the Flutter Linux release.
-6. Packages it into `dist/`, in the same four formats as a release, each with a `.sha256` file: the `.tar.gz` archive (with `install.sh` and `uninstall.sh`), the `.deb`, the `.rpm`, and the AppImage. The first time, it downloads the packaging tools, nfpm and appimagetool, into `build/packaging-tools`.
+4. Builds the Flutter Linux release.
+5. Packages it into `dist/`, in the same four formats as a release, each with a `.sha256` file: the `.tar.gz` archive (with `install.sh` and `uninstall.sh`), the `.deb`, the `.rpm`, and the AppImage. The first time, it downloads the packaging tools, nfpm and appimagetool, into `build/packaging-tools`.
+
+To limit how many build jobs run at once, for example on a machine with little memory, pass `--jobs` (or `-j`): `./scripts/builder/build_linux.sh --jobs 4`. It applies to Cargo and Ninja; without it, each uses every CPU core. `scripts/builder/build_android.sh` takes the same option.
 
 You can install the packages in `dist/` straight away, as described in [Installing a release](#installing-a-release), without waiting for a GitHub release. A package built on your machine needs your distribution's glibc version or newer, so it may not run on older distributions.
 
@@ -175,14 +176,13 @@ On Windows, install Visual Studio Build Tools with **Desktop development with C+
 .\scripts\builder\build_windows.ps1
 ```
 
-It writes `digidaw-<version>-windows-x64-setup.exe` and `digidaw-<version>-windows-x64.zip` to `dist\`. Without Inno Setup it builds only the zip; pass `-RequireInstaller` to fail instead. The installer is defined in `scripts\installer\digidaw.iss`.
+It writes `digidaw-<version>-windows-x64-setup.exe` and `digidaw-<version>-windows-x64.zip` to `dist\`. Without Inno Setup it builds only the zip; pass `-RequireInstaller` to fail instead. Pass `-Jobs 4`, for example, to run at most four build jobs at once in vcpkg, Cargo and MSBuild. The installer is defined in `scripts\installer\digidaw.iss`.
 
 ### Running for development
 
 For day-to-day development, the app builds against the system Rubber Band instead. Your distribution must package **Rubber Band 4.0 or newer** (for example, Ubuntu 26.04, or current Fedora and Arch), because DigiDAW uses its live pitch shifter API. Install the same packages as above, then run:
 
 ```sh
-./scripts/fetch_beat_models.sh
 flutter pub get
 flutter run -d linux
 ```

@@ -190,12 +190,14 @@ class ContextMenuWrapper extends StatelessWidget {
   }
 }
 
-/// A floating panel that displays context-specific actions at the bottom of the screen.
-/// Uses the shared [DawContextAction] model.
+/// A floating panel that displays context-specific actions at the bottom of
+/// its view, just above the workspace control dock. Uses the shared
+/// [DawContextAction] model.
 ///
-/// Actions are shown in order. When they don't all fit the available width,
-/// the ones that don't fit move behind a [moreLabel] button that opens them
-/// in a context menu, so put the most used actions first.
+/// Actions are shown in order, at most [maxShownActions] of them. When there
+/// are more, or they don't all fit the available width, the rest move behind
+/// a More button that opens them in a context menu, so put the most used
+/// actions first.
 class FloatingContextPanel extends StatelessWidget {
   final List<DawContextAction> actions;
   final VoidCallback onClose;
@@ -208,8 +210,15 @@ class FloatingContextPanel extends StatelessWidget {
     required this.title,
   });
 
+  /// Most action buttons shown on the bar; the rest open from More.
+  static const int maxShownActions = 5;
+
   /// Outer horizontal margin kept free on each side of the panel.
   static const double _margin = 16;
+
+  /// Gap between the panel and the bottom of its view, which borders the
+  /// control dock.
+  static const double _bottomGap = 6;
 
   /// Width of one action button: its padding and the wider of the icon and
   /// the label.
@@ -239,12 +248,16 @@ class FloatingContextPanel extends StatelessWidget {
     return 32 + 20 + label.width + 12 + 1 + 8;
   }
 
-  /// How many [actions] fit in [width], leaving room for the More button
-  /// when some don't.
+  /// How many [actions] to show in [width], at most [maxShownActions],
+  /// leaving room for the More button when some are hidden.
   int _fittingCount(double width, TextScaler scaler, String moreLabel) {
     final available = width - 2 * _margin - _chromeWidth(scaler);
-    final widths = [for (final action in actions) _actionWidth(action, scaler)];
-    if (widths.fold(0.0, (sum, w) => sum + w) <= available) {
+    final widths = [
+      for (final action in actions.take(maxShownActions))
+        _actionWidth(action, scaler),
+    ];
+    if (actions.length <= maxShownActions &&
+        widths.fold(0.0, (sum, w) => sum + w) <= available) {
       return actions.length;
     }
     final more = _actionWidth(
@@ -269,7 +282,7 @@ class FloatingContextPanel extends StatelessWidget {
     final moreLabel = tr('common-more-actions');
 
     return Positioned(
-      bottom: 20,
+      bottom: _bottomGap,
       left: 0,
       right: 0,
       child: LayoutBuilder(

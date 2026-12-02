@@ -43,6 +43,7 @@ DigiDAW follows a feature-driven modular structure. Keep domain logic, UI screen
 | `karbeat-audio` | DSP audio engine, device stream/backend, render state, plugin hosting, telemetry, export writers, and the audio control plane (`commands`, `context`, `init`, `message`). |
 | `karbeat-core-api` | UI-independent API layer between the core modules and UI bridges: modules → core API → FFI. |
 | `karbeat-dsp` | DSP primitives. Keep this crate generic and reusable. Time stretching and pitch shifting go through the traits in `stretcher/backend.rs`; the `Default*` aliases in `stretcher/mod.rs` pick the algorithm. |
+| `karbeat-analysis` | Offline music analysis: tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, without a neural network. |
 | `karbeat-rb` | Rubber Band bindings and safe wrappers. The only crate that links native Rubber Band or calls its C API. Used for offline renders. |
 | `karbeat-signalsmith` | Signalsmith Stretch bindings and safe wrappers. Compiles the vendored, header-only library behind a small C shim, and is the only crate that calls it. Used for real-time stretching and pitch shifting. |
 | `karbeat-flutter-ffi` | Flutter-facing DTOs and bridge functions. |
@@ -136,6 +137,8 @@ Run only the command that matches the source you changed.
 * Log with `tracing::{debug, info, warn, error}`. Library code never prints directly.
 * Keep serialization changes compatible with project load and save. Add round-trip tests when you change persisted project structs or file manager code.
 * Prefer composing small traits and helper types over deep abstraction layers.
+* **Encode invariants in types.** A value that must stay inside a range or satisfy a rule (a mix from 0.0 to 1.0, a normalized or bipolar amount, a non-zero count) is a newtype, not a raw primitive. Reuse the bounded types in `karbeat-utils/src/types.rs` (`NormalizedF32`, `BipolarF64`, …) or add one with the same macros. Convert raw numbers once at the boundary (FFI, file load) and pass the newtype everywhere else.
+* **Automatable parameters use `Param<T>`.** Anything automation or modulation can drive keeps its value in the built-in `Param<T>` (from `karbeat-plugin-types`), which carries its bounds, base value, automated value, and manual override. Don't track those by hand with raw fields.
 * If you want to make a complex finite state machine on your code, use the existing `typestate!` macro so that we can reduce boilerplate when making a state machine.
 
 ---
@@ -216,6 +219,11 @@ Changes to the engine's block pipeline (`rust/karbeat-audio/src/engine`) are pin
 
 * `cargo test -p karbeat-audio --lib engine::golden` compares each scenario with the render stored in `rust/karbeat-audio/tests/fixtures/engine_golden`. When a change is meant to alter the sound, regenerate the stored renders with `UPDATE_ENGINE_GOLDEN=1` and say so in the pull request.
 * `cargo bench -p karbeat-audio --bench engine_block --features bench-support` reports the time per block. Include before and after numbers for performance changes.
+
+Changes to tempo detection (`rust/karbeat-analysis`) are checked against a golden set of real music loops with expert annotated tempos, from the [Freesound Loop Dataset](https://zenodo.org/records/3967852) (CC0 and CC BY loops only). The audio is not part of the repository:
+
+* `python3 -I scripts/fetch_tempo_golden.py` downloads the loops into `rust/karbeat-analysis/golden-data/`, which git ignores.
+* `cargo test -p karbeat-analysis --test golden -- --nocapture` reports the share of correct tempos, counting the double or half of the annotated tempo as correct (174 and 87 BPM are the same beat), and fails below the thresholds in `tests/golden.rs`. It also reports the MIREX Accuracy 1 and Accuracy 2. Without the data the test is skipped, unless `KARBEAT_REQUIRE_GOLDEN` is set.
 
 If a command can't run because a tool, platform library, or network access is unavailable, say so in your pull request, including the command and the reason.
 

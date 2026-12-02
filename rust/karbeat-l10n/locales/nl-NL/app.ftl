@@ -49,6 +49,7 @@ app-project-audio-load-failed = Kan audio niet laden
 app-project-source-delete-failed = Kan de audiobron niet verwijderen
 app-project-source-replace-failed = Kan de audiobron niet vervangen
 app-project-pattern-delete-failed = Kan het patroon niet verwijderen
+app-project-midi-import-failed = Kan het MIDI-bestand niet importeren
 app-project-info-update-failed = Kan projectinformatie niet bijwerken
 app-project-undo-failed = Kan niet ongedaan maken
 app-project-redo-failed = Kan niet opnieuw uitvoeren
@@ -62,7 +63,6 @@ app-project-saved-message = Project opgeslagen in { $path }
 ## Automation targets
 
 app-automation-missing-effect = Ontbrekend effect
-app-automation-sampler = Sampler
 app-automation-missing-instrument = Ontbrekend instrument
 app-automation-track = Track
 app-automation-bus = Bus
@@ -103,7 +103,9 @@ app-menu-open-project = Project openen
 app-menu-open-recent = Recent openen
 app-menu-save-project = Project opslaan
 app-menu-save-as = Opslaan als...
+app-menu-import = Importeren…
 app-menu-import-audio = Audio importeren
+app-menu-import-midi = MIDI importeren
 app-menu-export-project = Project exporteren
 app-menu-settings = Instellingen
 app-menu-quit = { -app-name } afsluiten

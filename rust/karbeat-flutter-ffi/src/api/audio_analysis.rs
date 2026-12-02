@@ -4,7 +4,6 @@
 //! `subscribe_job_events`, and the results are stored on the audio source.
 
 use std::{
-    path::PathBuf,
     sync::{Arc, atomic::Ordering},
     time::Duration,
 };
@@ -21,8 +20,6 @@ use crate::api::{context::DawContext, jobs::run_job, project::UiAudioSampleMode}
 /// Delay before a tempo change starts a high-quality re-render. Until it lands, the engine
 /// stretches the audio in realtime, so this can wait for the user to stop changing the tempo.
 const TEMPO_EDIT_DEBOUNCE: Duration = Duration::from_millis(1500);
-/// Tempo models stay loaded this long after the last detection when memory allows.
-const MODEL_IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Tempo detected in an audio source.
 #[derive(Clone, Debug, serde::Serialize)]
@@ -48,13 +45,6 @@ impl From<&BeatGrid> for UiBeatGrid {
     }
 }
 
-/// Sets the Beat This! model files, the mel front end and the small beat model; call once
-/// at startup with the bundled asset paths.
-pub async fn configure_tempo_models(mel_path: String, beat_path: String) -> Result<(), String> {
-    audio_analysis_api::configure_tempo_models(PathBuf::from(mel_path), PathBuf::from(beat_path))
-        .map_err(|error| error.to_string())
-}
-
 fn started(id: u64) -> Result<u64, String> {
     if id == 0 {
         Err("Background jobs are unavailable".into())
@@ -71,15 +61,22 @@ fn source_spec(kind: JobKind, class: JobClass, source_id: AudioSourceId) -> JobS
 
 /// Detects the tempo, beats and downbeats of an audio source in the background.
 ///
-/// Stores them on the source as one undoable step. Returns the job id.
-pub async fn start_tempo_detection(ctx: &DawContext, source_id: u64) -> Result<u64, String> {
+/// Only tempos from `min_bpm` to `max_bpm` are considered. Stores the result on the source as
+/// one undoable step. Returns the job id.
+pub async fn start_tempo_detection(
+    ctx: &DawContext,
+    source_id: u64,
+    min_bpm: f64,
+    max_bpm: f64,
+) -> Result<u64, String> {
     let ctx = ctx.clone();
     let source = AudioSourceId::from_u64(source_id);
     let handle = jobs::global().submit(
-        source_spec(JobKind::TempoDetection, JobClass::Inference, source),
+        source_spec(JobKind::TempoDetection, JobClass::Heavy, source),
         move |job: &JobContext| -> Result<(), String> {
-            let pending = audio_analysis_api::begin_detect_tempo(&ctx.read(), source)
-                .map_err(|error| error.to_string())?;
+            let pending =
+                audio_analysis_api::begin_detect_tempo(&ctx.read(), source, min_bpm, max_bpm)
+                    .map_err(|error| error.to_string())?;
             let completed = audio_analysis_api::execute_detect_tempo(
                 pending,
                 job.cancel_flag(),
@@ -96,9 +93,6 @@ pub async fn start_tempo_detection(ctx: &DawContext, source_id: u64) -> Result<u
             Ok(())
         },
     );
-    jobs::global().schedule(MODEL_IDLE_TIMEOUT, || {
-        audio_analysis_api::release_idle_tempo_models(MODEL_IDLE_TIMEOUT);
-    });
     started(handle.id())
 }
 

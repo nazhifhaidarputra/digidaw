@@ -42,6 +42,7 @@ import 'package:karbeat/core/widgets/color_picker_dialog.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/core/widgets/db_level_meter.dart';
 import 'package:karbeat/core/widgets/overlap_shade.dart';
+import 'package:karbeat/core/widgets/popup_select.dart';
 import 'package:karbeat/core/widgets/rename_dialog.dart';
 import 'package:karbeat/core/widgets/daw_input_detector.dart';
 import 'package:karbeat/features/track/view/midi_drawer.dart';
@@ -52,6 +53,7 @@ import 'package:karbeat/app/providers/range_select_state.dart';
 import 'package:karbeat/features/track/view/track_ghost_clip.dart';
 import 'package:karbeat/features/track/view/track_recording_ghost.dart';
 import 'package:karbeat/features/track/view/track_range_select_overlay.dart';
+import 'package:karbeat/features/track/view/timeline_range_select_area.dart';
 import 'package:karbeat/features/track/services/timeline_pointer.dart';
 import 'package:karbeat/shared/models/interaction_target.dart';
 import 'package:karbeat/src/rust/api/mixer.dart'

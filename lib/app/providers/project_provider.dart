@@ -24,6 +24,7 @@ import 'package:karbeat/src/rust/api/serialization.dart' as serialization_api;
 import 'package:karbeat/src/rust/api/session.dart' as session_api;
 import 'package:karbeat/src/rust/api/simple.dart';
 import 'package:karbeat/src/rust/api/timeline.dart';
+import 'package:karbeat/src/rust/api/track.dart' as track_api;
 
 part 'project_provider.freezed.dart';
 
@@ -108,18 +109,20 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
     return await _fetchFullState(uiState, null);
   }
 
-  Future<void> newBlankProject() {
+  /// Replaces the project with a blank one. Completes once the previous
+  /// project's plugins are torn down.
+  Future<Result<void>> newBlankProject() {
     return _runBackendOperation(() async {
-      try {
-        state = const AsyncValue.loading();
+      final result = await AsyncValue.guard(() async {
         final uiState = await serialization_api.newBlankProject(
           ctx: dawContext,
         );
-        state = AsyncValue.data(await _fetchFullState(uiState, null));
-      } catch (error, stackTrace) {
-        ref.notifyError(error, stackTrace: stackTrace);
-        rethrow;
-      }
+        return _fetchFullState(uiState, null);
+      });
+      state = result;
+      return result.hasError
+          ? ref.notifyErrorResult(result.error!, stackTrace: result.stackTrace)
+          : Result.ok(null);
     });
   }
 
@@ -260,6 +263,22 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
       () => audio_api.removeAudioSource(ctx: dawContext, sourceId: sourceId),
       errorTitle: tr('app-project-source-delete-failed'),
     );
+  }
+
+  /// Imports the MIDI file at [path] as one undo step: each of its tracks
+  /// becomes a MIDI track played by a new sampler. Returns what was added.
+  Future<Result<track_api.UiMidiImport>> importMidiFile(String path) async {
+    track_api.UiMidiImport? imported;
+    final result = await _applyHistoryOperation(() async {
+      final value = await track_api.importMidiFile(ctx: dawContext, path: path);
+      imported = value;
+      return value.state;
+    }, errorTitle: tr('app-project-midi-import-failed'));
+    return switch ((result, imported)) {
+      (Ok(), final imported?) => Result.ok(imported),
+      (Error(:final error), _) => Result.error(error),
+      (Ok(), null) => Result.error(Exception('The MIDI import added nothing')),
+    };
   }
 
   /// Deletes a pattern and every clip that plays it as one undo step, then

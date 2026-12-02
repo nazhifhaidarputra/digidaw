@@ -35,6 +35,7 @@ sysinfo = "0.38.4"
 slotmap.workspace = true
 jiff.workspace = true
 jpeg-encoder = "0.7.1"
+midly = "0.5.3"
 
 [target.'cfg(unix)'.dependencies]
 signal-hook = "0.3.18"
