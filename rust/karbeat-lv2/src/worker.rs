@@ -353,6 +353,11 @@ impl WorkerThread {
             .map_or_else(current, |thread| thread.thread().clone())
     }
 
+    /// A handle that keeps jobs out from another thread, for a restore that runs off the owner.
+    pub fn exclusion(&self) -> WorkerExclusion {
+        WorkerExclusion(self.shared.clone())
+    }
+
     /// Keeps the worker from starting a job until the guard is dropped, waiting for one that
     /// is already running. State save and restore must not overlap `work`.
     pub fn exclude(&self) -> MutexGuard<'_, ()> {
@@ -360,6 +365,16 @@ impl WorkerThread {
             .busy
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Keeps one instance's worker from starting jobs, from any thread.
+pub(crate) struct WorkerExclusion(Arc<Shared>);
+
+impl WorkerExclusion {
+    /// Waits for a running job, then keeps new ones out until the guard is dropped.
+    pub fn lock(&self) -> MutexGuard<'_, ()> {
+        self.0.busy.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

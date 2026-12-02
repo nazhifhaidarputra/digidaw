@@ -105,5 +105,13 @@ String? _defaultProjectFolder(WidgetRef ref) =>
 
 Future<Null> newProject(BuildContext context, WidgetRef ref) async {
   if (!await confirmDiscardUnsavedChanges(context, ref)) return;
-  await ref.read(projectProvider.notifier).newBlankProject();
+  final project = ref.read(projectProvider.notifier);
+
+  // Blocks the UI until the previous project's plugins are torn down.
+  await ref
+      .read(blockingTaskProvider.notifier)
+      .run(
+        label: tr('workspace-creating-project'),
+        task: project.newBlankProject,
+      );
 }

@@ -1,11 +1,11 @@
 //! Opt-in editor test with Dragonfly Room Reverb, a DPF plugin whose editor draws with GLX:
 //! DRAGONFLY_LV2_PATH=/usr/lib64/lv2/DragonflyRoomReverb.lv2 cargo test -p karbeat-lv2 --test dragonfly -- --ignored --test-threads=1
 //!
-//! Flutter's Linux embedder keeps an EGL context current on the GTK main thread, which is also
-//! the native UI owner. This test makes an EGL context current on that thread the same way, then
-//! opens the editor through the native runtime. libglvnd refuses `glXMakeCurrent` while a
-//! foreign EGL context is current, and DPF's X error then exits the process, so the runtime must
-//! release the context around plugin code and restore it afterwards. Needs a display.
+//! Flutter's Linux embedder keeps an EGL context current on the GTK main thread. This test makes
+//! an EGL context current on its main thread the same way, then opens the editor through the
+//! native runtime. libglvnd refuses `glXMakeCurrent` while a foreign EGL context is current on
+//! the calling thread, and DPF's X error then exits the process, so plugin code must never run
+//! on the embedder's thread: the native UI owner is a thread of its own. Needs a display.
 //!
 //! The suite is compiled only on Linux; other platforms build an empty `main` because this
 //! target runs without the libtest harness.

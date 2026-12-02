@@ -266,8 +266,6 @@ pub fn exercise_state_gateway(descriptor: PluginDescriptor, config: ProcessingCo
     }
     worker.join().unwrap();
     assert!(native::available());
-    assert!(matches!(
-        run(native::call(|_| Ok(()))),
-        Err(HostError::WrongThread)
-    ));
+    // The owner is a thread of its own, so this thread may call it too.
+    assert!(run(native::call(|_| Ok(()))).is_ok());
 }

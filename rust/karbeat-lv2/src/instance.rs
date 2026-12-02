@@ -18,18 +18,69 @@ use karbeat_host_api::{
 };
 use karbeat_plugin_api::prelude::ParameterSpec;
 use karbeat_utils::typestate::InvalidState;
+use lilv_sys::{LilvInstance, LilvState};
 
 use crate::{
     atoms::{PositionUrids, atom_ring},
     editor::{DEFAULT_SIZE, EditorLink, EditorPlan, EditorSetup, Lv2Editor},
-    plugin::PluginInstance,
+    plugin::{PluginInstance, RetiredInstance},
     ports::PluginModel,
-    state::{self, PortValue},
+    state::{self, ParsedState, PortValue},
     urid,
     uris::{ATOM, MIDI_EVENT, TIME},
+    worker::WorkerExclusion,
     world::{Lv2Bundle, unhostable},
     wrapper::{Dsp, DspLink, DspUrids, ProcessorSlot},
 };
+
+/// The plugin's own restore of a parsed state, to run off the owner (see [`state::apply`]).
+pub struct Lv2RestoreJob {
+    state: *const LilvState,
+    instance: *mut LilvInstance,
+    exclusion: Option<WorkerExclusion>,
+}
+
+// SAFETY: LV2 restore is in the instantiation class, so it may run on any thread. The owner
+// keeps the parsed state and the instance alive, and leaves both alone, until the restored
+// values come back to `finish_off_owner_restore`.
+unsafe impl Send for Lv2RestoreJob {}
+
+impl Lv2RestoreJob {
+    /// Restores the state into the plugin and returns the control values it saved.
+    pub fn run(self) -> Lv2Restored {
+        let _worker = self.exclusion.as_ref().map(WorkerExclusion::lock);
+        let mut values = Vec::new();
+        // SAFETY: See the `Send` implementation; the worker is held off above.
+        unsafe {
+            state::apply(
+                self.state,
+                self.instance,
+                &mut |symbol: &CStr, plain: f32| {
+                    values.push((symbol.to_owned(), plain));
+                },
+            );
+        };
+        Lv2Restored(values)
+    }
+}
+
+/// Control values a restore reported, by port symbol.
+pub struct Lv2Restored(Vec<(CString, f32)>);
+
+/// A removed instance's processing state, carrying the plugin to tear down off the owner.
+pub(crate) struct RetiringDsp(Dsp);
+
+// SAFETY: LV2 puts deactivate and cleanup in the instantiation class, so they may run on any
+// thread. The slot was owned only by the removed instance, its editor is closed, and nothing
+// else reaches the plugin.
+unsafe impl Send for RetiringDsp {}
+
+impl RetiringDsp {
+    /// Runs the plugin's own teardown and hands back lilv's record to free on the owner.
+    pub fn retire(self) -> RetiredInstance {
+        self.0.retire_plugin()
+    }
+}
 
 /// Smallest ring for atoms an editor sends to its plugin.
 const MIN_TO_DSP_BYTES: usize = 32 * 1024;
@@ -136,6 +187,8 @@ pub(crate) struct Lv2Instance {
     /// `LV2_Handle` of the current plugin instance, shared with editors through
     /// `instance-access`.
     plugin_handle: *mut c_void,
+    /// A state parsed for a restore running off the owner, freed when it finishes.
+    pending_restore: Option<ParsedState>,
     bundle: Rc<Lv2Bundle>,
 }
 
@@ -184,6 +237,7 @@ impl Lv2Instance {
             slot: None,
             endpoint_taken: false,
             plugin_handle: null_mut(),
+            pending_restore: None,
             bundle,
         })
     }
@@ -403,7 +457,51 @@ impl Lv2Instance {
             state,
             &mut |symbol: &CStr, plain: f32| restored.push((symbol.to_owned(), plain)),
         )?;
-        // SAFETY: As above; the shared borrow used for restoring has ended.
+        self.apply_restored(restored)
+    }
+
+    /// Parses `state` and hands back the plugin's own restore of it, to run off the owner.
+    /// Until [`Self::finish_off_owner_restore`], nothing may use this instance.
+    pub fn begin_off_owner_restore(
+        &mut self,
+        state: &PluginState,
+    ) -> Result<Lv2RestoreJob, HostError> {
+        if self.pending_restore.is_some() {
+            return Err(HostError::Busy);
+        }
+        let parsed = ParsedState::parse(&self.bundle, &self.descriptor.identity, state)?;
+        self.suspend()?;
+        let Some(slot) = &self.slot else {
+            return Err(HostError::InvalidTransition);
+        };
+        // SAFETY: Processing is suspended, so the UI owner has exclusive access to the plugin
+        // instance, which it lends to the job until the restore finishes.
+        let instance = unsafe { &*slot.dsp.get() }.instance();
+        let job = Lv2RestoreJob {
+            state: parsed.raw(),
+            instance: instance.raw(),
+            exclusion: instance.worker_exclusion(),
+        };
+        self.pending_restore = Some(parsed);
+        Ok(job)
+    }
+
+    /// Takes back the instance from a restore that ran off the owner and applies the control
+    /// values it reported.
+    pub fn finish_off_owner_restore(&mut self, restored: Lv2Restored) -> Result<(), HostError> {
+        self.pending_restore
+            .take()
+            .ok_or(HostError::InvalidTransition)?;
+        self.apply_restored(restored.0)
+    }
+
+    /// Sends restored control values to the plugin and the parameter exchange.
+    fn apply_restored(&mut self, restored: Vec<(CString, f32)>) -> Result<(), HostError> {
+        let Some(slot) = &self.slot else {
+            return Err(HostError::InvalidTransition);
+        };
+        // SAFETY: Processing is suspended, so the UI owner has exclusive access to the plugin
+        // instance.
         let dsp = unsafe { &mut *slot.dsp.get() };
         for (symbol, plain) in restored {
             let Some(position) = self
@@ -515,6 +613,22 @@ impl Lv2Instance {
         }
         self.close_editor();
         true
+    }
+}
+
+impl Lv2Instance {
+    /// Closes the editor and takes out the processing state, so the plugin can be torn down off
+    /// the owner. Returns the bundle the plugin came from, which must stay loaded until lilv's
+    /// record is freed, and the processing state when the instance was prepared.
+    pub fn into_retiring(mut self) -> (Rc<Lv2Bundle>, Option<RetiringDsp>) {
+        // The editor goes first: it may reach the plugin instance directly.
+        self.close_editor();
+        let dsp = self
+            .slot
+            .take()
+            .and_then(|slot| Arc::try_unwrap(slot).ok())
+            .map(|slot| RetiringDsp(slot.dsp.into_inner()));
+        (self.bundle.clone(), dsp)
     }
 }
 

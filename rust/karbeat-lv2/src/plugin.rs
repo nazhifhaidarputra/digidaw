@@ -16,7 +16,7 @@ use lilv_sys as sys;
 use crate::{
     ports::PluginModel,
     urid,
-    worker::{WorkerPort, WorkerResponses, WorkerThread},
+    worker::{WorkerExclusion, WorkerPort, WorkerResponses, WorkerThread},
 };
 
 /// Features the host passes to a plugin. A plugin that requires any other one is not hosted.
@@ -118,7 +118,51 @@ pub(crate) struct PluginInstance {
     responses: Option<WorkerResponses>,
     worker: Option<WorkerThread>,
     active: bool,
+    /// Set once the plugin's own teardown ran off the owner; lilv's record is then freed by
+    /// [`RetiredInstance::free`] instead of by this value's drop.
+    retired: bool,
     features: Box<Features>,
+}
+
+/// A descriptor whose `cleanup` does nothing, for a lilv record whose plugin already cleaned up.
+struct CleanedUp(lv2_sys::LV2_Descriptor);
+
+// SAFETY: The record is immutable and holds a null URI and plain function pointers.
+unsafe impl Sync for CleanedUp {}
+
+unsafe extern "C" fn cleaned_up(_: lv2_sys::LV2_Handle) {}
+
+static CLEANED_UP: CleanedUp = CleanedUp(lv2_sys::LV2_Descriptor {
+    URI: null(),
+    instantiate: None,
+    connect_port: None,
+    activate: None,
+    run: None,
+    deactivate: None,
+    cleanup: Some(cleaned_up),
+    extension_data: None,
+});
+
+/// The lilv record of a plugin whose own teardown already ran. Freeing it only releases lilv's
+/// reference to the plugin library, which touches the bundle's world, so it must happen on the
+/// owner while the bundle is still loaded.
+pub(crate) struct RetiredInstance(NonNull<sys::LilvInstance>);
+
+// SAFETY: The record is no longer used by the plugin; it only travels back to the owner.
+unsafe impl Send for RetiredInstance {}
+
+impl RetiredInstance {
+    /// Frees the record.
+    ///
+    /// # Safety
+    ///
+    /// Must run on the owner of the bundle world the instance came from, with that world
+    /// still alive.
+    pub unsafe fn free(self) {
+        // SAFETY: The record's descriptor was replaced by one whose cleanup does nothing, and
+        // the caller guarantees the thread and the world.
+        unsafe { sys::lilv_instance_free(self.0.as_ptr()) };
+    }
 }
 
 impl PluginInstance {
@@ -162,6 +206,7 @@ impl PluginInstance {
             responses: None,
             worker: None,
             active: false,
+            retired: false,
             features,
         };
         for control in model.controls.iter() {
@@ -267,11 +312,32 @@ impl PluginInstance {
     pub fn exclude_worker(&self) -> Option<MutexGuard<'_, ()>> {
         self.worker.as_ref().map(WorkerThread::exclude)
     }
-}
 
-impl Drop for PluginInstance {
-    fn drop(&mut self) {
-        // The worker calls into the plugin, so it has to stop before the plugin goes away.
+    /// A handle that keeps worker jobs out from another thread.
+    pub fn worker_exclusion(&self) -> Option<WorkerExclusion> {
+        self.worker.as_ref().map(WorkerThread::exclusion)
+    }
+
+    /// Runs the plugin's own teardown: stops its worker, deactivates it, and calls its
+    /// `cleanup`. LV2 puts `cleanup` in the instantiation class, so this may run on any thread;
+    /// a sampler can take seconds here releasing its samples. lilv's record is handed back to
+    /// be freed on the owner.
+    pub fn retire(mut self) -> RetiredInstance {
+        self.stop();
+        if let Some(cleanup) = self.descriptor().cleanup {
+            // SAFETY: The instance is deactivated, its worker has stopped, and nothing else
+            // reaches it; `cleanup` is not called again, as the record now has a no-op one.
+            unsafe { cleanup(self.handle) };
+        }
+        // SAFETY: The record is live and owned here. lilv reads the descriptor only to call
+        // `cleanup` when the record is freed.
+        unsafe { (*self.raw.as_ptr()).lv2_descriptor = (&raw const CLEANED_UP.0).cast() };
+        self.retired = true;
+        RetiredInstance(self.raw)
+    }
+
+    /// Stops the worker, which calls into the plugin, then deactivates the plugin.
+    fn stop(&mut self) {
         self.worker.take();
         if self.active
             && let Some(deactivate) = self.descriptor().deactivate
@@ -279,6 +345,17 @@ impl Drop for PluginInstance {
             // SAFETY: The instance was activated in `instantiate` and nothing runs it now.
             unsafe { deactivate(self.handle) };
         }
+        self.active = false;
+    }
+}
+
+impl Drop for PluginInstance {
+    fn drop(&mut self) {
+        if self.retired {
+            return;
+        }
+        // The worker calls into the plugin, so it has to stop before the plugin goes away.
+        self.stop();
         // SAFETY: The instance is owned here and not used again; lilv calls `cleanup`.
         unsafe { sys::lilv_instance_free(self.raw.as_ptr()) };
     }

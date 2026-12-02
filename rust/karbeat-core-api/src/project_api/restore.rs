@@ -20,8 +20,20 @@ use karbeat_core::{
     },
     heap::schedule_release_to_os,
 };
+use karbeat_host::{
+    ExternalPluginInstanceHandle, HostClient, HostError, retire::RetirementService,
+};
 use karbeat_plugins::registry::{PluginFactory, PluginRegistry};
 use karbeat_utils::types::NormalizedF32;
+use std::{future::poll_fn, pin::Pin, task::Poll, time::Duration};
+
+/// Longest wait for the previous project's plugins to be handed back to their native owner.
+/// Whatever is still retiring after it is torn down later by the owner's own pump.
+const PREVIOUS_PLUGIN_RETIREMENT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Plugin requests one project load keeps in flight. The host and native owner queues hold 128
+/// each; this leaves room for the rest of the app while keeping the owner busy.
+const MAX_CONCURRENT_PLUGIN_REQUESTS: usize = 16;
 
 pub(super) fn plugins(app: &ApplicationState) -> Vec<(PluginTarget, &PluginInstance)> {
     let mut plugins = Vec::new();
@@ -191,6 +203,8 @@ pub struct PendingProjectRestore {
     sample_rate: u32,
     block_size: usize,
     has_engine: bool,
+    /// Hosted instances of the project being replaced.
+    previous_instances: Vec<ExternalPluginInstanceHandle>,
 }
 
 pub struct CompletedProjectRestore {
@@ -219,6 +233,14 @@ pub(super) fn begin_replace(
         "Unsupported project processing block size"
     );
     let dsp = ctx.audio_runtime_settings.read().requested_dsp;
+    let previous_instances = ctx
+        .hosted_targets
+        .values()
+        .filter_map(|state| match state {
+            HostedTargetState::Active(target) => Some(target.state().instance),
+            HostedTargetState::Transitioning(_) | HostedTargetState::Failed(_) => None,
+        })
+        .collect();
     Ok(PendingProjectRestore {
         staged,
         handles: ctx.control_handles(),
@@ -227,7 +249,80 @@ pub(super) fn begin_replace(
         sample_rate: dsp.sample_rate,
         block_size: dsp.block_size as usize,
         has_engine,
+        previous_instances,
     })
+}
+
+/// Destroys the hosted instances of the replaced project, which the engine let go of when it
+/// installed the new one.
+///
+/// Left to the native UI owner's pump, the teardown would still be running after the new project
+/// is shown, competing with its plugins and, on Windows where the owner is the platform thread,
+/// stalling the window. Finishing it here keeps it inside the load.
+fn destroy_previous_instances(client: &HostClient, previous: &[ExternalPluginInstanceHandle]) {
+    if previous.is_empty() {
+        return;
+    }
+    // Hands every endpoint the engine dropped back to its native owner.
+    if !RetirementService::global().drain_all(PREVIOUS_PLUGIN_RETIREMENT_TIMEOUT) {
+        tracing::warn!(
+            "The replaced project's plugins are still retiring; they are destroyed later"
+        );
+        return;
+    }
+    // All requests go out at once, so the owner never waits for the next one. A format that
+    // can tear plugins down off the owner, such as LV2, answers before its plugin is gone.
+    let destroyed = block_on(join_bounded(
+        previous.iter().map(|&instance| client.destroy(instance)),
+        MAX_CONCURRENT_PLUGIN_REQUESTS,
+    ));
+    for result in destroyed {
+        match result {
+            // The owner's pump may have destroyed it first.
+            Ok(()) | Err(HostError::UnknownInstance(_)) => {}
+            Err(error) => {
+                tracing::warn!("Deferred destroying a replaced project plugin: {error}");
+            }
+        }
+    }
+}
+
+/// Runs `futures` with at most `limit` of them in flight, and returns their outputs in order.
+async fn join_bounded<F: Future>(
+    futures: impl IntoIterator<Item = F>,
+    limit: usize,
+) -> Vec<F::Output> {
+    let mut waiting = futures.into_iter().enumerate();
+    let mut running: Vec<(usize, Pin<Box<F>>)> = Vec::new();
+    let mut outputs: Vec<(usize, F::Output)> = Vec::new();
+    poll_fn(|context| {
+        loop {
+            while running.len() < limit.max(1) {
+                let Some((index, future)) = waiting.next() else {
+                    break;
+                };
+                running.push((index, Box::pin(future)));
+            }
+            if running.is_empty() {
+                return Poll::Ready(());
+            }
+            let before = outputs.len();
+            running.retain_mut(|(index, future)| match future.as_mut().poll(context) {
+                Poll::Ready(output) => {
+                    outputs.push((*index, output));
+                    false
+                }
+                Poll::Pending => true,
+            });
+            // Finished futures made room for waiting ones; start those before sleeping.
+            if outputs.len() == before {
+                return Poll::Pending;
+            }
+        }
+    })
+    .await;
+    outputs.sort_by_key(|(index, _)| *index);
+    outputs.into_iter().map(|(_, output)| output).collect()
 }
 
 pub(super) fn execute_replace(
@@ -249,28 +344,54 @@ pub(super) fn execute_replace(
     let mut installs = Vec::new();
     let mut receipts = Vec::new();
     let mut control_retirements = Vec::new();
-    for (target, plugin) in plugins(&pending.staged) {
-        let Some(external) = &plugin.external else {
-            continue;
-        };
-        let descriptor = pending
-            .plugin_catalog
-            .resolve(&external.descriptor.identity)
-            .filter(|entry| entry.available)
-            .map_or_else(
-                || external.descriptor.clone(),
-                |entry| entry.descriptor.clone(),
-            );
-        let config = hosted_processing_config(descriptor.kind, f64::from(pending.sample_rate));
-        let state = external.state.clone();
-        let prepared = block_on(pending.handles.external_plugins.prepare(
-            karbeat_host::PrepareRequest {
-                descriptor,
-                config: config.clone(),
-                state,
-            },
-        ));
-        let prepared = match prepared {
+    let client = &pending.handles.external_plugins;
+    let externals = plugins(&pending.staged)
+        .into_iter()
+        .filter_map(|(target, plugin)| {
+            let external = plugin.external.as_ref()?;
+            let descriptor = pending
+                .plugin_catalog
+                .resolve(&external.descriptor.identity)
+                .filter(|entry| entry.available)
+                .map_or_else(
+                    || external.descriptor.clone(),
+                    |entry| entry.descriptor.clone(),
+                );
+            let config = hosted_processing_config(descriptor.kind, f64::from(pending.sample_rate));
+            Some((target, plugin, descriptor, config, external.state.clone()))
+        })
+        .collect::<Vec<_>>();
+    // Every plugin is prepared at once rather than one after another. Formats bound to the
+    // native owner still take turns there, but the owner never waits between them, and formats
+    // that can restore elsewhere, such as an LV2 sampler loading its samples, run beside them.
+    let prepared = block_on(join_bounded(
+        externals
+            .iter()
+            .map(|(_, _, descriptor, config, state)| async move {
+                let prepared = client
+                    .prepare(karbeat_host::PrepareRequest {
+                        descriptor: descriptor.clone(),
+                        config: config.clone(),
+                        state: state.clone(),
+                    })
+                    .await;
+                match prepared {
+                    Ok(prepared) => client
+                        .resume(prepared.instance)
+                        .await
+                        .map(|()| Ok(prepared)),
+                    // A plugin that cannot be prepared is reported missing, not fatal.
+                    Err(error) => Ok(Err(error)),
+                }
+            }),
+        MAX_CONCURRENT_PLUGIN_REQUESTS,
+    ));
+    anyhow::ensure!(
+        prepared.len() == externals.len(),
+        "Plugin preparation lost results"
+    );
+    for ((target, plugin, _, config, _), prepared) in externals.into_iter().zip(prepared) {
+        let prepared = match prepared? {
             Ok(prepared) => prepared,
             Err(error) => {
                 missing.insert(target, error.to_string());
@@ -278,7 +399,6 @@ pub(super) fn execute_replace(
             }
         };
         let instance = prepared.instance;
-        block_on(pending.handles.external_plugins.resume(instance))?;
         let track = if let PluginTarget::Generator(id) = target {
             Some(
                 pending
@@ -394,6 +514,10 @@ pub(super) fn execute_replace(
             "Prepared external plugin was rejected: {result:?}"
         );
     }
+    destroy_previous_instances(
+        &pending.handles.external_plugins,
+        &pending.previous_instances,
+    );
     Ok(CompletedProjectRestore {
         staged: pending.staged,
         missing,
@@ -425,4 +549,78 @@ pub(super) fn replace(ctx: &mut DawContext, staged: ApplicationState) -> anyhow:
     let completed = execute_replace(begin_replace(ctx, staged)?)?;
     commit_replace(ctx, completed);
     Ok(())
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic, reason = "test assertions")]
+mod tests {
+    use super::join_bounded;
+    use futures_lite::future::{block_on, yield_now};
+    use std::{
+        cell::Cell,
+        rc::Rc,
+        sync::mpsc::{TryRecvError, channel},
+    };
+
+    #[test]
+    fn outputs_keep_their_order_and_the_limit_holds() {
+        let running = Rc::new(Cell::new(0_usize));
+        let peak = Rc::new(Cell::new(0_usize));
+        let outputs = block_on(join_bounded(
+            (0..10_usize).map(|index| {
+                let running = running.clone();
+                let peak = peak.clone();
+                async move {
+                    running.set(running.get() + 1);
+                    peak.set(peak.get().max(running.get()));
+                    // Later items finish first.
+                    for _ in 0..(10 - index) {
+                        yield_now().await;
+                    }
+                    running.set(running.get() - 1);
+                    index * 2
+                }
+            }),
+            3,
+        ));
+        assert_eq!(outputs, (0..10).map(|index| index * 2).collect::<Vec<_>>());
+        assert_eq!(peak.get(), 3);
+    }
+
+    #[test]
+    fn a_slow_item_does_not_hold_back_the_others() {
+        let (release, released) = channel::<()>();
+        let finished = Rc::new(Cell::new(0_usize));
+        let slow_saw = Rc::new(Cell::new(0_usize));
+        let outputs = block_on(join_bounded(
+            (0..5_usize).map(|index| {
+                let finished = finished.clone();
+                let slow_saw = slow_saw.clone();
+                let release = release.clone();
+                let released = (index == 0).then_some(&released);
+                async move {
+                    if let Some(released) = released {
+                        // Waits until every other item is done.
+                        loop {
+                            match released.try_recv() {
+                                Ok(()) => break,
+                                Err(TryRecvError::Empty) => yield_now().await,
+                                Err(TryRecvError::Disconnected) => panic!("released early"),
+                            }
+                        }
+                        slow_saw.set(finished.get());
+                    } else {
+                        finished.set(finished.get() + 1);
+                        if finished.get() == 4 {
+                            release.send(()).unwrap();
+                        }
+                    }
+                    index
+                }
+            }),
+            2,
+        ));
+        assert_eq!(outputs, vec![0, 1, 2, 3, 4]);
+        assert_eq!(slow_saw.get(), 4);
+    }
 }

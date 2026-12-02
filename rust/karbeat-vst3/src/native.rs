@@ -11,7 +11,7 @@ use karbeat_host_api::{
     HostError, HostInstanceId, PluginDescriptor, PluginState, ProcessingConfig,
     native_host::{self as shared, EditorResizeHandler, NativeBackend},
 };
-use std::{cell::RefCell, sync::atomic::AtomicBool};
+use std::{cell::RefCell, convert::Infallible, sync::atomic::AtomicBool};
 
 pub use shared::PreparedNativeInstance;
 
@@ -84,6 +84,14 @@ impl NativeBackend for Vst3PluginHost {
 
     fn processing_config(&self, instance: HostInstanceId) -> Result<&ProcessingConfig, HostError> {
         Self::processing_config(self, instance)
+    }
+
+    // VST3 and CLAP restore on the thread their specifications name, the owner.
+    type RestoreJob = Infallible;
+    type Restored = Infallible;
+
+    fn run_off_owner_restore(job: Self::RestoreJob) -> Self::Restored {
+        match job {}
     }
 }
 

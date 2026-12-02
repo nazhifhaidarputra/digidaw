@@ -370,8 +370,15 @@ mod lv2 {
             audible.store(false, Ordering::Release);
             audio_api::play_preview_note(&mut ctx, second.id, 67, 100, true).unwrap();
             wait_audible(&audible, "Recovered DX10 did not reach the core mixer");
+            let replaced = hosted_instance(&ctx, second_target);
             project_api::new_blank_project(&mut ctx).unwrap();
             assert!(ctx.app_state.generator_pool.is_empty());
+            // The replaced project's plugin is destroyed before the new project is published,
+            // not later on the native UI thread.
+            assert!(matches!(
+                block_on(call(move |owner| owner.host.parameters(replaced))),
+                Err(HostError::UnknownInstance(_))
+            ));
         }));
         stop.store(true, Ordering::Release);
         audio.join().unwrap();

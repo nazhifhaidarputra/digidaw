@@ -109,18 +109,20 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
     return await _fetchFullState(uiState, null);
   }
 
-  Future<void> newBlankProject() {
+  /// Replaces the project with a blank one. Completes once the previous
+  /// project's plugins are torn down.
+  Future<Result<void>> newBlankProject() {
     return _runBackendOperation(() async {
-      try {
-        state = const AsyncValue.loading();
+      final result = await AsyncValue.guard(() async {
         final uiState = await serialization_api.newBlankProject(
           ctx: dawContext,
         );
-        state = AsyncValue.data(await _fetchFullState(uiState, null));
-      } catch (error, stackTrace) {
-        ref.notifyError(error, stackTrace: stackTrace);
-        rethrow;
-      }
+        return _fetchFullState(uiState, null);
+      });
+      state = result;
+      return result.hasError
+          ? ref.notifyErrorResult(result.error!, stackTrace: result.stackTrace)
+          : Result.ok(null);
     });
   }
 
