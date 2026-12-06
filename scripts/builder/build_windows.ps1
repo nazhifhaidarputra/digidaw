@@ -119,7 +119,14 @@ if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)
 }
 
 Write-Host "==> [Windows Build] Running Flutter Rust Bridge Codegen..." -ForegroundColor Cyan
+# The codegen runs cargo-expand, whose rustc wrapper sets RUSTC_BOOTSTRAP only when it sees
+# -Zunpretty=expanded among its arguments. The bridge crate's rustc command line is longer than
+# Windows allows, so cargo passes it in an @argfile, the wrapper misses the flag, and stable
+# rustc rejects -Z. Setting RUSTC_BOOTSTRAP here makes cargo-expand skip the wrapper. It is
+# cleared afterwards so the release build runs on plain stable.
+$env:RUSTC_BOOTSTRAP = "1"
 flutter_rust_bridge_codegen generate
+Remove-Item Env:RUSTC_BOOTSTRAP
 Assert-LastExitCode "flutter_rust_bridge_codegen generate"
 
 Write-Host "==> [Windows Build] Fetching Flutter dependencies..." -ForegroundColor Cyan
