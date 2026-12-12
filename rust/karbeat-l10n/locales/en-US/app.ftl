@@ -10,6 +10,7 @@ app-crash-discard-failed = Could not discard the recovered project
 app-crash-report-export-failed = Could not export the report
 app-crash-report-saved = Report saved
 app-crash-report-exported = Crash report exported to { $path }
+app-crash-report-exported-with-log = Crash report exported to { $path }, with its log at { $log }
 app-crash-reports-delete-failed = Could not delete crash reports
 
 ## Timeline

@@ -175,7 +175,11 @@ class _CrashReportTile extends ConsumerWidget {
       ),
       title: Text(report.summary, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        '${_formatMillis(report.occurredAtMillis)} · v${report.appVersion}',
+        [
+          _formatMillis(report.occurredAtMillis),
+          'v${report.appVersion}',
+          if (report.distribution.isNotEmpty) report.distribution,
+        ].join(' · '),
       ),
       trailing: IconButton(
         tooltip: tr('workspace-recovery-export-report'),

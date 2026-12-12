@@ -1,9 +1,11 @@
-//! Non-blocking forwarding of Rust `tracing` events to the Flutter log viewer.
+//! Non-blocking forwarding of Rust `tracing` events to the Flutter log viewer,
+//! and of Rust and Flutter records to the on-disk session log.
 //!
 //! Logging call sites only perform a bounded `try_send`: they never wait on
-//! Flutter, on the drain thread, or on any lock owned by this module. A
-//! dedicated drain thread batches queued records and forwards them to the
-//! attached Dart stream, keeping a bounded backlog while no stream is attached.
+//! Flutter, on the drain thread, on the disk, or on any lock owned by this
+//! module. A dedicated drain thread batches queued records, appends them to the
+//! session log once one is attached, and forwards the Rust ones to the attached
+//! Dart stream, keeping a bounded backlog while no stream or file is attached.
 //!
 //! The drain thread and [`attach`] are the only users of the shared sink lock,
 //! and neither acquires another lock while holding it. Records emitted while a
@@ -12,14 +14,17 @@
 
 use std::cell::Cell;
 use std::collections::VecDeque;
+use std::sync::mpsc::{SyncSender as AckSender, sync_channel as ack_channel};
 use std::sync::{Arc, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use std::{
     fmt::{self, Write as _},
     io::Result as IoResult,
     mem::take,
 };
 
+use jiff::Timestamp;
+use karbeat_core::core::mitigation::{SessionLog, SessionLogWriter};
 use tracing::field::{Field, Visit};
 use tracing_log::NormalizeEvent;
 use tracing_subscriber::Layer;
@@ -34,6 +39,7 @@ const QUEUE_CAPACITY: usize = 4096;
 const BACKLOG_CAPACITY: usize = 2048;
 const MAX_BATCH_LEN: usize = 256;
 const BRIDGE_TARGET: &str = "karbeat::log_bridge";
+const FLUTTER_TARGET: &str = "flutter";
 
 static LOG_BRIDGE: OnceLock<LogBridge> = OnceLock::new();
 
@@ -67,8 +73,75 @@ pub(crate) fn attach(sink: Box<dyn LogBatchSink>) -> Result<(), LogBridgeUnavail
     Ok(())
 }
 
+/// Starts writing the session log at `log`, beginning with the records logged so far. Does
+/// nothing when a session log is already being written, so a Flutter hot restart keeps the
+/// session's log intact.
+pub(crate) fn attach_session_log(log: SessionLog) -> anyhow::Result<()> {
+    let bridge = LOG_BRIDGE.get().ok_or(LogBridgeUnavailable)?;
+    Ok(bridge.attach_session_log(log)?)
+}
+
+/// Queues a Flutter record for the session log. Flutter shows its own records, so they are
+/// not forwarded back to it.
+pub(crate) fn write_flutter_record(
+    level: RustLogLevel,
+    message: String,
+) -> Result<(), LogBridgeUnavailable> {
+    let bridge = LOG_BRIDGE.get().ok_or(LogBridgeUnavailable)?;
+    bridge.queue(LogOrigin::Flutter, level, FLUTTER_TARGET, || message);
+    Ok(())
+}
+
+/// Writes the records queued so far to the session log, waiting at most `timeout`.
+///
+/// Called before a crash report copies the log, including from the panic hook: it never
+/// panics, returns at once on the drain thread or while forwarding, and gives up when the
+/// queue is full.
+pub(crate) fn flush_session_log(timeout: Duration) {
+    if FORWARDING.with(Cell::get) {
+        return;
+    }
+    let Some(bridge) = LOG_BRIDGE.get() else {
+        return;
+    };
+    let (ack, done) = ack_channel(1);
+    if bridge.sender.try_send(Queued::Flush(ack)).is_ok() {
+        // On timeout the report's log only misses the newest records.
+        done.recv_timeout(timeout).ok();
+    }
+}
+
+/// Which side logged a record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LogOrigin {
+    /// Written to the session log and forwarded to Flutter.
+    Rust,
+    /// Written to the session log only.
+    Flutter,
+}
+
+impl LogOrigin {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Rust => "rust",
+            Self::Flutter => "flutter",
+        }
+    }
+}
+
+struct QueuedRecord {
+    origin: LogOrigin,
+    entry: RustLogEntryDto,
+}
+
+enum Queued {
+    Record(QueuedRecord),
+    /// Asks the drain thread to write what it has to the session log, then acknowledge.
+    Flush(AckSender<()>),
+}
+
 pub(crate) struct LogBridge {
-    sender: SyncSender<RustLogEntryDto>,
+    sender: SyncSender<Queued>,
     dropped: Arc<AtomicU64>,
     shared: Arc<Mutex<SinkState>>,
 }
@@ -81,12 +154,7 @@ impl LogBridge {
     ) -> IoResult<Self> {
         let (sender, receiver) = mpsc::sync_channel(queue_capacity);
         let dropped = Arc::new(AtomicU64::new(0));
-        let shared = Arc::new(Mutex::new(SinkState {
-            sink: None,
-            backlog: VecDeque::with_capacity(backlog_capacity),
-            backlog_capacity,
-            overflowed: 0,
-        }));
+        let shared = Arc::new(Mutex::new(SinkState::new(backlog_capacity)));
 
         let drain_dropped = Arc::clone(&dropped);
         let drain_shared = Arc::clone(&shared);
@@ -101,9 +169,19 @@ impl LogBridge {
         })
     }
 
-    /// Queues an entry without blocking; entries are dropped (and counted)
+    /// Queues a Rust entry without blocking; entries are dropped (and counted)
     /// when the queue is full. `message` only runs when the entry is forwarded.
     fn push(&self, level: RustLogLevel, target: &str, message: impl FnOnce() -> String) {
+        self.queue(LogOrigin::Rust, level, target, message);
+    }
+
+    fn queue(
+        &self,
+        origin: LogOrigin,
+        level: RustLogLevel,
+        target: &str,
+        message: impl FnOnce() -> String,
+    ) {
         if FORWARDING.with(Cell::get) {
             return;
         }
@@ -113,7 +191,10 @@ impl LogBridge {
             target: target.to_owned(),
             message: message(),
         };
-        match self.sender.try_send(entry) {
+        match self
+            .sender
+            .try_send(Queued::Record(QueuedRecord { origin, entry }))
+        {
             Ok(()) => {}
             Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => {
                 self.dropped.fetch_add(1, Ordering::Relaxed);
@@ -124,6 +205,19 @@ impl LogBridge {
     fn attach(&self, sink: Box<dyn LogBatchSink>) {
         forwarding(|| self.shared.lock().attach(sink));
     }
+
+    fn attach_session_log(&self, log: SessionLog) -> IoResult<()> {
+        forwarding(|| self.shared.lock().attach_session_log(log))
+    }
+}
+
+/// The session log, or the lines waiting for one.
+enum SessionFile {
+    /// No log yet: the newest lines wait here, bounded like the Flutter backlog.
+    Pending(VecDeque<String>),
+    Writing(SessionLogWriter),
+    /// Writing failed; the session goes on without a log.
+    Failed,
 }
 
 struct SinkState {
@@ -131,9 +225,71 @@ struct SinkState {
     backlog: VecDeque<RustLogEntryDto>,
     backlog_capacity: usize,
     overflowed: u64,
+    file: SessionFile,
 }
 
 impl SinkState {
+    fn new(backlog_capacity: usize) -> Self {
+        Self {
+            sink: None,
+            backlog: VecDeque::with_capacity(backlog_capacity),
+            backlog_capacity,
+            overflowed: 0,
+            file: SessionFile::Pending(VecDeque::new()),
+        }
+    }
+
+    fn attach_session_log(&mut self, log: SessionLog) -> IoResult<()> {
+        let pending = match &mut self.file {
+            SessionFile::Writing(_) => return Ok(()),
+            SessionFile::Pending(lines) => take(lines),
+            SessionFile::Failed => VecDeque::new(),
+        };
+        let mut writer = SessionLogWriter::create(log)?;
+        for line in pending {
+            writer.write_line(&line)?;
+        }
+        writer.flush()?;
+        self.file = SessionFile::Writing(writer);
+        Ok(())
+    }
+
+    /// Appends `records` to the session log, or keeps their newest lines until one attaches.
+    fn write_session_log(&mut self, records: &[QueuedRecord]) {
+        let written = match &mut self.file {
+            SessionFile::Failed => return,
+            SessionFile::Pending(lines) => {
+                for record in records {
+                    if lines.len() >= self.backlog_capacity {
+                        lines.pop_front();
+                    }
+                    lines.push_back(session_log_line(record));
+                }
+                return;
+            }
+            SessionFile::Writing(writer) => records
+                .iter()
+                .try_for_each(|record| writer.write_line(&session_log_line(record)))
+                .and_then(|()| writer.flush()),
+        };
+        if let Err(error) = written {
+            self.file = SessionFile::Failed;
+            tracing::warn!("Stopped writing the session log: {error}");
+        }
+    }
+
+    fn deliver_records(&mut self, records: Vec<QueuedRecord>) {
+        self.write_session_log(&records);
+        let batch: Vec<_> = records
+            .into_iter()
+            .filter(|record| record.origin == LogOrigin::Rust)
+            .map(|record| record.entry)
+            .collect();
+        if !batch.is_empty() {
+            self.deliver(batch);
+        }
+    }
+
     fn attach(&mut self, sink: Box<dyn LogBatchSink>) {
         self.take_overflow_notice();
         if !self.backlog.is_empty() {
@@ -177,7 +333,7 @@ impl SinkState {
 }
 
 fn drain(
-    receiver: &Receiver<RustLogEntryDto>,
+    receiver: &Receiver<Queued>,
     dropped: &AtomicU64,
     shared: &Mutex<SinkState>,
     max_batch_len: usize,
@@ -185,19 +341,49 @@ fn drain(
     FORWARDING.with(|forwarding| forwarding.set(true));
     while let Ok(first) = receiver.recv() {
         let mut batch = Vec::with_capacity(max_batch_len);
-        batch.push(first);
-        while batch.len() < max_batch_len {
-            match receiver.try_recv() {
-                Ok(entry) => batch.push(entry),
-                Err(_) => break,
+        let mut acks = Vec::new();
+        let mut next = Some(first);
+        while let Some(queued) = next.take() {
+            match queued {
+                Queued::Record(record) => batch.push(record),
+                Queued::Flush(ack) => acks.push(ack),
+            }
+            if batch.len() < max_batch_len {
+                next = receiver.try_recv().ok();
             }
         }
         let lost = dropped.swap(0, Ordering::Relaxed);
         if lost > 0 {
-            batch.push(dropped_notice(lost, "queue"));
+            batch.push(QueuedRecord {
+                origin: LogOrigin::Rust,
+                entry: dropped_notice(lost, "queue"),
+            });
         }
-        shared.lock().deliver(batch);
+        shared.lock().deliver_records(batch);
+        for ack in acks {
+            // A waiter that timed out has dropped its receiver.
+            ack.send(()).ok();
+        }
     }
+}
+
+/// One session log line: UTC time, level, origin, target, and message.
+fn session_log_line(record: &QueuedRecord) -> String {
+    let entry = &record.entry;
+    let time = Timestamp::from_millisecond(entry.timestamp_millis).unwrap_or(Timestamp::UNIX_EPOCH);
+    let level = match entry.level {
+        RustLogLevel::Trace => "TRACE",
+        RustLogLevel::Debug => "DEBUG",
+        RustLogLevel::Info => "INFO",
+        RustLogLevel::Warn => "WARN",
+        RustLogLevel::Error => "ERROR",
+    };
+    format!(
+        "{time:.3} {level:<5} [{}] {}: {}",
+        record.origin.label(),
+        entry.target,
+        entry.message
+    )
 }
 
 fn forwarding<T>(operation: impl FnOnce() -> T) -> T {
@@ -294,6 +480,8 @@ impl Visit for MessageVisitor {
     reason = "log bridge tests fail immediately when the drain thread cannot start"
 )]
 mod tests {
+    use std::fs::read_to_string;
+
     use tracing::subscriber::with_default;
     use tracing_log::log;
     use tracing_subscriber::layer::SubscriberExt as _;
@@ -453,6 +641,44 @@ mod tests {
     }
 
     #[test]
+    fn session_log_gets_every_record_while_flutter_gets_only_rust_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.log");
+        check_random(
+            move || {
+                let bridge = LogBridge::start(16, 16, 4).unwrap();
+                log(&bridge, RustLogLevel::Info, "before");
+                bridge.queue(
+                    LogOrigin::Flutter,
+                    RustLogLevel::Warn,
+                    FLUTTER_TARGET,
+                    || "from dart".to_owned(),
+                );
+                wait_until(
+                    &bridge,
+                    |state| matches!(&state.file, SessionFile::Pending(lines) if lines.len() >= 2),
+                );
+                bridge
+                    .attach_session_log(SessionLog::new(path.clone()))
+                    .unwrap();
+                log(&bridge, RustLogLevel::Error, "after");
+
+                let (sink, receiver, _open) = sink();
+                bridge.attach(sink);
+                assert_eq!(close_and_collect(bridge, &receiver), ["before", "after"]);
+
+                let written = read_to_string(&path).unwrap();
+                let lines: Vec<_> = written.lines().collect();
+                assert_eq!(lines.len(), 3, "{written}");
+                assert!(lines[0].ends_with("INFO  [rust] karbeat::test: before"));
+                assert!(lines[1].ends_with("WARN  [flutter] flutter: from dart"));
+                assert!(lines[2].ends_with("ERROR [rust] karbeat::test: after"));
+            },
+            50,
+        );
+    }
+
+    #[test]
     fn full_queue_never_blocks_the_caller() {
         check_random(
             || {
@@ -461,12 +687,7 @@ mod tests {
                 let bridge = LogBridge {
                     sender,
                     dropped: Arc::new(AtomicU64::new(0)),
-                    shared: Arc::new(Mutex::new(SinkState {
-                        sink: None,
-                        backlog: VecDeque::new(),
-                        backlog_capacity: 1,
-                        overflowed: 0,
-                    })),
+                    shared: Arc::new(Mutex::new(SinkState::new(1))),
                 };
                 for _ in 0..8 {
                     log(&bridge, RustLogLevel::Info, "lost");

@@ -6,6 +6,7 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
+import 'package:karbeat/features/setting/services/app_info_service.dart';
 import 'package:karbeat/src/rust/api/mitigation.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -60,6 +61,7 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
         ctx: context,
         supportDir: supportDir.ok().path,
         appVersion: await _appVersion(),
+        distribution: await _distribution(),
       ),
     );
     if (configured case Error(error: final error)) {
@@ -86,6 +88,21 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
     }
     AppLogger.warn(
       'App version is unavailable for crash reports: ${info.err()}',
+    );
+    return 'unknown';
+  }
+
+  /// The packaging marker stamped on crash reports, such as `rpm`.
+  Future<String> _distribution() async {
+    final distribution = await attemptAsync(
+      () => ref.read(appDistributionProvider.future),
+    );
+    if (distribution case Ok(value: final distribution)) {
+      return distribution.marker;
+    }
+    AppLogger.warn(
+      'App distribution is unavailable for crash reports: '
+      '${distribution.err()}',
     );
     return 'unknown';
   }
@@ -122,7 +139,8 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
     return Result.ok(null);
   }
 
-  /// Copies one crash report's JSON to [destination].
+  /// Copies one crash report's JSON to [destination], and its session log
+  /// beside it.
   Future<Result<void>> exportReport(String id, String destination) async {
     final exported = await attemptAsync(
       () => exportCrashReport(id: id, destination: destination),
@@ -133,10 +151,16 @@ class CrashRecoveryNotifier extends Notifier<CrashRecoveryState> {
         title: tr('app-crash-report-export-failed'),
       );
     }
+    final log = exported.ok();
     ref
         .read(notificationProvider.notifier)
         .info(
-          tr('app-crash-report-exported', {'path': destination}),
+          log == null
+              ? tr('app-crash-report-exported', {'path': destination})
+              : tr('app-crash-report-exported-with-log', {
+                  'path': destination,
+                  'log': log,
+                }),
           title: tr('app-crash-report-saved'),
         );
     return Result.ok(null);

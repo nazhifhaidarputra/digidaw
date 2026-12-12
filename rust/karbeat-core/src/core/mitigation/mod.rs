@@ -11,6 +11,10 @@
 //!     recovery.json       RecoveryInfo describing that copy
 //!   crashes/
 //!     crash-<ns>-<code>.json
+//!     crash-<ns>-<code>.log   session log at the time of the crash, when there was one
+//!   logs/
+//!     session.log         log of the running session (session.log.1 holds the segment before)
+//!     previous-session.log  log the last session left behind, moved here at startup
 //! ```
 
 use std::{
@@ -26,6 +30,8 @@ pub mod auto_save;
 pub mod crash;
 /// Hardware and operating-system description attached to crash reports.
 pub mod device;
+/// On-disk log of the running session, copied next to each crash report.
+pub mod session_log;
 /// Stale-session detection used to report crashes that no hook could observe.
 pub mod session_marker;
 /// Termination signal handling that records Ctrl+C as a forced shutdown instead of a crash.
@@ -41,6 +47,7 @@ pub use crash::{
     StoredCrashReport,
 };
 pub use device::UserDevice;
+pub use session_log::{SessionLog, SessionLogWriter};
 
 /// Failure while reading or writing mitigation files.
 #[derive(Debug, Error)]
@@ -98,5 +105,15 @@ impl MitigationPaths {
     /// Marker file present while a session is running.
     pub fn session_marker(&self) -> PathBuf {
         self.root.join("session.lock")
+    }
+
+    /// Log of the running session.
+    pub fn session_log(&self) -> SessionLog {
+        SessionLog::new(self.root.join("logs").join("session.log"))
+    }
+
+    /// Log the previous session left behind, moved aside when a new session starts.
+    pub fn previous_session_log(&self) -> PathBuf {
+        self.root.join("logs").join("previous-session.log")
     }
 }

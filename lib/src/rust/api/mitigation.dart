@@ -18,17 +18,21 @@ part 'mitigation.freezed.dart';
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AutoSaveOutcome`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 
-/// Configures crash reporting and auto save recovery under `support_dir`, records Ctrl+C as a
-/// forced shutdown, then starts the auto save worker. Call once after the project is initialized;
-/// later calls return the current state.
+/// Configures crash reporting and auto save recovery under `support_dir`, starts the session
+/// log that crash reports copy, records Ctrl+C as a forced shutdown, then starts the auto save
+/// worker. `distribution` is the packaging marker (`deb`, `rpm`, `appimage`, ...) stamped on
+/// crash reports. Call once after the project is initialized; later calls return the current
+/// state.
 Future<UiStartupRecovery> configureMitigation({
   required DawContext ctx,
   required String supportDir,
   required String appVersion,
+  required String distribution,
 }) => RustLib.instance.api.crateApiMitigationConfigureMitigation(
   ctx: ctx,
   supportDir: supportDir,
   appVersion: appVersion,
+  distribution: distribution,
 );
 
 /// Validates and applies auto save settings, and wakes the worker to use the new interval.
@@ -61,8 +65,9 @@ Future<List<UiCrashReportSummary>> listCrashReports() =>
 Future<void> removeCrashReport({required String id}) =>
     RustLib.instance.api.crateApiMitigationRemoveCrashReport(id: id);
 
-/// Copies one crash report's JSON to `destination`.
-Future<void> exportCrashReport({
+/// Copies one crash report's JSON to `destination`, and its log beside it with a `.log`
+/// extension. Returns the log's path, when the report has a log.
+Future<String?> exportCrashReport({
   required String id,
   required String destination,
 }) => RustLib.instance.api.crateApiMitigationExportCrashReport(
@@ -113,6 +118,7 @@ sealed class UiCrashReportSummary with _$UiCrashReportSummary {
     required String summary,
     required int occurredAtMillis,
     required String appVersion,
+    required String distribution,
   }) = _UiCrashReportSummary;
 }
 

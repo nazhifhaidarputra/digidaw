@@ -10,6 +10,7 @@ app-crash-discard-failed = Impossibile scartare il progetto recuperato
 app-crash-report-export-failed = Impossibile esportare il rapporto
 app-crash-report-saved = Rapporto salvato
 app-crash-report-exported = Rapporto di arresto anomalo esportato in { $path }
+app-crash-report-exported-with-log = Rapporto di arresto anomalo esportato in { $path }, con il suo log in { $log }
 app-crash-reports-delete-failed = Impossibile eliminare i rapporti di arresto anomalo
 
 ## Timeline

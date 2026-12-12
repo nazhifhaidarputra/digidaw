@@ -3,7 +3,11 @@ import 'dart:collection';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:karbeat/core/utils/log_models.dart';
+import 'package:karbeat/core/utils/result_type.dart';
 import 'package:logger/logger.dart';
+
+/// Appends a Flutter record to the on-disk session log that crash reports copy.
+typedef SessionLogWriter = void Function(AppLogLevel level, String message);
 
 /// A log record emitted outside the Dart [AppLogger], such as a Rust record.
 typedef ExternalLogRecord = ({
@@ -107,8 +111,20 @@ class AppLogger {
     ),
   );
   static AppLogLevel _minimumLevel = AppLogLevel.info;
+  static SessionLogWriter? _sessionLog;
 
   static AppLogLevel get minimumLevel => _minimumLevel;
+
+  /// Also writes every accepted record, with its error and stack trace, to
+  /// the session log through [writer]. A writer that throws is detached, and
+  /// the failure logged once.
+  static void attachSessionLog(SessionLogWriter writer) {
+    _sessionLog = writer;
+  }
+
+  static void detachSessionLog() {
+    _sessionLog = null;
+  }
 
   static void configure({
     required AppLogLevel minimumLevel,
@@ -138,7 +154,7 @@ class AppLogger {
 
   static void error(String message, {Object? error, StackTrace? stackTrace}) {
     if (!_accepts(AppLogLevel.error)) return;
-    _capture(AppLogLevel.error, message, error: error);
+    _capture(AppLogLevel.error, message, error: error, stackTrace: stackTrace);
     _logger.e(message, error: error, stackTrace: stackTrace);
   }
 
@@ -150,7 +166,7 @@ class AppLogger {
 
   static void fatal(String message, {Object? error, StackTrace? stackTrace}) {
     if (!_accepts(AppLogLevel.fatal)) return;
-    _capture(AppLogLevel.fatal, message, error: error);
+    _capture(AppLogLevel.fatal, message, error: error, stackTrace: stackTrace);
     _logger.f(message, error: error, stackTrace: stackTrace);
   }
 
@@ -166,7 +182,32 @@ class AppLogger {
 
   static bool _accepts(AppLogLevel level) => level.index >= _minimumLevel.index;
 
-  static void _capture(AppLogLevel level, String message, {Object? error}) {
+  static void _capture(
+    AppLogLevel level,
+    String message, {
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
     AppLogRepository.instance.add(level: level, message: message, error: error);
+    _writeSessionLog(level, message, error, stackTrace);
+  }
+
+  static void _writeSessionLog(
+    AppLogLevel level,
+    String message,
+    Object? error,
+    StackTrace? stackTrace,
+  ) {
+    final writer = _sessionLog;
+    if (writer == null) return;
+    final line = StringBuffer(message);
+    if (error != null) line.write(': $error');
+    if (stackTrace != null) line.write('\n$stackTrace');
+    final written = attempt(() => writer(level, line.toString()));
+    if (written case Error(error: final failure)) {
+      // Detached before logging, so the warning cannot fail the same way.
+      _sessionLog = null;
+      warn('Stopped writing Flutter logs to the session log: $failure');
+    }
   }
 }

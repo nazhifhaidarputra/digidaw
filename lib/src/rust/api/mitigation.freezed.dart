@@ -268,7 +268,7 @@ as int,
 /// @nodoc
 mixin _$UiCrashReportSummary {
 
- String get id; int get code; String get summary; int get occurredAtMillis; String get appVersion;
+ String get id; int get code; String get summary; int get occurredAtMillis; String get appVersion; String get distribution;
 /// Create a copy of UiCrashReportSummary
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -279,16 +279,16 @@ $UiCrashReportSummaryCopyWith<UiCrashReportSummary> get copyWith => _$UiCrashRep
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiCrashReportSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.occurredAtMillis, occurredAtMillis) || other.occurredAtMillis == occurredAtMillis)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiCrashReportSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.occurredAtMillis, occurredAtMillis) || other.occurredAtMillis == occurredAtMillis)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion)&&(identical(other.distribution, distribution) || other.distribution == distribution));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,code,summary,occurredAtMillis,appVersion);
+int get hashCode => Object.hash(runtimeType,id,code,summary,occurredAtMillis,appVersion,distribution);
 
 @override
 String toString() {
-  return 'UiCrashReportSummary(id: $id, code: $code, summary: $summary, occurredAtMillis: $occurredAtMillis, appVersion: $appVersion)';
+  return 'UiCrashReportSummary(id: $id, code: $code, summary: $summary, occurredAtMillis: $occurredAtMillis, appVersion: $appVersion, distribution: $distribution)';
 }
 
 
@@ -299,7 +299,7 @@ abstract mixin class $UiCrashReportSummaryCopyWith<$Res>  {
   factory $UiCrashReportSummaryCopyWith(UiCrashReportSummary value, $Res Function(UiCrashReportSummary) _then) = _$UiCrashReportSummaryCopyWithImpl;
 @useResult
 $Res call({
- String id, int code, String summary, int occurredAtMillis, String appVersion
+ String id, int code, String summary, int occurredAtMillis, String appVersion, String distribution
 });
 
 
@@ -316,13 +316,14 @@ class _$UiCrashReportSummaryCopyWithImpl<$Res>
 
 /// Create a copy of UiCrashReportSummary
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? summary = null,Object? occurredAtMillis = null,Object? appVersion = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? code = null,Object? summary = null,Object? occurredAtMillis = null,Object? appVersion = null,Object? distribution = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
 as int,summary: null == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
 as String,occurredAtMillis: null == occurredAtMillis ? _self.occurredAtMillis : occurredAtMillis // ignore: cast_nullable_to_non_nullable
 as int,appVersion: null == appVersion ? _self.appVersion : appVersion // ignore: cast_nullable_to_non_nullable
+as String,distribution: null == distribution ? _self.distribution : distribution // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -405,10 +406,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int code,  String summary,  int occurredAtMillis,  String appVersion)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int code,  String summary,  int occurredAtMillis,  String appVersion,  String distribution)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiCrashReportSummary() when $default != null:
-return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.appVersion);case _:
+return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.appVersion,_that.distribution);case _:
   return orElse();
 
 }
@@ -426,10 +427,10 @@ return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.a
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int code,  String summary,  int occurredAtMillis,  String appVersion)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int code,  String summary,  int occurredAtMillis,  String appVersion,  String distribution)  $default,) {final _that = this;
 switch (_that) {
 case _UiCrashReportSummary():
-return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.appVersion);}
+return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.appVersion,_that.distribution);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -443,10 +444,10 @@ return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.a
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int code,  String summary,  int occurredAtMillis,  String appVersion)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int code,  String summary,  int occurredAtMillis,  String appVersion,  String distribution)?  $default,) {final _that = this;
 switch (_that) {
 case _UiCrashReportSummary() when $default != null:
-return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.appVersion);case _:
+return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.appVersion,_that.distribution);case _:
   return null;
 
 }
@@ -458,7 +459,7 @@ return $default(_that.id,_that.code,_that.summary,_that.occurredAtMillis,_that.a
 
 
 class _UiCrashReportSummary implements UiCrashReportSummary {
-  const _UiCrashReportSummary({required this.id, required this.code, required this.summary, required this.occurredAtMillis, required this.appVersion});
+  const _UiCrashReportSummary({required this.id, required this.code, required this.summary, required this.occurredAtMillis, required this.appVersion, required this.distribution});
   
 
 @override final  String id;
@@ -466,6 +467,7 @@ class _UiCrashReportSummary implements UiCrashReportSummary {
 @override final  String summary;
 @override final  int occurredAtMillis;
 @override final  String appVersion;
+@override final  String distribution;
 
 /// Create a copy of UiCrashReportSummary
 /// with the given fields replaced by the non-null parameter values.
@@ -477,16 +479,16 @@ _$UiCrashReportSummaryCopyWith<_UiCrashReportSummary> get copyWith => __$UiCrash
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiCrashReportSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.occurredAtMillis, occurredAtMillis) || other.occurredAtMillis == occurredAtMillis)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiCrashReportSummary&&(identical(other.id, id) || other.id == id)&&(identical(other.code, code) || other.code == code)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.occurredAtMillis, occurredAtMillis) || other.occurredAtMillis == occurredAtMillis)&&(identical(other.appVersion, appVersion) || other.appVersion == appVersion)&&(identical(other.distribution, distribution) || other.distribution == distribution));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,code,summary,occurredAtMillis,appVersion);
+int get hashCode => Object.hash(runtimeType,id,code,summary,occurredAtMillis,appVersion,distribution);
 
 @override
 String toString() {
-  return 'UiCrashReportSummary(id: $id, code: $code, summary: $summary, occurredAtMillis: $occurredAtMillis, appVersion: $appVersion)';
+  return 'UiCrashReportSummary(id: $id, code: $code, summary: $summary, occurredAtMillis: $occurredAtMillis, appVersion: $appVersion, distribution: $distribution)';
 }
 
 
@@ -497,7 +499,7 @@ abstract mixin class _$UiCrashReportSummaryCopyWith<$Res> implements $UiCrashRep
   factory _$UiCrashReportSummaryCopyWith(_UiCrashReportSummary value, $Res Function(_UiCrashReportSummary) _then) = __$UiCrashReportSummaryCopyWithImpl;
 @override @useResult
 $Res call({
- String id, int code, String summary, int occurredAtMillis, String appVersion
+ String id, int code, String summary, int occurredAtMillis, String appVersion, String distribution
 });
 
 
@@ -514,13 +516,14 @@ class __$UiCrashReportSummaryCopyWithImpl<$Res>
 
 /// Create a copy of UiCrashReportSummary
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? summary = null,Object? occurredAtMillis = null,Object? appVersion = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? code = null,Object? summary = null,Object? occurredAtMillis = null,Object? appVersion = null,Object? distribution = null,}) {
   return _then(_UiCrashReportSummary(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,code: null == code ? _self.code : code // ignore: cast_nullable_to_non_nullable
 as int,summary: null == summary ? _self.summary : summary // ignore: cast_nullable_to_non_nullable
 as String,occurredAtMillis: null == occurredAtMillis ? _self.occurredAtMillis : occurredAtMillis // ignore: cast_nullable_to_non_nullable
 as int,appVersion: null == appVersion ? _self.appVersion : appVersion // ignore: cast_nullable_to_non_nullable
+as String,distribution: null == distribution ? _self.distribution : distribution // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

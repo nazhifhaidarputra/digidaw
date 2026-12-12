@@ -92,7 +92,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -1583308209;
+  int get rustContentHash => -470633049;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -597,6 +597,7 @@ abstract class RustLibApi extends BaseApi {
     required DawContext ctx,
     required String supportDir,
     required String appVersion,
+    required String distribution,
   });
 
   Future<double> crateApiExternalPluginsConvertExternalPluginParameter({
@@ -818,7 +819,7 @@ abstract class RustLibApi extends BaseApi {
     required String payloadJson,
   });
 
-  Future<void> crateApiMitigationExportCrashReport({
+  Future<String?> crateApiMitigationExportCrashReport({
     required String id,
     required String destination,
   });
@@ -2097,6 +2098,11 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiAudioUseDefaultMetronomeSound({required DawContext ctx});
 
   Stream<UiSampleFolderEvent> crateApiSampleBrowserWatchSampleFolders();
+
+  void crateApiLoggingWriteFlutterLog({
+    required RustLogLevel level,
+    required String message,
+  });
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_AudioWaveformUiForAudioProperties;
@@ -5685,6 +5691,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required DawContext ctx,
     required String supportDir,
     required String appVersion,
+    required String distribution,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -5696,6 +5703,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_String(supportDir, serializer);
           sse_encode_String(appVersion, serializer);
+          sse_encode_String(distribution, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -5708,7 +5716,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiMitigationConfigureMitigationConstMeta,
-        argValues: [ctx, supportDir, appVersion],
+        argValues: [ctx, supportDir, appVersion, distribution],
         apiImpl: this,
       ),
     );
@@ -5717,7 +5725,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiMitigationConfigureMitigationConstMeta =>
       const TaskConstMeta(
         debugName: "configure_mitigation",
-        argNames: ["ctx", "supportDir", "appVersion"],
+        argNames: ["ctx", "supportDir", "appVersion", "distribution"],
       );
 
   @override
@@ -7213,7 +7221,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<void> crateApiMitigationExportCrashReport({
+  Future<String?> crateApiMitigationExportCrashReport({
     required String id,
     required String destination,
   }) {
@@ -7231,7 +7239,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
+          decodeSuccessData: sse_decode_opt_String,
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiMitigationExportCrashReportConstMeta,
@@ -16699,6 +16707,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: ["sink"],
       );
 
+  @override
+  void crateApiLoggingWriteFlutterLog({
+    required RustLogLevel level,
+    required String message,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_rust_log_level(level, serializer);
+          sse_encode_String(message, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 394,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLoggingWriteFlutterLogConstMeta,
+        argValues: [level, message],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLoggingWriteFlutterLogConstMeta =>
+      const TaskConstMeta(
+        debugName: "write_flutter_log",
+        argNames: ["level", "message"],
+      );
+
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_AudioWaveformUiForAudioProperties => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAudioWaveformUiForAudioProperties;
@@ -19533,14 +19575,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UiCrashReportSummary dco_decode_ui_crash_report_summary(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return UiCrashReportSummary(
       id: dco_decode_String(arr[0]),
       code: dco_decode_u_16(arr[1]),
       summary: dco_decode_String(arr[2]),
       occurredAtMillis: dco_decode_CastedPrimitive_i_64(arr[3]),
       appVersion: dco_decode_String(arr[4]),
+      distribution: dco_decode_String(arr[5]),
     );
   }
 
@@ -24292,12 +24335,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_summary = sse_decode_String(deserializer);
     var var_occurredAtMillis = sse_decode_CastedPrimitive_i_64(deserializer);
     var var_appVersion = sse_decode_String(deserializer);
+    var var_distribution = sse_decode_String(deserializer);
     return UiCrashReportSummary(
       id: var_id,
       code: var_code,
       summary: var_summary,
       occurredAtMillis: var_occurredAtMillis,
       appVersion: var_appVersion,
+      distribution: var_distribution,
     );
   }
 
@@ -29011,6 +29056,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.summary, serializer);
     sse_encode_CastedPrimitive_i_64(self.occurredAtMillis, serializer);
     sse_encode_String(self.appVersion, serializer);
+    sse_encode_String(self.distribution, serializer);
   }
 
   @protected

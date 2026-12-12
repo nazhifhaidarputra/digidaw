@@ -11,6 +11,14 @@ part 'logging.freezed.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `eq`, `fmt`, `fmt`, `from`
 // These functions are ignored (category: IgnoreBecauseNotAllowedOwner): `send_batch`
 
+/// Appends a Flutter log record to the session log, which crash reports copy. Never blocks:
+/// the record is dropped when the log queue is full.
+void writeFlutterLog({required RustLogLevel level, required String message}) =>
+    RustLib.instance.api.crateApiLoggingWriteFlutterLog(
+      level: level,
+      message: message,
+    );
+
 /// Streams batches of Rust log records to Flutter.
 ///
 /// Records logged before the first subscription (or while no Dart listener is

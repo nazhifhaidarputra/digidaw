@@ -10,6 +10,7 @@ app-crash-discard-failed = Impossible d’abandonner le projet récupéré
 app-crash-report-export-failed = Impossible d’exporter le rapport
 app-crash-report-saved = Rapport enregistré
 app-crash-report-exported = Rapport de plantage exporté vers { $path }
+app-crash-report-exported-with-log = Rapport de plantage exporté vers { $path }, avec son journal dans { $log }
 app-crash-reports-delete-failed = Impossible de supprimer les rapports de plantage
 
 ## Timeline
