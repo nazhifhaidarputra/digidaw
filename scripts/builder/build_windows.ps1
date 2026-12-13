@@ -125,7 +125,14 @@ if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)
 # cargo-expand and again by `flutter build`, so these stay set for both.
 $AsioSdkDir = if ($env:CPAL_ASIO_DIR) { $env:CPAL_ASIO_DIR } else { Join-Path ([IO.Path]::GetTempPath()) "asio_sdk" }
 $env:CL = (@($env:CL, "/I`"$AsioSdkDir`"") | Where-Object { $_ }) -join " "
-$env:BINDGEN_EXTRA_CLANG_ARGS = (@($env:BINDGEN_EXTRA_CLANG_ARGS, "`"-I$AsioSdkDir`"") | Where-Object { $_ }) -join " "
+# bindgen parses the SDK as C++ with the libclang from LIBCLANG_PATH, and a newer MSVC STL than that
+# Clang stops on a static_assert ("STL1000: Unexpected compiler version"). bindgen only reads the
+# headers and nothing is compiled with that Clang, so the STL's own escape hatch is safe here.
+$env:BINDGEN_EXTRA_CLANG_ARGS = (@(
+    $env:BINDGEN_EXTRA_CLANG_ARGS,
+    "`"-I$AsioSdkDir`"",
+    "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
+) | Where-Object { $_ }) -join " "
 
 Write-Host "==> [Windows Build] Running Flutter Rust Bridge Codegen..." -ForegroundColor Cyan
 # The codegen runs cargo-expand, whose rustc wrapper sets RUSTC_BOOTSTRAP only when it sees
