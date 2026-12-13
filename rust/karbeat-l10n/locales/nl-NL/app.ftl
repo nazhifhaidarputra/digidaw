@@ -10,6 +10,7 @@ app-crash-discard-failed = Kan het herstelde project niet verwerpen
 app-crash-report-export-failed = Kan het rapport niet exporteren
 app-crash-report-saved = Rapport opgeslagen
 app-crash-report-exported = Crashrapport geëxporteerd naar { $path }
+app-crash-report-exported-with-log = Crashrapport geëxporteerd naar { $path }, met het logboek in { $log }
 app-crash-reports-delete-failed = Kan crashrapporten niet verwijderen
 
 ## Timeline

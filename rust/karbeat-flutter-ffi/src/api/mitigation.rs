@@ -10,7 +10,7 @@ use std::{
 
 use flutter_rust_bridge::frb;
 use karbeat_core::core::mitigation::{
-    AutoSaveSettings, FlutterCrashSource, RecoveryInfo, StoredCrashReport,
+    AutoSaveSettings, FlutterCrashSource, MitigationPaths, RecoveryInfo, StoredCrashReport,
 };
 use karbeat_core_api::{
     jobs::{JobClass, JobKind, JobSpec, JobTarget, global},
@@ -25,6 +25,7 @@ use crate::api::{
     audio_analysis::schedule_source_renders,
     context::{DawContext, DawSessionInner},
 };
+use crate::log_bridge;
 
 /// Retry delay after an auto save tick found another project operation running.
 const BUSY_RETRY: Duration = Duration::from_secs(5);
@@ -95,6 +96,8 @@ pub struct UiCrashReportSummary {
     /// Milliseconds since the Unix epoch when the crash happened.
     pub occurred_at_millis: i64,
     pub app_version: String,
+    /// How the app that crashed was packaged, such as `rpm` or `appimage`; empty when unknown.
+    pub distribution: String,
 }
 
 impl From<StoredCrashReport> for UiCrashReportSummary {
@@ -105,6 +108,7 @@ impl From<StoredCrashReport> for UiCrashReportSummary {
             summary: stored.report.source.summary(),
             occurred_at_millis: stored.report.when.as_millisecond(),
             app_version: stored.report.app_version,
+            distribution: stored.report.distribution,
         }
     }
 }
@@ -147,21 +151,27 @@ pub enum UiFlutterCrashKind {
 // APIs
 // =======================================
 
-/// Configures crash reporting and auto save recovery under `support_dir`, records Ctrl+C as a
-/// forced shutdown, then starts the auto save worker. Call once after the project is initialized;
-/// later calls return the current state.
+/// Configures crash reporting and auto save recovery under `support_dir`, starts the session
+/// log that crash reports copy, records Ctrl+C as a forced shutdown, then starts the auto save
+/// worker. `distribution` is the packaging marker (`deb`, `rpm`, `appimage`, ...) stamped on
+/// crash reports. Call once after the project is initialized; later calls return the current
+/// state.
 pub fn configure_mitigation(
     ctx: &DawContext,
     support_dir: String,
     app_version: String,
+    distribution: String,
 ) -> anyhow::Result<UiStartupRecovery> {
+    let root = Path::new(&support_dir);
     let startup = {
         let mut runtime = ctx.runtime_write();
-        let startup =
-            mitigation_api::configure(&mut runtime, Path::new(&support_dir), &app_version)?;
+        let startup = mitigation_api::configure(&mut runtime, root, &app_version, &distribution)?;
         mitigation_api::watch_shutdown_signals(&runtime);
         startup
     };
+    if let Err(error) = log_bridge::attach_session_log(MitigationPaths::new(root).session_log()) {
+        tracing::warn!("Crash reports will not include logs: {error:#}");
+    }
     start_auto_save_worker(ctx)?;
     Ok(startup.into())
 }
@@ -212,12 +222,11 @@ pub fn remove_crash_report(id: String) -> anyhow::Result<()> {
     Ok(mitigation_api::remove_crash_report(&id)?)
 }
 
-/// Copies one crash report's JSON to `destination`.
-pub fn export_crash_report(id: String, destination: String) -> anyhow::Result<()> {
-    Ok(mitigation_api::export_crash_report(
-        &id,
-        Path::new(&destination),
-    )?)
+/// Copies one crash report's JSON to `destination`, and its log beside it with a `.log`
+/// extension. Returns the log's path, when the report has a log.
+pub fn export_crash_report(id: String, destination: String) -> anyhow::Result<Option<String>> {
+    let log = mitigation_api::export_crash_report(&id, Path::new(&destination))?;
+    Ok(log.map(|path| path.to_string_lossy().into_owned()))
 }
 
 /// Replaces the live project with the auto saved copy. The recovered project is marked unsaved
@@ -367,7 +376,7 @@ mod tests {
                     AutoSaveOutcome::Idle
                 );
 
-                mitigation_api::configure(&mut session.runtime_write(), &root, "test")
+                mitigation_api::configure(&mut session.runtime_write(), &root, "test", "source")
                     .expect("configure");
                 track_api::add_new_audio_track(&mut session.project_write());
 

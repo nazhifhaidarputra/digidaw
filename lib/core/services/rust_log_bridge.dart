@@ -7,7 +7,9 @@ import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/src/rust/api/logging.dart';
 
 /// Receives batches from the Rust log queue and captures them as
-/// [AppLogSource.rust] entries in the application log viewer.
+/// [AppLogSource.rust] entries in the application log viewer, and sends
+/// Flutter records the other way, into the Rust-owned session log that crash
+/// reports copy.
 ///
 /// Rust never waits on this listener: records are queued non-blockingly on the
 /// Rust side and delivered as batches, so a slow or absent Dart listener can
@@ -16,11 +18,14 @@ class RustLogBridge {
   RustLogBridge({
     Stream<List<RustLogEntryDto>> Function()? subscribe,
     void Function(Iterable<ExternalLogRecord> records)? capture,
+    SessionLogWriter? writeSessionLog,
   }) : _subscribe = subscribe ?? subscribeRustLogs,
-       _capture = capture ?? AppLogger.captureExternal;
+       _capture = capture ?? AppLogger.captureExternal,
+       _writeSessionLog = writeSessionLog ?? _writeFlutterLog;
 
   final Stream<List<RustLogEntryDto>> Function() _subscribe;
   final void Function(Iterable<ExternalLogRecord> records) _capture;
+  final SessionLogWriter _writeSessionLog;
   StreamSubscription<List<RustLogEntryDto>>? _subscription;
 
   bool get isAttached => _subscription != null;
@@ -43,14 +48,28 @@ class RustLogBridge {
       },
       onDone: () => _subscription = null,
     );
+    AppLogger.attachSessionLog(_writeSessionLog);
     return Result.ok(null);
   }
 
   Future<void> stop() async {
     final subscription = _subscription;
     _subscription = null;
+    AppLogger.detachSessionLog();
     await subscription?.cancel();
   }
+
+  static void _writeFlutterLog(AppLogLevel level, String message) =>
+      writeFlutterLog(level: toRustLevel(level), message: message);
+
+  /// The Rust level a Flutter record is written with; Rust has no fatal level.
+  static RustLogLevel toRustLevel(AppLogLevel level) => switch (level) {
+    AppLogLevel.trace => RustLogLevel.trace,
+    AppLogLevel.debug => RustLogLevel.debug,
+    AppLogLevel.info => RustLogLevel.info,
+    AppLogLevel.warning => RustLogLevel.warn,
+    AppLogLevel.error || AppLogLevel.fatal => RustLogLevel.error,
+  };
 
   static ExternalLogRecord toRecord(RustLogEntryDto entry) => (
     source: AppLogSource.rust,

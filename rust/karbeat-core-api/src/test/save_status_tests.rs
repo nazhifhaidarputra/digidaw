@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn auto_save_writes_recovery_without_marking_saved() {
         let mut ctx = make_ctx();
-        mitigation_api::configure(&mut ctx, &mitigation_root("auto_save"), "test")
+        mitigation_api::configure(&mut ctx, &mitigation_root("auto_save"), "test", "source")
             .expect("configure");
         assert!(mitigation_api::begin_auto_save(&ctx).is_none());
 
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn suspending_the_session_keeps_the_recovery_copy() {
         let mut ctx = make_ctx();
-        mitigation_api::configure(&mut ctx, &mitigation_root("suspend"), "test")
+        mitigation_api::configure(&mut ctx, &mitigation_root("suspend"), "test", "source")
             .expect("configure");
         track_api::add_new_audio_track(&mut ctx);
         let pending = mitigation_api::begin_auto_save(&ctx).expect("dirty project auto saves");
@@ -219,8 +219,13 @@ mod tests {
     #[test]
     fn disabled_auto_save_does_nothing() {
         let mut ctx = make_ctx();
-        mitigation_api::configure(&mut ctx, &mitigation_root("auto_save_disabled"), "test")
-            .expect("configure");
+        mitigation_api::configure(
+            &mut ctx,
+            &mitigation_root("auto_save_disabled"),
+            "test",
+            "source",
+        )
+        .expect("configure");
         mitigation_api::set_auto_save_settings(
             &mut ctx,
             AutoSaveSettings {

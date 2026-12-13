@@ -10,6 +10,7 @@ app-crash-discard-failed = No se ha podido descartar el proyecto recuperado
 app-crash-report-export-failed = No se ha podido exportar el informe
 app-crash-report-saved = Informe guardado
 app-crash-report-exported = Informe de error exportado a { $path }
+app-crash-report-exported-with-log = Informe de error exportado a { $path }, con su registro en { $log }
 app-crash-reports-delete-failed = No se han podido eliminar los informes de error
 
 ## Timeline

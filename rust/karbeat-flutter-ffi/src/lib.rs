@@ -3,6 +3,7 @@ use std::{
     io::{IsTerminal as _, stdout as io_stdout},
 };
 
+use karbeat_core::core::mitigation::crash::set_log_flusher;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::time::FormatTime;
@@ -49,8 +50,9 @@ impl FormatTime for MillisTimer {
 }
 
 /// Installs the process subscriber: stdout through a `fmt` layer, plus a
-/// non-blocking queue forwarding the same events to the Flutter log viewer.
-/// Records from dependencies using the `log` crate are captured as events too.
+/// non-blocking queue forwarding the same events to the Flutter log viewer and
+/// the session log. Records from dependencies using the `log` crate are
+/// captured as events too.
 pub fn init_logger() {
     // if release, use info, else use debug
     INIT_LOGGER.call_once(|| {
@@ -77,8 +79,11 @@ pub fn init_logger() {
         if let Err(error) = installed {
             tracing::warn!("Rust logger was already installed: {error}");
         }
-        if let Err(error) = bridge {
-            tracing::warn!("Rust log forwarding to Flutter is unavailable: {error}");
+        match bridge {
+            Ok(_) => set_log_flusher(log_bridge::flush_session_log),
+            Err(error) => {
+                tracing::warn!("Rust log forwarding to Flutter is unavailable: {error}");
+            }
         }
     });
 }

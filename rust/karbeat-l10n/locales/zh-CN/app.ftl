@@ -10,6 +10,7 @@ app-crash-discard-failed = 无法丢弃恢复的项目
 app-crash-report-export-failed = 无法导出报告
 app-crash-report-saved = 报告已保存
 app-crash-report-exported = 崩溃报告已导出到 { $path }
+app-crash-report-exported-with-log = 崩溃报告已导出到 { $path }，日志已导出到 { $log }
 app-crash-reports-delete-failed = 无法删除崩溃报告
 
 ## Timeline

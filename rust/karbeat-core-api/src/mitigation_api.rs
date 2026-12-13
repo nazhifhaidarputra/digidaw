@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 
@@ -11,7 +11,7 @@ use karbeat_core::core::{
     mitigation::{
         AutoSaveSettings, CrashReporter, CrashSource, CrashStore, FlutterCrashSource,
         MitigationError, MitigationPaths, MitigationState, RecoveryInfo, RecoveryStore,
-        RustCrashSource, StoredCrashReport, UserDevice, crash, session_marker,
+        RustCrashSource, SessionLog, StoredCrashReport, UserDevice, crash, session_marker,
         session_marker::PreviousSession,
     },
     project::ApplicationState,
@@ -31,26 +31,43 @@ pub struct StartupRecovery {
 }
 
 /// Configures crash reporting and auto save recovery under `root`, starts the session marker,
-/// and reports what the previous run left behind.
+/// and reports what the previous run left behind. `distribution` names how the app was packaged
+/// and is stamped on every crash report.
 ///
-/// A stale session marker is recorded as a [`RustCrashSource::UncleanShutdown`] report.
+/// The first call in a process moves the previous session's log aside (see
+/// [`MitigationPaths::previous_session_log`]); the caller then starts writing the new session
+/// log at [`MitigationPaths::session_log`]. A stale session marker is recorded as a
+/// [`RustCrashSource::UncleanShutdown`] report carrying that previous log.
 pub fn configure(
     ctx: &mut DawContext,
     root: &Path,
     app_version: &str,
+    distribution: &str,
 ) -> Result<StartupRecovery, MitigationError> {
     let paths = MitigationPaths::new(root);
-    let reporter = crash::configure_reporter(CrashReporter::new(
-        CrashStore::open(paths.crash_dir())?,
-        UserDevice::detect(),
-        app_version,
-    ));
+    // Later calls, such as after a Flutter hot restart, find this session's own log in place.
+    let previous_log = match crash::reporter() {
+        None => retire_session_log(&paths),
+        Some(_) => None,
+    };
+    let reporter = crash::configure_reporter(
+        CrashReporter::new(
+            CrashStore::open(paths.crash_dir())?,
+            UserDevice::detect(),
+            app_version,
+            distribution,
+        )
+        .with_session_log(paths.session_log()),
+    );
     let recovery_store = RecoveryStore::open(paths.autosave_dir())?;
 
     let previous_session = session_marker::begin_session(&paths.session_marker())?;
     match previous_session {
         PreviousSession::Unclean => {
-            reporter.record(CrashSource::Rust(RustCrashSource::UncleanShutdown))?;
+            reporter.record_with_log(
+                CrashSource::Rust(RustCrashSource::UncleanShutdown),
+                previous_log.as_ref(),
+            )?;
         }
         PreviousSession::Forced => tracing::info!("The previous session was forcibly shut down"),
         PreviousSession::Clean => {}
@@ -67,6 +84,21 @@ pub fn configure(
         recovery,
         crash_reports: reporter.store().list()?,
     })
+}
+
+/// Moves the session log a previous run left behind to the previous-session log, returning it
+/// when there was one. A log that cannot be moved is reported and left alone: crash reporting
+/// still works without it.
+fn retire_session_log(paths: &MitigationPaths) -> Option<SessionLog> {
+    let previous = paths.previous_session_log();
+    match paths.session_log().retire_to(&previous) {
+        Ok(true) => Some(SessionLog::new(previous)),
+        Ok(false) => None,
+        Err(error) => {
+            tracing::warn!("Could not move the previous session log aside: {error}");
+            None
+        }
+    }
 }
 
 /// Records a crash reported by the Flutter UI.
@@ -92,8 +124,12 @@ pub fn remove_crash_report(id: &str) -> Result<(), MitigationError> {
         .remove(id)
 }
 
-/// Copies one stored crash report's JSON to `destination`.
-pub fn export_crash_report(id: &str, destination: &Path) -> Result<(), MitigationError> {
+/// Copies one stored crash report's JSON to `destination`, and its log beside it. Returns where
+/// the log was written, when the report has one.
+pub fn export_crash_report(
+    id: &str,
+    destination: &Path,
+) -> Result<Option<PathBuf>, MitigationError> {
     crash::reporter()
         .ok_or(MitigationError::NotConfigured)?
         .store()

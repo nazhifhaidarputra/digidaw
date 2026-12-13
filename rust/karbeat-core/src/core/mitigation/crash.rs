@@ -6,6 +6,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{Once, OnceLock},
     thread::current,
+    time::Duration,
 };
 
 use jiff::Timestamp;
@@ -15,6 +16,7 @@ use super::{
     MitigationError,
     auto_save::{remove_if_exists, write_json_atomically},
     device::UserDevice,
+    session_log::SessionLog,
 };
 
 /// Number of reports kept on disk; older ones are pruned after every write.
@@ -153,6 +155,10 @@ pub struct CrashReport {
     pub device: UserDevice,
     /// Application version that produced the report.
     pub app_version: String,
+    /// How the application was packaged (`deb`, `rpm`, `appimage`, `windows-installer`,
+    /// `source`, ...). Empty in reports written before it was recorded.
+    #[serde(default)]
+    pub distribution: String,
 }
 
 /// A report loaded from the store, with the identifier used to remove or export it.
@@ -173,6 +179,7 @@ pub struct CrashStore {
 impl CrashStore {
     const PREFIX: &'static str = "crash-";
     const EXTENSION: &'static str = "json";
+    const LOG_EXTENSION: &'static str = "log";
 
     /// Creates the directory when missing.
     pub fn open(dir: impl Into<PathBuf>) -> Result<Self, MitigationError> {
@@ -183,12 +190,30 @@ impl CrashStore {
 
     /// Writes `report`, prunes old reports, and returns the new report's identifier.
     pub fn write(&self, report: &CrashReport) -> Result<String, MitigationError> {
+        self.write_with_log(report, None)
+    }
+
+    /// Writes `report` with a copy of `log` beside it, prunes old reports, and returns the new
+    /// report's identifier.
+    ///
+    /// The log is best effort: when it cannot be copied the report is still written, because
+    /// the report matters more than its log.
+    pub fn write_with_log(
+        &self,
+        report: &CrashReport,
+        log: Option<&SessionLog>,
+    ) -> Result<String, MitigationError> {
         let id = format!(
             "{}{}-{}",
             Self::PREFIX,
             report.when.as_nanosecond(),
             report.code
         );
+        if let Some(log) = log
+            && log.copy_to(&self.log_path(&id)?).is_err()
+        {
+            remove_if_exists(&self.log_path(&id)?)?;
+        }
         write_json_atomically(&self.report_path(&id)?, report)?;
         self.prune(MAX_STORED_CRASH_REPORTS)?;
         Ok(id)
@@ -217,15 +242,37 @@ impl CrashStore {
         Ok(reports)
     }
 
-    /// Deletes one report.
+    /// Deletes one report and its log.
     pub fn remove(&self, id: &str) -> Result<(), MitigationError> {
+        remove_if_exists(&self.log_path(id)?)?;
         remove_if_exists(&self.report_path(id)?)
     }
 
-    /// Copies one report's JSON to `destination`.
-    pub fn export(&self, id: &str, destination: &Path) -> Result<(), MitigationError> {
+    /// Copies one report's JSON to `destination`, and its log, when it has one, beside it with
+    /// a `.log` extension. Returns where the log was written.
+    pub fn export(&self, id: &str, destination: &Path) -> Result<Option<PathBuf>, MitigationError> {
         copy(self.report_path(id)?, destination)?;
-        Ok(())
+        let log = self.log_path(id)?;
+        if !log.exists() {
+            return Ok(None);
+        }
+        let log_destination = Self::exported_log_path(destination);
+        copy(log, &log_destination)?;
+        Ok(Some(log_destination))
+    }
+
+    /// `destination` with a `.log` extension, or with `.log` appended when it already has one.
+    fn exported_log_path(destination: &Path) -> PathBuf {
+        if destination
+            .extension()
+            .is_some_and(|ext| ext == Self::LOG_EXTENSION)
+        {
+            let mut name = destination.as_os_str().to_owned();
+            name.push(".");
+            name.push(Self::LOG_EXTENSION);
+            return PathBuf::from(name);
+        }
+        destination.with_extension(Self::LOG_EXTENSION)
     }
 
     fn prune(&self, keep: usize) -> Result<(), MitigationError> {
@@ -236,13 +283,21 @@ impl CrashStore {
     }
 
     fn report_path(&self, id: &str) -> Result<PathBuf, MitigationError> {
+        self.file_path(id, Self::EXTENSION)
+    }
+
+    fn log_path(&self, id: &str) -> Result<PathBuf, MitigationError> {
+        self.file_path(id, Self::LOG_EXTENSION)
+    }
+
+    fn file_path(&self, id: &str, extension: &str) -> Result<PathBuf, MitigationError> {
         let valid = id.starts_with(Self::PREFIX)
             && id.len() > Self::PREFIX.len()
             && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
         if !valid {
             return Err(MitigationError::InvalidReportId(id.to_owned()));
         }
-        Ok(self.dir.join(format!("{id}.{}", Self::EXTENSION)))
+        Ok(self.dir.join(format!("{id}.{extension}")))
     }
 
     fn report_id(path: &Path) -> Option<String> {
@@ -254,23 +309,39 @@ impl CrashStore {
     }
 }
 
-/// Writes reports with the device description and version captured at configuration time, so
-/// recording from the panic hook does no hardware probing.
+/// Writes reports with the device description, version, and distribution captured at
+/// configuration time, so recording from the panic hook does no hardware probing.
 #[derive(Clone, Debug)]
 pub struct CrashReporter {
     store: CrashStore,
     device: UserDevice,
     app_version: String,
+    distribution: String,
+    session_log: Option<SessionLog>,
 }
 
 impl CrashReporter {
     /// Creates a reporter that writes into `store`.
-    pub fn new(store: CrashStore, device: UserDevice, app_version: impl Into<String>) -> Self {
+    pub fn new(
+        store: CrashStore,
+        device: UserDevice,
+        app_version: impl Into<String>,
+        distribution: impl Into<String>,
+    ) -> Self {
         Self {
             store,
             device,
             app_version: app_version.into(),
+            distribution: distribution.into(),
+            session_log: None,
         }
+    }
+
+    /// Copies `log`, the log of the running session, next to every report [`Self::record`]
+    /// writes.
+    pub fn with_session_log(mut self, log: SessionLog) -> Self {
+        self.session_log = Some(log);
+        self
     }
 
     /// Store backing this reporter.
@@ -278,19 +349,52 @@ impl CrashReporter {
         &self.store
     }
 
-    /// Writes a report for `source` stamped with the current time and returns its identifier.
+    /// Writes a report for `source` stamped with the current time, with a copy of the running
+    /// session's log, and returns its identifier.
     pub fn record(&self, source: CrashSource) -> Result<String, MitigationError> {
-        self.store.write(&CrashReport {
-            when: Timestamp::now(),
-            code: source.code(),
-            source,
-            device: self.device.clone(),
-            app_version: self.app_version.clone(),
-        })
+        if let Some(flush) = LOG_FLUSHER.get() {
+            flush(LOG_FLUSH_TIMEOUT);
+        }
+        self.record_with_log(source, self.session_log.as_ref())
+    }
+
+    /// Writes a report for `source` stamped with the current time, with a copy of `log` when
+    /// given, and returns its identifier.
+    pub fn record_with_log(
+        &self,
+        source: CrashSource,
+        log: Option<&SessionLog>,
+    ) -> Result<String, MitigationError> {
+        self.store.write_with_log(
+            &CrashReport {
+                when: Timestamp::now(),
+                code: source.code(),
+                source,
+                device: self.device.clone(),
+                app_version: self.app_version.clone(),
+                distribution: self.distribution.clone(),
+            },
+            log,
+        )
     }
 }
 
+/// Longest [`CrashReporter::record`] waits for queued log records to reach the session log.
+const LOG_FLUSH_TIMEOUT: Duration = Duration::from_millis(200);
+
 static REPORTER: OnceLock<CrashReporter> = OnceLock::new();
+static LOG_FLUSHER: OnceLock<fn(Duration)> = OnceLock::new();
+
+/// Registers `flush`, which writes queued log records to the session log, waiting at most the
+/// given time. [`CrashReporter::record`] calls it before copying the log, so the report's log
+/// ends with the records that led up to the crash. It runs inside the panic hook, so it must not
+/// panic, and must return promptly when called from the thread that writes the log.
+///
+/// The first registration wins.
+pub fn set_log_flusher(flush: fn(Duration)) {
+    // A later registration is refused, keeping the first.
+    LOG_FLUSHER.set(flush).ok();
+}
 
 /// Makes `reporter` the process-wide reporter used by the panic hook.
 ///
@@ -345,6 +449,8 @@ fn panic_source(info: &PanicHookInfo<'_>) -> RustCrashSource {
     reason = "crash store tests fail immediately when temporary files cannot be used"
 )]
 mod tests {
+    use std::fs::{read_to_string, write};
+
     use super::*;
 
     fn report(seconds: i64, source: CrashSource) -> CrashReport {
@@ -354,6 +460,7 @@ mod tests {
             source,
             device: UserDevice::default(),
             app_version: "1.0.0".into(),
+            distribution: "rpm".into(),
         }
     }
 
@@ -431,6 +538,72 @@ mod tests {
                 Err(MitigationError::InvalidReportId(_))
             ));
         }
+    }
+
+    #[test]
+    fn reports_carry_their_log_through_export_and_removal() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let store = CrashStore::open(dir.path().join("crashes")).expect("open store");
+        let log = SessionLog::new(dir.path().join("session.log"));
+        write(log.path(), "last words\n").expect("write log");
+
+        let id = store
+            .write_with_log(
+                &report(10, CrashSource::Rust(RustCrashSource::UncleanShutdown)),
+                Some(&log),
+            )
+            .expect("write");
+
+        let exported = dir.path().join("exported.json");
+        let exported_log = store.export(&id, &exported).expect("export");
+        assert_eq!(exported_log, Some(dir.path().join("exported.log")));
+        assert_eq!(
+            read_to_string(dir.path().join("exported.log")).expect("read log"),
+            "last words\n"
+        );
+        let json: CrashReport =
+            serde_json::from_slice(&read(&exported).expect("read")).expect("decode");
+        assert_eq!(json.distribution, "rpm");
+
+        store.remove(&id).expect("remove");
+        assert_eq!(
+            read_dir(dir.path().join("crashes")).expect("list").count(),
+            0,
+            "the log is removed with its report"
+        );
+    }
+
+    #[test]
+    fn reports_without_a_log_export_only_the_report() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let store = CrashStore::open(dir.path().join("crashes")).expect("open store");
+        let missing = SessionLog::new(dir.path().join("missing.log"));
+        let id = store
+            .write_with_log(
+                &report(10, CrashSource::Rust(RustCrashSource::UncleanShutdown)),
+                Some(&missing),
+            )
+            .expect("write");
+
+        let exported = store
+            .export(&id, &dir.path().join("exported.json"))
+            .expect("export");
+        assert_eq!(exported, None);
+    }
+
+    #[test]
+    fn reports_written_before_distribution_still_load() {
+        let mut value = serde_json::to_value(report(
+            10,
+            CrashSource::Rust(RustCrashSource::UncleanShutdown),
+        ))
+        .expect("encode");
+        value
+            .as_object_mut()
+            .expect("report object")
+            .remove("distribution");
+        let decoded: CrashReport = serde_json::from_value(value).expect("decode");
+        assert_eq!(decoded.distribution, "");
     }
 
     #[test]

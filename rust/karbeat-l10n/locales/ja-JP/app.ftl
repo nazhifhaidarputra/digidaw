@@ -10,6 +10,7 @@ app-crash-discard-failed = 復元したプロジェクトを破棄できませ�
 app-crash-report-export-failed = レポートを書き出せませんでした
 app-crash-report-saved = レポートを保存しました
 app-crash-report-exported = クラッシュレポートを { $path } に書き出しました
+app-crash-report-exported-with-log = クラッシュレポートを { $path } に、ログを { $log } に書き出しました
 app-crash-reports-delete-failed = クラッシュレポートを削除できませんでした
 
 ## Timeline

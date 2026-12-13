@@ -17,9 +17,12 @@ Reports are JSON files under the platform application-support directory:
 
 ```text
 <app support>/crashes/crash-<nanoseconds>-<code>.json
+<app support>/crashes/crash-<nanoseconds>-<code>.log
 ```
 
-Only the newest 20 are kept. Each report contains `when` (UTC timestamp), `code`, `source` (the details below), `device` (OS, kernel, CPU, core count, RAM), and `app_version`. Reports never leave the machine. After a crash, the next launch lists them and lets the user export or delete them.
+Only the newest 20 are kept. Each report contains `when` (UTC timestamp), `code`, `source` (the details below), `device` (OS, kernel, CPU, core count, RAM), `app_version`, and `distribution`: how the app was packaged (`deb`, `rpm`, `appimage`, `archive`, `flatpak`, `snap`, `windows-installer`, `windows-zip`, or `source` for a build from the source tree), read from the `distribution` marker beside the executable. Reports written before `distribution` was recorded load with it empty. Reports never leave the machine. After a crash, the next launch lists them and lets the user export or delete them.
+
+The `.log` beside a report is a copy of the session log at the time of the crash: every Rust and Flutter record the log viewer would show, each line tagged `[rust]` or `[flutter]`. Exporting a report writes its log next to the exported JSON with a `.log` extension. The session log itself lives in `<app support>/logs/session.log` (with `session.log.1` holding the 2 MiB segment before it); each launch moves the last session's log to `logs/previous-session.log`, and a `1002` report gets that previous log, since nothing could copy it when the crash happened.
 
 ## Rust engine (`1xxx`)
 

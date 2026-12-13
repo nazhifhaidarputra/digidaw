@@ -8,6 +8,7 @@ import 'package:karbeat/src/rust/api/logging.dart';
 
 void main() {
   tearDown(() {
+    AppLogger.detachSessionLog();
     AppLogRepository.instance.clear();
     AppLogger.configure(minimumLevel: AppLogLevel.info, maximumEntries: 250);
   });
@@ -98,5 +99,60 @@ void main() {
 
     expect(started.isErr(), isTrue);
     expect(bridge.isAttached, isFalse);
+  });
+
+  test('Flutter records reach the session log while the bridge runs', () async {
+    final written = <(AppLogLevel, String)>[];
+    final bridge = RustLogBridge(
+      subscribe: () => const Stream.empty(),
+      capture: (_) {},
+      writeSessionLog: (level, message) => written.add((level, message)),
+    );
+
+    expect(bridge.start().isOk(), isTrue);
+    AppLogger.info('opened project');
+    AppLogger.error(
+      'save failed',
+      error: StateError('disk full'),
+      stackTrace: StackTrace.fromString('#0 save (project.dart:1)'),
+    );
+    AppLogger.debug('below the capture level');
+    await bridge.stop();
+    AppLogger.info('after stop');
+
+    expect(written, [
+      (AppLogLevel.info, 'opened project'),
+      (
+        AppLogLevel.error,
+        'save failed: Bad state: disk full\n#0 save (project.dart:1)',
+      ),
+    ]);
+  });
+
+  test('a failing session log writer is detached once', () {
+    var calls = 0;
+    final bridge = RustLogBridge(
+      subscribe: () => const Stream.empty(),
+      capture: (_) {},
+      writeSessionLog: (_, _) {
+        calls++;
+        throw StateError('queue closed');
+      },
+    );
+
+    expect(bridge.start().isOk(), isTrue);
+    AppLogger.info('first');
+    AppLogger.info('second');
+
+    expect(calls, 1);
+    expect(
+      AppLogRepository.instance.snapshot.map((entry) => entry.message),
+      contains(startsWith('Stopped writing Flutter logs to the session log')),
+    );
+  });
+
+  test('fatal Flutter records are written at the Rust error level', () {
+    expect(RustLogBridge.toRustLevel(AppLogLevel.fatal), RustLogLevel.error);
+    expect(RustLogBridge.toRustLevel(AppLogLevel.warning), RustLogLevel.warn);
   });
 }

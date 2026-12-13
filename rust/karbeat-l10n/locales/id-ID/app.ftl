@@ -10,6 +10,7 @@ app-crash-discard-failed = Tidak dapat membuang proyek yang dipulihkan
 app-crash-report-export-failed = Tidak dapat mengekspor laporan
 app-crash-report-saved = Laporan disimpan
 app-crash-report-exported = Laporan crash diekspor ke { $path }
+app-crash-report-exported-with-log = Laporan crash diekspor ke { $path }, beserta log-nya di { $log }
 app-crash-reports-delete-failed = Tidak dapat menghapus laporan crash
 
 ## Timeline

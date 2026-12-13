@@ -15,7 +15,7 @@ class _LoadingScreenState extends State<LoadingScreen>
   @override
   void initState() {
     super.initState();
-    // Creates a continuous looping animation for the chibi
+    // Creates a continuous looping animation for the app icon
     _controller = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
@@ -52,7 +52,7 @@ class _LoadingScreenState extends State<LoadingScreen>
           children: [
             const Spacer(),
 
-            // Animated Chibi Sticker
+            // Animated app icon
             AnimatedBuilder(
               animation: _animation,
               builder: (context, child) {
@@ -63,9 +63,9 @@ class _LoadingScreenState extends State<LoadingScreen>
                 );
               },
               child: Image.asset(
-                'assets/images/splash_screen_icon.png',
-                width: 160,
-                height: 160,
+                'assets/icon/app_icon_foreground.png',
+                width: 200,
+                height: 200,
                 fit: BoxFit.contain,
                 // Safe fallback just in case the asset isn't linked in pubspec.yaml yet
                 errorBuilder: (context, error, stackTrace) =>

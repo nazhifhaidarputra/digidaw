@@ -10,6 +10,7 @@ app-crash-discard-failed = 복구된 프로젝트를 버릴 수 없습니다
 app-crash-report-export-failed = 보고서를 내보낼 수 없습니다
 app-crash-report-saved = 보고서 저장됨
 app-crash-report-exported = 충돌 보고서를 { $path }(으)로 내보냈습니다
+app-crash-report-exported-with-log = 충돌 보고서를 { $path }(으)로, 로그를 { $log }(으)로 내보냈습니다
 app-crash-reports-delete-failed = 충돌 보고서를 삭제할 수 없습니다
 
 ## Timeline

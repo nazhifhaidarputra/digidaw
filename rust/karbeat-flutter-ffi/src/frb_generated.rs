@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1583308209;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -470633049;
 
 // Section: executor
 
@@ -5044,6 +5044,7 @@ fn wire__crate__api__mitigation__configure_mitigation_impl(
             >>::sse_decode(&mut deserializer);
             let api_support_dir = <String>::sse_decode(&mut deserializer);
             let api_app_version = <String>::sse_decode(&mut deserializer);
+            let api_distribution = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -5066,6 +5067,7 @@ fn wire__crate__api__mitigation__configure_mitigation_impl(
                             &*api_ctx_guard,
                             api_support_dir,
                             api_app_version,
+                            api_distribution,
                         )?;
                         Ok(output_ok)
                     })(),
@@ -19856,6 +19858,37 @@ fn wire__crate__api__sample_browser__watch_sample_folders_impl(
         },
     )
 }
+fn wire__crate__api__logging__write_flutter_log_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "write_flutter_log",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_level = <crate::api::logging::RustLogLevel>::sse_decode(&mut deserializer);
+            let api_message = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::logging::write_flutter_log(api_level, api_message)?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
 
 // Section: related_funcs
 
@@ -22906,12 +22939,14 @@ impl SseDecode for crate::api::mitigation::UiCrashReportSummary {
         let mut var_summary = <String>::sse_decode(deserializer);
         let mut var_occurredAtMillis = <i64>::sse_decode(deserializer);
         let mut var_appVersion = <String>::sse_decode(deserializer);
+        let mut var_distribution = <String>::sse_decode(deserializer);
         return crate::api::mitigation::UiCrashReportSummary {
             id: var_id,
             code: var_code,
             summary: var_summary,
             occurred_at_millis: var_occurredAtMillis,
             app_version: var_appVersion,
+            distribution: var_distribution,
         };
     }
 }
@@ -25659,6 +25694,7 @@ fn pde_ffi_dispatcher_sync_impl(
 377 => wire__crate__api__project__transport_state_new_with_param_impl(ptr, rust_vec_len, data_len),
 380 => wire__crate__api__mixer__ui_mixer_state_new_impl(ptr, rust_vec_len, data_len),
 381 => wire__crate__api__mixer__ui_mixer_state_new_with_param_impl(ptr, rust_vec_len, data_len),
+394 => wire__crate__api__logging__write_flutter_log_impl(ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
 }
@@ -27269,6 +27305,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::mitigation::UiCrashReportSumm
             self.summary.into_into_dart().into_dart(),
             self.occurred_at_millis.into_into_dart().into_dart(),
             self.app_version.into_into_dart().into_dart(),
+            self.distribution.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -31798,6 +31835,7 @@ impl SseEncode for crate::api::mitigation::UiCrashReportSummary {
         <String>::sse_encode(self.summary, serializer);
         <i64>::sse_encode(self.occurred_at_millis, serializer);
         <String>::sse_encode(self.app_version, serializer);
+        <String>::sse_encode(self.distribution, serializer);
     }
 }
 

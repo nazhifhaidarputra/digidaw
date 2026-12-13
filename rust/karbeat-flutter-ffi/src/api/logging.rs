@@ -42,6 +42,13 @@ impl LogBatchSink for StreamSink<Vec<RustLogEntryDto>> {
     }
 }
 
+/// Appends a Flutter log record to the session log, which crash reports copy. Never blocks:
+/// the record is dropped when the log queue is full.
+#[frb(sync)]
+pub fn write_flutter_log(level: RustLogLevel, message: String) -> Result<(), String> {
+    log_bridge::write_flutter_record(level, message).map_err(|error| error.to_string())
+}
+
 /// Streams batches of Rust log records to Flutter.
 ///
 /// Records logged before the first subscription (or while no Dart listener is
