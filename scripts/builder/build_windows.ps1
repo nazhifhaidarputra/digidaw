@@ -118,6 +118,15 @@ if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)
     Assert-LastExitCode "cargo install flutter_rust_bridge_codegen"
 }
 
+# asio-sys (CPAL's ASIO backend) downloads the ASIO SDK into %TEMP%\asio_sdk, or uses
+# CPAL_ASIO_DIR, and puts only its host, common and host\pc folders on the include path. Current
+# SDKs include their headers from the SDK root (`#include "host/pc/asiolist.h"`), so add the root
+# for both cl.exe (through CL) and asio-sys's bindgen run. asio-sys is built by the codegen's
+# cargo-expand and again by `flutter build`, so these stay set for both.
+$AsioSdkDir = if ($env:CPAL_ASIO_DIR) { $env:CPAL_ASIO_DIR } else { Join-Path ([IO.Path]::GetTempPath()) "asio_sdk" }
+$env:CL = (@($env:CL, "/I`"$AsioSdkDir`"") | Where-Object { $_ }) -join " "
+$env:BINDGEN_EXTRA_CLANG_ARGS = (@($env:BINDGEN_EXTRA_CLANG_ARGS, "`"-I$AsioSdkDir`"") | Where-Object { $_ }) -join " "
+
 Write-Host "==> [Windows Build] Running Flutter Rust Bridge Codegen..." -ForegroundColor Cyan
 # The codegen runs cargo-expand, whose rustc wrapper sets RUSTC_BOOTSTRAP only when it sees
 # -Zunpretty=expanded among its arguments. The bridge crate's rustc command line is longer than

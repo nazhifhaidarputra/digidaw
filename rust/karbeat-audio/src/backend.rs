@@ -182,15 +182,14 @@ macro_rules! run_stream {
         let device_channels = usize::from($config.channels);
 
         $device.build_output_stream(
-            &$config,
+            $config,
             move |data: &mut [$sample_type], info: &OutputCallbackInfo| {
                 let now = Instant::now();
                 let frames = write_output_data(data, device_channels, &mut consumer);
                 let timestamp = info.timestamp();
                 let playback_delay = timestamp
                     .playback
-                    .duration_since(&timestamp.callback)
-                    .unwrap_or_default();
+                    .duration_since(timestamp.callback);
                 clock.record_callback(now, frames, playback_delay);
             },
             $err_fn,
@@ -212,15 +211,14 @@ macro_rules! run_input_stream {
         let device_channels = usize::from($config.channels);
 
         $device.build_input_stream(
-            &$config,
+            $config,
             move |data: &[$sample_type], info: &cpal::InputCallbackInfo| {
                 let now = Instant::now();
                 let frames = read_input_data(data, device_channels, &mut producer);
                 let timestamp = info.timestamp();
                 let capture_delay = timestamp
                     .callback
-                    .duration_since(&timestamp.capture)
-                    .unwrap_or_default();
+                    .duration_since(timestamp.capture);
                 clock.record_callback(now, frames, capture_delay);
             },
             $err_fn,
@@ -266,7 +264,7 @@ fn start_input_stream(
     let capacity = (config.sample_rate as usize / 2).max(4_096) * device_channels;
     let (producer, consumer) = RingBuffer::<f32>::new(capacity);
     clock.reset(config.sample_rate);
-    let err_fn = |error: cpal::StreamError| tracing::warn!("Audio input stream error: {error}");
+    let err_fn = |error: cpal::Error| tracing::warn!("Audio input stream error: {error}");
     let stream = match sample_format {
         cpal::SampleFormat::I8 => run_input_stream!(device, config, producer, clock, i8, err_fn),
         cpal::SampleFormat::I16 => run_input_stream!(device, config, producer, clock, i16, err_fn),
@@ -284,7 +282,7 @@ fn start_input_stream(
         cpal::SampleFormat::U64 => run_input_stream!(device, config, producer, clock, u64, err_fn),
         cpal::SampleFormat::F32 => run_input_stream!(device, config, producer, clock, f32, err_fn),
         cpal::SampleFormat::F64 => run_input_stream!(device, config, producer, clock, f64, err_fn),
-        _ => Err(cpal::BuildStreamError::StreamConfigNotSupported),
+        _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)),
     }?;
     stream.play()?;
     let actual = ActualInputStreamConfig {
@@ -1285,63 +1283,29 @@ pub fn start_audio_stream(
 
             let (restart_tx, restart_rx) = sync_channel::<()>(1);
             let tx_clone = restart_tx.clone();
-            let err_config_arc = Arc::clone(&active_config_arc);
 
-            let err_fn = move |err: cpal::StreamError| match err {
-                cpal::StreamError::DeviceNotAvailable => {
-                    tracing::error!("Audio device disconnected: {}. Triggering restart...", err);
-                    let _ = tx_clone.try_send(());
-                }
-                cpal::StreamError::BackendSpecific { ref err } => {
-                    let err_msg = err.to_string().to_lowercase();
-                    if err_msg.contains("underrun") || err_msg.contains("overrun") {
-                        tracing::warn!(
-                            "Audio glitch (buffer underrun) detected due to CPU lag. Recovering naturally..."
-                        );
-                    } else if err_msg.contains("buffer size changed to:") {
-                        tracing::warn!(
-                            "Host forced a different buffer size. Adapting config to prevent crash loop..."
-                        );
-
-                        let parts: Vec<&str> = err_msg.split("buffer size changed to:").collect();
-                        if parts.len() > 1 {
-                            let num_str = parts[1]
-                                .trim()
-                                .chars()
-                                .take_while(|c| c.is_ascii_digit())
-                                .collect::<String>();
-                            if let Ok(new_size) = num_str.parse::<u32>() {
-                                let mut cfg = err_config_arc.write();
-                                if cfg.buffer_size != Some(new_size) {
-                                    tracing::info!(
-                                        "Dynamically updating buffer size to {}",
-                                        new_size
-                                    );
-                                    cfg.buffer_size = Some(new_size);
-                                    let _ = tx_clone.try_send(());
-                                } else {
-                                    tracing::debug!(
-                                        "Buffer size is already synced to {}. Ignoring redundant error.",
-                                        new_size
-                                    );
-                                }
-                            }
-                        }
-                    } else {
-                        tracing::error!(
-                            "Audio stream backend error: {}. Triggering restart...",
-                            err_msg
-                        );
-                        let _ = tx_clone.try_send(());
-                    }
-                }
-                cpal::StreamError::BufferUnderrun => {
+            let err_fn = move |err: cpal::Error| match err.kind() {
+                cpal::ErrorKind::Xrun => {
                     tracing::warn!(
-                        "Native buffer underrun detected due to CPU lag. Recovering naturally..."
+                        "Audio glitch (buffer xrun) detected due to CPU lag. Recovering naturally..."
                     );
                 }
-                cpal::StreamError::StreamInvalidated => {
-                    tracing::error!("Audio stream invalidated by the OS. Triggering restart...");
+                cpal::ErrorKind::DeviceChanged => {
+                    tracing::info!("Audio route changed; the stream followed it: {err}");
+                }
+                cpal::ErrorKind::RealtimeDenied => {
+                    tracing::warn!("Real-time scheduling was refused for the audio thread: {err}");
+                }
+                cpal::ErrorKind::DeviceNotAvailable => {
+                    tracing::error!("Audio device disconnected: {err}. Triggering restart...");
+                    let _ = tx_clone.try_send(());
+                }
+                cpal::ErrorKind::StreamInvalidated => {
+                    tracing::error!("Audio stream invalidated by the OS: {err}. Triggering restart...");
+                    let _ = tx_clone.try_send(());
+                }
+                _ => {
+                    tracing::error!("Audio stream backend error: {err}. Triggering restart...");
                     let _ = tx_clone.try_send(());
                 }
             };
@@ -1383,7 +1347,7 @@ pub fn start_audio_stream(
                 cpal::SampleFormat::F64 => {
                     run_stream!(device, config, consumer, output_clock, f64, err_fn)
                 }
-                _ => Err(cpal::BuildStreamError::StreamConfigNotSupported),
+                _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)),
             };
 
             let stream = match stream_result {
