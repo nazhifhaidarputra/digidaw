@@ -77,6 +77,13 @@ pub fn l10n_format(id: String, args: Vec<UiL10nArg>) -> String {
     format_message(language, &id, &args)
 }
 
+/// Formats message `id`, which takes no arguments, in the active language: for names that Rust
+/// types carry as message ids.
+pub(crate) fn format_active(id: &str) -> String {
+    let language = *ACTIVE.read();
+    format(language, id, &[])
+}
+
 /// Formats message `id` in the language `code`, or in the active language when `code` is not
 /// a known language.
 #[frb(sync)]

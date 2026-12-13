@@ -7,9 +7,11 @@ import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
+import 'package:karbeat/features/piano_roll/models/key_helper.dart';
 import 'package:karbeat/shared/enums/global.dart';
 import 'package:karbeat/shared/models/grid.dart';
 import 'package:karbeat/src/rust/api/audio.dart';
+import 'package:karbeat/src/rust/api/key_helper.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/pattern.dart' as pattern_api;
 import 'package:karbeat/src/rust/api/project.dart';
@@ -71,6 +73,10 @@ abstract class PianoRollStateData with _$PianoRollStateData {
     /// A multi-note selection is drawn from the live selection instead, so
     /// clearing a range selection does not leave its whole batch armed.
     @Default(IListConst<UiNote>([])) IList<UiNote> drawTemplate,
+
+    /// Base key and scale whose rows the grid shades, or null until the user
+    /// picks one.
+    @Default(null) KeyHelper? keyHelper,
   }) = _PianoRollStateData;
 
   /// Step used for drawing, moving, and resizing.
@@ -141,6 +147,36 @@ class PianoRollNotifier extends Notifier<PianoRollStateData> {
   /// Sets the drawing/moving step, or follows the grid when [step] is null.
   void setDrawStep(GridSize? step) {
     if (state.drawStep != step) state = state.copyWith(drawStep: step);
+  }
+
+  /// Shades the rows of [scaleId] built on [root], and shows the shading.
+  Result<void> setKeyHelper(UiNoteKey root, String scaleId) {
+    final built = attempt(() => buildKeyHelper(root: root, scaleId: scaleId));
+    switch (built) {
+      case Ok(value: final helper):
+        state = state.copyWith(keyHelper: KeyHelper(helper: helper));
+        return Result.ok(null);
+      case Error(:final error):
+        return ref.notifyErrorResult(
+          error,
+          title: tr('piano-roll-scale-change-failed'),
+        );
+    }
+  }
+
+  /// Shows or hides the scale shading, keeping the chosen key and scale.
+  /// Showing it before any scale was chosen picks C major.
+  Result<void> setKeyHelperVisible(bool visible) {
+    final keyHelper = state.keyHelper;
+    if (keyHelper == null) {
+      return visible
+          ? setKeyHelper(UiNoteKey.c, defaultKeyHelperScaleId)
+          : Result.ok(null);
+    }
+    if (keyHelper.visible != visible) {
+      state = state.copyWith(keyHelper: keyHelper.copyWith(visible: visible));
+    }
+    return Result.ok(null);
   }
 
   void setKeyHeight(double height) {

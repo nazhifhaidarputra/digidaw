@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' hide KeyHelper;
 import 'package:karbeat/app/providers/piano_roll_state.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
@@ -13,6 +13,8 @@ import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/core/widgets/overlap_shade.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
+import 'package:karbeat/features/piano_roll/models/key_helper.dart';
+import 'package:karbeat/features/piano_roll/services/musical_scales_provider.dart';
 import 'package:karbeat/features/piano_roll/view/scrollable_virtual_keyboard.dart';
 import 'package:karbeat/features/piano_roll/view/note_param_editor.dart';
 import 'package:karbeat/features/piano_roll/view/pattern_ruler.dart';
@@ -25,6 +27,7 @@ import 'package:karbeat/shared/enums/global.dart';
 import 'package:karbeat/shared/models/grid.dart';
 import 'package:karbeat/shared/models/piano_key.dart';
 import 'package:karbeat/src/rust/api/audio.dart';
+import 'package:karbeat/src/rust/api/key_helper.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/plugin.dart';
 import 'package:karbeat/src/rust/api/project.dart';
@@ -850,6 +853,11 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                             keyHeight: _keyHeight,
                                             gridDenom: gridDenom,
                                             lineColor: colors.onSurface,
+                                            keyHelper: pianoRollState.keyHelper,
+                                            scaleRowColor: colors.primary
+                                                .withValues(alpha: 0.07),
+                                            rootRowColor: colors.primary
+                                                .withValues(alpha: 0.16),
                                           ),
                                         ),
                                       ),
@@ -1550,6 +1558,9 @@ class _PianoRollToolbar extends ConsumerWidget {
       }),
     );
     final notifier = ref.read(pianoRollProvider.notifier);
+    final keyHelper = pianoRollState.keyHelper;
+    final keyHelperVisible = keyHelper?.visible ?? false;
+    final scales = ref.watch(musicalScalesProvider);
 
     return Container(
       height: 50,
@@ -1767,6 +1778,56 @@ class _PianoRollToolbar extends ConsumerWidget {
                   PopupSelectItem(value: size, label: _gridLabel(size)),
               ],
               onChanged: notifier.setDrawStep,
+            ),
+            const SizedBox(width: 8),
+            _buildDivider(context),
+            const SizedBox(width: 8),
+
+            // Key helper: shades the rows of the chosen scale's notes.
+            IconButton(
+              icon: Icon(
+                Icons.piano,
+                color: keyHelperVisible
+                    ? colors.primary
+                    : colors.onSurfaceVariant,
+              ),
+              onPressed: () => notifier.setKeyHelperVisible(!keyHelperVisible),
+              tooltip: keyHelperVisible
+                  ? tr('piano-roll-scale-hide')
+                  : tr('piano-roll-scale-show'),
+              iconSize: 20,
+            ),
+            Text(
+              tr('piano-roll-scale-label'),
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+            ),
+            PopupSelect<UiNoteKey>(
+              tooltip: tr('piano-roll-scale-key'),
+              value: keyHelper?.root ?? UiNoteKey.c,
+              items: [
+                for (final key in UiNoteKey.values)
+                  PopupSelectItem(
+                    value: key,
+                    label: midiPitchClassName(key.index),
+                  ),
+              ],
+              onChanged: (root) => notifier.setKeyHelper(
+                root,
+                keyHelper?.scaleId ?? defaultKeyHelperScaleId,
+              ),
+            ),
+            PopupSelect<String>(
+              tooltip: tr('piano-roll-scale-choose'),
+              value: keyHelper?.scaleId ?? defaultKeyHelperScaleId,
+              menuMaxHeight: 320,
+              items: [
+                for (final scale in scales)
+                  PopupSelectItem(value: scale.id, label: scale.name),
+              ],
+              onChanged: (scaleId) => notifier.setKeyHelper(
+                keyHelper?.root ?? UiNoteKey.c,
+                scaleId,
+              ),
             ),
             const SizedBox(width: 8),
             _buildDivider(context),
@@ -2442,6 +2503,11 @@ class _PianoGridPainter extends CustomPainter {
   final GridSize gridDenom;
   final Color lineColor;
 
+  /// Scale whose rows are shaded; nothing is shaded when null or hidden.
+  final KeyHelper? keyHelper;
+  final Color scaleRowColor;
+  final Color rootRowColor;
+
   _PianoGridPainter({
     required this.horizontalController,
     required this.verticalController,
@@ -2449,6 +2515,9 @@ class _PianoGridPainter extends CustomPainter {
     required this.keyHeight,
     required this.gridDenom,
     required this.lineColor,
+    required this.keyHelper,
+    required this.scaleRowColor,
+    required this.rootRowColor,
   }) : super(
          repaint: Listenable.merge([horizontalController, verticalController]),
        );
@@ -2464,6 +2533,8 @@ class _PianoGridPainter extends CustomPainter {
         ? verticalController.offset
         : 0.0;
     final paint = Paint()..strokeWidth = 1.0;
+
+    _paintScaleRows(canvas, size, verticalOffset);
 
     paint.color = lineColor.withValues(alpha: 0.12);
     final firstKeyLine = max(0, (verticalOffset / keyHeight).floor());
@@ -2526,8 +2597,38 @@ class _PianoGridPainter extends CustomPainter {
     }
   }
 
+  /// Shades the visible rows whose notes are in the key helper's scale, the
+  /// base key more strongly.
+  void _paintScaleRows(Canvas canvas, Size size, double verticalOffset) {
+    final helper = keyHelper;
+    if (helper == null || !helper.visible) return;
+    final fill = Paint();
+    final firstRow = max(0, (verticalOffset / keyHeight).floor());
+    final lastRow = min(
+      127,
+      ((verticalOffset + size.height) / keyHeight).ceil(),
+    );
+    for (var row = firstRow; row <= lastRow; row++) {
+      final midiKey = 127 - row;
+      if (!helper.contains(midiKey)) continue;
+      fill.color = helper.isRoot(midiKey) ? rootRowColor : scaleRowColor;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          0,
+          row * keyHeight - verticalOffset,
+          size.width,
+          keyHeight,
+        ),
+        fill,
+      );
+    }
+  }
+
   @override
   bool shouldRepaint(covariant _PianoGridPainter old) =>
+      old.keyHelper != keyHelper ||
+      old.scaleRowColor != scaleRowColor ||
+      old.rootRowColor != rootRowColor ||
       old.horizontalController != horizontalController ||
       old.verticalController != verticalController ||
       old.zoomX != zoomX ||

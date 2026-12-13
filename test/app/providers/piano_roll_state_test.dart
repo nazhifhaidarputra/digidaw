@@ -8,6 +8,7 @@ import 'package:karbeat/core/input/input.dart';
 import 'package:karbeat/core/input/shortcut_models.dart';
 import 'package:karbeat/shared/models/grid.dart';
 import 'package:karbeat/src/rust/api/automation.dart';
+import 'package:karbeat/src/rust/api/key_helper.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart';
@@ -93,6 +94,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(_MockDawContext());
+    registerFallbackValue(UiNoteKey.c);
     RustLib.initMock(api: api);
   });
 
@@ -473,6 +475,77 @@ void main() {
         generatorId: 9,
       ),
     ]);
+  });
+
+  group('key helper', () {
+    const dMajor = UiKeyHelper(
+      root: UiNoteKey.d,
+      scaleId: 'major',
+      // C#, D, E, F#, G, A and B: bits 1, 2, 4, 6, 7, 9 and 11.
+      pitchClassMask: 0xAD6,
+    );
+
+    test('choosing a scale shows what Rust built for it', () async {
+      when(
+        () => api.crateApiKeyHelperBuildKeyHelper(
+          root: UiNoteKey.d,
+          scaleId: 'major',
+        ),
+      ).thenReturn(dMajor);
+      final container = await createContainer();
+
+      final result = container
+          .read(pianoRollProvider.notifier)
+          .setKeyHelper(UiNoteKey.d, 'major');
+
+      expect(result.isOk(), isTrue);
+      final keyHelper = container.read(pianoRollProvider).keyHelper;
+      expect(keyHelper?.helper, dMajor);
+      expect(keyHelper?.visible, isTrue);
+    });
+
+    test('hiding keeps the scale, showing first picks C major', () async {
+      when(
+        () => api.crateApiKeyHelperBuildKeyHelper(
+          root: UiNoteKey.c,
+          scaleId: 'major',
+        ),
+      ).thenReturn(
+        const UiKeyHelper(
+          root: UiNoteKey.c,
+          scaleId: 'major',
+          pitchClassMask: 0xAB5,
+        ),
+      );
+      final container = await createContainer();
+      final notifier = container.read(pianoRollProvider.notifier);
+      expect(container.read(pianoRollProvider).keyHelper, isNull);
+
+      notifier.setKeyHelperVisible(true);
+      expect(container.read(pianoRollProvider).keyHelper?.root, UiNoteKey.c);
+
+      notifier.setKeyHelperVisible(false);
+      final hidden = container.read(pianoRollProvider).keyHelper;
+      expect(hidden?.visible, isFalse);
+      expect(hidden?.scaleId, 'major');
+    });
+
+    test('an unknown scale leaves the key helper unchanged', () async {
+      when(
+        () => api.crateApiKeyHelperBuildKeyHelper(
+          root: any(named: 'root'),
+          scaleId: 'nope',
+        ),
+      ).thenThrow(Exception("unknown scale 'nope'"));
+      final container = await createContainer();
+
+      final result = container
+          .read(pianoRollProvider.notifier)
+          .setKeyHelper(UiNoteKey.c, 'nope');
+
+      expect(result.isErr(), isTrue);
+      expect(container.read(pianoRollProvider).keyHelper, isNull);
+    });
   });
 
   test('piano-roll shortcuts do not collide with any default shortcut', () {

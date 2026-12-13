@@ -12,6 +12,7 @@ import 'api/audio_settings.dart';
 import 'api/automation.dart';
 import 'api/external_plugins.dart';
 import 'api/jobs.dart';
+import 'api/key_helper.dart';
 import 'api/l10n.dart';
 import 'api/logging.dart';
 import 'api/mitigation.dart';
@@ -754,6 +755,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiSampleTree> dco_decode_list_ui_sample_tree(dynamic raw);
 
   @protected
+  List<UiScale> dco_decode_list_ui_scale(dynamic raw);
+
+  @protected
   List<UiSelectedClips> dco_decode_list_ui_selected_clips(dynamic raw);
 
   @protected
@@ -1212,6 +1216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiJobTarget dco_decode_ui_job_target(dynamic raw);
 
   @protected
+  UiKeyHelper dco_decode_ui_key_helper(dynamic raw);
+
+  @protected
   UiL10nArg dco_decode_ui_l_10_n_arg(dynamic raw);
 
   @protected
@@ -1258,6 +1265,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiNoteDraft dco_decode_ui_note_draft(dynamic raw);
+
+  @protected
+  UiNoteKey dco_decode_ui_note_key(dynamic raw);
 
   @protected
   UiNoteParamUpdate dco_decode_ui_note_param_update(dynamic raw);
@@ -1345,6 +1355,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiSampleTree dco_decode_ui_sample_tree(dynamic raw);
+
+  @protected
+  UiScale dco_decode_ui_scale(dynamic raw);
 
   @protected
   UiSelectedClips dco_decode_ui_selected_clips(dynamic raw);
@@ -2247,6 +2260,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiScale> sse_decode_list_ui_scale(SseDeserializer deserializer);
+
+  @protected
   List<UiSelectedClips> sse_decode_list_ui_selected_clips(
     SseDeserializer deserializer,
   );
@@ -2817,6 +2833,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiJobTarget sse_decode_ui_job_target(SseDeserializer deserializer);
 
   @protected
+  UiKeyHelper sse_decode_ui_key_helper(SseDeserializer deserializer);
+
+  @protected
   UiL10nArg sse_decode_ui_l_10_n_arg(SseDeserializer deserializer);
 
   @protected
@@ -2869,6 +2888,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiNoteDraft sse_decode_ui_note_draft(SseDeserializer deserializer);
+
+  @protected
+  UiNoteKey sse_decode_ui_note_key(SseDeserializer deserializer);
 
   @protected
   UiNoteParamUpdate sse_decode_ui_note_param_update(
@@ -2988,6 +3010,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiSampleTree sse_decode_ui_sample_tree(SseDeserializer deserializer);
+
+  @protected
+  UiScale sse_decode_ui_scale(SseDeserializer deserializer);
 
   @protected
   UiSelectedClips sse_decode_ui_selected_clips(SseDeserializer deserializer);
@@ -4068,6 +4093,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_scale(List<UiScale> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_ui_selected_clips(
     List<UiSelectedClips> self,
     SseSerializer serializer,
@@ -4752,6 +4780,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ui_job_target(UiJobTarget self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ui_key_helper(UiKeyHelper self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ui_l_10_n_arg(UiL10nArg self, SseSerializer serializer);
 
   @protected
@@ -4813,6 +4844,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_note_draft(UiNoteDraft self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_note_key(UiNoteKey self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_note_param_update(
@@ -4963,6 +4997,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_sample_tree(UiSampleTree self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_scale(UiScale self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_selected_clips(

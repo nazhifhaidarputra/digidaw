@@ -282,7 +282,9 @@ mixin _$PianoRollStateData {
  PatternLoopRegion? get loopRegion;/// The last single note the draw tool stamps when nothing is selected.
 /// A multi-note selection is drawn from the live selection instead, so
 /// clearing a range selection does not leave its whole batch armed.
- IList<UiNote> get drawTemplate;
+ IList<UiNote> get drawTemplate;/// Base key and scale whose rows the grid shades, or null until the user
+/// picks one.
+ KeyHelper? get keyHelper;
 /// Create a copy of PianoRollStateData
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -293,16 +295,16 @@ $PianoRollStateDataCopyWith<PianoRollStateData> get copyWith => _$PianoRollState
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PianoRollStateData&&(identical(other.editingPatternId, editingPatternId) || other.editingPatternId == editingPatternId)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.zoomLevelTick, zoomLevelTick) || other.zoomLevelTick == zoomLevelTick)&&(identical(other.snapToGrid, snapToGrid) || other.snapToGrid == snapToGrid)&&const DeepCollectionEquality().equals(other.selectedNoteIds, selectedNoteIds)&&(identical(other.previewGeneratorId, previewGeneratorId) || other.previewGeneratorId == previewGeneratorId)&&(identical(other.pianoRollGridDenom, pianoRollGridDenom) || other.pianoRollGridDenom == pianoRollGridDenom)&&(identical(other.drawStep, drawStep) || other.drawStep == drawStep)&&(identical(other.keyHeight, keyHeight) || other.keyHeight == keyHeight)&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&const DeepCollectionEquality().equals(other.drawTemplate, drawTemplate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PianoRollStateData&&(identical(other.editingPatternId, editingPatternId) || other.editingPatternId == editingPatternId)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.zoomLevelTick, zoomLevelTick) || other.zoomLevelTick == zoomLevelTick)&&(identical(other.snapToGrid, snapToGrid) || other.snapToGrid == snapToGrid)&&const DeepCollectionEquality().equals(other.selectedNoteIds, selectedNoteIds)&&(identical(other.previewGeneratorId, previewGeneratorId) || other.previewGeneratorId == previewGeneratorId)&&(identical(other.pianoRollGridDenom, pianoRollGridDenom) || other.pianoRollGridDenom == pianoRollGridDenom)&&(identical(other.drawStep, drawStep) || other.drawStep == drawStep)&&(identical(other.keyHeight, keyHeight) || other.keyHeight == keyHeight)&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&const DeepCollectionEquality().equals(other.drawTemplate, drawTemplate)&&(identical(other.keyHelper, keyHelper) || other.keyHelper == keyHelper));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,editingPatternId,tool,zoomLevelTick,snapToGrid,const DeepCollectionEquality().hash(selectedNoteIds),previewGeneratorId,pianoRollGridDenom,drawStep,keyHeight,loopRegion,const DeepCollectionEquality().hash(drawTemplate));
+int get hashCode => Object.hash(runtimeType,editingPatternId,tool,zoomLevelTick,snapToGrid,const DeepCollectionEquality().hash(selectedNoteIds),previewGeneratorId,pianoRollGridDenom,drawStep,keyHeight,loopRegion,const DeepCollectionEquality().hash(drawTemplate),keyHelper);
 
 @override
 String toString() {
-  return 'PianoRollStateData(editingPatternId: $editingPatternId, tool: $tool, zoomLevelTick: $zoomLevelTick, snapToGrid: $snapToGrid, selectedNoteIds: $selectedNoteIds, previewGeneratorId: $previewGeneratorId, pianoRollGridDenom: $pianoRollGridDenom, drawStep: $drawStep, keyHeight: $keyHeight, loopRegion: $loopRegion, drawTemplate: $drawTemplate)';
+  return 'PianoRollStateData(editingPatternId: $editingPatternId, tool: $tool, zoomLevelTick: $zoomLevelTick, snapToGrid: $snapToGrid, selectedNoteIds: $selectedNoteIds, previewGeneratorId: $previewGeneratorId, pianoRollGridDenom: $pianoRollGridDenom, drawStep: $drawStep, keyHeight: $keyHeight, loopRegion: $loopRegion, drawTemplate: $drawTemplate, keyHelper: $keyHelper)';
 }
 
 
@@ -313,11 +315,11 @@ abstract mixin class $PianoRollStateDataCopyWith<$Res>  {
   factory $PianoRollStateDataCopyWith(PianoRollStateData value, $Res Function(PianoRollStateData) _then) = _$PianoRollStateDataCopyWithImpl;
 @useResult
 $Res call({
- int? editingPatternId, PianoRollToolSelection tool, double zoomLevelTick, bool snapToGrid, ISet<int> selectedNoteIds, int? previewGeneratorId, GridSize pianoRollGridDenom, GridSize? drawStep, double keyHeight, PatternLoopRegion? loopRegion, IList<UiNote> drawTemplate
+ int? editingPatternId, PianoRollToolSelection tool, double zoomLevelTick, bool snapToGrid, ISet<int> selectedNoteIds, int? previewGeneratorId, GridSize pianoRollGridDenom, GridSize? drawStep, double keyHeight, PatternLoopRegion? loopRegion, IList<UiNote> drawTemplate, KeyHelper? keyHelper
 });
 
 
-$PatternLoopRegionCopyWith<$Res>? get loopRegion;
+$PatternLoopRegionCopyWith<$Res>? get loopRegion;$KeyHelperCopyWith<$Res>? get keyHelper;
 
 }
 /// @nodoc
@@ -330,7 +332,7 @@ class _$PianoRollStateDataCopyWithImpl<$Res>
 
 /// Create a copy of PianoRollStateData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? editingPatternId = freezed,Object? tool = null,Object? zoomLevelTick = null,Object? snapToGrid = null,Object? selectedNoteIds = null,Object? previewGeneratorId = freezed,Object? pianoRollGridDenom = null,Object? drawStep = freezed,Object? keyHeight = null,Object? loopRegion = freezed,Object? drawTemplate = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? editingPatternId = freezed,Object? tool = null,Object? zoomLevelTick = null,Object? snapToGrid = null,Object? selectedNoteIds = null,Object? previewGeneratorId = freezed,Object? pianoRollGridDenom = null,Object? drawStep = freezed,Object? keyHeight = null,Object? loopRegion = freezed,Object? drawTemplate = null,Object? keyHelper = freezed,}) {
   return _then(_self.copyWith(
 editingPatternId: freezed == editingPatternId ? _self.editingPatternId : editingPatternId // ignore: cast_nullable_to_non_nullable
 as int?,tool: null == tool ? _self.tool : tool // ignore: cast_nullable_to_non_nullable
@@ -343,7 +345,8 @@ as GridSize,drawStep: freezed == drawStep ? _self.drawStep : drawStep // ignore:
 as GridSize?,keyHeight: null == keyHeight ? _self.keyHeight : keyHeight // ignore: cast_nullable_to_non_nullable
 as double,loopRegion: freezed == loopRegion ? _self.loopRegion : loopRegion // ignore: cast_nullable_to_non_nullable
 as PatternLoopRegion?,drawTemplate: null == drawTemplate ? _self.drawTemplate : drawTemplate // ignore: cast_nullable_to_non_nullable
-as IList<UiNote>,
+as IList<UiNote>,keyHelper: freezed == keyHelper ? _self.keyHelper : keyHelper // ignore: cast_nullable_to_non_nullable
+as KeyHelper?,
   ));
 }
 /// Create a copy of PianoRollStateData
@@ -357,6 +360,18 @@ $PatternLoopRegionCopyWith<$Res>? get loopRegion {
 
   return $PatternLoopRegionCopyWith<$Res>(_self.loopRegion!, (value) {
     return _then(_self.copyWith(loopRegion: value));
+  });
+}/// Create a copy of PianoRollStateData
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$KeyHelperCopyWith<$Res>? get keyHelper {
+    if (_self.keyHelper == null) {
+    return null;
+  }
+
+  return $KeyHelperCopyWith<$Res>(_self.keyHelper!, (value) {
+    return _then(_self.copyWith(keyHelper: value));
   });
 }
 }
@@ -440,10 +455,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? editingPatternId,  PianoRollToolSelection tool,  double zoomLevelTick,  bool snapToGrid,  ISet<int> selectedNoteIds,  int? previewGeneratorId,  GridSize pianoRollGridDenom,  GridSize? drawStep,  double keyHeight,  PatternLoopRegion? loopRegion,  IList<UiNote> drawTemplate)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? editingPatternId,  PianoRollToolSelection tool,  double zoomLevelTick,  bool snapToGrid,  ISet<int> selectedNoteIds,  int? previewGeneratorId,  GridSize pianoRollGridDenom,  GridSize? drawStep,  double keyHeight,  PatternLoopRegion? loopRegion,  IList<UiNote> drawTemplate,  KeyHelper? keyHelper)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PianoRollStateData() when $default != null:
-return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snapToGrid,_that.selectedNoteIds,_that.previewGeneratorId,_that.pianoRollGridDenom,_that.drawStep,_that.keyHeight,_that.loopRegion,_that.drawTemplate);case _:
+return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snapToGrid,_that.selectedNoteIds,_that.previewGeneratorId,_that.pianoRollGridDenom,_that.drawStep,_that.keyHeight,_that.loopRegion,_that.drawTemplate,_that.keyHelper);case _:
   return orElse();
 
 }
@@ -461,10 +476,10 @@ return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snap
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? editingPatternId,  PianoRollToolSelection tool,  double zoomLevelTick,  bool snapToGrid,  ISet<int> selectedNoteIds,  int? previewGeneratorId,  GridSize pianoRollGridDenom,  GridSize? drawStep,  double keyHeight,  PatternLoopRegion? loopRegion,  IList<UiNote> drawTemplate)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? editingPatternId,  PianoRollToolSelection tool,  double zoomLevelTick,  bool snapToGrid,  ISet<int> selectedNoteIds,  int? previewGeneratorId,  GridSize pianoRollGridDenom,  GridSize? drawStep,  double keyHeight,  PatternLoopRegion? loopRegion,  IList<UiNote> drawTemplate,  KeyHelper? keyHelper)  $default,) {final _that = this;
 switch (_that) {
 case _PianoRollStateData():
-return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snapToGrid,_that.selectedNoteIds,_that.previewGeneratorId,_that.pianoRollGridDenom,_that.drawStep,_that.keyHeight,_that.loopRegion,_that.drawTemplate);case _:
+return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snapToGrid,_that.selectedNoteIds,_that.previewGeneratorId,_that.pianoRollGridDenom,_that.drawStep,_that.keyHeight,_that.loopRegion,_that.drawTemplate,_that.keyHelper);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -481,10 +496,10 @@ return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snap
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? editingPatternId,  PianoRollToolSelection tool,  double zoomLevelTick,  bool snapToGrid,  ISet<int> selectedNoteIds,  int? previewGeneratorId,  GridSize pianoRollGridDenom,  GridSize? drawStep,  double keyHeight,  PatternLoopRegion? loopRegion,  IList<UiNote> drawTemplate)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? editingPatternId,  PianoRollToolSelection tool,  double zoomLevelTick,  bool snapToGrid,  ISet<int> selectedNoteIds,  int? previewGeneratorId,  GridSize pianoRollGridDenom,  GridSize? drawStep,  double keyHeight,  PatternLoopRegion? loopRegion,  IList<UiNote> drawTemplate,  KeyHelper? keyHelper)?  $default,) {final _that = this;
 switch (_that) {
 case _PianoRollStateData() when $default != null:
-return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snapToGrid,_that.selectedNoteIds,_that.previewGeneratorId,_that.pianoRollGridDenom,_that.drawStep,_that.keyHeight,_that.loopRegion,_that.drawTemplate);case _:
+return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snapToGrid,_that.selectedNoteIds,_that.previewGeneratorId,_that.pianoRollGridDenom,_that.drawStep,_that.keyHeight,_that.loopRegion,_that.drawTemplate,_that.keyHelper);case _:
   return null;
 
 }
@@ -496,7 +511,7 @@ return $default(_that.editingPatternId,_that.tool,_that.zoomLevelTick,_that.snap
 
 
 class _PianoRollStateData extends PianoRollStateData {
-  const _PianoRollStateData({this.editingPatternId = null, this.tool = PianoRollToolSelection.grab, this.zoomLevelTick = defaultPianoRollZoom, this.snapToGrid = false, this.selectedNoteIds = const ISetConst<int>({}), this.previewGeneratorId = null, this.pianoRollGridDenom = GridSize.quarter, this.drawStep = null, this.keyHeight = 20.0, this.loopRegion = null, this.drawTemplate = const IListConst<UiNote>([])}): super._();
+  const _PianoRollStateData({this.editingPatternId = null, this.tool = PianoRollToolSelection.grab, this.zoomLevelTick = defaultPianoRollZoom, this.snapToGrid = false, this.selectedNoteIds = const ISetConst<int>({}), this.previewGeneratorId = null, this.pianoRollGridDenom = GridSize.quarter, this.drawStep = null, this.keyHeight = 20.0, this.loopRegion = null, this.drawTemplate = const IListConst<UiNote>([]), this.keyHelper = null}): super._();
   
 
 @override@JsonKey() final  int? editingPatternId;
@@ -518,6 +533,9 @@ class _PianoRollStateData extends PianoRollStateData {
 /// A multi-note selection is drawn from the live selection instead, so
 /// clearing a range selection does not leave its whole batch armed.
 @override@JsonKey() final  IList<UiNote> drawTemplate;
+/// Base key and scale whose rows the grid shades, or null until the user
+/// picks one.
+@override@JsonKey() final  KeyHelper? keyHelper;
 
 /// Create a copy of PianoRollStateData
 /// with the given fields replaced by the non-null parameter values.
@@ -529,16 +547,16 @@ _$PianoRollStateDataCopyWith<_PianoRollStateData> get copyWith => __$PianoRollSt
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PianoRollStateData&&(identical(other.editingPatternId, editingPatternId) || other.editingPatternId == editingPatternId)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.zoomLevelTick, zoomLevelTick) || other.zoomLevelTick == zoomLevelTick)&&(identical(other.snapToGrid, snapToGrid) || other.snapToGrid == snapToGrid)&&const DeepCollectionEquality().equals(other.selectedNoteIds, selectedNoteIds)&&(identical(other.previewGeneratorId, previewGeneratorId) || other.previewGeneratorId == previewGeneratorId)&&(identical(other.pianoRollGridDenom, pianoRollGridDenom) || other.pianoRollGridDenom == pianoRollGridDenom)&&(identical(other.drawStep, drawStep) || other.drawStep == drawStep)&&(identical(other.keyHeight, keyHeight) || other.keyHeight == keyHeight)&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&const DeepCollectionEquality().equals(other.drawTemplate, drawTemplate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PianoRollStateData&&(identical(other.editingPatternId, editingPatternId) || other.editingPatternId == editingPatternId)&&(identical(other.tool, tool) || other.tool == tool)&&(identical(other.zoomLevelTick, zoomLevelTick) || other.zoomLevelTick == zoomLevelTick)&&(identical(other.snapToGrid, snapToGrid) || other.snapToGrid == snapToGrid)&&const DeepCollectionEquality().equals(other.selectedNoteIds, selectedNoteIds)&&(identical(other.previewGeneratorId, previewGeneratorId) || other.previewGeneratorId == previewGeneratorId)&&(identical(other.pianoRollGridDenom, pianoRollGridDenom) || other.pianoRollGridDenom == pianoRollGridDenom)&&(identical(other.drawStep, drawStep) || other.drawStep == drawStep)&&(identical(other.keyHeight, keyHeight) || other.keyHeight == keyHeight)&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&const DeepCollectionEquality().equals(other.drawTemplate, drawTemplate)&&(identical(other.keyHelper, keyHelper) || other.keyHelper == keyHelper));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,editingPatternId,tool,zoomLevelTick,snapToGrid,const DeepCollectionEquality().hash(selectedNoteIds),previewGeneratorId,pianoRollGridDenom,drawStep,keyHeight,loopRegion,const DeepCollectionEquality().hash(drawTemplate));
+int get hashCode => Object.hash(runtimeType,editingPatternId,tool,zoomLevelTick,snapToGrid,const DeepCollectionEquality().hash(selectedNoteIds),previewGeneratorId,pianoRollGridDenom,drawStep,keyHeight,loopRegion,const DeepCollectionEquality().hash(drawTemplate),keyHelper);
 
 @override
 String toString() {
-  return 'PianoRollStateData(editingPatternId: $editingPatternId, tool: $tool, zoomLevelTick: $zoomLevelTick, snapToGrid: $snapToGrid, selectedNoteIds: $selectedNoteIds, previewGeneratorId: $previewGeneratorId, pianoRollGridDenom: $pianoRollGridDenom, drawStep: $drawStep, keyHeight: $keyHeight, loopRegion: $loopRegion, drawTemplate: $drawTemplate)';
+  return 'PianoRollStateData(editingPatternId: $editingPatternId, tool: $tool, zoomLevelTick: $zoomLevelTick, snapToGrid: $snapToGrid, selectedNoteIds: $selectedNoteIds, previewGeneratorId: $previewGeneratorId, pianoRollGridDenom: $pianoRollGridDenom, drawStep: $drawStep, keyHeight: $keyHeight, loopRegion: $loopRegion, drawTemplate: $drawTemplate, keyHelper: $keyHelper)';
 }
 
 
@@ -549,11 +567,11 @@ abstract mixin class _$PianoRollStateDataCopyWith<$Res> implements $PianoRollSta
   factory _$PianoRollStateDataCopyWith(_PianoRollStateData value, $Res Function(_PianoRollStateData) _then) = __$PianoRollStateDataCopyWithImpl;
 @override @useResult
 $Res call({
- int? editingPatternId, PianoRollToolSelection tool, double zoomLevelTick, bool snapToGrid, ISet<int> selectedNoteIds, int? previewGeneratorId, GridSize pianoRollGridDenom, GridSize? drawStep, double keyHeight, PatternLoopRegion? loopRegion, IList<UiNote> drawTemplate
+ int? editingPatternId, PianoRollToolSelection tool, double zoomLevelTick, bool snapToGrid, ISet<int> selectedNoteIds, int? previewGeneratorId, GridSize pianoRollGridDenom, GridSize? drawStep, double keyHeight, PatternLoopRegion? loopRegion, IList<UiNote> drawTemplate, KeyHelper? keyHelper
 });
 
 
-@override $PatternLoopRegionCopyWith<$Res>? get loopRegion;
+@override $PatternLoopRegionCopyWith<$Res>? get loopRegion;@override $KeyHelperCopyWith<$Res>? get keyHelper;
 
 }
 /// @nodoc
@@ -566,7 +584,7 @@ class __$PianoRollStateDataCopyWithImpl<$Res>
 
 /// Create a copy of PianoRollStateData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? editingPatternId = freezed,Object? tool = null,Object? zoomLevelTick = null,Object? snapToGrid = null,Object? selectedNoteIds = null,Object? previewGeneratorId = freezed,Object? pianoRollGridDenom = null,Object? drawStep = freezed,Object? keyHeight = null,Object? loopRegion = freezed,Object? drawTemplate = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? editingPatternId = freezed,Object? tool = null,Object? zoomLevelTick = null,Object? snapToGrid = null,Object? selectedNoteIds = null,Object? previewGeneratorId = freezed,Object? pianoRollGridDenom = null,Object? drawStep = freezed,Object? keyHeight = null,Object? loopRegion = freezed,Object? drawTemplate = null,Object? keyHelper = freezed,}) {
   return _then(_PianoRollStateData(
 editingPatternId: freezed == editingPatternId ? _self.editingPatternId : editingPatternId // ignore: cast_nullable_to_non_nullable
 as int?,tool: null == tool ? _self.tool : tool // ignore: cast_nullable_to_non_nullable
@@ -579,7 +597,8 @@ as GridSize,drawStep: freezed == drawStep ? _self.drawStep : drawStep // ignore:
 as GridSize?,keyHeight: null == keyHeight ? _self.keyHeight : keyHeight // ignore: cast_nullable_to_non_nullable
 as double,loopRegion: freezed == loopRegion ? _self.loopRegion : loopRegion // ignore: cast_nullable_to_non_nullable
 as PatternLoopRegion?,drawTemplate: null == drawTemplate ? _self.drawTemplate : drawTemplate // ignore: cast_nullable_to_non_nullable
-as IList<UiNote>,
+as IList<UiNote>,keyHelper: freezed == keyHelper ? _self.keyHelper : keyHelper // ignore: cast_nullable_to_non_nullable
+as KeyHelper?,
   ));
 }
 
@@ -594,6 +613,18 @@ $PatternLoopRegionCopyWith<$Res>? get loopRegion {
 
   return $PatternLoopRegionCopyWith<$Res>(_self.loopRegion!, (value) {
     return _then(_self.copyWith(loopRegion: value));
+  });
+}/// Create a copy of PianoRollStateData
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$KeyHelperCopyWith<$Res>? get keyHelper {
+    if (_self.keyHelper == null) {
+    return null;
+  }
+
+  return $KeyHelperCopyWith<$Res>(_self.keyHelper!, (value) {
+    return _then(_self.copyWith(keyHelper: value));
   });
 }
 }
