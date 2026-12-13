@@ -110,6 +110,33 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      # The windows-2025 image has no unzip, which flutter-action's setup.sh calls as
+      # `unzip -q -o <archive> -d <dir>` to extract the Flutter SDK when its cache misses
+      # (subosito/flutter-action#408). Stand in for it with the bsdtar that ships with Windows,
+      # which reads zip archives.
+      - name: Provide unzip for flutter-action
+        shell: bash
+        run: |
+          shim_dir="$(cygpath -u "$RUNNER_TEMP")/unzip-shim"
+          mkdir -p "$shim_dir"
+          cat > "$shim_dir/unzip" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          archive=""
+          dest="."
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -q | -o) shift ;;
+              -d) dest="$2"; shift 2 ;;
+              *) archive="$1"; shift ;;
+            esac
+          done
+          mkdir -p "$dest"
+          exec /c/Windows/System32/tar.exe -xf "$archive" -C "$dest"
+          EOF
+          chmod +x "$shim_dir/unzip"
+          cygpath -w "$shim_dir" >> "$GITHUB_PATH"
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
