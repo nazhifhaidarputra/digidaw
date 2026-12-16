@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/mixer_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/features/mixer/services/routing_labels.dart';
 import 'package:karbeat/features/mixer/view/sidechain_target_picker.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
@@ -144,7 +146,9 @@ class _RoutingDialog extends ConsumerWidget {
                         : tr('mixer-unlink-from', {
                             'name': labels.channelName(output.destination),
                           }),
-                    icon: Icon(output == null ? Icons.link : Icons.link_off),
+                    icon: BlurredIcon(
+                      output == null ? Icons.link : Icons.link_off,
+                    ),
                     onPressed: () => _setOutput(
                       ref,
                       output == null ? const UiRoutingNode.master() : null,
@@ -367,7 +371,7 @@ class _RouteRowState extends State<_RouteRow> {
       padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadius.circular(AppRadius.sm),
       ),
       child: Column(
         children: [

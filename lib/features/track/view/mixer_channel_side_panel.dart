@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/mixer/services/mixer_channel_targets.dart';
 import 'package:karbeat/features/mixer/view/channel_output_chip.dart';
@@ -34,7 +35,7 @@ class MixerChannelSidePanel extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        border: Border(right: BorderSide(color: colors.outlineVariant)),
+        border: Border(right: BorderSide(color: colors.border)),
       ),
       child: Column(
         children: [
@@ -95,7 +96,7 @@ class MixerChannelSidePanel extends ConsumerWidget {
                     ),
                   ),
                 ),
-                Container(width: 1, color: colors.outlineVariant),
+                Container(width: 1, color: colors.borderSubtle),
                 Expanded(child: MixerEffectRack(target: target)),
               ],
             ),

@@ -9,6 +9,8 @@ import 'package:karbeat/app/providers/range_select_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/track/models/automation_lane_editor.dart';
 import 'package:karbeat/features/track/services/automation_curve_evaluator.dart';
@@ -1242,14 +1244,8 @@ class _AutomationLaneSlotState extends ConsumerState<AutomationLaneSlot>
           decoration: BoxDecoration(
             color: colors.inverseSurface.withValues(alpha: 0.92),
             border: Border.all(color: widget.trackColor.withAlpha(128)),
-            borderRadius: BorderRadius.circular(6),
-            boxShadow: [
-              BoxShadow(
-                color: colors.shadow.withValues(alpha: 0.6),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            borderRadius: AppRadius.circular(AppRadius.sm),
+            boxShadow: AppDepth.shadows(colors, DepthLevel.medium),
           ),
           child: Text(
             text,
@@ -1375,8 +1371,8 @@ class _AutomationLaneSlotState extends ConsumerState<AutomationLaneSlot>
         decoration: BoxDecoration(
           color: colors.surface.withValues(alpha: 0.55),
           border: Border(
-            bottom: BorderSide(color: colors.outlineVariant, width: 1),
-            right: BorderSide(color: colors.outlineVariant, width: 1),
+            bottom: BorderSide(color: colors.border, width: 1),
+            right: BorderSide(color: colors.border, width: 1),
           ),
         ),
         child: RawGestureDetector(
@@ -1604,8 +1600,8 @@ class AutomationLaneCollapsedSlot extends StatelessWidget {
           colors.surface,
         ),
         border: Border(
-          bottom: BorderSide(color: colors.outlineVariant, width: 1),
-          right: BorderSide(color: colors.outlineVariant, width: 1),
+          bottom: BorderSide(color: colors.border, width: 1),
+          right: BorderSide(color: colors.border, width: 1),
         ),
       ),
       child: AnimatedBuilder(

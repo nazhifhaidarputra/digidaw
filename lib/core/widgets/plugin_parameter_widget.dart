@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/automation_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/widgets/fine_grained_input.dart';
 import 'package:karbeat/features/track/view/normalized_value_actions.dart';
 import 'package:karbeat/src/rust/api/automation.dart';
@@ -224,11 +226,11 @@ class DawChoiceParam extends StatelessWidget {
                     color: isSelected
                         ? colors.primaryContainer
                         : colors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: AppRadius.circular(AppRadius.sm),
                     border: Border.all(
                       color: isSelected
-                          ? colors.primary
-                          : colors.outlineVariant,
+                          ? colors.accentBorder(colors.primary, 0.8)
+                          : colors.border,
                       width: isSelected ? 2 : 1,
                     ),
                   ),

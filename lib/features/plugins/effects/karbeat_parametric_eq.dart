@@ -3,7 +3,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/utils/oklch.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/core/widgets/plugin_parameter_widget.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
@@ -435,11 +438,11 @@ class KarbeatParametricEqState
               margin: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.outlineVariant),
+                borderRadius: AppRadius.circular(AppRadius.md),
+                border: Border.all(color: colors.border),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.inner(AppRadius.md, 1),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return GestureDetector(
@@ -482,7 +485,7 @@ class KarbeatParametricEqState
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.outlineVariant)),
+                border: Border(top: BorderSide(color: colors.border)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -490,7 +493,7 @@ class KarbeatParametricEqState
                   _buildMasterStrip(),
                   Container(
                     width: 1,
-                    color: colors.outlineVariant,
+                    color: colors.borderSubtle,
                     margin: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   Expanded(
@@ -541,7 +544,7 @@ class KarbeatParametricEqState
       margin: const EdgeInsets.only(right: 8),
       decoration: BoxDecoration(
         color: colors.surfaceContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadius.circular(AppRadius.sm),
         border: Border.all(
           color: band.active ? color.withAlpha(100) : Colors.transparent,
         ),
@@ -921,7 +924,7 @@ class _EqResponsePainter extends CustomPainter {
     canvas.drawPath(
       fillPath,
       Paint()
-        ..shader = LinearGradient(
+        ..shader = OklchGradient.linear(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [

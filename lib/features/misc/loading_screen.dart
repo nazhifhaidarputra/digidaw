@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
+import 'package:karbeat/core/utils/oklch.dart';
 
 class LoadingScreen extends StatefulWidget {
   const LoadingScreen({super.key});
@@ -41,7 +43,7 @@ class _LoadingScreenState extends State<LoadingScreen>
       body: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
+          gradient: OklchGradient.linear(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [colors.surface, colors.surfaceContainerHigh],
@@ -84,7 +86,7 @@ class _LoadingScreenState extends State<LoadingScreen>
                     color: colors.primary,
                     backgroundColor: colors.surfaceContainerHighest,
                     minHeight: 4,
-                    borderRadius: BorderRadius.all(Radius.circular(4)),
+                    borderRadius: AppRadius.circular(AppRadius.xs),
                   ),
                   const SizedBox(height: 16),
                   Text(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/core/widgets/background_jobs_indicator.dart';
 import 'package:karbeat/features/track/view/performance_monitor.dart';
 import 'package:karbeat/features/workspace/view/master_scope.dart';
@@ -22,7 +23,7 @@ class WorkspaceInfoBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: const Row(
         children: [

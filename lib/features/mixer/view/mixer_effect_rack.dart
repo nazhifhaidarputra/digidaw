@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/mixer_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/parameter_knob.dart';
@@ -263,8 +265,8 @@ class _EffectRackItem extends ConsumerWidget {
             ? colors.surfaceContainer
             : colors.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
-          side: BorderSide(color: colors.outlineVariant),
+          borderRadius: AppRadius.circular(AppRadius.sm),
+          side: BorderSide(color: colors.border),
         ),
         child: ListTile(
           dense: true,

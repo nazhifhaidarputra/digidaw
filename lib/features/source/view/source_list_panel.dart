@@ -5,6 +5,7 @@ import 'package:karbeat/app/providers/clip_placement_state.dart';
 import 'package:karbeat/app/providers/piano_roll_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/features/plugins/services/plugin_ui_launcher.dart';
@@ -233,7 +234,7 @@ class SourceListPanel extends ConsumerWidget {
   }
 
   Widget _divider(BuildContext context) =>
-      Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant);
+      Divider(height: 1, color: Theme.of(context).colorScheme.borderSubtle);
 }
 
 class _SourcePanelTile extends StatelessWidget {

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/features/plugins/models/plugin_browser_entry.dart';
 import 'package:karbeat/features/plugins/services/audio_plugins_service.dart';
 import 'package:karbeat/src/rust/api/plugin.dart';
@@ -150,7 +152,7 @@ class _PluginBrowserDialogState extends ConsumerState<PluginBrowserDialog> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : Icon(
+                                  : BlurredIcon(
                                       favorite ? Icons.star : Icons.star_border,
                                     ),
                             ),
@@ -244,7 +246,7 @@ class _FormatBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: colors.secondaryContainer,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: AppRadius.circular(AppRadius.xs),
       ),
       child: Text(
         label,

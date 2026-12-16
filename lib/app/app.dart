@@ -25,7 +25,6 @@ import 'package:karbeat/features/misc/loading_screen.dart';
 import 'package:karbeat/features/plugins/services/audio_plugins_service.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
 import 'package:karbeat/features/setting/services/audio_settings_provider.dart';
-import 'package:karbeat/features/setting/services/font_preview_provider.dart';
 import 'package:karbeat/features/setting/services/general_settings_provider.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
 import 'package:karbeat/features/setting/services/language_provider.dart';
@@ -183,8 +182,6 @@ class _KarbeatAppState extends ConsumerState<KarbeatApp> {
       setState(() {
         _isRustInitialized = true;
       });
-      // Off the startup path: the font menu shows each family once loaded.
-      unawaited(ref.read(fontPreviewProvider.notifier).preload());
     } catch (e, stackTrace) {
       if (mounted) {
         ref

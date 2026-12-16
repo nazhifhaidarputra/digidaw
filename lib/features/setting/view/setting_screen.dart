@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/setting/models/setting_state.dart';
 import 'package:karbeat/features/setting/services/setting_provider.dart';
@@ -29,7 +31,7 @@ class SettingScreen extends ConsumerWidget {
         child: Column(
           children: [
             _SettingsHeader(onClose: () => Navigator.of(context).maybePop()),
-            Divider(height: 1, color: colors.outlineVariant),
+            Divider(height: 1, color: colors.borderSubtle),
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,7 +48,7 @@ class SettingScreen extends ConsumerWidget {
                   VerticalDivider(
                     width: 1,
                     thickness: 1,
-                    color: colors.outlineVariant,
+                    color: colors.borderSubtle,
                   ),
                   Expanded(child: _SettingsPage(menu: selectedMenu)),
                 ],
@@ -207,8 +209,8 @@ class _SettingsPlaceholder extends ConsumerWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: colors.surfaceContainerHigh,
-                  border: Border.all(color: colors.outlineVariant),
-                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: colors.border),
+                  borderRadius: AppRadius.circular(AppRadius.sm),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(20),

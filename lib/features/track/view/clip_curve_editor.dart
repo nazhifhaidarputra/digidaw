@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/features/track/services/curve_sampler.dart';
@@ -589,7 +590,7 @@ class _ClipCurveEditorState extends ConsumerState<ClipCurveEditor> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: AppRadius.circular(AppRadius.xs),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(

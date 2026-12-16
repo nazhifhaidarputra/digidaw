@@ -1,5 +1,7 @@
 part of 'track_list_screen.dart';
 
+const double _clipRadius = AppRadius.xs;
+
 class _ClipRenderer extends ConsumerWidget {
   final UiClip clip;
   final UiTrackType trackType;
@@ -58,13 +60,17 @@ class _ClipRenderer extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         color: color.withAlpha(100),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: AppRadius.circular(_clipRadius),
         border: isSelected
-            ? Border.all(color: colors.primary, width: 2)
+            ? Border.all(
+                color: colors.accentBorder(colors.primary, 0.9),
+                width: 2,
+              )
             : Border.all(color: color.withAlpha(150), width: 1),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
+        // Concentric with the clip's corner, inside its border.
+        borderRadius: AppRadius.inner(_clipRadius, isSelected ? 2 : 1),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -110,8 +116,13 @@ class _ClipRenderer extends ConsumerWidget {
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(3),
-        border: isSelected ? Border.all(color: colors.primary, width: 2) : null,
+        borderRadius: AppRadius.circular(_clipRadius),
+        border: isSelected
+            ? Border.all(
+                color: colors.accentBorder(colors.primary, 0.9),
+                width: 2,
+              )
+            : null,
       ),
       child: Row(
         children: [

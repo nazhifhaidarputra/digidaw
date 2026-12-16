@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:karbeat/core/utils/oklch.dart';
 
 /// A rotary knob for continuous or discrete Digidaw DAW parameters.
 /// Mirrors the fader's visual language (metallic dome, cyan value indicator)
@@ -210,7 +211,7 @@ class _StudioKnobPainter extends CustomPainter {
     final capRadius = trackRadius - 6;
     final capRect = Rect.fromCircle(center: center, radius: capRadius);
     final capPaint = Paint()
-      ..shader = LinearGradient(
+      ..shader = OklchGradient.linear(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: pressed

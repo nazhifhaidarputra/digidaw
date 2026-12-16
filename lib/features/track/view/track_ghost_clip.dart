@@ -5,6 +5,7 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/clip_time_utils.dart';
 import 'package:karbeat/src/rust/api/project.dart';
@@ -191,7 +192,7 @@ class TrackGhostClip extends ConsumerWidget {
         decoration: BoxDecoration(
           color: colors.primaryContainer,
           border: Border.all(color: colors.primary, width: 2),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: AppRadius.circular(AppRadius.xs),
         ),
         child: Center(
           child: Text(

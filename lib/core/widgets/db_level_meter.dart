@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:karbeat/core/utils/oklch.dart';
 
 const double defaultMeterFloorDb = -60.0;
 const double defaultMeterCeilingDb = 6.0;
@@ -63,6 +64,16 @@ class DbLevelMeter extends StatelessWidget {
   }
 }
 
+const int _meterSamples = 8;
+
+/// Green, yellow and red blended in OKLCH, computed once: the colours never
+/// change, only where the stops fall.
+final List<Color> _meterRamp = OklchGradient.sampleColors(const [
+  Color(0xFF20C768),
+  Color(0xFFFFD23F),
+  Color(0xFFFF3B30),
+], _meterSamples);
+
 class _DbLevelMeterPainter extends CustomPainter {
   const _DbLevelMeterPainter({
     required this.magnitude,
@@ -101,8 +112,12 @@ class _DbLevelMeterPainter extends CustomPainter {
           ? Alignment.bottomCenter
           : Alignment.centerLeft,
       end: axis == Axis.vertical ? Alignment.topCenter : Alignment.centerRight,
-      colors: const [Color(0xFF20C768), Color(0xFFFFD23F), Color(0xFFFF3B30)],
-      stops: [0.0, yellowStop, redStop],
+      colors: _meterRamp,
+      stops: OklchGradient.sampleStops([
+        0.0,
+        yellowStop,
+        redStop,
+      ], _meterSamples),
     );
 
     final fillRect = axis == Axis.vertical

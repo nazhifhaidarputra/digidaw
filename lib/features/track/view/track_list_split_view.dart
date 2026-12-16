@@ -357,7 +357,9 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
         backgroundColor: isActive
             ? colors.primary.withValues(alpha: 0.2)
             : null,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.circular(AppRadius.xs),
+        ),
       ),
       icon: Icon(icon, size: 16, color: foreground),
       label: Text(label, style: TextStyle(color: foreground, fontSize: 12)),
@@ -1580,7 +1582,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
               MultiSplitViewTheme(
                 data: MultiSplitViewThemeData(
                   dividerPainter: DividerPainters.grooved1(
-                    color: colors.outlineVariant,
+                    color: colors.border,
                     highlightedColor: colors.primary,
                     thickness: 1,
                   ),
@@ -1644,9 +1646,7 @@ class AutomationExpandBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        border: Border(
-          right: BorderSide(color: colors.outlineVariant, width: 1),
-        ),
+        border: Border(right: BorderSide(color: colors.border, width: 1)),
       ),
       child: InkWell(
         onTap: onTap,
@@ -1661,7 +1661,7 @@ class AutomationExpandBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(3),
               ),
               child: Center(
-                child: Icon(
+                child: BlurredIcon(
                   isExpanded
                       ? Icons.keyboard_arrow_down
                       : Icons.keyboard_arrow_right,

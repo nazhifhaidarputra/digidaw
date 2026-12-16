@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +11,6 @@ import 'package:karbeat/features/setting/services/appearance_asset_service.dart'
 import 'package:karbeat/features/setting/services/appearance_preferences_service.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
 import 'package:karbeat/features/setting/services/color_theme_parser.dart';
-import 'package:karbeat/features/setting/services/font_preview_provider.dart';
 import 'package:karbeat/features/setting/services/system_font_service.dart';
 import 'package:karbeat/features/setting/view/appearance_settings_page.dart';
 import 'package:karbeat/src/rust/api/settings.dart';
@@ -83,15 +81,6 @@ class _FakeAssetService extends AppearanceAssetService {
   @override
   Future<Result<void>> loadFont(String path, String family) async =>
       fontLoads ? Result.ok(null) : Result.error(Exception('font missing'));
-}
-
-class _LoadedFontPreviews extends FontPreviewNotifier {
-  _LoadedFontPreviews(this.loaded);
-
-  final Set<String> loaded;
-
-  @override
-  ISet<String> build() => loaded.lock;
 }
 
 class _FakeSystemFontService extends SystemFontService {
@@ -542,94 +531,42 @@ void main() {
     });
   });
 
-  group('font previews', () {
-    test('only the regular file of each family is previewed', () {
-      final assets = regularFontAssets(
-        jsonEncode([
-          {
-            'family': 'Roboto',
-            'fonts': [
-              {'asset': 'fonts/Roboto-Italic.ttf', 'style': 'italic'},
-              {'asset': 'fonts/Roboto-Bold.ttf', 'weight': 700},
-              {'asset': 'fonts/Roboto-Regular.ttf'},
-            ],
-          },
-          {
-            'family': 'Inter',
-            'fonts': [
-              {'asset': 'fonts/Inter-Regular.ttf', 'weight': 400},
-            ],
-          },
-          {
-            'family': 'Oswald',
-            'fonts': [
-              {'asset': 'fonts/Oswald-Bold.ttf', 'weight': 700},
-            ],
-          },
-        ]),
-      );
-
-      expect(assets.unlock, {
-        'Roboto': 'fonts/Roboto-Regular.ttf',
-        'Inter': 'fonts/Inter-Regular.ttf',
-      });
-    });
-
-    test('every bundled family gets a preview from the app assets', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-
-      await container.read(fontPreviewProvider.notifier).preload();
-
-      expect(
-        container.read(fontPreviewProvider).unlock,
-        AppFonts.bundled.toSet(),
-      );
-    });
-
-    testWidgets('the font menu previews only the families already loaded', (
-      tester,
-    ) async {
-      final container = ProviderContainer(
-        overrides: [
-          appearancePreferencesServiceProvider.overrideWithValue(
-            _FakeAppearanceService(),
-          ),
-          appearanceAssetServiceProvider.overrideWithValue(_FakeAssetService()),
-          fontPreviewProvider.overrideWith(
-            () => _LoadedFontPreviews({'Roboto'}),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      await container.read(appearanceSettingsProvider.notifier).initialize();
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            home: Scaffold(body: AppearanceSettingsPage()),
-          ),
+  testWidgets('the font menu lists every family in the interface font', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        appearancePreferencesServiceProvider.overrideWithValue(
+          _FakeAppearanceService(),
         ),
-      );
+        appearanceAssetServiceProvider.overrideWithValue(_FakeAssetService()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(appearanceSettingsProvider.notifier).initialize();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: AppearanceSettingsPage()),
+        ),
+      ),
+    );
 
-      // The closed menu lays out no font at all.
-      expect(find.byKey(const ValueKey('font-entry-Roboto')), findsNothing);
+    // The closed menu lays out no font at all.
+    expect(find.byKey(const ValueKey('font-entry-Roboto')), findsNothing);
 
-      final menu = find.byKey(const ValueKey('font-menu'));
-      await tester.ensureVisible(menu);
-      await tester.tap(menu);
-      await tester.pumpAndSettle();
-      String? familyOf(String label) => tester
-          .widget<Text>(find.byKey(ValueKey('font-entry-$label')))
+    final menu = find.byKey(const ValueKey('font-menu'));
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('font-entry-Roboto')))
           .style
-          ?.fontFamily;
-      expect(familyOf('Roboto'), FontPreviewNotifier.previewFamily('Roboto'));
-      // Rows below the visible part are not built until they are needed.
-      await tester.enterText(find.byKey(const ValueKey('font-search')), 'fira');
-      await tester.pumpAndSettle();
-      expect(familyOf('Fira Sans'), isNull);
-    });
+          ?.fontFamily,
+      isNull,
+    );
   });
 
   group('color themes', () {

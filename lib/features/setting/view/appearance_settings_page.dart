@@ -1,16 +1,15 @@
 import 'dart:async';
 
-import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/app_theme.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/features/setting/models/app_color_theme.dart';
 import 'package:karbeat/features/setting/models/app_fonts.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 import 'package:karbeat/features/setting/services/appearance_asset_service.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
-import 'package:karbeat/features/setting/services/font_preview_provider.dart';
 
 class AppearanceSettingsPage extends ConsumerWidget {
   const AppearanceSettingsPage({super.key});
@@ -441,22 +440,15 @@ String _backgroundFitLabel(AppBackgroundFit fit) => switch (fit) {
 };
 
 /// One font the menu offers.
-typedef _FontEntry = ({
-  AppFontChoice value,
-  String label,
-
-  /// Family to show [label] in, or null for the interface font.
-  String? previewFamily,
-});
+typedef _FontEntry = ({AppFontChoice value, String label});
 
 /// Picks the interface font: the system font, the bundled fonts, and the
 /// loaded font file when one is in use.
 ///
-/// The closed field shows only the current font. The list is built when the
-/// menu opens, and only its visible rows are laid out, each in its own font
-/// once that preview has loaded (see [FontPreviewNotifier]). A menu that
-/// laid out every family up front, as `DropdownMenu` does even while closed,
-/// made the Appearance page slow to open.
+/// The closed field shows only the current font. Every row is laid out in
+/// the interface font: Flutter loads a font the first time text uses it, so
+/// showing each family in itself loaded every bundled font and made the
+/// Appearance page slow. A family is only loaded once it is selected.
 class _FontMenu extends StatefulWidget {
   const _FontMenu({
     required this.font,
@@ -520,7 +512,7 @@ class _FontMenuState extends State<_FontMenu> {
           child: InputDecorator(
             decoration: InputDecoration(
               labelText: tr('settings-appearance-font'),
-              suffixIcon: Icon(
+              suffixIcon: BlurredIcon(
                 controller.isOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down,
               ),
             ),
@@ -537,7 +529,7 @@ class _FontMenuState extends State<_FontMenu> {
 }
 
 /// The open font menu: a search field over a lazily built list.
-class _FontList extends ConsumerStatefulWidget {
+class _FontList extends StatefulWidget {
   const _FontList({
     required this.width,
     required this.current,
@@ -551,10 +543,10 @@ class _FontList extends ConsumerStatefulWidget {
   final ValueChanged<AppFontChoice> onSelected;
 
   @override
-  ConsumerState<_FontList> createState() => _FontListState();
+  State<_FontList> createState() => _FontListState();
 }
 
-class _FontListState extends ConsumerState<_FontList> {
+class _FontListState extends State<_FontList> {
   static const double _height = 360;
   static const double _rowHeight = 40;
 
@@ -576,35 +568,27 @@ class _FontListState extends ConsumerState<_FontList> {
 
   void _refresh() => setState(() {});
 
-  List<_FontEntry> _entries(ISet<String> previews) {
+  List<_FontEntry> _entries() {
     final current = widget.current;
     return [
       (
         value: const AppFontChoice.system(),
         label: widget.labelOf(const AppFontChoice.system()),
-        previewFamily: null,
       ),
       for (final family in AppFonts.bundled)
         (
           value: AppFontChoice.bundled(family),
           label: widget.labelOf(AppFontChoice.bundled(family)),
-          previewFamily: previews.contains(family)
-              ? FontPreviewNotifier.previewFamily(family)
-              : null,
         ),
       if (current is FileFontChoice)
-        (
-          value: current,
-          label: widget.labelOf(current),
-          previewFamily: ref.read(appearanceSettingsProvider).fontFamily,
-        ),
+        (value: current, label: widget.labelOf(current)),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
-    final entries = _entries(ref.watch(fontPreviewProvider))
+    final entries = _entries()
         .where((entry) => entry.label.toLowerCase().contains(query))
         .toList(growable: false);
     final colors = Theme.of(context).colorScheme;
@@ -651,7 +635,6 @@ class _FontListState extends ConsumerState<_FontList> {
                             key: ValueKey('font-entry-${entry.label}'),
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontFamily: entry.previewFamily,
                               color: selected ? colors.primary : null,
                             ),
                           ),

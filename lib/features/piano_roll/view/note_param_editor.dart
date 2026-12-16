@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/piano_roll_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
@@ -165,7 +166,7 @@ class _NoteParamEditorPanelState extends ConsumerState<NoteParamEditorPanel> {
             ],
           ),
         ),
-        Divider(height: 1, color: colors.outlineVariant),
+        Divider(height: 1, color: colors.borderSubtle),
         Expanded(
           child: Row(
             children: [

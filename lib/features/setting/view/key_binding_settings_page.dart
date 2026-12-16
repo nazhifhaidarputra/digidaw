@@ -4,6 +4,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/input/input.dart';
 import 'package:karbeat/core/input/shortcut_models.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
@@ -132,8 +133,8 @@ class _KeyBindingSettingsPageState
       color: theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow,
       shape:
           theme.cardTheme.shape ??
-          const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(12)),
+          RoundedRectangleBorder(
+            borderRadius: AppRadius.circular(AppRadius.md),
           ),
     );
     final categories = shortcuts.map((shortcut) => shortcut.category).toSet();

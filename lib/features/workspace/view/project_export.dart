@@ -8,6 +8,8 @@ import 'package:karbeat/app/providers/telemetry_polling_suppression.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/timeline_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/constants/audio_format.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/shortcut_focus_anchor.dart';
@@ -18,6 +20,8 @@ import 'package:karbeat/src/rust/api/jobs.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/api/timeline.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
+
+const double _panelRadius = AppRadius.lg;
 
 class ProjectExportPanel extends ConsumerStatefulWidget {
   final VoidCallback onClose;
@@ -210,15 +214,9 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
             height: size.height * 0.65,
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.shadow.withValues(alpha: 0.5),
-                  blurRadius: 20,
-                  spreadRadius: 5,
-                ),
-              ],
-              border: Border.all(color: colors.outlineVariant),
+              borderRadius: AppRadius.circular(_panelRadius),
+              boxShadow: AppDepth.shadows(colors, DepthLevel.high),
+              border: Border.all(color: colors.border),
             ),
             child: Column(
               children: [
@@ -227,8 +225,11 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: colors.surfaceContainer,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(8),
+                    // Inside the panel's one-pixel border.
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(
+                        AppRadius.concentric(_panelRadius, 1),
+                      ),
                     ),
                   ),
                   child: Row(
@@ -268,7 +269,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                             filled: true,
                             fillColor: colors.surfaceContainerHigh,
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: AppRadius.circular(AppRadius.xs),
                             ),
                             isDense: true,
                           ),
@@ -292,7 +293,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                             filled: true,
                             fillColor: colors.surfaceContainerHigh,
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: AppRadius.circular(AppRadius.xs),
                               borderSide: BorderSide.none,
                             ),
                             isDense: true,
@@ -316,7 +317,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        Divider(color: colors.outlineVariant),
+                        Divider(color: colors.borderSubtle),
                         const SizedBox(height: 16),
 
                         // Format Settings Row
@@ -505,9 +506,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                     vertical: 16,
                   ),
                   decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: colors.outlineVariant),
-                    ),
+                    border: Border(top: BorderSide(color: colors.border)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -585,7 +584,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: AppRadius.circular(AppRadius.xs),
       ),
       child: PopupSelect<T>(
         value: value,

@@ -6,8 +6,11 @@ import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/background_jobs_indicator.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/core/widgets/fine_grained_input.dart';
 import 'package:karbeat/features/workspace/services/workspace_navigation.dart';
 import 'package:karbeat/shared/enums/global.dart';
@@ -169,14 +172,8 @@ class WorkspaceControlDock extends ConsumerWidget {
           height: kControlDockHeight,
           decoration: BoxDecoration(
             color: colors.surfaceContainer,
-            border: Border(top: BorderSide(color: colors.outlineVariant)),
-            boxShadow: [
-              BoxShadow(
-                color: colors.shadow.withValues(alpha: 0.2),
-                blurRadius: 4,
-                offset: const Offset(0, -2),
-              ),
-            ],
+            border: Border(top: BorderSide(color: colors.border)),
+            boxShadow: AppDepth.shadows(colors, DepthLevel.low),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
@@ -202,6 +199,15 @@ class WorkspaceControlDock extends ConsumerWidget {
 
 enum _SegmentLabels { all, selected, none }
 
+const double _segmentRadius = AppRadius.lg;
+const double _segmentInset = 3;
+
+/// Concentric with the track: inset by its padding and one-pixel border.
+final BorderRadius _segmentItemRadius = AppRadius.inner(
+  _segmentRadius,
+  _segmentInset + 1,
+);
+
 /// A row of mutually exclusive choices in one rounded track.
 class _DockSegment<T> extends StatelessWidget {
   const _DockSegment({
@@ -222,11 +228,11 @@ class _DockSegment<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(_segmentInset),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: AppRadius.circular(_segmentRadius),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -259,7 +265,7 @@ class _DockSegment<T> extends StatelessWidget {
         label: choice.label,
         child: InkWell(
           onTap: () => onSelected(choice.value),
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: _segmentItemRadius,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             height: 42,
@@ -269,7 +275,7 @@ class _DockSegment<T> extends StatelessWidget {
               color: isSelected
                   ? accent.withValues(alpha: 0.2)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: _segmentItemRadius,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -338,7 +344,7 @@ class _DockMenuButton<T> extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: accent.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.circular(AppRadius.md),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -409,7 +415,7 @@ class _DockTransport extends ConsumerWidget {
               onTap: () => _togglePlayback(ref),
               child: SizedBox.square(
                 dimension: 46,
-                child: Icon(
+                child: BlurredIcon(
                   isSongPlaying ? Icons.pause : Icons.play_arrow,
                   color: colors.onPrimary,
                   size: 26,
@@ -636,17 +642,17 @@ class _DockReadout extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: AppRadius.circular(AppRadius.md),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _TransportReadout(full: full, dividerWidth: dividerWidth),
-          VerticalDivider(color: colors.outlineVariant, width: dividerWidth),
+          VerticalDivider(color: colors.borderSubtle, width: dividerWidth),
           const SizedBox(width: 48, child: BpmControl()),
           if (full) ...[
-            VerticalDivider(color: colors.outlineVariant, width: dividerWidth),
+            VerticalDivider(color: colors.borderSubtle, width: dividerWidth),
             _ReadoutField(
               label: tr('workspace-readout-signature'),
               value: '4/4',
@@ -745,7 +751,7 @@ class _TransportReadout extends ConsumerWidget {
           value: beat.toString(),
           width: 36,
         ),
-        VerticalDivider(color: colors.outlineVariant, width: dividerWidth),
+        VerticalDivider(color: colors.borderSubtle, width: dividerWidth),
         time,
       ],
     );

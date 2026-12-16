@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/features/mixer/services/routing_labels.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 
@@ -40,13 +42,13 @@ class ChannelOutputChip extends ConsumerWidget {
           : tr('mixer-not-routed'),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: AppRadius.circular(AppRadius.xs),
         child: Container(
           width: double.infinity,
           margin: const EdgeInsets.symmetric(horizontal: 6),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: AppRadius.circular(AppRadius.xs),
             border: Border.all(color: color.withValues(alpha: 0.6)),
           ),
           child: Column(
@@ -54,7 +56,7 @@ class ChannelOutputChip extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
+                  BlurredIcon(
                     linked ? Icons.arrow_downward : Icons.link_off,
                     size: 10,
                     color: color,

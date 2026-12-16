@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/mixer_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/features/mixer/services/mixer_channel_targets.dart';
@@ -196,8 +198,8 @@ class _MixerScreenState extends ConsumerState<MixerScreen> {
                   margin: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
                     color: colors.onSurface.withValues(alpha: 0.02),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: colors.outlineVariant, width: 1),
+                    borderRadius: AppRadius.circular(AppRadius.md),
+                    border: Border.all(color: colors.border, width: 1),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -257,7 +259,7 @@ class _MixerScreenState extends ConsumerState<MixerScreen> {
                       child: MultiSplitViewTheme(
                         data: MultiSplitViewThemeData(
                           dividerPainter: DividerPainters.grooved1(
-                            color: colors.outlineVariant,
+                            color: colors.border,
                             highlightedColor: colors.primary,
                           ),
                         ),
@@ -266,7 +268,7 @@ class _MixerScreenState extends ConsumerState<MixerScreen> {
                     ),
 
                     // === Divider ===
-                    Container(width: 1, color: colors.outlineVariant),
+                    Container(width: 1, color: colors.borderSubtle),
 
                     // === Master Channel (fixed) ===
                     Padding(
@@ -275,7 +277,7 @@ class _MixerScreenState extends ConsumerState<MixerScreen> {
                     ),
 
                     // === Divider ===
-                    Container(width: 1, color: colors.outlineVariant),
+                    Container(width: 1, color: colors.borderSubtle),
 
                     // === Effect Rack Panel ===
                     SizedBox(
@@ -303,7 +305,7 @@ class _MixerScreenState extends ConsumerState<MixerScreen> {
                 decoration: BoxDecoration(
                   color: colors.surfaceContainerLowest,
                   border: Border(
-                    top: BorderSide(color: colors.outlineVariant, width: 4),
+                    top: BorderSide(color: colors.border, width: 4),
                   ),
                 ),
                 child: Stack(

@@ -4,8 +4,11 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/mixer_state.dart';
 import 'package:karbeat/app/providers/recording_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/color.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/core/widgets/color_picker_dialog.dart';
 // import 'package:karbeat/core/utils/color.dart';
 import 'package:karbeat/core/utils/logger.dart';
@@ -363,8 +366,8 @@ class TrackHeader extends ConsumerWidget {
             decoration: BoxDecoration(
               color: trackColor,
               border: Border(
-                bottom: BorderSide(color: colors.outlineVariant, width: 1),
-                right: BorderSide(color: colors.outlineVariant, width: 1),
+                bottom: BorderSide(color: colors.border, width: 1),
+                right: BorderSide(color: colors.border, width: 1),
               ),
             ),
             foregroundDecoration: isSelected
@@ -392,13 +395,11 @@ class TrackHeader extends ConsumerWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 color: colors.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(4),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Colors.black38,
-                                    blurRadius: 6,
-                                  ),
-                                ],
+                                borderRadius: AppRadius.circular(AppRadius.xs),
+                                boxShadow: AppDepth.shadows(
+                                  colors,
+                                  DepthLevel.medium,
+                                ),
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.all(6),
@@ -658,11 +659,11 @@ class LaneCollapseToggle extends StatelessWidget {
       message: collapsed ? tr('track-lane-expand') : tr('track-lane-shrink'),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: AppRadius.circular(AppRadius.xs),
         child: SizedBox(
           width: 20,
           height: 20,
-          child: Icon(
+          child: BlurredIcon(
             collapsed ? Icons.unfold_more : Icons.unfold_less,
             size: 14,
             color: color,
@@ -720,9 +721,7 @@ class HeaderResizeHandleState extends State<HeaderResizeHandle> {
             border: Border(
               bottom: BorderSide(
                 width: 1,
-                color: highlight
-                    ? colors.primary
-                    : colors.outlineVariant.withValues(alpha: 0.35),
+                color: highlight ? colors.primary : colors.borderSubtle,
               ),
             ),
           ),

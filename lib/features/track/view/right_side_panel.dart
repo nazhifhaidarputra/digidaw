@@ -133,7 +133,7 @@ class _RightSidePanelState extends ConsumerState<RightSidePanel> {
             height: 34,
             decoration: BoxDecoration(
               color: colors.surfaceContainer,
-              border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+              border: Border(bottom: BorderSide(color: colors.border)),
             ),
             child: Row(
               children: [

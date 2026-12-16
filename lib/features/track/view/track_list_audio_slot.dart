@@ -527,8 +527,8 @@ class _AudioTrackSlotState extends ConsumerState<AudioTrackSlot>
           height: widget.height,
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(color: colors.outlineVariant, width: 1),
-              right: BorderSide(color: colors.outlineVariant, width: 1),
+              bottom: BorderSide(color: colors.border, width: 1),
+              right: BorderSide(color: colors.border, width: 1),
             ),
             color: candidateData.any((data) => data is BrowserSample)
                 ? colors.primary.withValues(alpha: 0.12)

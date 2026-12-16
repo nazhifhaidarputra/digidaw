@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/features/track/services/curve_sampler.dart';
 import 'package:karbeat/features/track/view/track_header.dart';
 import 'package:karbeat/src/rust/api/automation.dart';
@@ -46,8 +48,8 @@ class AutomationLaneHeader extends ConsumerWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         border: Border(
-          bottom: BorderSide(color: colors.outlineVariant, width: 1),
-          right: BorderSide(color: colors.outlineVariant, width: 1),
+          bottom: BorderSide(color: colors.border, width: 1),
+          right: BorderSide(color: colors.border, width: 1),
         ),
       ),
       child: Row(
@@ -113,7 +115,7 @@ class AutomationLaneHeader extends ConsumerWidget {
 
             // Toggle active state
             IconButton(
-              icon: Icon(
+              icon: BlurredIcon(
                 lane.enabled ? Icons.power_settings_new : Icons.power_off,
                 color: lane.enabled ? colors.primary : colors.outline,
                 size: 16,

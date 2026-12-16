@@ -230,14 +230,14 @@ class SampleBrowserPanel extends ConsumerWidget {
         padding: EdgeInsets.only(left: 4 + row.depth * 14.0, right: 6),
         child: Row(
           children: [
-            Icon(
+            BlurredIcon(
               isExpanded
                   ? Icons.keyboard_arrow_down
                   : Icons.keyboard_arrow_right,
               size: 16,
               color: colors.onSurfaceVariant,
             ),
-            Icon(
+            BlurredIcon(
               isExpanded ? Icons.folder_open_outlined : Icons.folder_outlined,
               size: 16,
               color: colors.tertiary,
@@ -274,7 +274,7 @@ class SampleBrowserPanel extends ConsumerWidget {
           padding: EdgeInsets.only(left: 8 + row.depth * 14.0, right: 8),
           child: Row(
             children: [
-              Icon(
+              BlurredIcon(
                 selected ? Icons.volume_up : Icons.audio_file_outlined,
                 size: 15,
                 color: selected ? colors.primary : colors.onSurfaceVariant,

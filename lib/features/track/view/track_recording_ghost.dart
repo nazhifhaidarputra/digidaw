@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/recording_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/clip_time_utils.dart';
 import 'package:karbeat/features/track/view/waveform_painter.dart';
@@ -56,7 +57,7 @@ class TrackRecordingGhost extends ConsumerWidget {
               child: Container(
                 decoration: BoxDecoration(
                   color: colors.error.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: AppRadius.circular(AppRadius.xs),
                   border: Border.all(color: colors.error, width: 1.5),
                 ),
                 clipBehavior: Clip.hardEdge,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/blocking_task_provider.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 
 /// Covers [child] with a modal spinner while [blockingTaskProvider] has an
@@ -116,7 +117,7 @@ class _BlockingBarrier extends StatelessWidget {
             child: Material(
               key: const ValueKey('blocking-task-overlay'),
               color: colors.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: AppRadius.circular(AppRadius.lg),
               elevation: 8,
               child: Padding(
                 padding: const EdgeInsets.symmetric(

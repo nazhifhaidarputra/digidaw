@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/shared/models/piano_key.dart';
 import 'package:karbeat/src/rust/api/project.dart';
@@ -15,6 +17,8 @@ import 'package:karbeat/core/utils/formatter.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/widgets/shortcut_focus_anchor.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
+
+const double _panelRadius = AppRadius.md;
 
 class FloatingMidiKeyboard extends ConsumerStatefulWidget {
   const FloatingMidiKeyboard({super.key});
@@ -167,20 +171,15 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
         child: Material(
           color: Colors.transparent,
           elevation: 12,
-          borderRadius: BorderRadius.circular(8),
+          shadowColor: colors.depthShadow,
+          borderRadius: AppRadius.circular(_panelRadius),
           child: Container(
             width: 520,
             decoration: BoxDecoration(
               color: colors.surfaceContainer,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: colors.outlineVariant),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.shadow.withValues(alpha: 0.55),
-                  blurRadius: 10,
-                  offset: Offset(0, 5),
-                ),
-              ],
+              borderRadius: AppRadius.circular(_panelRadius),
+              border: Border.all(color: colors.border),
+              boxShadow: AppDepth.shadows(colors, DepthLevel.high),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -200,12 +199,13 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
                     ),
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerHigh,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(8),
+                      // Inside the panel's one-pixel border.
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(
+                          AppRadius.concentric(_panelRadius, 1),
+                        ),
                       ),
-                      border: Border(
-                        bottom: BorderSide(color: colors.outlineVariant),
-                      ),
+                      border: Border(bottom: BorderSide(color: colors.border)),
                     ),
                     child: Row(
                       children: [
@@ -237,8 +237,8 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
                             ),
                             decoration: BoxDecoration(
                               color: colors.surfaceContainerLowest,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: colors.outlineVariant),
+                              borderRadius: AppRadius.circular(AppRadius.xs),
+                              border: Border.all(color: colors.border),
                             ),
                             child: Text(
                               kState.baseNoteLabel,
@@ -305,8 +305,8 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
                             color: colors.surfaceContainerLowest,
-                            border: Border.all(color: colors.outlineVariant),
-                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: colors.border),
+                            borderRadius: AppRadius.circular(AppRadius.xs),
                           ),
                           child: PopupSelect<int>(
                             value: activeGeneratorId,
@@ -440,8 +440,8 @@ class _FloatingMidiKeyboardState extends ConsumerState<FloatingMidiKeyboard> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: colors.surfaceContainerLowest,
-            border: Border.all(color: colors.outlineVariant),
-            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: colors.border),
+            borderRadius: AppRadius.circular(AppRadius.xs),
           ),
           child: PopupSelect<int>(
             value: pitchClass,

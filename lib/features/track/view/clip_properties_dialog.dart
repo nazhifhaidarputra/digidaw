@@ -7,6 +7,8 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/clip_time_utils.dart';
 import 'package:karbeat/core/widgets/rename_dialog.dart';
@@ -823,11 +825,11 @@ class _ClipAutomationSectionState
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.surfaceContainerLowest,
-                border: Border.all(color: colors.outlineVariant),
-                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: colors.border),
+                borderRadius: AppRadius.circular(AppRadius.sm),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: AppRadius.inner(AppRadius.sm, 1),
                 child: Stack(
                   children: [
                     Positioned.fill(

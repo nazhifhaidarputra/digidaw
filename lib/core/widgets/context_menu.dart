@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 
 /// Context action for an context menu available component
@@ -40,6 +42,9 @@ class DawContextAction {
 }
 
 /// Shows the DAW styled context menu dialog. Resolves when the menu closes.
+/// Gap between the context menu dialog's edge and its rows.
+const double _menuInset = 8;
+
 Future<void> showDawContextMenu({
   required BuildContext context,
   required List<DawContextAction> actions,
@@ -54,7 +59,7 @@ Future<void> showDawContextMenu({
         title: title != null
             ? Text(title, style: TextStyle(color: colors.onSurface))
             : null,
-        contentPadding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
+        contentPadding: const EdgeInsets.all(_menuInset),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -63,12 +68,12 @@ Future<void> showDawContextMenu({
               if (header != null) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 24.0,
+                    horizontal: 24.0 - _menuInset,
                     vertical: 8.0,
                   ),
                   child: header,
                 ),
-                Divider(color: colors.outlineVariant, height: 16),
+                Divider(color: colors.borderSubtle, height: 16),
               ],
 
               ...actions.map(
@@ -103,7 +108,15 @@ class _DawContextMenuEntry extends StatelessWidget {
     final color =
         action.color ??
         (action.isDestructive ? colors.error : colors.onSurface);
-    final padding = EdgeInsets.only(left: 24.0 + indent, right: 24.0);
+    // Rows sit [_menuInset] inside the dialog, so their highlight is
+    // concentric with its corner and their text keeps the dialog's margin.
+    final padding = EdgeInsets.only(
+      left: 24.0 - _menuInset + indent,
+      right: 24.0 - _menuInset,
+    );
+    final shape = RoundedRectangleBorder(
+      borderRadius: AppRadius.inner(AppRadius.xl, _menuInset),
+    );
     final leading = action.icon != null
         ? Icon(action.icon, color: color, size: 20)
         : null;
@@ -127,8 +140,8 @@ class _DawContextMenuEntry extends StatelessWidget {
         subtitle: subtitle,
         iconColor: colors.onSurfaceVariant,
         collapsedIconColor: colors.onSurfaceVariant,
-        shape: const Border(),
-        collapsedShape: const Border(),
+        shape: shape,
+        collapsedShape: shape,
         backgroundColor: colors.onSurface.withValues(alpha: 0.04),
         children: [
           for (final child in children)
@@ -143,6 +156,7 @@ class _DawContextMenuEntry extends StatelessWidget {
 
     return ListTile(
       contentPadding: padding,
+      shape: shape,
       leading: leading,
       title: title,
       subtitle: subtitle,
@@ -198,6 +212,9 @@ class ContextMenuWrapper extends StatelessWidget {
 /// are more, or they don't all fit the available width, the rest move behind
 /// a More button that opens them in a context menu, so put the most used
 /// actions first.
+const double _barRadius = AppRadius.md;
+const double _barInset = 8;
+
 class FloatingContextPanel extends StatelessWidget {
   final List<DawContextAction> actions;
   final VoidCallback onClose;
@@ -298,12 +315,13 @@ class FloatingContextPanel extends StatelessWidget {
           return Center(
             child: Material(
               elevation: 8,
-              borderRadius: BorderRadius.circular(12),
+              shadowColor: colors.depthShadow,
+              borderRadius: AppRadius.circular(_barRadius),
               color: colors.surfaceContainerHigh,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 8,
+                  vertical: _barInset,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -311,7 +329,7 @@ class FloatingContextPanel extends StatelessWidget {
                     // Title / Close button
                     InkWell(
                       onTap: onClose,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: AppRadius.inner(_barRadius, _barInset),
                       child: Padding(
                         padding: const EdgeInsets.only(right: 12),
                         child: Row(
@@ -334,11 +352,7 @@ class FloatingContextPanel extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Container(
-                      width: 1,
-                      height: 24,
-                      color: colors.outlineVariant,
-                    ),
+                    Container(width: 1, height: 24, color: colors.borderSubtle),
                     const SizedBox(width: 8),
 
                     // Action Buttons
@@ -395,7 +409,7 @@ class _FloatingActionButtonItem extends StatelessWidget {
       message: action.title,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadius.inner(_barRadius, _barInset),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Column(

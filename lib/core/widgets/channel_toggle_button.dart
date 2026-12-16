@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 
 /// Compact latching button for channel flags such as mute (M) and solo (S).
 class ChannelToggleButton extends StatelessWidget {
@@ -35,9 +37,9 @@ class ChannelToggleButton extends StatelessWidget {
           color: isActive
               ? activeColor.withValues(alpha: 0.85)
               : colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: AppRadius.circular(AppRadius.xs),
           border: Border.all(
-            color: isActive ? activeColor : colors.outlineVariant,
+            color: isActive ? colors.accentBorder(activeColor) : colors.border,
             width: 1,
           ),
         ),

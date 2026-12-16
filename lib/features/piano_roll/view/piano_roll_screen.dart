@@ -9,7 +9,11 @@ import 'package:karbeat/app/providers/piano_roll_state.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/utils/oklch.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/core/widgets/overlap_shade.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
@@ -773,7 +777,7 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                   child: MultiSplitViewTheme(
                     data: MultiSplitViewThemeData(
                       dividerPainter: DividerPainters.grooved1(
-                        color: colors.outlineVariant,
+                        color: colors.border,
                         highlightedColor: colors.primary,
                         thickness: 1,
                       ),
@@ -1144,7 +1148,11 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                                                 ? 0.3
                                                                 : 0.8,
                                                             borderColor: colors
-                                                                .outlineVariant,
+                                                                .accentBorder(
+                                                                  colors
+                                                                      .onPrimary,
+                                                                  0.3,
+                                                                ),
                                                             onTapOverride: () {
                                                               if (selectedTool ==
                                                                       PianoRollToolSelection
@@ -1445,7 +1453,7 @@ class _PianoRollBottomPanelView extends StatelessWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: colors.outlineVariant),
+          Divider(height: 1, color: colors.borderSubtle),
           Expanded(
             child: selectedPanel == _PianoRollBottomPanel.keyboard
                 ? LayoutBuilder(
@@ -1573,7 +1581,7 @@ class _PianoRollToolbar extends ConsumerWidget {
             // Pattern transport: play/pause resumes from the pattern
             // playhead, stop rewinds it.
             IconButton(
-              icon: Icon(
+              icon: BlurredIcon(
                 isPatternPlaying ? Icons.pause : Icons.play_arrow,
                 color: isPatternPlaying
                     ? colors.tertiary
@@ -1903,7 +1911,7 @@ class _PianoRollToolbar extends ConsumerWidget {
     return Container(
       width: 1,
       height: 30,
-      color: Theme.of(context).colorScheme.outlineVariant,
+      color: Theme.of(context).colorScheme.borderSubtle,
     );
   }
 }
@@ -1928,13 +1936,13 @@ class _ToolButton extends StatelessWidget {
       message: label,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: AppRadius.circular(AppRadius.xs),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: isActive
               ? BoxDecoration(
                   color: colors.primary.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: AppRadius.circular(AppRadius.xs),
                 )
               : null,
           child: Icon(
@@ -2467,11 +2475,11 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
                 child: Container(
                   decoration: BoxDecoration(
                     color: _mode != _NoteDragMode.none
-                        ? colors.primary
-                        : colors.primaryContainer,
+                        ? _draggedNoteColor(colors)
+                        : colors.primary,
                     borderRadius: BorderRadius.circular(2),
                     border: Border.all(
-                      color: widget.borderColor ?? colors.primary,
+                      color: widget.borderColor ?? colors.onPrimary,
                     ),
                   ),
                   child: _localWidth > 30
@@ -2479,9 +2487,7 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
                           child: Icon(
                             Icons.drag_handle,
                             size: 12,
-                            color: colors.onPrimaryContainer.withValues(
-                              alpha: 0.5,
-                            ),
+                            color: colors.onPrimary.withValues(alpha: 0.5),
                           ),
                         )
                       : null,
@@ -2494,6 +2500,12 @@ class _InteractiveNoteState extends ConsumerState<_InteractiveNote> {
     );
   }
 }
+
+/// Note fill while it is dragged: the note colour pushed further from the
+/// background, so the moving note stands out from the rest.
+Color _draggedNoteColor(ColorScheme colors) => colors.primary.shiftLightness(
+  colors.brightness == Brightness.dark ? 0.08 : -0.08,
+);
 
 class _PianoGridPainter extends CustomPainter {
   final ScrollController horizontalController;
@@ -2961,20 +2973,21 @@ class _InteractiveNoteGroupState extends ConsumerState<_InteractiveNoteGroup> {
                       child: Container(
                         decoration: BoxDecoration(
                           color: _mode != _NoteDragMode.none
-                              ? colors.primary
-                              : colors.primaryContainer,
+                              ? _draggedNoteColor(colors)
+                              : colors.primary,
                           borderRadius: BorderRadius.circular(2),
+                          // A contrasting ring marks the selection.
                           border: Border.all(
-                            color: colors.primary,
+                            color: colors.onPrimary,
                             width: 1.5,
-                          ), // Thick white border for selection
+                          ),
                         ),
                         child: noteWidth > 30
                             ? Center(
                                 child: Icon(
                                   Icons.drag_handle,
                                   size: 12,
-                                  color: colors.onPrimaryContainer.withValues(
+                                  color: colors.onPrimary.withValues(
                                     alpha: 0.5,
                                   ),
                                 ),

@@ -4,6 +4,8 @@ import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/mixer_state.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/widgets/channel_toggle_button.dart';
@@ -183,7 +185,12 @@ class _MixerChannelStripState extends ConsumerState<MixerChannelStrip> {
     final accentColor = isMaster
         ? colors.tertiary
         : identity.color ?? colors.primary;
-    const labelRadius = BorderRadius.vertical(top: Radius.circular(9));
+    final borderWidth = widget.isSelected ? 2.0 : 1.0;
+    // The label sits just inside the strip's border, so its corner shares the
+    // strip's centre.
+    final labelRadius = BorderRadius.vertical(
+      top: Radius.circular(AppRadius.concentric(_stripRadius, borderWidth)),
+    );
     final label = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -212,13 +219,15 @@ class _MixerChannelStripState extends ConsumerState<MixerChannelStrip> {
         color: isMaster
             ? colors.tertiaryContainer.withValues(alpha: 0.4)
             : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadius.circular(_stripRadius),
         // The master outline is the animated rainbow drawn around the strip.
         border: isMaster
             ? null
             : Border.all(
-                color: widget.isSelected ? accentColor : colors.outlineVariant,
-                width: widget.isSelected ? 2 : 1,
+                color: widget.isSelected
+                    ? colors.accentBorder(accentColor, 0.8)
+                    : colors.border,
+                width: borderWidth,
               ),
         boxShadow: widget.isSelected
             ? [
@@ -330,7 +339,7 @@ class _MixerChannelStripState extends ConsumerState<MixerChannelStrip> {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: isMaster
             ? RainbowSparkle(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppRadius.circular(_stripRadius),
                 borderWidth: widget.isSelected ? 2.5 : 1.5,
                 child: strip,
               )
@@ -343,6 +352,8 @@ class _MixerChannelStripState extends ConsumerState<MixerChannelStrip> {
 /// Range the engine normalizes volume automation over. The fader itself stops
 /// at -60 dB, where it reads as silence, so its displayed range is narrower.
 const _volumeAutomationMinDb = -100.0;
+
+const double _stripRadius = AppRadius.md;
 const _volumeAutomationMaxDb = 6.0;
 
 /// Fader volume in dB, with the bottom of the range shown as silence.

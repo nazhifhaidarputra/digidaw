@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/log_models.dart';
 import 'package:karbeat/core/utils/result_type.dart';
+import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
 import 'package:karbeat/features/setting/services/log_export_service.dart';
 import 'package:karbeat/features/setting/services/log_provider.dart';
 
@@ -215,7 +218,9 @@ class _LogSettingsPageState extends ConsumerState<LogSettingsPage> {
                         _displayPaused = !_displayPaused;
                       });
                     },
-                    icon: Icon(_displayPaused ? Icons.play_arrow : Icons.pause),
+                    icon: BlurredIcon(
+                      _displayPaused ? Icons.play_arrow : Icons.pause,
+                    ),
                     label: Text(
                       _displayPaused
                           ? tr('settings-logs-resume')
@@ -260,9 +265,9 @@ class _LogSettingsPageState extends ConsumerState<LogSettingsPage> {
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
                   border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant,
+                    color: Theme.of(context).colorScheme.border,
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppRadius.circular(AppRadius.md),
                 ),
                 child: visibleEntries.isEmpty
                     ? Center(child: Text(tr('settings-logs-empty')))
@@ -395,7 +400,7 @@ class _LogSourceLabel extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: AppRadius.circular(AppRadius.xs),
       ),
       child: Text(
         source.label.toUpperCase(),

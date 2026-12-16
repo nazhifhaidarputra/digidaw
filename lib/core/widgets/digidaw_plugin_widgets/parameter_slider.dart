@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/core/utils/oklch.dart';
 
 /// A highly stylized parameter slider. The styling is very different from
 /// standard flutter slider.
@@ -141,7 +142,7 @@ class _StudioFaderThumbShape extends SliderComponentShape {
 
     // Create a 3D metallic/plastic gradient for the fader cap
     final Paint thumbPaint = Paint()
-      ..shader = LinearGradient(
+      ..shader = OklchGradient.linear(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [

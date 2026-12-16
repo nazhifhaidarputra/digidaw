@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/piano_roll_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/plugins/services/plugin_ui_launcher.dart';
 import 'package:karbeat/features/source/services/audio_source_import.dart';
@@ -102,7 +103,7 @@ class SourceListScreen extends ConsumerWidget {
             }, childCount: generators.length),
           ),
 
-          SliverToBoxAdapter(child: Divider(color: colors.outlineVariant)),
+          SliverToBoxAdapter(child: Divider(color: colors.borderSubtle)),
 
           // ================================================
           // 2. AUDIO CLIPS SECTION
@@ -207,7 +208,7 @@ class SourceListScreen extends ConsumerWidget {
             ),
           ),
 
-          SliverToBoxAdapter(child: Divider(color: colors.outlineVariant)),
+          SliverToBoxAdapter(child: Divider(color: colors.borderSubtle)),
 
           // Patterns list
           SliverToBoxAdapter(

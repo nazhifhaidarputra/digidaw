@@ -8,8 +8,11 @@ import 'package:karbeat/app/providers/master_scope_state.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/telemetry_polling_suppression.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
+import 'package:karbeat/core/utils/oklch.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 
@@ -111,11 +114,11 @@ class _MasterScopeState extends ConsumerState<MasterScope>
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: colors.outlineVariant),
+              borderRadius: AppRadius.circular(AppRadius.xs),
+              border: Border.all(color: colors.border),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: AppRadius.inner(AppRadius.xs, 1),
               child: RepaintBoundary(
                 child: CustomPaint(
                   size: Size.infinite,
@@ -228,7 +231,7 @@ class _MasterScopePainter extends CustomPainter {
     final width = size.width / bands.length;
     final gap = width > 3 ? 1.0 : 0.0;
     final paint = Paint()
-      ..shader = LinearGradient(
+      ..shader = OklchGradient.linear(
         begin: Alignment.bottomCenter,
         end: Alignment.topCenter,
         colors: [line.withValues(alpha: 0.55), line],

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/mixer_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/src/rust/api/mixer.dart' as mixer_api;
 import 'package:karbeat/src/rust/api/plugin.dart' as plugin_api;
@@ -227,8 +229,8 @@ class _SidechainSourcePanelState extends ConsumerState<SidechainSourcePanel> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: AppRadius.circular(AppRadius.md),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,7 +289,7 @@ class _SidechainSourcePanelState extends ConsumerState<SidechainSourcePanel> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                   decoration: BoxDecoration(
                     color: colors.surfaceContainer,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: AppRadius.circular(AppRadius.sm),
                   ),
                   child: Column(
                     children: [

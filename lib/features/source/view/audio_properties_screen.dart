@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/src/rust/api/jobs.dart';
 import 'package:karbeat/src/rust/api/audio_analysis.dart';
@@ -75,7 +77,7 @@ class AudioPropertiesScreen extends ConsumerWidget {
               // HEADER
               _buildInfoSection(context, props),
 
-              Divider(color: colors.outlineVariant),
+              Divider(color: colors.borderSubtle),
 
               // WAVEFORM
               Expanded(
@@ -85,11 +87,11 @@ class AudioPropertiesScreen extends ConsumerWidget {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerLowest,
-                      border: Border.all(color: colors.outlineVariant),
-                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: colors.border),
+                      borderRadius: AppRadius.circular(AppRadius.sm),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: AppRadius.inner(AppRadius.sm, 1),
                       child: Stack(
                         children: [
                           Positioned.fill(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/features/setting/models/app_color_theme.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 
@@ -90,6 +92,29 @@ abstract final class AppTheme {
     ColorScheme colorScheme, {
     String? fontFamily,
   }) {
+    final border = BorderSide(color: colorScheme.border);
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: AppRadius.circular(AppRadius.sm),
+    );
+    // Menus keep their items inset by [menuInset], so an item's highlight
+    // is concentric with the menu's corner.
+    const menuInset = 4.0;
+    final menuItemShape = RoundedRectangleBorder(
+      borderRadius: AppRadius.inner(AppRadius.md, menuInset),
+    );
+    final menuStyle = MenuStyle(
+      backgroundColor: WidgetStatePropertyAll(colorScheme.surfaceContainerHigh),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      shadowColor: WidgetStatePropertyAll(colorScheme.depthShadow),
+      padding: const WidgetStatePropertyAll(EdgeInsets.all(menuInset)),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: AppRadius.circular(AppRadius.md),
+          side: border,
+        ),
+      ),
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: colorScheme.brightness,
@@ -97,7 +122,9 @@ abstract final class AppTheme {
       fontFamily: fontFamily,
       scaffoldBackgroundColor: colorScheme.surface,
       canvasColor: colorScheme.surface,
-      dividerColor: colorScheme.outlineVariant,
+      dividerColor: colorScheme.borderSubtle,
+      shadowColor: colorScheme.depthShadow,
+      dividerTheme: DividerThemeData(color: colorScheme.borderSubtle),
       appBarTheme: AppBarTheme(
         backgroundColor: colorScheme.surfaceContainer,
         foregroundColor: colorScheme.onSurface,
@@ -107,20 +134,101 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: colorScheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
+        shadowColor: colorScheme.depthShadow,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.circular(AppRadius.xl),
+          side: border,
+        ),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: colorScheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
+        shadowColor: colorScheme.depthShadow,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.circular(AppRadius.md),
+          side: border,
+        ),
+      ),
+      menuTheme: MenuThemeData(style: menuStyle),
+      dropdownMenuTheme: DropdownMenuThemeData(menuStyle: menuStyle),
+      menuButtonTheme: MenuButtonThemeData(
+        style: ButtonStyle(shape: WidgetStatePropertyAll(menuItemShape)),
       ),
       cardTheme: CardThemeData(
         color: colorScheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
+        shadowColor: colorScheme.depthShadow,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.circular(AppRadius.md),
+          side: border,
+        ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colorScheme.primaryContainer,
         foregroundColor: colorScheme.onPrimaryContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.circular(AppRadius.lg),
+        ),
       ),
-      inputDecorationTheme: const InputDecorationTheme(isDense: true),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: controlShape),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          shape: controlShape,
+          shadowColor: colorScheme.depthShadow,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: controlShape, side: border),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: controlShape),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(shape: controlShape, side: border),
+      ),
+      chipTheme: ChipThemeData(shape: controlShape, side: border),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: colorScheme.inverseSurface,
+          borderRadius: AppRadius.circular(AppRadius.xs + 2),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.circular(AppRadius.md),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        isDense: true,
+        border: OutlineInputBorder(
+          borderRadius: AppRadius.circular(AppRadius.sm),
+        ),
+        // Only colours the side of outlined fields; a field that asks for
+        // no border keeps none.
+        outlineBorder: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return BorderSide(color: colorScheme.borderSubtle);
+          }
+          if (states.contains(WidgetState.error)) {
+            return BorderSide(
+              color: colorScheme.accentBorder(colorScheme.error, 0.8),
+              width: states.contains(WidgetState.focused) ? 1.5 : 1,
+            );
+          }
+          if (states.contains(WidgetState.focused)) {
+            return BorderSide(
+              color: colorScheme.accentBorder(colorScheme.primary, 0.8),
+              width: 1.5,
+            );
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return BorderSide(color: colorScheme.borderStrong);
+          }
+          return BorderSide(color: colorScheme.border);
+        }),
+      ),
       listTileTheme: const ListTileThemeData(dense: true),
     );
   }

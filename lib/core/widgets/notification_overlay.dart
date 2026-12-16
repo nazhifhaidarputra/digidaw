@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
+import 'package:karbeat/app/theme/app_depth.dart';
+import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/shared/models/user_notification.dart';
 
@@ -135,15 +137,14 @@ class _NotificationBox extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
           decoration: BoxDecoration(
             color: colors.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(8),
-            border: Border(left: BorderSide(color: accent, width: 4)),
-            boxShadow: [
-              BoxShadow(
-                color: colors.shadow.withValues(alpha: 0.4),
-                blurRadius: 18,
-                offset: Offset(0, 6),
+            borderRadius: AppRadius.circular(AppRadius.md),
+            border: Border(
+              left: BorderSide(
+                color: colors.accentBorder(accent, 0.85),
+                width: 4,
               ),
-            ],
+            ),
+            boxShadow: AppDepth.shadows(colors, DepthLevel.high),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

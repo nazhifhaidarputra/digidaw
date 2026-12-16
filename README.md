@@ -41,6 +41,60 @@ flutter run -d linux
 
 Building a release bundle is handled by `./scripts/builder/build_linux.sh`. Windows and Android build scripts live in `scripts/builder/` as well.
 
+### Building with a limited number of jobs
+
+By default every build tool uses all CPU cores, which can freeze a slow machine or run it out of memory while the Rust engine compiles. To cap the build at `N` parallel jobs, choose `N` and pass it to each tool. Below, `N=4` is only an example; any positive whole number works.
+
+The Rust engine is compiled by Cargo, which `flutter run` and `flutter build` start through cargokit. Cargo reads its limit from `CARGO_BUILD_JOBS`.
+
+On Linux:
+
+```sh
+N=4
+
+flutter pub get
+
+# Debug run
+CARGO_BUILD_JOBS=$N flutter run -d linux
+
+# Release build, written to build/linux/x64/release/bundle/
+CARGO_BUILD_JOBS=$N flutter build linux --release
+
+# Release bundle with the build script; it also caps Ninja
+./scripts/builder/build_linux.sh --jobs $N
+```
+
+Ninja builds the small C++ runner during `flutter run` and `flutter build`, and Flutter does not pass a job limit to it. The Rust engine is the heavy part, so `CARGO_BUILD_JOBS` is the limit that matters.
+
+On Windows, in PowerShell, `CMAKE_BUILD_PARALLEL_LEVEL` also caps MSBuild:
+
+```powershell
+$N = 4
+
+flutter pub get
+
+$env:CARGO_BUILD_JOBS = $N
+$env:CMAKE_BUILD_PARALLEL_LEVEL = $N
+
+flutter run -d windows
+flutter build windows --release
+
+# Installer and zip with the build script; it also caps vcpkg
+.\scripts\builder\build_windows.ps1 -Jobs $N
+```
+
+For Android, `./scripts/builder/build_android.sh --jobs $N` takes the same option.
+
+Tests and Rust checks take the limit as a flag:
+
+```sh
+flutter test --concurrency=$N test/path/to/some_test.dart
+cargo check -j $N -p karbeat-core          # run inside rust/
+cargo test -j $N -p karbeat-core <filter>  # run inside rust/
+```
+
+To keep a limit for every command in a shell session, export it once: `export CARGO_BUILD_JOBS=$N`.
+
 ## Roadmap
 
 ### Implemented
