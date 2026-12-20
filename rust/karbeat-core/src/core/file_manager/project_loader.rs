@@ -665,20 +665,21 @@ mod test {
     #[test]
     fn saved_projects_are_json_with_a_format_version() {
         let dir = tempdir().unwrap();
-        let project = dir.path().join("v2.dgdaw");
+        let project = dir.path().join("v3.dgdaw");
         save_daw_project(&project, &ApplicationState::default()).unwrap();
 
         let manifest: serde_json::Value =
             serde_json::from_slice(&archive_entry(&project, "format.json").unwrap()).unwrap();
-        assert_eq!(manifest["version"], 2);
+        assert_eq!(manifest["version"], 3);
         let payload: serde_json::Value =
             serde_json::from_slice(&archive_entry(&project, "project.json").unwrap()).unwrap();
-        assert!(payload["transport"]["bpm"].is_number());
+        assert_eq!(payload["version"], 3);
+        assert!(payload["project"]["transport"]["bpm"].is_number());
         assert!(archive_entry(&project, "project.msgpack").is_none());
     }
 
     #[test]
-    fn v1_projects_load_and_resave_as_v2() {
+    fn v1_projects_load_and_resave_as_the_current_version() {
         let mut state = ApplicationState::default();
         state.transport.bpm = 132.0;
         state.metadata.name = "Old project".into();
@@ -715,6 +716,38 @@ mod test {
             serde_json::to_value(&loaded).unwrap(),
             serde_json::to_value(&reloaded).unwrap()
         );
+    }
+
+    #[test]
+    fn v2_projects_load_and_resave_as_the_current_version() {
+        let mut state = ApplicationState::default();
+        state.transport.bpm = 111.0;
+        let dir = tempdir().unwrap();
+        let v2 = dir.path().join("v2.dgdaw");
+        {
+            let mut file = File::create(&v2).unwrap();
+            file.write_all(KARBEAT_MAGIC_HEADER).unwrap();
+            let mut zip = ZipWriter::new(file);
+            let options = SimpleFileOptions::default();
+            zip.start_file("metadata.toml", options).unwrap();
+            zip.write_all(toml::to_string(&state.metadata).unwrap().as_bytes())
+                .unwrap();
+            zip.add_directory("audio/", options).unwrap();
+            zip.start_file("format.json", options).unwrap();
+            zip.write_all(br#"{"version":2}"#).unwrap();
+            zip.start_file("project.json", options).unwrap();
+            zip.write_all(&serde_json::to_vec(&state).unwrap()).unwrap();
+            zip.finish().unwrap();
+        }
+
+        let loaded = load_daw_project(&v2).unwrap();
+        assert_eq!(loaded.transport.bpm, 111.0);
+        let v3 = dir.path().join("v3.dgdaw");
+        save_daw_project(&v3, &loaded).unwrap();
+        let payload: serde_json::Value =
+            serde_json::from_slice(&archive_entry(&v3, "project.json").unwrap()).unwrap();
+        assert_eq!(payload["version"], 3);
+        assert_eq!(load_daw_project(&v3).unwrap().transport.bpm, 111.0);
     }
 
     #[test]

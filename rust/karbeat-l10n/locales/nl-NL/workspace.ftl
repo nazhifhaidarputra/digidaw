@@ -104,3 +104,8 @@ workspace-readout-time = TIJD
 workspace-dock-switch-view = Weergave wisselen
 workspace-dock-pick-tool = Gereedschap kiezen
 workspace-dock-more = Uitlijnen, volgen, metronoom en toetsenbord
+
+## Tempo
+
+workspace-tempo = Tempo
+workspace-tempo-automated-hint = Tempo-automatisering bepaalt het tempo. Wijzigingen stellen het projecttempo in, dat speelt zolang de automatisering uit staat.

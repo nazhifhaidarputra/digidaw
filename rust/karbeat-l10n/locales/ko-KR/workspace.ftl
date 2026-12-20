@@ -104,3 +104,8 @@ workspace-readout-time = 시간
 workspace-dock-switch-view = 보기 전환
 workspace-dock-pick-tool = 도구 선택
 workspace-dock-more = 스냅, 따라가기, 메트로놈, 건반
+
+## Tempo
+
+workspace-tempo = 템포
+workspace-tempo-automated-hint = 템포 오토메이션이 템포를 제어합니다. 변경하면 프로젝트 템포가 설정되며, 오토메이션이 꺼져 있는 동안 이 템포로 재생됩니다.

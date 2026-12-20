@@ -280,6 +280,7 @@ fn render_looping_voice(
         }
         * waveform.realtime_pitch().map_or(1.0, |(scale, _)| scale);
     let clip_offset = voice.clip_content_offset;
+    let content = voice.content;
     let origin = clip_offset as f64 * pitch_step * tempo_rate;
     let declick_samples = (sample_rate as f32 * 0.002) as u64;
     // From the source's first frame there is nothing cut off to click, so the clip opens at
@@ -304,9 +305,9 @@ fn render_looping_voice(
         declick_out: declick_samples as u32,
         clip_envelope,
         clip_cursor: clip_envelope
-            .map(|envelope| EnvelopeCursor::seek(envelope, clip_offset + u64::from(start_elapsed)))
+            .map(|envelope| EnvelopeCursor::seek(envelope, content.at(u64::from(start_elapsed))))
             .unwrap_or_default(),
-        content_offset: clip_offset,
+        content,
         waveform_envelope,
         waveform_cursor: EnvelopeCursor::default(),
         waveform_frames: source_frames as u64,
@@ -320,19 +321,25 @@ fn render_looping_voice(
     let mut done = 0;
     while done < frames {
         let elapsed = u64::from(start_elapsed) + done as u64;
-        let phase = modulation.loop_phase(clip_offset, elapsed);
-        let left_in_repeat = (phase.length - phase.into).max(1);
+        // The loop counts content units; the render counts output samples.
+        let content_elapsed = content.elapsed(elapsed);
+        let phase = modulation.loop_phase(content.offset, content_elapsed);
+        let left_in_repeat = (content
+            .to_samples(phase.length.saturating_sub(phase.into) as f64)
+            .ceil() as u64)
+            .max(1);
         let mut run = (frames - done).min(usize::try_from(left_in_repeat).unwrap_or(usize::MAX));
         let run_start = done;
         done += run;
 
-        let timeline_pos = clip_offset + elapsed;
-        let repeat_start = timeline_pos - phase.into;
+        let timeline_pos = content.offset.saturating_add(content_elapsed);
+        let repeat_start = timeline_pos.saturating_sub(phase.into);
         // Only the first repeat opens the clip; later ones follow a repeat that faded out, and
         // ramp in to hide the jump back.
-        let ramps_in = !(from_source_start && elapsed == phase.into);
+        let ramps_in = !(from_source_start && content_elapsed == phase.into);
         let step = read_rate * modulation.pitch_scale_at(repeat_start);
-        let unwrapped = origin + phase.into as f64 * step;
+        let into_samples = content.to_samples(phase.into as f64);
+        let unwrapped = origin + into_samples * step;
         if !is_looping {
             // A source that ends inside the repeat is silent for the rest of it.
             let max_steps = (source_frames - 1.0 - unwrapped) / step;
@@ -343,8 +350,9 @@ fn render_looping_voice(
         }
         let mut read_index = bounds.read_pos(0.0, unwrapped);
 
-        let ramp = declick_samples.min(phase.length / 4).max(1);
-        let (into, length) = (phase.into, phase.length);
+        let length_samples = content.to_samples(phase.length as f64).round() as u64;
+        let ramp = declick_samples.min(length_samples / 4).max(1);
+        let (into, length) = (into_samples.round() as u64, length_samples);
         let repeat_gain = move |frame: u32| {
             let at = into + u64::from(frame);
             let to_end = length.saturating_sub(at);
@@ -368,7 +376,7 @@ fn render_looping_voice(
                 loop_crossfade,
                 level,
                 |frame, read_pos| gain.at(first + frame, read_pos) * repeat_gain(frame),
-                |frame| modulation.pan_at(timeline_pos + u64::from(frame)),
+                |frame| modulation.pan_at(content.at(elapsed.saturating_add(u64::from(frame)))),
             );
         } else {
             render_audio_waveform(
@@ -414,7 +422,9 @@ pub(super) fn render_oneshot_voices(
             continue;
         }
         let waveform = &*voice.waveform;
-        let content_start = voice.clip_content_offset + u64::from(voice.clip_elapsed_samples);
+        let source_start = voice.source_read_index;
+        let content = voice.content;
+        let elapsed = u64::from(voice.clip_elapsed_samples);
         let Some(block) = VoiceBlock::new(
             waveform,
             voice.source_read_index,
@@ -424,7 +434,7 @@ pub(super) fn render_oneshot_voices(
             buffer_frames,
             modulation
                 .filter(|modulation| modulation.has_pitch())
-                .map(|modulation| modulation.pitch_scale_at(content_start)),
+                .map(|modulation| modulation.pitch_scale_at(content.at(elapsed))),
         ) else {
             continue;
         };
@@ -456,9 +466,9 @@ pub(super) fn render_oneshot_voices(
             declick_out: declick_samples,
             clip_envelope,
             clip_cursor: clip_envelope
-                .map(|envelope| EnvelopeCursor::seek(envelope, content_start))
+                .map(|envelope| EnvelopeCursor::seek(envelope, content.at(elapsed)))
                 .unwrap_or_default(),
-            content_offset: voice.clip_content_offset,
+            content,
             waveform_envelope,
             waveform_cursor: waveform_envelope
                 .map(|envelope| EnvelopeCursor::seek(envelope, voice.source_read_index as u64))
@@ -474,7 +484,7 @@ pub(super) fn render_oneshot_voices(
         let stretched = match voice.stretch.as_mut() {
             Some(lease) if block.wants_stretch() => {
                 lease.render(
-                    content_start,
+                    source_start,
                     StretchRate {
                         step,
                         feed_step: if block.keeps_pitch {
@@ -494,13 +504,12 @@ pub(super) fn render_oneshot_voices(
                     },
                     frames_to_process,
                     |index, frame| {
-                        let read_pos =
-                            bounds.read_pos(0.0, (content_start + index as u64) as f64 * step);
+                        let read_pos = bounds.read_pos(source_start, index as f64 * step);
                         let frame_gain = gain.at(index as u32, read_pos) * level;
                         let at = start + index * channels;
                         let (left_gain, right_gain) = pan.map_or((1.0, 1.0), |modulation| {
                             ClipModulation::balance_gains(
-                                modulation.pan_at(content_start + index as u64),
+                                modulation.pan_at(content.at(elapsed.saturating_add(index as u64))),
                             )
                         });
                         match output.get_mut(at..at + channels) {
@@ -532,7 +541,7 @@ pub(super) fn render_oneshot_voices(
                 loop_crossfade,
                 level,
                 |frame, read_pos| gain.at(frame, read_pos),
-                |frame| modulation.pan_at(content_start + u64::from(frame)),
+                |frame| modulation.pan_at(content.at(elapsed.saturating_add(u64::from(frame)))),
             );
         } else {
             render_audio_waveform(
@@ -560,6 +569,7 @@ pub(super) fn render_oneshot_voices(
 mod midi_tests {
     use super::{GeneratorVoice, PlayingNote, VoiceState};
     use crate::engine::schedule::clip_span_samples;
+    use crate::engine::transport::first_tick_at;
     use karbeat_core::shared::{NoteId, PatternId};
     use karbeat_core::{
         core::project::{ClipTimeUnit, Note, Pattern, TickScale},
@@ -624,6 +634,7 @@ mod midi_tests {
             PatternId::from(1),
             &[note],
             TickScale::new(120.0, 48_000),
+            0..first_tick_at(TickScale::new(120.0, 48_000), 64),
             0,
             64,
         );
@@ -761,7 +772,8 @@ mod midi_tests {
         end: u32,
     ) -> (Vec<u32>, Vec<u32>) {
         let mut events = SmallVec::new();
-        VoiceState::schedule_midi_events(&mut events, pattern, time, scale, start, end);
+        let ticks = first_tick_at(scale, start)..first_tick_at(scale, end);
+        VoiceState::schedule_midi_events(&mut events, pattern, time, scale, ticks, start, end);
         let at = |event: &MidiEvent| start + event.sample_offset as u32;
         let ons = events
             .iter()
@@ -869,6 +881,7 @@ mod midi_tests {
             PatternId::from(1),
             &[note(1_000_003, 480)],
             scale,
+            0..first_tick_at(scale, u32::MAX),
             0,
             u32::MAX,
         );
@@ -1057,12 +1070,100 @@ pub struct AudioVoice {
     pub source_read_index: f64,
     pub clip_elapsed_samples: u32,
     pub clip_loop_length: u32,
-    /// Clip content position of the clip's first frame (its source offset, project samples).
+    /// Clip content position of the clip's first frame (its source offset, project samples
+    /// at the playing tempo).
     pub clip_content_offset: u64,
+    /// The clip's content units, which its envelope and modulation count in.
+    pub content: ContentClock,
     /// Equal-power crossfades with overlapping neighbour clips.
     pub crossfade: NeighbourCrossfade,
     /// Stretcher leased for this block, when the voice stretches.
     pub stretch: Option<StretchLease>,
+    /// How the voice found its position, for the next block's voice of the clip.
+    pub origin: PhaseOrigin,
+}
+
+/// Maps a clip voice's output samples onto the clip's content units, the unit its envelope and
+/// modulation count in: samples, or subticks for audio that follows the tempo.
+///
+/// Subtick content is converted at the playing tempo of the block, so under tempo automation
+/// the envelope and the curves stay on the beats the content plays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ContentClock {
+    /// Content position of the clip's first frame.
+    pub offset: u64,
+    /// Content length of the clip.
+    pub length: u64,
+    /// Content units per output sample; `None` when the content counts samples.
+    per_sample: Option<f64>,
+}
+
+impl ContentClock {
+    /// Whether the content counts subticks, following the tempo, rather than samples.
+    pub fn follows_tempo(&self) -> bool {
+        self.per_sample.is_some()
+    }
+
+    /// Content counted in output samples.
+    pub fn samples(offset: u64, length: u64) -> Self {
+        Self {
+            offset,
+            length,
+            per_sample: None,
+        }
+    }
+
+    /// The content clock of a clip timed by `time`, whose span at `scale` starts
+    /// `offset_samples` into its content and lasts `length_samples`.
+    pub fn for_clip(
+        time: &ClipTimeUnit,
+        scale: TickScale,
+        offset_samples: u32,
+        length_samples: u32,
+    ) -> Self {
+        match *time {
+            ClipTimeUnit::TempoAudio {
+                loop_length,
+                offset_start,
+                ..
+            } => {
+                let per_sample = scale.subticks_per_sample();
+                if per_sample.is_finite() && per_sample > 0.0 {
+                    return Self {
+                        offset: offset_start,
+                        length: loop_length,
+                        per_sample: Some(per_sample),
+                    };
+                }
+                Self::samples(u64::from(offset_samples), u64::from(length_samples))
+            }
+            _ => Self::samples(u64::from(offset_samples), u64::from(length_samples)),
+        }
+    }
+
+    /// Content units covered by the first `elapsed` output samples of the clip.
+    #[inline(always)]
+    pub fn elapsed(self, elapsed: u64) -> u64 {
+        match self.per_sample {
+            None => elapsed,
+            Some(per_sample) => (elapsed as f64 * per_sample).round() as u64,
+        }
+    }
+
+    /// Content position `elapsed` output samples into the clip.
+    #[inline(always)]
+    pub fn at(self, elapsed: u64) -> u64 {
+        self.offset.saturating_add(self.elapsed(elapsed))
+    }
+
+    /// Output samples covering `units` content units.
+    #[inline(always)]
+    pub fn to_samples(self, units: f64) -> f64 {
+        match self.per_sample {
+            None => units,
+            Some(per_sample) => units / per_sample,
+        }
+    }
 }
 
 /// Equal-power crossfades of an audio clip with the clips overlapping its edges on its track.
@@ -1162,7 +1263,8 @@ struct ClipGain<'a> {
     declick_out: u32,
     clip_envelope: Option<&'a GainEnvelope>,
     clip_cursor: EnvelopeCursor,
-    content_offset: u64,
+    /// The clip's content units, which the clip envelope counts in.
+    content: ContentClock,
     waveform_envelope: Option<&'a GainEnvelope>,
     waveform_cursor: EnvelopeCursor,
     waveform_frames: u64,
@@ -1175,9 +1277,12 @@ impl FrameGain for ClipGain<'_> {
         let elapsed = self.start_elapsed + frame;
         let mut gain = self.declick(elapsed);
         if let Some(envelope) = self.clip_envelope {
-            let elapsed = u64::from(elapsed);
-            gain *= envelope.fade_gain(elapsed, u64::from(self.clip_length))
-                * envelope.point_gain(self.content_offset + elapsed, &mut self.clip_cursor);
+            let elapsed = self.content.elapsed(u64::from(elapsed));
+            gain *= envelope.fade_gain(elapsed, self.content.length)
+                * envelope.point_gain(
+                    self.content.offset.saturating_add(elapsed),
+                    &mut self.clip_cursor,
+                );
         }
         if let Some(envelope) = self.waveform_envelope {
             let pos = read_pos as u64;
@@ -1277,6 +1382,59 @@ pub(super) struct VoiceState {
     pub preview_voices: Vec<PreviewVoice>,
     /// Realtime stretchers for Stretch-mode clips; prepared with the engine sample rate.
     pub stretch_pool: StretchPool,
+    /// Where each clip voice of the last block stood when it ended.
+    clip_phases: Vec<ClipPhase>,
+}
+
+/// Clip voices whose phase is remembered across blocks; more resume from the timeline.
+const CLIP_PHASES: usize = 64;
+
+/// Where a clip voice stood at the end of a block, so the next block can carry on from it.
+///
+/// A voice is rebuilt every block from the playhead, which counts samples at the playing tempo.
+/// While the tempo holds that gives back exactly where it left off. When the tempo changes,
+/// the playhead is converted to the new tempo with rounding, and audio at its own speed lands
+/// elsewhere in its content altogether: re-deriving the position would jump the read
+/// position, and restart a stretcher, every block a tempo lane moves. Carrying on from the
+/// phase keeps the audio continuous.
+#[derive(Clone, Copy, Debug)]
+struct ClipPhase {
+    track_id: TrackId,
+    clip_id: ClipId,
+    /// What the voice played, and at which tempo.
+    origin: PhaseOrigin,
+    /// Read position of the next frame.
+    next_read: f64,
+    /// Clip-elapsed samples of the next frame.
+    next_elapsed: u32,
+}
+
+/// How a clip voice found its position this block, kept so the next block can tell whether
+/// it carries on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PhaseOrigin {
+    /// Identity of the waveform played.
+    source: usize,
+    bpm_bits: u32,
+    /// Timeline content position the next block starts on, when nothing moves.
+    next_content: u64,
+    /// Clip-elapsed samples when the block's rendering began.
+    elapsed_start: u32,
+    /// Whether the voice carries on from an earlier block rather than its timeline position,
+    /// which a tempo change has left behind.
+    carried: bool,
+}
+
+impl ClipPhase {
+    /// Whether a voice of the same clip, at `origin` this block, carries on from this phase:
+    /// the block follows on from the last, the clip plays the same waveform, and either the
+    /// tempo changed or the voice already carries on and nothing moved its timeline position.
+    /// While the tempo holds and nothing carries, the timeline position is used, unchanged.
+    fn carries_into(&self, origin: &PhaseOrigin, timeline_content: u64) -> bool {
+        self.origin.source == origin.source
+            && (self.origin.bpm_bits != origin.bpm_bits
+                || (self.origin.carried && self.origin.next_content == timeline_content))
+    }
 }
 
 impl VoiceState {
@@ -1323,6 +1481,7 @@ impl VoiceState {
             active_oneshots: Vec::with_capacity(16),
             preview_voices: Vec::with_capacity(4),
             stretch_pool: StretchPool::empty(),
+            clip_phases: Vec::with_capacity(CLIP_PHASES),
         }
     }
 
@@ -1332,6 +1491,7 @@ impl VoiceState {
             active_oneshots: Vec::with_capacity(32),
             preview_voices: Vec::with_capacity(4),
             stretch_pool: StretchPool::empty(),
+            clip_phases: Vec::with_capacity(CLIP_PHASES),
         }
     }
 
@@ -1428,7 +1588,7 @@ impl VoiceState {
             if modulation.is_some_and(ClipModulation::loops) {
                 continue;
             }
-            let content_start = voice.clip_content_offset + u64::from(voice.clip_elapsed_samples);
+            let content_start = voice.content.at(u64::from(voice.clip_elapsed_samples));
             let wants_stretch = VoiceBlock::new(
                 &voice.waveform,
                 voice.source_read_index,
@@ -1461,10 +1621,41 @@ impl VoiceState {
         }
     }
 
-    /// Drops the audio voices, returning their stretchers first.
+    /// Drops the audio voices, returning their stretchers first and remembering where each
+    /// stood for the next block.
     pub fn clear_oneshots(&mut self) {
         self.return_stretchers();
+        self.remember_clip_phases();
         self.active_oneshots.clear();
+    }
+
+    /// Keeps the phase of every clip voice that rendered, replacing the last block's. A voice
+    /// that did not render (its track was skipped) or plays a clip loop resumes from its
+    /// timeline position. Real-time safe: the store never grows past its capacity.
+    fn remember_clip_phases(&mut self) {
+        let Self {
+            active_oneshots,
+            clip_phases,
+            ..
+        } = self;
+        clip_phases.clear();
+        for voice in active_oneshots.iter() {
+            let rendered = voice.clip_elapsed_samples != voice.origin.elapsed_start;
+            let loops = voice
+                .modulation
+                .as_deref()
+                .is_some_and(ClipModulation::loops);
+            if !rendered || loops || clip_phases.len() >= clip_phases.capacity() {
+                continue;
+            }
+            clip_phases.push(ClipPhase {
+                track_id: voice.track_id,
+                clip_id: voice.clip_id,
+                origin: voice.origin,
+                next_read: voice.source_read_index,
+                next_elapsed: voice.clip_elapsed_samples,
+            });
+        }
     }
 
     pub fn render_previews(&mut self, output: &mut [f32], channels: usize, sample_rate: u32) {
@@ -1536,7 +1727,7 @@ impl VoiceState {
                     .is_some_and(|(pitch_scale, preserve_formants)| {
                         stretch_pool.render(
                             StretchKey::Preview(index),
-                            voice.rendered_frames,
+                            voice.rendered_frames as f64 * step,
                             StretchRate {
                                 step,
                                 feed_step: step,
@@ -1612,6 +1803,7 @@ impl VoiceState {
         clip_start: u32,
         clip_loop_length: u32,
         clip_offset: u32,
+        content: ContentClock,
         waveform: &Arc<AudioWaveform>,
         clip_envelope: Option<&Arc<GainEnvelope>>,
         modulation: Option<&Arc<ClipModulation>>,
@@ -1620,31 +1812,81 @@ impl VoiceState {
         buffer_end: u32,
         sample_rate: u32,
         bpm: f32,
+        continues: bool,
     ) {
-        let render_start = buffer_start.max(clip_start);
-        let render_end = buffer_end.min(clip_start + clip_loop_length);
+        let timeline_start = buffer_start.max(clip_start);
+        let timeline_end = buffer_end.min(clip_start.saturating_add(clip_loop_length));
+        let loops = modulation.is_some_and(|m| m.loops());
+        let mut origin = PhaseOrigin {
+            source: Arc::as_ptr(waveform) as usize,
+            bpm_bits: bpm.to_bits(),
+            next_content: u64::from(clip_offset)
+                .saturating_add(u64::from(buffer_end.saturating_sub(clip_start))),
+            elapsed_start: 0,
+            carried: false,
+        };
+        let timeline_content = u64::from(clip_offset)
+            .saturating_add(u64::from(timeline_start.saturating_sub(clip_start)));
+        let carried = if continues && !loops {
+            self.clip_phases
+                .iter()
+                .find(|phase| phase.track_id == track_id && phase.clip_id == clip_id)
+                .filter(|phase| phase.carries_into(&origin, timeline_content))
+                .copied()
+        } else {
+            None
+        };
+
+        let (render_start, render_end, clip_elapsed_samples) = match carried {
+            // Audio at its own speed keeps its own clock: where it is on the timeline moves
+            // with the tempo while it plays on.
+            Some(phase) if !content.follows_tempo() => {
+                let left = clip_loop_length.saturating_sub(phase.next_elapsed);
+                (
+                    buffer_start,
+                    buffer_end.min(buffer_start.saturating_add(left)),
+                    phase.next_elapsed,
+                )
+            }
+            _ => (
+                timeline_start,
+                timeline_end,
+                timeline_start.saturating_sub(clip_start),
+            ),
+        };
         if render_end <= render_start {
             return;
         }
 
         let output_offset_samples = (render_start - buffer_start) as usize;
-        let clip_elapsed_samples = render_start - clip_start;
         if crossfade.is_silent_from(clip_elapsed_samples) {
             return;
         }
-        let effective_position = clip_elapsed_samples + clip_offset;
-        // Same rate the render advances at, so consecutive blocks continue seamlessly.
-        let source_position = effective_position as f64 * waveform.sample_rate as f64
-            / sample_rate as f64
-            * waveform.tempo_rate(bpm);
+        let source_position = match carried {
+            Some(phase) => phase.next_read,
+            None => {
+                let effective_position = clip_elapsed_samples.saturating_add(clip_offset);
+                // Same rate the render advances at, so consecutive blocks continue seamlessly.
+                effective_position as f64 * waveform.sample_rate as f64 / sample_rate as f64
+                    * waveform.tempo_rate(bpm)
+            }
+        };
+        origin.elapsed_start = clip_elapsed_samples;
+        origin.carried = carried.is_some();
         let Some(source) = waveform.get_playable_buffer() else {
             return;
         };
         let source_frames = (source.len() / waveform.channels as usize) as f64;
         // A looping clip finds its read position per repeat, whatever the position would be
         // straight through.
-        let source_read_index = if modulation.is_some_and(|m| m.loops()) {
+        let source_read_index = if loops {
             0.0
+        } else if carried.is_some() {
+            // Already wrapped by the loop, if the waveform loops.
+            if !waveform.is_looping && source_position >= source_frames {
+                return;
+            }
+            source_position
         } else if waveform.is_looping && source_frames > 0.0 {
             let loop_crossfade = waveform.envelope.loop_crossfade(source_frames as u64) as f64;
             LoopBounds::new(true, source_frames, loop_crossfade).read_pos(0.0, source_position)
@@ -1666,13 +1908,19 @@ impl VoiceState {
             clip_elapsed_samples,
             clip_loop_length,
             clip_content_offset: u64::from(clip_offset),
+            content,
             crossfade,
             stretch: None,
+            origin,
         });
     }
 
-    /// Queues the note-ons and note-offs of a MIDI clip that fall in
-    /// `buffer_start..buffer_end`.
+    /// Queues the note-ons and note-offs of a MIDI clip on the `ticks` of the block
+    /// `buffer_start..buffer_end`, each at its sample in the block.
+    ///
+    /// Notes are picked by tick, so consecutive blocks whose ticks meet play every note-on and
+    /// note-off once, whatever the tempo does between them. A tick a tempo change rounded to
+    /// just before the block plays on its first frame.
     ///
     /// Which notes play is decided in whole ticks, and each absolute tick is converted to
     /// samples once through `scale`. A note on the clip's cut point therefore lands exactly
@@ -1683,6 +1931,7 @@ impl VoiceState {
         pattern: &Pattern,
         clip_time: &ClipTimeUnit,
         scale: TickScale,
+        ticks: Range<u64>,
         buffer_start: u32,
         buffer_end: u32,
     ) {
@@ -1709,11 +1958,11 @@ impl VoiceState {
                 scale.to_ticks(loop_length),
                 scale.to_ticks(offset_start),
             ),
-            ClipTimeUnit::Audio { .. } => return,
+            ClipTimeUnit::Audio { .. } | ClipTimeUnit::TempoAudio { .. } => return,
         };
         let clip_end = clip_start + clip_length;
         let content_end = clip_offset + clip_length;
-        let to_samples = |ticks: u64| u32::try_from(scale.to_samples(ticks)).unwrap_or(u32::MAX);
+        let offset = Self::block_offset(scale, buffer_start, buffer_end);
 
         for note in &pattern.notes {
             let note_end = note.start_tick + note.duration;
@@ -1721,12 +1970,13 @@ impl VoiceState {
                 continue;
             }
             let note_id = Self::note_event_id(pattern.id, note.id);
-            let absolute_start =
-                to_samples(clip_start + note.start_tick.saturating_sub(clip_offset));
-            let absolute_end = to_samples((clip_start + (note_end - clip_offset)).min(clip_end));
+            let start_tick = clip_start.saturating_add(note.start_tick.saturating_sub(clip_offset));
+            let end_tick = clip_start
+                .saturating_add(note_end.saturating_sub(clip_offset))
+                .min(clip_end);
 
-            if absolute_start >= buffer_start && absolute_start < buffer_end {
-                let sample_offset = (absolute_start - buffer_start) as usize;
+            if ticks.contains(&start_tick) {
+                let sample_offset = offset(start_tick);
                 events.push(MidiEvent {
                     sample_offset,
                     data: MidiMessage::NoteOn {
@@ -1738,9 +1988,9 @@ impl VoiceState {
                 });
                 Self::push_note_expressions(events, sample_offset, note_id, note);
             }
-            if absolute_end >= buffer_start && absolute_end < buffer_end {
+            if ticks.contains(&end_tick) {
                 events.push(MidiEvent {
-                    sample_offset: (absolute_end - buffer_start) as usize,
+                    sample_offset: offset(end_tick),
                     data: MidiMessage::NoteOff {
                         note_id: Some(note_id),
                         channel: 0,
@@ -1751,21 +2001,34 @@ impl VoiceState {
         }
     }
 
+    /// The frame in the block `buffer_start..buffer_end` that a tick plays on. A tick before
+    /// the block plays on its first frame.
+    fn block_offset(scale: TickScale, buffer_start: u32, buffer_end: u32) -> impl Fn(u64) -> usize {
+        let last_frame = buffer_end.saturating_sub(buffer_start).saturating_sub(1);
+        move |tick: u64| {
+            let sample = scale.to_samples(tick);
+            let frame = sample.saturating_sub(u64::from(buffer_start));
+            usize::try_from(frame.min(u64::from(last_frame))).unwrap_or(0)
+        }
+    }
+
+    /// Queues the note-ons and note-offs of a pattern played on its own on the `ticks` of the
+    /// block `buffer_start..buffer_end`, like [`Self::schedule_midi_events`].
     pub fn schedule_pattern_notes(
         events: &mut SmallVec<[MidiEvent; 4]>,
         pattern_id: PatternId,
         notes: &[Note],
         scale: TickScale,
+        ticks: Range<u64>,
         buffer_start: u32,
         buffer_end: u32,
     ) {
-        let to_samples = |ticks: u64| u32::try_from(scale.to_samples(ticks)).unwrap_or(u32::MAX);
+        let offset = Self::block_offset(scale, buffer_start, buffer_end);
         for note in notes {
             let note_id = Self::note_event_id(pattern_id, note.id);
-            let note_start = to_samples(note.start_tick);
-            let note_end = to_samples(note.start_tick + note.duration);
-            if note_start >= buffer_start && note_start < buffer_end {
-                let sample_offset = (note_start - buffer_start) as usize;
+            let note_end = note.start_tick.saturating_add(note.duration);
+            if ticks.contains(&note.start_tick) {
+                let sample_offset = offset(note.start_tick);
                 events.push(MidiEvent {
                     sample_offset,
                     data: MidiMessage::NoteOn {
@@ -1777,9 +2040,9 @@ impl VoiceState {
                 });
                 Self::push_note_expressions(events, sample_offset, note_id, note);
             }
-            if note_end >= buffer_start && note_end < buffer_end {
+            if ticks.contains(&note_end) {
                 events.push(MidiEvent {
-                    sample_offset: (note_end - buffer_start) as usize,
+                    sample_offset: offset(note_end),
                     data: MidiMessage::NoteOff {
                         note_id: Some(note_id),
                         channel: 0,
@@ -1837,7 +2100,7 @@ mod clip_gain_tests {
 
     use memmap2::MmapOptions;
 
-    use super::{ClipSpan, NeighbourCrossfade, VoiceState, render_oneshot_voices};
+    use super::{ClipSpan, ContentClock, NeighbourCrossfade, VoiceState, render_oneshot_voices};
     use karbeat_core::core::project::{
         AudioWaveform, ClipLoop, ClipModulation, CurvePoint, EnvelopePoint, Fade, GainEnvelope,
     };
@@ -1889,6 +2152,7 @@ mod clip_gain_tests {
             0,
             10_000,
             0,
+            ContentClock::samples(0, 10_000),
             waveform,
             clip.as_ref(),
             None,
@@ -1897,6 +2161,7 @@ mod clip_gain_tests {
             BLOCK as u32,
             SAMPLE_RATE,
             120.0,
+            false,
         );
         let mut output = vec![0.0; BLOCK * 2];
         render_oneshot_voices(
@@ -1941,6 +2206,7 @@ mod clip_gain_tests {
                 0,
                 30_000,
                 0,
+                ContentClock::samples(0, 30_000),
                 &waveform,
                 None,
                 Some(&modulation),
@@ -1949,6 +2215,7 @@ mod clip_gain_tests {
                 block_end,
                 SAMPLE_RATE,
                 120.0,
+                false,
             );
             let mut output = vec![0.0; BLOCK * 2];
             render_oneshot_voices(
@@ -2198,6 +2465,7 @@ mod clip_gain_tests {
             0,
             10_000,
             0,
+            ContentClock::samples(0, 10_000),
             &waveform,
             None,
             None,
@@ -2206,6 +2474,7 @@ mod clip_gain_tests {
             1 + BLOCK as u32,
             SAMPLE_RATE,
             120.0,
+            false,
         );
         assert!(voices.active_oneshots.is_empty());
     }
@@ -2237,7 +2506,7 @@ mod tempo_playback_tests {
 
     use memmap2::MmapOptions;
 
-    use super::{NeighbourCrossfade, VoiceState, render_oneshot_voices};
+    use super::{ContentClock, NeighbourCrossfade, VoiceState, render_oneshot_voices};
     use karbeat_core::core::project::{
         AudioWaveform,
         audio_waveform::{AudioSampleMode, EditedWaveform, WaveformEdits},
@@ -2291,6 +2560,7 @@ mod tempo_playback_tests {
                 0,
                 200_000,
                 0,
+                ContentClock::samples(0, 200_000),
                 waveform,
                 None,
                 None,
@@ -2299,6 +2569,7 @@ mod tempo_playback_tests {
                 start + frames,
                 ENGINE_RATE,
                 bpm,
+                false,
             );
             let mut block = vec![0.0; frames as usize * 2];
             let voice_count = voices.active_oneshots.len();
@@ -2432,6 +2703,489 @@ mod tempo_playback_tests {
         ] {
             let click = onset(blocks).expect("shifted click");
             assert!(click.abs_diff(24_000) < 256, "{blocks:?}: click at {click}");
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::float_cmp, reason = "exact conversions are expected")]
+mod content_clock_tests {
+    use super::ContentClock;
+    use karbeat_core::core::project::{ClipTimeUnit, SUBTICKS_PER_TICK, TickScale};
+
+    #[test]
+    fn sample_content_counts_output_samples() {
+        let clock = ContentClock::samples(100, 4_800);
+        assert_eq!(clock.elapsed(1_234), 1_234);
+        assert_eq!(clock.at(1_234), 1_334);
+        assert_eq!(clock.to_samples(77.0), 77.0);
+        let audio = ClipTimeUnit::Audio {
+            start_tick: 0,
+            loop_length: 4_800,
+            offset_start: 100,
+        };
+        assert_eq!(
+            ContentClock::for_clip(&audio, TickScale::new(60.0, 48_000), 100, 4_800),
+            clock
+        );
+    }
+
+    #[test]
+    fn tempo_audio_counts_subticks_at_the_playing_tempo() {
+        let time = ClipTimeUnit::TempoAudio {
+            start_tick: 0,
+            loop_length: 960 * SUBTICKS_PER_TICK,
+            offset_start: 96 * SUBTICKS_PER_TICK,
+        };
+        // 60 BPM at 48 kHz: 50 samples a tick.
+        let clock = ContentClock::for_clip(&time, TickScale::new(60.0, 48_000), 4_800, 48_000);
+        assert_eq!(clock.offset, 96 * SUBTICKS_PER_TICK);
+        assert_eq!(clock.length, 960 * SUBTICKS_PER_TICK);
+        assert_eq!(clock.elapsed(50), SUBTICKS_PER_TICK);
+        assert_eq!(clock.at(500), 106 * SUBTICKS_PER_TICK);
+        assert_eq!(clock.to_samples(SUBTICKS_PER_TICK as f64), 50.0);
+        // Twice the tempo: the same content in half the samples.
+        let faster = ContentClock::for_clip(&time, TickScale::new(120.0, 48_000), 2_400, 24_000);
+        assert_eq!(faster.elapsed(25), SUBTICKS_PER_TICK);
+    }
+
+    #[test]
+    fn a_scale_without_samples_per_tick_falls_back_to_samples() {
+        let time = ClipTimeUnit::TempoAudio {
+            start_tick: 0,
+            loop_length: 1_000,
+            offset_start: 10,
+        };
+        let clock = ContentClock::for_clip(&time, TickScale::new(120.0, 0), 5, 50);
+        assert_eq!(clock, ContentClock::samples(5, 50));
+    }
+
+    #[test]
+    fn positions_saturate_instead_of_wrapping() {
+        let clock = ContentClock::samples(u64::MAX - 1, 10);
+        assert_eq!(clock.at(10), u64::MAX);
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::float_cmp,
+    reason = "fixtures fail immediately, and carried positions are exact"
+)]
+mod clip_phase_tests {
+    use std::{f32::consts::TAU, sync::Arc};
+
+    use memmap2::MmapOptions;
+
+    use super::{CLIP_PHASES, ContentClock, NeighbourCrossfade, VoiceState, render_oneshot_voices};
+    use karbeat_core::core::project::{AudioWaveform, audio_waveform::AudioSampleMode};
+    use karbeat_core::shared::{ClipId, TrackId};
+
+    const RATE: u32 = 48_000;
+
+    /// A two-second 440 Hz stereo sine recorded at 100 BPM, played in `mode`.
+    fn sine(mode: AudioSampleMode) -> Arc<AudioWaveform> {
+        let samples: Vec<f32> = (0..RATE as usize * 2)
+            .flat_map(|frame| [(frame as f32 * 440.0 * TAU / RATE as f32).sin() * 0.5; 2])
+            .collect();
+        let bytes: &[u8] = bytemuck::cast_slice(&samples);
+        let mut map = MmapOptions::new()
+            .len(bytes.len())
+            .map_anon()
+            .expect("anonymous map");
+        map.copy_from_slice(bytes);
+        Arc::new(AudioWaveform {
+            buffer: Some(Arc::new(map.make_read_only().expect("read-only map"))),
+            sample_rate: RATE,
+            channels: 2,
+            original_bpm: Some(100.0),
+            sample_mode: mode,
+            ..AudioWaveform::default()
+        })
+    }
+
+    /// One block of a clip's placement as the timeline gives it at the block's tempo.
+    #[derive(Clone, Copy)]
+    struct Block {
+        clip_start: u32,
+        clip_length: u32,
+        clip_offset: u32,
+        start: u32,
+        frames: u32,
+        bpm: f32,
+        continues: bool,
+    }
+
+    impl Block {
+        fn at(start: u32, bpm: f32) -> Self {
+            Self {
+                clip_start: 0,
+                clip_length: 90_000,
+                clip_offset: 0,
+                start,
+                frames: 480,
+                bpm,
+                continues: true,
+            }
+        }
+    }
+
+    /// What a block's voice started from and how far it got.
+    #[derive(Debug, PartialEq)]
+    struct Played {
+        read: f64,
+        elapsed: u32,
+        carried: bool,
+        elapsed_after: u32,
+    }
+
+    fn content(waveform: &AudioWaveform, block: &Block) -> ContentClock {
+        let length = u64::from(block.clip_length);
+        if waveform.follows_tempo() {
+            // Subticks, at the block's tempo.
+            ContentClock {
+                offset: u64::from(block.clip_offset),
+                length,
+                per_sample: Some(1.0),
+            }
+        } else {
+            ContentClock::samples(u64::from(block.clip_offset), length)
+        }
+    }
+
+    /// Plays `block` of clip `clip`, rendering it unless `render` is false, and ends the block
+    /// as the engine does.
+    fn play_clip(
+        voices: &mut VoiceState,
+        waveform: &Arc<AudioWaveform>,
+        clip: ClipId,
+        block: Block,
+        render: bool,
+    ) -> Option<Played> {
+        let end = block.start + block.frames;
+        voices.prepare_audio_voice(
+            TrackId::default(),
+            clip,
+            block.clip_start,
+            block.clip_length,
+            block.clip_offset,
+            content(waveform, &block),
+            waveform,
+            None,
+            None,
+            NeighbourCrossfade::default(),
+            block.start,
+            end,
+            RATE,
+            block.bpm,
+            block.continues,
+        );
+        let started = voices.active_oneshots.last().map(|voice| {
+            (
+                voice.source_read_index,
+                voice.clip_elapsed_samples,
+                voice.origin,
+            )
+        });
+        if render {
+            let mut output = vec![0.0; block.frames as usize * 2];
+            let count = voices.active_oneshots.len();
+            voices.lease_stretchers(0..count, RATE, block.bpm, block.frames as usize);
+            render_oneshot_voices(&mut voices.active_oneshots, RATE, &mut output, 2, block.bpm);
+        }
+        let elapsed_after = voices
+            .active_oneshots
+            .last()
+            .map(|v| v.clip_elapsed_samples);
+        voices.clear_oneshots();
+        voices.stretch_pool.end_block();
+        started.map(|(read, elapsed, origin)| Played {
+            read,
+            elapsed,
+            carried: origin.carried,
+            elapsed_after: elapsed_after.unwrap_or(elapsed),
+        })
+    }
+
+    fn play(voices: &mut VoiceState, waveform: &Arc<AudioWaveform>, block: Block) -> Played {
+        play_clip(voices, waveform, ClipId::default(), block, true).expect("the clip plays")
+    }
+
+    fn voices() -> VoiceState {
+        let mut voices = VoiceState::new();
+        voices.stretch_pool.prepare(RATE);
+        voices
+    }
+
+    #[test]
+    fn audio_at_its_own_speed_carries_on_through_a_tempo_change() {
+        let waveform = sine(AudioSampleMode::Default);
+        let mut voices = voices();
+        play(&mut voices, &waveform, Block::at(0, 120.0));
+        // At the new tempo the clip's start tick lands 200 samples later, which would put
+        // the voice 200 samples back in its audio.
+        let played = play(
+            &mut voices,
+            &waveform,
+            Block {
+                clip_start: 200,
+                ..Block::at(480, 100.0)
+            },
+        );
+        assert_eq!(
+            (played.read, played.elapsed, played.carried),
+            (480.0, 480, true)
+        );
+    }
+
+    #[test]
+    fn tempo_following_audio_carries_its_read_position_and_keeps_its_timeline() {
+        for mode in [AudioSampleMode::Resampled, AudioSampleMode::Stretch] {
+            let waveform = sine(mode);
+            let mut voices = voices();
+            // At its own 100 BPM the voice reads a source frame per output frame.
+            play(&mut voices, &waveform, Block::at(0, 100.0));
+            let played = play(
+                &mut voices,
+                &waveform,
+                Block {
+                    clip_start: 3,
+                    ..Block::at(480, 120.0)
+                },
+            );
+            // Not 477 frames at 1.2 source frames each: on from frame 480.
+            assert_eq!(played.read, 480.0, "{mode:?}");
+            assert_eq!(played.elapsed, 477, "{mode:?}");
+            assert!(played.carried);
+        }
+    }
+
+    #[test]
+    fn a_jump_takes_the_timeline_position() {
+        let waveform = sine(AudioSampleMode::Default);
+        let mut voices = voices();
+        play(&mut voices, &waveform, Block::at(0, 120.0));
+        let played = play(
+            &mut voices,
+            &waveform,
+            Block {
+                clip_start: 200,
+                continues: false,
+                ..Block::at(480, 100.0)
+            },
+        );
+        assert_eq!(
+            (played.read, played.elapsed, played.carried),
+            (280.0, 280, false)
+        );
+    }
+
+    #[test]
+    fn at_a_steady_tempo_the_timeline_position_is_kept() {
+        let waveform = sine(AudioSampleMode::Default);
+        let mut voices = voices();
+        play(&mut voices, &waveform, Block::at(0, 120.0));
+        // The clip moved: the voice follows the edit.
+        let played = play(
+            &mut voices,
+            &waveform,
+            Block {
+                clip_start: 200,
+                ..Block::at(480, 120.0)
+            },
+        );
+        assert_eq!((played.elapsed, played.carried), (280, false));
+    }
+
+    #[test]
+    fn a_carried_voice_carries_on_once_the_tempo_holds_and_resyncs_on_an_edit() {
+        let waveform = sine(AudioSampleMode::Default);
+        let mut voices = voices();
+        let moved = |start, bpm, clip_start| Block {
+            clip_start,
+            ..Block::at(start, bpm)
+        };
+        play(&mut voices, &waveform, moved(0, 120.0, 0));
+        play(&mut voices, &waveform, moved(480, 100.0, 200));
+        // The tempo holds and the clip stays: still on its own clock, not the timeline's 760.
+        let held = play(&mut voices, &waveform, moved(960, 100.0, 200));
+        assert_eq!((held.elapsed, held.carried), (960, true));
+        // Moving the clip puts it back on the timeline.
+        let edited = play(&mut voices, &waveform, moved(1_440, 100.0, 300));
+        assert_eq!((edited.elapsed, edited.carried), (1_140, false));
+    }
+
+    #[test]
+    fn another_waveform_starts_from_the_timeline() {
+        let mut voices = voices();
+        // Both kept alive, so the second cannot take the first one's place in memory.
+        let (first, second) = (
+            sine(AudioSampleMode::Default),
+            sine(AudioSampleMode::Default),
+        );
+        play(&mut voices, &first, Block::at(0, 120.0));
+        let played = play(
+            &mut voices,
+            &second,
+            Block {
+                clip_start: 200,
+                ..Block::at(480, 100.0)
+            },
+        );
+        assert!(!played.carried);
+    }
+
+    #[test]
+    fn audio_at_its_own_speed_ends_on_its_own_clock() {
+        let waveform = sine(AudioSampleMode::Default);
+        let mut voices = voices();
+        let short = |start, bpm, clip_start| Block {
+            clip_length: 600,
+            clip_start,
+            ..Block::at(start, bpm)
+        };
+        play(&mut voices, &waveform, short(0, 120.0, 0));
+        // The timeline would leave 320 samples; the clip has 120 left of its 600.
+        let played = play(&mut voices, &waveform, short(480, 100.0, 200));
+        assert_eq!((played.elapsed, played.carried), (480, true));
+        // Its own clock has passed its end, so it does not play on where the timeline says.
+        let after = play_clip(
+            &mut voices,
+            &waveform,
+            ClipId::default(),
+            short(960, 90.0, 200),
+            true,
+        );
+        assert_eq!(after, None);
+    }
+
+    #[test]
+    fn a_voice_that_did_not_render_resumes_from_the_timeline() {
+        let waveform = sine(AudioSampleMode::Default);
+        let mut voices = voices();
+        play_clip(
+            &mut voices,
+            &waveform,
+            ClipId::default(),
+            Block::at(0, 120.0),
+            false,
+        );
+        let played = play(
+            &mut voices,
+            &waveform,
+            Block {
+                clip_start: 200,
+                ..Block::at(480, 100.0)
+            },
+        );
+        assert!(!played.carried);
+    }
+
+    #[test]
+    fn the_phase_store_never_grows() {
+        let waveform = sine(AudioSampleMode::Default);
+        let mut voices = voices();
+        for index in 0..CLIP_PHASES as u32 + 6 {
+            voices.prepare_audio_voice(
+                TrackId::default(),
+                ClipId::from(index),
+                0,
+                90_000,
+                0,
+                ContentClock::samples(0, 90_000),
+                &waveform,
+                None,
+                None,
+                NeighbourCrossfade::default(),
+                0,
+                64,
+                RATE,
+                120.0,
+                false,
+            );
+        }
+        let mut output = vec![0.0; 128];
+        render_oneshot_voices(&mut voices.active_oneshots, RATE, &mut output, 2, 120.0);
+        voices.clear_oneshots();
+        assert_eq!(voices.clip_phases.len(), CLIP_PHASES);
+        assert_eq!(voices.clip_phases.capacity(), CLIP_PHASES);
+    }
+
+    /// The largest third difference of the left channel of a clip played one block per tempo,
+    /// `continues` telling whether blocks follow on: a click shows as a spike, whatever pitch
+    /// the tempo plays the sine at.
+    fn roughness(mode: AudioSampleMode, continues: bool) -> f32 {
+        let waveform = sine(mode);
+        let mut voices = voices();
+        let mut left = Vec::new();
+        let mut start = 0;
+        for block in 0..120 {
+            let bpm = 100.0 + block as f32 * 0.37;
+            let frames = 480;
+            let end = start + frames;
+            // The timeline at each tempo puts the clip start elsewhere, by rounding.
+            let clip_start = block % 2;
+            voices.prepare_audio_voice(
+                TrackId::default(),
+                ClipId::default(),
+                clip_start,
+                90_000,
+                0,
+                content(
+                    &waveform,
+                    &Block {
+                        clip_start,
+                        ..Block::at(start, bpm)
+                    },
+                ),
+                &waveform,
+                None,
+                None,
+                NeighbourCrossfade::default(),
+                start,
+                end,
+                RATE,
+                bpm,
+                continues,
+            );
+            let mut output = vec![0.0; frames as usize * 2];
+            let count = voices.active_oneshots.len();
+            voices.lease_stretchers(0..count, RATE, bpm, frames as usize);
+            render_oneshot_voices(&mut voices.active_oneshots, RATE, &mut output, 2, bpm);
+            left.extend(output.chunks(2).map(|frame| frame[0]));
+            voices.clear_oneshots();
+            voices.stretch_pool.end_block();
+            start = end;
+        }
+        // Past the stretcher's start.
+        left[4_800..]
+            .windows(4)
+            .map(|w| (w[3] - 3.0 * w[2] + 3.0 * w[1] - w[0]).abs())
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn every_mode_plays_smoothly_through_a_tempo_change_every_block() {
+        // A sine at 0.5 and up to 640 Hz has third differences under 0.0005.
+        for mode in [
+            AudioSampleMode::Default,
+            AudioSampleMode::Resampled,
+            AudioSampleMode::Stretch,
+        ] {
+            let carried = roughness(mode, true);
+            assert!(carried < 0.002, "{mode:?} clicks: {carried}");
+        }
+        // Re-deriving each block's position from the timeline is what clicked.
+        for mode in [
+            AudioSampleMode::Default,
+            AudioSampleMode::Resampled,
+            AudioSampleMode::Stretch,
+        ] {
+            let jumped = roughness(mode, false);
+            assert!(jumped > 0.005, "{mode:?} did not click: {jumped}");
         }
     }
 }

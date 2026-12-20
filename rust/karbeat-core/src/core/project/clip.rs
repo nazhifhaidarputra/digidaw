@@ -39,7 +39,8 @@ pub enum ClipSourceType {
 // ======================================
 /// ClipTimeUnit
 /// Encapsulates clip timeline positioning with explicit units.
-/// Audio clip placement uses ticks while its content length and offset use samples.
+/// Audio clip placement uses ticks. Content length and offset use samples for audio that keeps
+/// its own speed, and subticks for audio that follows the tempo.
 /// MIDI/Automation clips use ticks for every field.
 // ======================================
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -62,7 +63,8 @@ pub enum ClipTimeUnit {
         /// Offset into source content in ticks.
         offset_start: u32,
     },
-    /// Audio placement in ticks with sample-based content dimensions.
+    /// Audio placement in ticks with sample-based content dimensions, for audio that keeps its
+    /// own speed whatever the tempo.
     Audio {
         /// Tempo-relative timeline placement in 960-PPQN ticks.
         start_tick: u64,
@@ -71,7 +73,24 @@ pub enum ClipTimeUnit {
         /// Offset into source audio in samples.
         offset_start: u64,
     },
+    /// Audio that follows the tempo (Stretch or Resampled with a known source tempo): placement
+    /// in ticks, content length and offset in subticks, [`SUBTICKS_PER_TICK`] to a tick. The
+    /// content then covers the same ticks at any tempo, the automated playing tempo included.
+    /// The clip's envelope and modulation count subticks too.
+    TempoAudio {
+        /// Timeline placement in 960-PPQN ticks.
+        start_tick: u64,
+        /// Visible content duration in subticks.
+        loop_length: u64,
+        /// Offset into the content in subticks.
+        offset_start: u64,
+    },
 }
+
+/// Fixed-point fraction of a tick that [`ClipTimeUnit::TempoAudio`] content counts in. Whole
+/// ticks are about 25 samples at 120 BPM and 48 kHz; a subtick stays below one sample up to
+/// 999 BPM at 192 kHz, so trims and envelope points keep sample accuracy.
+pub const SUBTICKS_PER_TICK: u64 = 256;
 
 impl Default for ClipTimeUnit {
     fn default() -> Self {
@@ -91,7 +110,8 @@ impl ClipTimeUnit {
             ClipTimeUnit::Ticks { start_time, .. } => {
                 Self::ticks_to_samples(u64::from(*start_time), bpm, sample_rate)
             }
-            ClipTimeUnit::Audio { start_tick, .. } => {
+            ClipTimeUnit::Audio { start_tick, .. }
+            | ClipTimeUnit::TempoAudio { start_tick, .. } => {
                 Self::ticks_to_samples(*start_tick, bpm, sample_rate)
             }
         }
@@ -105,6 +125,11 @@ impl ClipTimeUnit {
                 Self::ticks_to_samples(u64::from(*loop_length), bpm, sample_rate)
             }
             ClipTimeUnit::Audio { loop_length, .. } => *loop_length,
+            ClipTimeUnit::TempoAudio {
+                start_tick,
+                loop_length,
+                ..
+            } => TickScale::new(bpm, sample_rate).subtick_span_samples(*start_tick, *loop_length),
         }
     }
 
@@ -116,6 +141,9 @@ impl ClipTimeUnit {
                 Self::ticks_to_samples(u64::from(*offset_start), bpm, sample_rate)
             }
             ClipTimeUnit::Audio { offset_start, .. } => *offset_start,
+            ClipTimeUnit::TempoAudio { offset_start, .. } => {
+                TickScale::new(bpm, sample_rate).subticks_to_samples(*offset_start)
+            }
         }
     }
 
@@ -129,7 +157,8 @@ impl ClipTimeUnit {
         match self {
             ClipTimeUnit::Samples { start_time, .. } => *start_time,
             ClipTimeUnit::Ticks { start_time, .. } => *start_time as u64,
-            ClipTimeUnit::Audio { start_tick, .. } => *start_tick,
+            ClipTimeUnit::Audio { start_tick, .. }
+            | ClipTimeUnit::TempoAudio { start_tick, .. } => *start_tick,
         }
     }
 
@@ -138,7 +167,8 @@ impl ClipTimeUnit {
         match self {
             ClipTimeUnit::Samples { loop_length, .. } => *loop_length,
             ClipTimeUnit::Ticks { loop_length, .. } => *loop_length as u64,
-            ClipTimeUnit::Audio { loop_length, .. } => *loop_length,
+            ClipTimeUnit::Audio { loop_length, .. }
+            | ClipTimeUnit::TempoAudio { loop_length, .. } => *loop_length,
         }
     }
 
@@ -147,16 +177,35 @@ impl ClipTimeUnit {
         match self {
             ClipTimeUnit::Samples { offset_start, .. } => *offset_start,
             ClipTimeUnit::Ticks { offset_start, .. } => *offset_start as u64,
-            ClipTimeUnit::Audio { offset_start, .. } => *offset_start,
+            ClipTimeUnit::Audio { offset_start, .. }
+            | ClipTimeUnit::TempoAudio { offset_start, .. } => *offset_start,
         }
     }
 
-    /// Returns true if this is SamplesBased
+    /// Whether content length and offset are not tick counts: legacy and audio clips, whose
+    /// content is measured in samples or subticks.
     pub fn is_samples(&self) -> bool {
         matches!(
             self,
-            ClipTimeUnit::Samples { .. } | ClipTimeUnit::Audio { .. }
+            ClipTimeUnit::Samples { .. }
+                | ClipTimeUnit::Audio { .. }
+                | ClipTimeUnit::TempoAudio { .. }
         )
+    }
+
+    /// Whether the content follows the tempo, counted in subticks.
+    pub fn follows_tempo(&self) -> bool {
+        matches!(self, ClipTimeUnit::TempoAudio { .. })
+    }
+
+    /// Units of the clip's content (and of its envelope and modulation) per output sample at
+    /// `scale`: subticks per sample for tempo-following audio, 1.0 for content in samples.
+    pub fn content_units_per_sample(&self, scale: TickScale) -> f64 {
+        if self.follows_tempo() {
+            scale.subticks_per_sample()
+        } else {
+            1.0
+        }
     }
 
     /// Helper: compute samples per tick from BPM and sample_rate
@@ -190,6 +239,11 @@ impl ClipTimeUnit {
                 ..
             }
             | ClipTimeUnit::Audio {
+                loop_length,
+                offset_start,
+                ..
+            }
+            | ClipTimeUnit::TempoAudio {
                 loop_length,
                 offset_start,
                 ..
@@ -251,6 +305,32 @@ impl TickScale {
     /// Bit pattern of the scale, for caches keyed on tempo.
     pub fn bits(self) -> u64 {
         self.samples_per_tick.to_bits()
+    }
+
+    /// Subticks ([`SUBTICKS_PER_TICK`]) per sample.
+    pub fn subticks_per_sample(self) -> f64 {
+        if self.samples_per_tick <= 0.0 {
+            return 0.0;
+        }
+        SUBTICKS_PER_TICK as f64 / self.samples_per_tick
+    }
+
+    /// Converts subticks to samples, rounding to the nearest whole sample.
+    pub fn subticks_to_samples(self, subticks: u64) -> u64 {
+        ((subticks as f64) * self.samples_per_tick / SUBTICKS_PER_TICK as f64).round() as u64
+    }
+
+    /// Converts samples to subticks, rounding to the nearest whole subtick.
+    pub fn samples_to_subticks(self, samples: u64) -> u64 {
+        ((samples as f64) * self.subticks_per_sample()).round() as u64
+    }
+
+    /// Samples covered by `length` subticks from `start_tick`, converted through both absolute
+    /// ends like tick clips, so clips that meet in subticks meet on the same sample.
+    pub fn subtick_span_samples(self, start_tick: u64, length: u64) -> u64 {
+        let start = start_tick.saturating_mul(SUBTICKS_PER_TICK);
+        self.subticks_to_samples(start.saturating_add(length))
+            .saturating_sub(self.subticks_to_samples(start))
     }
 }
 
@@ -354,6 +434,109 @@ impl Ord for Clip {
 }
 
 impl Clip {
+    /// Puts an audio clip's content in the unit its source plays in: subticks when
+    /// `follows_tempo`, samples otherwise, converted at `scale`. The envelope and modulation
+    /// convert with it. Returns whether anything changed.
+    pub fn follow_tempo(&mut self, follows_tempo: bool, scale: TickScale) -> bool {
+        let factor = scale.subticks_per_sample();
+        if !(factor.is_finite() && factor > 0.0) {
+            return false;
+        }
+        let convert =
+            |value: u64, factor: f64, min: f64| (value as f64 * factor).round().max(min) as u64;
+        let (time, factor) = match self.time {
+            ClipTimeUnit::Audio {
+                start_tick,
+                loop_length,
+                offset_start,
+            } if follows_tempo => (
+                ClipTimeUnit::TempoAudio {
+                    start_tick,
+                    loop_length: convert(loop_length, factor, 1.0),
+                    offset_start: convert(offset_start, factor, 0.0),
+                },
+                factor,
+            ),
+            ClipTimeUnit::TempoAudio {
+                start_tick,
+                loop_length,
+                offset_start,
+            } if !follows_tempo => (
+                ClipTimeUnit::Audio {
+                    start_tick,
+                    loop_length: convert(loop_length, factor.recip(), 1.0),
+                    offset_start: convert(offset_start, factor.recip(), 0.0),
+                },
+                factor.recip(),
+            ),
+            _ => return false,
+        };
+        self.time = time;
+        self.scale_curves(factor);
+        true
+    }
+
+    /// Scales the envelope and modulation positions and lengths by `factor`.
+    fn scale_curves(&mut self, factor: f64) {
+        self.envelope = self
+            .envelope
+            .as_ref()
+            .map(|envelope| Arc::new(envelope.scaled(factor)));
+        self.modulation = self
+            .modulation
+            .as_ref()
+            .map(|modulation| Arc::new(modulation.scaled(factor)));
+    }
+
+    /// Factor from project samples at `scale` to this clip's content units, or `None` when
+    /// the content is already in samples.
+    fn subticks_per_project_sample(&self, scale: TickScale) -> Option<f64> {
+        let factor = scale.subticks_per_sample();
+        (self.time.follows_tempo() && factor.is_finite() && factor > 0.0).then_some(factor)
+    }
+
+    /// `envelope`, given in project samples at `scale`, in this clip's content units.
+    #[must_use]
+    pub fn envelope_from_samples(&self, envelope: GainEnvelope, scale: TickScale) -> GainEnvelope {
+        match self.subticks_per_project_sample(scale) {
+            Some(factor) => envelope.scaled(factor),
+            None => envelope,
+        }
+    }
+
+    /// The clip's envelope in project samples at `scale`.
+    #[must_use]
+    pub fn envelope_in_samples(&self, scale: TickScale) -> Option<GainEnvelope> {
+        let envelope = self.envelope.as_deref()?;
+        Some(match self.subticks_per_project_sample(scale) {
+            Some(factor) => envelope.scaled(factor.recip()),
+            None => envelope.clone(),
+        })
+    }
+
+    /// `modulation`, given in project samples at `scale`, in this clip's content units.
+    #[must_use]
+    pub fn modulation_from_samples(
+        &self,
+        modulation: ClipModulation,
+        scale: TickScale,
+    ) -> ClipModulation {
+        match self.subticks_per_project_sample(scale) {
+            Some(factor) => modulation.scaled(factor),
+            None => modulation,
+        }
+    }
+
+    /// The clip's modulation in project samples at `scale`.
+    #[must_use]
+    pub fn modulation_in_samples(&self, scale: TickScale) -> Option<ClipModulation> {
+        let modulation = self.modulation.as_deref()?;
+        Some(match self.subticks_per_project_sample(scale) {
+            Some(factor) => modulation.scaled(factor.recip()),
+            None => modulation.clone(),
+        })
+    }
+
     /// Rename clip. Assume that the naming check is handled before new_name
     /// are passed into the function.
     /// (e.g max length of new_name = 50)
@@ -375,23 +558,38 @@ impl ApplicationState {
     }
 
     /// Makes the clips of each source follow a change of the source's playback length:
-    /// `before` holds each source's duration scale from before the change.
+    /// `before` holds each source's duration scale from before the change, taken at
+    /// `before_bpm`, the project tempo then.
     ///
     /// A clip keeps its start, and its length, content offset, and envelope scale with the
     /// audio, so it still ends where its audio ends, and space it was resized beyond the audio
-    /// scales by the same ratio. Returns the rescaled clips' previous timing, for history.
-    pub fn follow_source_durations(&mut self, before: &[(AudioSourceId, f64)]) -> Vec<ClipTiming> {
+    /// scales by the same ratio. Clips whose source starts or stops following the tempo move
+    /// their content between subticks and samples. Returns the changed clips' previous timing,
+    /// for history.
+    pub fn follow_source_durations(
+        &mut self,
+        before_bpm: f32,
+        before: &[(AudioSourceId, f64)],
+    ) -> Vec<ClipTiming> {
         let bpm = self.transport.bpm;
-        let factors: HashMap<AudioSourceId, f64> = before
+        let scale = TickScale::new(bpm, self.audio_config.sample_rate);
+        // Subtick content is measured against the tempo, so a tempo change alone leaves it
+        // alone: only the source's own change of length applies.
+        let tempo_ratio = if before_bpm > 0.0 && bpm > 0.0 {
+            f64::from(bpm) / f64::from(before_bpm)
+        } else {
+            1.0
+        };
+        let sources: HashMap<AudioSourceId, (f64, bool)> = before
             .iter()
             .filter_map(|(id, before)| {
-                let after = self.asset_library.source_map.get(*id)?.duration_scale(bpm);
-                let factor = after / before;
-                (factor.is_finite() && factor > 0.0 && (factor - 1.0).abs() > 1e-9)
-                    .then_some((*id, factor))
+                let waveform = self.asset_library.source_map.get(*id)?;
+                let factor = waveform.duration_scale(bpm) / before;
+                (factor.is_finite() && factor > 0.0)
+                    .then_some((*id, (factor, waveform.follows_tempo())))
             })
             .collect();
-        if factors.is_empty() {
+        if sources.is_empty() {
             return Vec::new();
         }
 
@@ -400,26 +598,55 @@ impl ApplicationState {
             let Some(DawSource::Audio(source)) = clip.source else {
                 continue;
             };
-            let Some(factor) = factors.get(&source) else {
+            let Some(&(factor, follows_tempo)) = sources.get(&source) else {
                 continue;
             };
+            let factor = if clip.time.follows_tempo() {
+                factor * tempo_ratio
+            } else {
+                factor
+            };
+            let rescales = (factor - 1.0).abs() > 1e-9;
+            let switches = matches!(
+                clip.time,
+                ClipTimeUnit::Audio { .. } | ClipTimeUnit::TempoAudio { .. }
+            ) && clip.time.follows_tempo() != follows_tempo;
+            if !rescales && !switches {
+                continue;
+            }
             previous.push(ClipTiming {
                 clip_id,
                 time: clip.time.clone(),
                 envelope: clip.envelope.clone(),
                 modulation: clip.modulation.clone(),
             });
-            clip.time.scale_content(*factor);
-            clip.envelope = clip
-                .envelope
-                .as_ref()
-                .map(|envelope| Arc::new(envelope.scaled(*factor)));
-            clip.modulation = clip
-                .modulation
-                .as_ref()
-                .map(|modulation| Arc::new(modulation.scaled(*factor)));
+            if rescales {
+                clip.time.scale_content(factor);
+                clip.scale_curves(factor);
+            }
+            clip.follow_tempo(follows_tempo, scale);
         }
         previous
+    }
+
+    /// Puts every audio clip's content in the unit its source plays in (see
+    /// [`Clip::follow_tempo`]), at the project tempo. Returns how many clips changed.
+    pub fn sync_clip_content_units(&mut self) -> usize {
+        let scale = TickScale::new(self.transport.bpm, self.audio_config.sample_rate);
+        let sources = &self.asset_library.source_map;
+        let mut changed = 0_usize;
+        for clip in self.clips_pool.values_mut() {
+            let Some(DawSource::Audio(source)) = clip.source else {
+                continue;
+            };
+            let Some(waveform) = sources.get(source) else {
+                continue;
+            };
+            if clip.follow_tempo(waveform.follows_tempo(), scale) {
+                changed = changed.saturating_add(1);
+            }
+        }
+        changed
     }
 
     /// Puts each clip's timing from `timings` back, leaving what it replaced in `timings`.
@@ -468,7 +695,15 @@ impl ApplicationState {
     ///
     /// An existing clip ID is replaced in place; otherwise a fresh ID is assigned. The track's clip
     /// list is deduplicated before insertion and remains sorted by the track helper.
-    pub fn add_clip_to_track(&mut self, track_id: TrackId, clip: Clip) -> anyhow::Result<()> {
+    ///
+    /// An audio clip's content is put in the unit its source plays in first.
+    pub fn add_clip_to_track(&mut self, track_id: TrackId, mut clip: Clip) -> anyhow::Result<()> {
+        if let Some(DawSource::Audio(source)) = clip.source
+            && let Some(waveform) = self.asset_library.source_map.get(source)
+        {
+            let scale = TickScale::new(self.transport.bpm, self.audio_config.sample_rate);
+            clip.follow_tempo(waveform.follows_tempo(), scale);
+        }
         let track = self
             .tracks
             .get(track_id)
@@ -576,7 +811,8 @@ impl ApplicationState {
             ClipTimeUnit::Ticks { start_time, .. } => {
                 *start_time = new_start_time as u32;
             }
-            ClipTimeUnit::Audio { start_tick, .. } => {
+            ClipTimeUnit::Audio { start_tick, .. }
+            | ClipTimeUnit::TempoAudio { start_tick, .. } => {
                 *start_tick = new_start_time;
             }
         }
@@ -697,6 +933,30 @@ impl ApplicationState {
                     },
                 )
             }
+            ClipTimeUnit::TempoAudio {
+                start_tick,
+                loop_length,
+                offset_start,
+            } => {
+                let first_length =
+                    (cut_point.saturating_sub(start_tick)).saturating_mul(SUBTICKS_PER_TICK);
+                if first_length == 0 || first_length >= loop_length {
+                    track.add_clip(*clip_id, &self.clips_pool)?;
+                    return Err(anyhow::anyhow!("Cannot cut clip outside its boundaries"));
+                }
+                (
+                    ClipTimeUnit::TempoAudio {
+                        start_tick,
+                        loop_length: first_length,
+                        offset_start,
+                    },
+                    ClipTimeUnit::TempoAudio {
+                        start_tick: cut_point,
+                        loop_length: loop_length.saturating_sub(first_length),
+                        offset_start: offset_start.saturating_add(first_length),
+                    },
+                )
+            }
         };
         let left = self
             .clips_pool
@@ -814,6 +1074,34 @@ impl ApplicationState {
                     _ => {}
                 }
             }
+            ClipTimeUnit::TempoAudio {
+                start_tick,
+                loop_length,
+                offset_start,
+            } => {
+                let start = start_tick.saturating_mul(SUBTICKS_PER_TICK);
+                let end = start.saturating_add(*loop_length);
+                let new_position = new_time_val.saturating_mul(SUBTICKS_PER_TICK);
+                match edge {
+                    ResizeEdge::Right if new_position > start => {
+                        *loop_length = new_position.saturating_sub(start);
+                    }
+                    ResizeEdge::Left if new_position < end => {
+                        // The offset moves with the start; it cannot go before the content.
+                        let new_offset = if new_position >= start {
+                            offset_start.checked_add(new_position.saturating_sub(start))
+                        } else {
+                            offset_start.checked_sub(start.saturating_sub(new_position))
+                        };
+                        if let Some(new_offset) = new_offset {
+                            *start_tick = new_time_val;
+                            *loop_length = end.saturating_sub(new_position);
+                            *offset_start = new_offset;
+                        }
+                    }
+                    _ => {}
+                }
+            }
         }
         track.add_clip(clip_id, &self.clips_pool)?;
         Ok(self.clips_pool[clip_id].clone())
@@ -880,6 +1168,10 @@ impl ApplicationState {
                     envelope: None,
                     modulation: None,
                 });
+                let scale = TickScale::new(self.transport.bpm, self.audio_config.sample_rate);
+                if let Some(clip) = self.clips_pool.get_mut(new_clip_id) {
+                    clip.follow_tempo(audio_source.follows_tempo(), scale);
+                }
                 if let Err(error) = self
                     .tracks
                     .get_mut(track_id)
@@ -1019,7 +1311,8 @@ impl ApplicationState {
             match &mut clip.time {
                 ClipTimeUnit::Samples { start_time, .. } => *start_time = new_start,
                 ClipTimeUnit::Ticks { start_time, .. } => *start_time = new_start as u32,
-                ClipTimeUnit::Audio { start_tick, .. } => *start_tick = new_start,
+                ClipTimeUnit::Audio { start_tick, .. }
+                | ClipTimeUnit::TempoAudio { start_tick, .. } => *start_tick = new_start,
             }
         }
 
@@ -1130,6 +1423,43 @@ impl ApplicationState {
                         }
                     }
                 }
+                ClipTimeUnit::TempoAudio {
+                    start_tick,
+                    loop_length,
+                    offset_start,
+                } => {
+                    // The shortest clip, ten ticks, matches the other units. Positions are
+                    // in subticks, in i64 so a negative delta can move them.
+                    let sub = SUBTICKS_PER_TICK as i64;
+                    let min_length = 10_i64.saturating_mul(sub);
+                    let start = (*start_tick as i64).saturating_mul(sub);
+                    let end = start.saturating_add(*loop_length as i64);
+                    let shift = delta.saturating_mul(sub);
+                    match edge {
+                        ResizeEdge::Right => {
+                            let new_end = end
+                                .saturating_add(shift)
+                                .max(start.saturating_add(min_length));
+                            *loop_length = new_end.saturating_sub(start) as u64;
+                        }
+                        ResizeEdge::Left => {
+                            let latest_start = end
+                                .saturating_sub(min_length)
+                                .checked_div(sub)
+                                .unwrap_or(0)
+                                .max(0);
+                            let new_start_tick = (*start_tick as i64)
+                                .saturating_add(delta)
+                                .clamp(0, latest_start);
+                            let new_start = new_start_tick.saturating_mul(sub);
+                            *start_tick = new_start_tick as u64;
+                            *loop_length = end.saturating_sub(new_start).max(1) as u64;
+                            *offset_start = (*offset_start as i64)
+                                .saturating_add(new_start.saturating_sub(start))
+                                .max(0) as u64;
+                        }
+                    }
+                }
             }
         }
 
@@ -1219,7 +1549,8 @@ impl ApplicationState {
                         *start_time = u32::try_from(new_start)
                             .map_err(|_| "Duplicated clip tick exceeds u32 range")?;
                     }
-                    ClipTimeUnit::Audio { start_tick, .. } => *start_tick = new_start,
+                    ClipTimeUnit::Audio { start_tick, .. }
+                    | ClipTimeUnit::TempoAudio { start_tick, .. } => *start_tick = new_start,
                 }
                 templates.push(template);
             }
@@ -1324,7 +1655,8 @@ impl ApplicationState {
             match &mut clip.time {
                 ClipTimeUnit::Samples { start_time, .. } => *start_time = new_start,
                 ClipTimeUnit::Ticks { start_time, .. } => *start_time = new_start as u32,
-                ClipTimeUnit::Audio { start_tick, .. } => *start_tick = new_start,
+                ClipTimeUnit::Audio { start_tick, .. }
+                | ClipTimeUnit::TempoAudio { start_tick, .. } => *start_tick = new_start,
             }
 
             let id = self.clips_pool.insert_with_key(|id| Clip { id, ..clip });
@@ -1539,3 +1871,7 @@ mod tick_scale_tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "clip_tempo_audio_tests.rs"]
+mod tempo_audio_tests;

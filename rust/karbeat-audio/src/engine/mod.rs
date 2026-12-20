@@ -18,6 +18,7 @@ mod runtime;
 mod schedule;
 mod stretch_pool;
 mod telemetry;
+mod tempo_automation_tests;
 pub mod test_support;
 pub mod tests;
 mod transport;

@@ -14,7 +14,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$TransportStateData {
 
- UiTransportState? get state; bool get isLooping; bool get isPatternPlaying; bool get isPatternMode; bool get isMetronomeActive; int? get sampleRate;
+ UiTransportState? get state; bool get isLooping; bool get isPatternPlaying; bool get isPatternMode; bool get isMetronomeActive; int? get sampleRate;/// Tempo the engine plays at now. It differs from the project tempo in
+/// [state] while tempo automation drives the tempo; clip placement and
+/// edits keep using the project tempo.
+ double? get playingBpm;
 /// Create a copy of TransportStateData
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +28,16 @@ $TransportStateDataCopyWith<TransportStateData> get copyWith => _$TransportState
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TransportStateData&&(identical(other.state, state) || other.state == state)&&(identical(other.isLooping, isLooping) || other.isLooping == isLooping)&&(identical(other.isPatternPlaying, isPatternPlaying) || other.isPatternPlaying == isPatternPlaying)&&(identical(other.isPatternMode, isPatternMode) || other.isPatternMode == isPatternMode)&&(identical(other.isMetronomeActive, isMetronomeActive) || other.isMetronomeActive == isMetronomeActive)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TransportStateData&&(identical(other.state, state) || other.state == state)&&(identical(other.isLooping, isLooping) || other.isLooping == isLooping)&&(identical(other.isPatternPlaying, isPatternPlaying) || other.isPatternPlaying == isPatternPlaying)&&(identical(other.isPatternMode, isPatternMode) || other.isPatternMode == isPatternMode)&&(identical(other.isMetronomeActive, isMetronomeActive) || other.isMetronomeActive == isMetronomeActive)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&(identical(other.playingBpm, playingBpm) || other.playingBpm == playingBpm));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,state,isLooping,isPatternPlaying,isPatternMode,isMetronomeActive,sampleRate);
+int get hashCode => Object.hash(runtimeType,state,isLooping,isPatternPlaying,isPatternMode,isMetronomeActive,sampleRate,playingBpm);
 
 @override
 String toString() {
-  return 'TransportStateData(state: $state, isLooping: $isLooping, isPatternPlaying: $isPatternPlaying, isPatternMode: $isPatternMode, isMetronomeActive: $isMetronomeActive, sampleRate: $sampleRate)';
+  return 'TransportStateData(state: $state, isLooping: $isLooping, isPatternPlaying: $isPatternPlaying, isPatternMode: $isPatternMode, isMetronomeActive: $isMetronomeActive, sampleRate: $sampleRate, playingBpm: $playingBpm)';
 }
 
 
@@ -45,7 +48,7 @@ abstract mixin class $TransportStateDataCopyWith<$Res>  {
   factory $TransportStateDataCopyWith(TransportStateData value, $Res Function(TransportStateData) _then) = _$TransportStateDataCopyWithImpl;
 @useResult
 $Res call({
- UiTransportState? state, bool isLooping, bool isPatternPlaying, bool isPatternMode, bool isMetronomeActive, int? sampleRate
+ UiTransportState? state, bool isLooping, bool isPatternPlaying, bool isPatternMode, bool isMetronomeActive, int? sampleRate, double? playingBpm
 });
 
 
@@ -62,7 +65,7 @@ class _$TransportStateDataCopyWithImpl<$Res>
 
 /// Create a copy of TransportStateData
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? state = freezed,Object? isLooping = null,Object? isPatternPlaying = null,Object? isPatternMode = null,Object? isMetronomeActive = null,Object? sampleRate = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? state = freezed,Object? isLooping = null,Object? isPatternPlaying = null,Object? isPatternMode = null,Object? isMetronomeActive = null,Object? sampleRate = freezed,Object? playingBpm = freezed,}) {
   return _then(_self.copyWith(
 state: freezed == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as UiTransportState?,isLooping: null == isLooping ? _self.isLooping : isLooping // ignore: cast_nullable_to_non_nullable
@@ -70,7 +73,8 @@ as bool,isPatternPlaying: null == isPatternPlaying ? _self.isPatternPlaying : is
 as bool,isPatternMode: null == isPatternMode ? _self.isPatternMode : isPatternMode // ignore: cast_nullable_to_non_nullable
 as bool,isMetronomeActive: null == isMetronomeActive ? _self.isMetronomeActive : isMetronomeActive // ignore: cast_nullable_to_non_nullable
 as bool,sampleRate: freezed == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,playingBpm: freezed == playingBpm ? _self.playingBpm : playingBpm // ignore: cast_nullable_to_non_nullable
+as double?,
   ));
 }
 /// Create a copy of TransportStateData
@@ -167,10 +171,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiTransportState? state,  bool isLooping,  bool isPatternPlaying,  bool isPatternMode,  bool isMetronomeActive,  int? sampleRate)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiTransportState? state,  bool isLooping,  bool isPatternPlaying,  bool isPatternMode,  bool isMetronomeActive,  int? sampleRate,  double? playingBpm)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TransportStateData() when $default != null:
-return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatternMode,_that.isMetronomeActive,_that.sampleRate);case _:
+return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatternMode,_that.isMetronomeActive,_that.sampleRate,_that.playingBpm);case _:
   return orElse();
 
 }
@@ -188,10 +192,10 @@ return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatte
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiTransportState? state,  bool isLooping,  bool isPatternPlaying,  bool isPatternMode,  bool isMetronomeActive,  int? sampleRate)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiTransportState? state,  bool isLooping,  bool isPatternPlaying,  bool isPatternMode,  bool isMetronomeActive,  int? sampleRate,  double? playingBpm)  $default,) {final _that = this;
 switch (_that) {
 case _TransportStateData():
-return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatternMode,_that.isMetronomeActive,_that.sampleRate);case _:
+return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatternMode,_that.isMetronomeActive,_that.sampleRate,_that.playingBpm);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -208,10 +212,10 @@ return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatte
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiTransportState? state,  bool isLooping,  bool isPatternPlaying,  bool isPatternMode,  bool isMetronomeActive,  int? sampleRate)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiTransportState? state,  bool isLooping,  bool isPatternPlaying,  bool isPatternMode,  bool isMetronomeActive,  int? sampleRate,  double? playingBpm)?  $default,) {final _that = this;
 switch (_that) {
 case _TransportStateData() when $default != null:
-return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatternMode,_that.isMetronomeActive,_that.sampleRate);case _:
+return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatternMode,_that.isMetronomeActive,_that.sampleRate,_that.playingBpm);case _:
   return null;
 
 }
@@ -223,7 +227,7 @@ return $default(_that.state,_that.isLooping,_that.isPatternPlaying,_that.isPatte
 
 
 class _TransportStateData implements TransportStateData {
-  const _TransportStateData({this.state, this.isLooping = false, this.isPatternPlaying = false, this.isPatternMode = false, this.isMetronomeActive = false, this.sampleRate});
+  const _TransportStateData({this.state, this.isLooping = false, this.isPatternPlaying = false, this.isPatternMode = false, this.isMetronomeActive = false, this.sampleRate, this.playingBpm});
   
 
 @override final  UiTransportState? state;
@@ -232,6 +236,10 @@ class _TransportStateData implements TransportStateData {
 @override@JsonKey() final  bool isPatternMode;
 @override@JsonKey() final  bool isMetronomeActive;
 @override final  int? sampleRate;
+/// Tempo the engine plays at now. It differs from the project tempo in
+/// [state] while tempo automation drives the tempo; clip placement and
+/// edits keep using the project tempo.
+@override final  double? playingBpm;
 
 /// Create a copy of TransportStateData
 /// with the given fields replaced by the non-null parameter values.
@@ -243,16 +251,16 @@ _$TransportStateDataCopyWith<_TransportStateData> get copyWith => __$TransportSt
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TransportStateData&&(identical(other.state, state) || other.state == state)&&(identical(other.isLooping, isLooping) || other.isLooping == isLooping)&&(identical(other.isPatternPlaying, isPatternPlaying) || other.isPatternPlaying == isPatternPlaying)&&(identical(other.isPatternMode, isPatternMode) || other.isPatternMode == isPatternMode)&&(identical(other.isMetronomeActive, isMetronomeActive) || other.isMetronomeActive == isMetronomeActive)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TransportStateData&&(identical(other.state, state) || other.state == state)&&(identical(other.isLooping, isLooping) || other.isLooping == isLooping)&&(identical(other.isPatternPlaying, isPatternPlaying) || other.isPatternPlaying == isPatternPlaying)&&(identical(other.isPatternMode, isPatternMode) || other.isPatternMode == isPatternMode)&&(identical(other.isMetronomeActive, isMetronomeActive) || other.isMetronomeActive == isMetronomeActive)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&(identical(other.playingBpm, playingBpm) || other.playingBpm == playingBpm));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,state,isLooping,isPatternPlaying,isPatternMode,isMetronomeActive,sampleRate);
+int get hashCode => Object.hash(runtimeType,state,isLooping,isPatternPlaying,isPatternMode,isMetronomeActive,sampleRate,playingBpm);
 
 @override
 String toString() {
-  return 'TransportStateData(state: $state, isLooping: $isLooping, isPatternPlaying: $isPatternPlaying, isPatternMode: $isPatternMode, isMetronomeActive: $isMetronomeActive, sampleRate: $sampleRate)';
+  return 'TransportStateData(state: $state, isLooping: $isLooping, isPatternPlaying: $isPatternPlaying, isPatternMode: $isPatternMode, isMetronomeActive: $isMetronomeActive, sampleRate: $sampleRate, playingBpm: $playingBpm)';
 }
 
 
@@ -263,7 +271,7 @@ abstract mixin class _$TransportStateDataCopyWith<$Res> implements $TransportSta
   factory _$TransportStateDataCopyWith(_TransportStateData value, $Res Function(_TransportStateData) _then) = __$TransportStateDataCopyWithImpl;
 @override @useResult
 $Res call({
- UiTransportState? state, bool isLooping, bool isPatternPlaying, bool isPatternMode, bool isMetronomeActive, int? sampleRate
+ UiTransportState? state, bool isLooping, bool isPatternPlaying, bool isPatternMode, bool isMetronomeActive, int? sampleRate, double? playingBpm
 });
 
 
@@ -280,7 +288,7 @@ class __$TransportStateDataCopyWithImpl<$Res>
 
 /// Create a copy of TransportStateData
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? state = freezed,Object? isLooping = null,Object? isPatternPlaying = null,Object? isPatternMode = null,Object? isMetronomeActive = null,Object? sampleRate = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? state = freezed,Object? isLooping = null,Object? isPatternPlaying = null,Object? isPatternMode = null,Object? isMetronomeActive = null,Object? sampleRate = freezed,Object? playingBpm = freezed,}) {
   return _then(_TransportStateData(
 state: freezed == state ? _self.state : state // ignore: cast_nullable_to_non_nullable
 as UiTransportState?,isLooping: null == isLooping ? _self.isLooping : isLooping // ignore: cast_nullable_to_non_nullable
@@ -288,7 +296,8 @@ as bool,isPatternPlaying: null == isPatternPlaying ? _self.isPatternPlaying : is
 as bool,isPatternMode: null == isPatternMode ? _self.isPatternMode : isPatternMode // ignore: cast_nullable_to_non_nullable
 as bool,isMetronomeActive: null == isMetronomeActive ? _self.isMetronomeActive : isMetronomeActive // ignore: cast_nullable_to_non_nullable
 as bool,sampleRate: freezed == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,playingBpm: freezed == playingBpm ? _self.playingBpm : playingBpm // ignore: cast_nullable_to_non_nullable
+as double?,
   ));
 }
 

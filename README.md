@@ -130,10 +130,10 @@ To keep a limit for every command in a shell session, export it once: `export CA
 - [x] Automation regions and a Clips panel
 - [x] Stereo Shaper effect and a wet/dry Mix on every effect slot
 - [x] Master output waveform and spectrum scope
+- [x] Tempo (BPM) automation in the UI
 
 ### Planned
 
-- [ ] Tempo (BPM) automation in the UI; the engine already supports the automation target
 - [ ] Wavetable synthesizer (early work in progress)
 - [ ] Sample-based synthesizer for real instruments
 - [ ] More audio effects (reverb, distortion, compressor, multiband compressor, flanger, phaser, chorus)
@@ -141,7 +141,7 @@ To keep a limit for every command in a shell session, export it once: `export CA
 - [ ] macOS version
 - [ ] iOS version
 - [ ] UI refactor for better UX and responsiveness on mobile
-- [ ] Comprehensive user and developer documentation
+- [ ] Comprehensive user and developer documentation (WIP)
 
 ## Tech Stack
 

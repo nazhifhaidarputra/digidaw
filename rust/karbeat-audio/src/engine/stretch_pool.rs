@@ -2,9 +2,10 @@
 //!
 //! Each playing voice that needs it, a Stretch-mode clip off its own tempo or a source with a
 //! realtime pitch shift, borrows one realtime stretcher from a fixed pool, keyed by
-//! [`StretchKey`]. Voices are rebuilt every block, so a slot remembers the content position it
-//! expects next: a matching voice continues seamlessly, anything else (a new clip, a seek, a
-//! loop jump) primes the stretcher so its output lines up with the timeline. Stretchers run at
+//! [`StretchKey`]. Voices are rebuilt every block, so a slot remembers the source position it
+//! expects to read next: a matching voice continues seamlessly, anything else (a new clip, a
+//! seek, a loop jump) primes the stretcher so its output lines up with the timeline. Source
+//! positions mean the same at any tempo, so a voice carries on through tempo automation. Stretchers run at
 //! the engine's DSP sample rate; a source recorded at another rate is converted while feeding
 //! them.
 
@@ -20,6 +21,9 @@ const CHUNK: usize = 1024;
 /// Input frames per output frame a full [`CHUNK`] can take; faster tempo ratios render in
 /// shorter calls.
 const MAX_FEED_RATIO: usize = 8;
+/// How far, in source frames, a voice may start from where its stretcher expects and still
+/// continue: far below a sample, far above the rounding of positions summed over a block.
+const CONTINUITY: f64 = 1e-3;
 
 /// The voice a stretcher belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +45,17 @@ pub struct StretchSource<'a> {
 }
 
 impl StretchSource<'_> {
+    /// Source position `position` within the loop, as the reads wrap it.
+    fn wrap(&self, position: f64) -> f64 {
+        self.bounds.read_pos(0.0, position)
+    }
+
+    /// Whether reading from `actual` continues a stream that expected `expected`.
+    fn continues(&self, expected: f64, actual: f64) -> bool {
+        (expected - actual).abs() <= CONTINUITY
+            || (self.is_looping && (self.wrap(expected) - self.wrap(actual)).abs() <= CONTINUITY)
+    }
+
     /// Frame at unwrapped source position `position`: silence before the start, and after the
     /// end unless looping.
     fn frame(&self, position: f64) -> [f32; 2] {
@@ -77,8 +92,8 @@ impl StretchRate {
 
 struct StretchSlot {
     stretcher: DefaultRealtimeStretcher,
-    /// Content frame of the next output frame.
-    next_content: u64,
+    /// Source position the next output frame plays.
+    next_source: f64,
     /// Next unwrapped source frame to feed.
     source_position: f64,
     /// Fraction of an input frame owed to the stretcher, so the fed frames follow the ratio.
@@ -107,14 +122,14 @@ impl StretchSlot {
         frames
     }
 
-    /// Restarts the stretcher so its next output frame is content frame `content`.
-    fn prime(&mut self, content: u64, rate: StretchRate, source: &StretchSource<'_>) {
+    /// Restarts the stretcher so its next output frame plays source position `start`.
+    fn prime(&mut self, start: f64, rate: StretchRate, source: &StretchSource<'_>) {
         self.stretcher.reset();
         let history = self.stretcher.seek_frames();
         // The seek ends one input latency past the start, which puts the processing point on
         // it; the audio just before the start is history, so the first frames are not faded.
         let lead = history.saturating_sub(self.stretcher.input_latency());
-        self.source_position = content as f64 * rate.step - lead as f64 * rate.feed_step;
+        self.source_position = start - lead as f64 * rate.feed_step;
         let frames = self.load(history, rate.feed_step, source);
         let [left, right] = &self.input;
         self.stretcher.seek(
@@ -127,7 +142,7 @@ impl StretchSlot {
         self.feed_debt = 0.0;
         // Output trails the processing point; drop it so the start lines up.
         self.discard = self.stretcher.output_latency();
-        self.next_content = content;
+        self.next_source = start;
     }
 
     /// Runs `frames` output frames, at most [`CHUNK`], through the stretcher into the output
@@ -164,11 +179,11 @@ pub struct StretchLease {
 }
 
 impl StretchLease {
-    /// Renders `frames` stretched output frames starting at content frame `content`, handing
+    /// Renders `frames` stretched output frames starting at source position `start`, handing
     /// each to `write(index, frame)`.
     pub fn render(
         &mut self,
-        content: u64,
+        start: f64,
         rate: StretchRate,
         source: &StretchSource<'_>,
         frames: usize,
@@ -177,9 +192,9 @@ impl StretchLease {
         let slot = &mut self.slot;
         slot.stretcher.set_pitch_scale(rate.pitch_scale);
         slot.stretcher.set_preserve_formants(rate.preserve_formants);
-        if self.fresh || slot.next_content != content {
+        if self.fresh || !source.continues(slot.next_source, start) {
             self.fresh = false;
-            slot.prime(content, rate, source);
+            slot.prime(start, rate, source);
         }
 
         // Keep each call's input within the buffers.
@@ -204,7 +219,8 @@ impl StretchLease {
             }
             written += take;
         }
-        slot.next_content = content + frames as u64;
+        // Advanced the way the voice advances its own read position.
+        slot.next_source = source.bounds.read_pos(start, frames as f64 * rate.step);
     }
 }
 
@@ -242,7 +258,7 @@ impl StretchPool {
                 let input = stretcher.seek_frames().max(CHUNK * MAX_FEED_RATIO);
                 Some(StretchSlot {
                     stretcher,
-                    next_content: 0,
+                    next_source: 0.0,
                     source_position: 0.0,
                     feed_debt: 0.0,
                     discard: 0,
@@ -293,14 +309,14 @@ impl StretchPool {
         }
     }
 
-    /// Renders `frames` stretched output frames of voice `key` starting at content frame
-    /// `content`, handing each to `write(index, frame)`.
+    /// Renders `frames` stretched output frames of voice `key` starting at source position
+    /// `start`, handing each to `write(index, frame)`.
     ///
     /// Returns `false`, rendering nothing, when every stretcher is busy with another voice.
     pub fn render(
         &mut self,
         key: StretchKey,
-        content: u64,
+        start: f64,
         rate: StretchRate,
         source: &StretchSource<'_>,
         frames: usize,
@@ -309,7 +325,7 @@ impl StretchPool {
         let Some(mut lease) = self.lease(key) else {
             return false;
         };
-        lease.render(content, rate, source, frames, write);
+        lease.render(start, rate, source, frames, write);
         self.give_back(lease);
         true
     }

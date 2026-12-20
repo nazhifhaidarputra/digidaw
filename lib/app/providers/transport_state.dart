@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
@@ -23,6 +24,11 @@ abstract class TransportStateData with _$TransportStateData {
     @Default(false) bool isPatternMode,
     @Default(false) bool isMetronomeActive,
     int? sampleRate,
+
+    /// Tempo the engine plays at now. It differs from the project tempo in
+    /// [state] while tempo automation drives the tempo; clip placement and
+    /// edits keep using the project tempo.
+    double? playingBpm,
   }) = _TransportStateData;
 }
 
@@ -34,6 +40,74 @@ final transportPositionStreamProvider =
       // Yield the stream directly from FRB
       yield* audio_api.createPositionStream(ctx: ctx);
     });
+
+/// [current] updated with the engine's transport feedback [pos], or `null`
+/// when the feedback changes nothing.
+///
+/// The playing tempo always follows the engine. The project tempo follows it
+/// only while [tempoAutomated] is false: then the engine plays the project
+/// tempo, so a tempo change it reports, such as an undone one, is the
+/// project's.
+TransportStateData? applyTransportFeedback(
+  TransportStateData current,
+  audio_api.UiTransportFeedback pos, {
+  required bool tempoAutomated,
+}) {
+  bool changed = false;
+
+  var newPatternPlaying = current.isPatternPlaying;
+  var newLooping = current.isLooping;
+  var newPatternMode = current.isPatternMode;
+  var newTransportState = current.state;
+  var newSampleRate = current.sampleRate;
+  var newPlayingBpm = current.playingBpm;
+
+  if (pos.isPatternPlaying != newPatternPlaying) {
+    newPatternPlaying = pos.isPatternPlaying;
+    changed = true;
+  }
+
+  if (pos.isLooping != newLooping) {
+    newLooping = pos.isLooping;
+    changed = true;
+  }
+
+  if (pos.isPatternMode != newPatternMode) {
+    newPatternMode = pos.isPatternMode;
+    changed = true;
+  }
+
+  if (pos.sampleRate != newSampleRate) {
+    newSampleRate = pos.sampleRate;
+    changed = true;
+  }
+
+  // The playing tempo, which tempo automation moves away from the project
+  // tempo.
+  if (newPlayingBpm == null || (pos.tempo - newPlayingBpm).abs() > 0.01) {
+    newPlayingBpm = pos.tempo;
+    changed = true;
+  }
+
+  // Without tempo automation the engine plays the project tempo, so its
+  // tempo changes, such as an undone one, are the project's.
+  if (newTransportState != null &&
+      !tempoAutomated &&
+      (pos.tempo - newTransportState.bpm).abs() > 0.01) {
+    newTransportState = newTransportState.copyWith(bpm: pos.tempo);
+    changed = true;
+  }
+
+  if (!changed) return null;
+  return current.copyWith(
+    isPatternPlaying: newPatternPlaying,
+    isLooping: newLooping,
+    isPatternMode: newPatternMode,
+    state: newTransportState,
+    sampleRate: newSampleRate,
+    playingBpm: newPlayingBpm,
+  );
+}
 
 /// Top-level Riverpod 3.0 provider for Transport State
 final transportProvider =
@@ -56,55 +130,24 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
   Future<TransportStateData> build() async {
     ref.listen(transportPositionStreamProvider, (previous, next) {
       if (!state.hasValue || !next.hasValue || next.value == null) return;
+      final updated = applyTransportFeedback(
+        state.requireValue,
+        next.value!,
+        tempoAutomated: ref.read(tempoAutomatedProvider),
+      );
+      if (updated != null) state = AsyncData(updated);
+    });
 
-      final pos = next.value!;
+    // A refreshed project, as after undo or loading, carries the project
+    // tempo even while tempo automation keeps the engine on another one.
+    ref.listen(projectProvider.select((project) => project.value?.transport), (
+      previous,
+      next,
+    ) {
+      if (next == null || !state.hasValue) return;
       final current = state.requireValue;
-      bool changed = false;
-
-      var newPatternPlaying = current.isPatternPlaying;
-      var newLooping = current.isLooping;
-      var newPatternMode = current.isPatternMode;
-      var newTransportState = current.state;
-      var newSampleRate = current.sampleRate;
-
-      if (pos.isPatternPlaying != newPatternPlaying) {
-        newPatternPlaying = pos.isPatternPlaying;
-        changed = true;
-      }
-
-      if (pos.isLooping != newLooping) {
-        newLooping = pos.isLooping;
-        changed = true;
-      }
-
-      if (pos.isPatternMode != newPatternMode) {
-        newPatternMode = pos.isPatternMode;
-        changed = true;
-      }
-
-      if (pos.sampleRate != newSampleRate) {
-        newSampleRate = pos.sampleRate;
-        changed = true;
-      }
-
-      // Update BPM from audio thread (e.g. tempo automation)
-      if (newTransportState != null &&
-          (pos.tempo - newTransportState.bpm).abs() > 0.01) {
-        newTransportState = newTransportState.copyWith(bpm: pos.tempo);
-        changed = true;
-      }
-
-      if (changed) {
-        state = AsyncData(
-          current.copyWith(
-            isPatternPlaying: newPatternPlaying,
-            isLooping: newLooping,
-            isPatternMode: newPatternMode,
-            state: newTransportState,
-            sampleRate: newSampleRate,
-          ),
-        );
-      }
+      if (current.state == next) return;
+      state = AsyncData(current.copyWith(state: next));
     });
 
     // 3. Initial Sync from Backend (Requires context)

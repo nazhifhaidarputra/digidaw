@@ -3,9 +3,11 @@ use crate::api::track::UiResizeEdge;
 use crate::api::{
     audio_analysis::schedule_source_renders,
     context::{project_ctx, read_ctx},
-    project::{UiApplicationState, UiTrackType},
+    project::{UiApplicationState, UiTrackType, project_scale},
 };
 use crate::api::{pattern::UiNote, project::UiClip};
+use flutter_rust_bridge::frb;
+use karbeat_core::core::project::TickScale;
 use karbeat_core::core::project::clip::ClipTimeUnit;
 use karbeat_core::core::project::clipboard::ClipboardContent;
 use karbeat_core::core::project::{NoteId, PatternId};
@@ -27,8 +29,11 @@ pub enum UiClipboardContent {
     Clips(Vec<UiClip>), // A list of clips (for Track View)
 }
 
-impl From<&ClipboardContent> for UiClipboardContent {
-    fn from(clipboard: &ClipboardContent) -> Self {
+impl UiClipboardContent {
+    /// `clipboard` as Dart sees it, audio clip content in samples at `scale`, the project
+    /// tempo.
+    #[frb(ignore)]
+    pub fn new(clipboard: &ClipboardContent, scale: TickScale) -> Self {
         match clipboard {
             ClipboardContent::Empty => UiClipboardContent::Empty,
             ClipboardContent::Notes(notes) => {
@@ -36,7 +41,7 @@ impl From<&ClipboardContent> for UiClipboardContent {
                 UiClipboardContent::Notes(ui_notes)
             }
             ClipboardContent::Clips(clips) => {
-                let ui_clips = clips.iter().map(UiClip::from).collect();
+                let ui_clips = clips.iter().map(|clip| UiClip::new(clip, scale)).collect();
                 UiClipboardContent::Clips(ui_clips)
             }
         }
@@ -80,11 +85,12 @@ pub fn copy_pattern_notes(
     note_ids: Vec<u32>,
 ) -> Result<UiClipboardContent, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let pattern_id = PatternId::from_u64(pattern_id);
     let note_ids: Vec<NoteId> = note_ids.into_iter().map(NoteId::from).collect();
 
     clipboard_api::copy_pattern_notes(ctx, pattern_id, note_ids, |clipboard| {
-        UiClipboardContent::from(clipboard)
+        UiClipboardContent::new(clipboard, scale)
     })
     .map_err(|e| e.to_string())
 }
@@ -170,6 +176,7 @@ pub fn paste_clips(
     track_type: UiTrackType,
 ) -> Result<Vec<UiClip>, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let clip_time_unit = match track_type {
         UiTrackType::Audio => ClipTimeUnit::Audio {
             start_tick: paste_start_time as u64,
@@ -191,7 +198,10 @@ pub fn paste_clips(
         clipboard_api::paste_clips(ctx, TrackId::from_u64(target_track_id), clip_time_unit)
             .map_err(|e| e.to_string())?;
 
-    Ok(pasted_clips.iter().map(UiClip::from).collect())
+    Ok(pasted_clips
+        .iter()
+        .map(|clip| UiClip::new(clip, scale))
+        .collect())
 }
 
 /// Delete specified clips from a track with history support.
@@ -254,7 +264,8 @@ pub fn resize_clip(
 
 pub fn get_clipboard_contents(ctx: &DawContext) -> UiClipboardContent {
     read_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     clipboard_api::get_clipboard_contents(ctx, |clipboard_ref| {
-        UiClipboardContent::from(clipboard_ref)
+        UiClipboardContent::new(clipboard_ref, scale)
     })
 }

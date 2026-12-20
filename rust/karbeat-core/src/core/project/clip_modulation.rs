@@ -1,7 +1,8 @@
 //! Automation curves and looping of one audio clip.
 //!
-//! Curve positions count project-rate samples of the clip content, the unit of `offset_start`,
-//! like the points of a clip's gain envelope. Volume stays on [`super::GainEnvelope`]; this adds
+//! Curve positions and loop times count the clip content in the unit of its `offset_start`,
+//! like the points of a clip's gain envelope: project-rate samples, or subticks when the
+//! content follows the tempo, so the curves follow the playing tempo with it. Volume stays on [`super::GainEnvelope`]; this adds
 //! pan, pitch, and a loop whose repeat length can follow a curve.
 //!
 //! A loop plays the clip's first `time` samples again and again. Each repeat's length is the loop
@@ -27,9 +28,10 @@ const MAX_LOOP_RESTARTS: usize = 1 << 20;
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CurvePoint {
-    /// Position in project-rate samples of the clip content.
+    /// Position in the clip's content unit (samples or subticks).
     pub position: u64,
-    /// Value in the unit of the curve: pan -1.0 to 1.0, pitch in cents, loop time in samples.
+    /// Value in the unit of the curve: pan -1.0 to 1.0, pitch in cents, loop time in the
+    /// clip's content unit.
     pub value: f64,
     /// Curve toward the next point.
     pub curve_type: AutomationCurveType,
@@ -107,7 +109,7 @@ fn scale_curve(points: &mut [CurvePoint], factor: f64) {
 pub struct ClipLoop {
     /// Whether the clip repeats instead of playing straight through.
     pub enabled: bool,
-    /// Repeat length in project samples when `curve` has no points.
+    /// Repeat length in the clip's content unit when `curve` has no points.
     pub time: u64,
     /// Repeat length in samples over the clip. Shaped in octaves, so halving the loop time takes
     /// equally long at every length.

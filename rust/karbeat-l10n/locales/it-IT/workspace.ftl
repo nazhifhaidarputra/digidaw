@@ -104,3 +104,8 @@ workspace-readout-time = DURATA
 workspace-dock-switch-view = Cambia vista
 workspace-dock-pick-tool = Scegli strumento
 workspace-dock-more = Aggancio, inseguimento, metronomo e tastiera
+
+## Tempo
+
+workspace-tempo = Tempo
+workspace-tempo-automated-hint = L’automazione del tempo controlla il tempo. Le modifiche impostano il tempo del progetto, usato finché l’automazione è disattivata.

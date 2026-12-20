@@ -668,25 +668,23 @@ mod tests {
         (ctx, source, track, clip)
     }
 
-    /// Start tick, length in ticks and content offset of an audio clip.
+    /// Start tick, length in ticks and content offset in project samples of an audio clip.
     fn span(ctx: &DawContext, clip: ClipId) -> (u64, u64, u64) {
         let app = &ctx.app_state;
-        match app.clips_pool[clip].time {
-            ClipTimeUnit::Audio {
-                start_tick,
-                loop_length,
-                offset_start,
-            } => (
-                start_tick,
-                ClipTimeUnit::samples_to_ticks(
-                    loop_length,
-                    app.transport.bpm,
-                    app.audio_config.sample_rate,
-                ),
-                offset_start,
+        let (bpm, rate) = (app.transport.bpm, app.audio_config.sample_rate);
+        let time = &app.clips_pool[clip].time;
+        assert!(
+            matches!(
+                time,
+                ClipTimeUnit::Audio { .. } | ClipTimeUnit::TempoAudio { .. }
             ),
-            _ => panic!("not an audio clip"),
-        }
+            "not an audio clip"
+        );
+        (
+            time.start_time_raw(),
+            ClipTimeUnit::samples_to_ticks(time.loop_length_samples(bpm, rate), bpm, rate),
+            time.offset_start_samples(bpm, rate),
+        )
     }
 
     fn clip_source(ctx: &DawContext, clip: ClipId) -> AudioSourceId {
@@ -696,10 +694,15 @@ mod tests {
         }
     }
 
-    /// Clip length in project samples and content offset, which a tempo change rescales.
+    /// Clip length and content offset in samples at the project tempo.
     fn samples(ctx: &DawContext, clip: ClipId) -> (u64, u64) {
-        let time = &ctx.app_state.clips_pool[clip].time;
-        (time.loop_length_raw(), time.offset_start_raw())
+        let app = &ctx.app_state;
+        let (bpm, rate) = (app.transport.bpm, app.audio_config.sample_rate);
+        let time = &app.clips_pool[clip].time;
+        (
+            time.loop_length_samples(bpm, rate),
+            time.offset_start_samples(bpm, rate),
+        )
     }
 
     #[test]

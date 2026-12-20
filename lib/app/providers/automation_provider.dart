@@ -102,6 +102,51 @@ String automationSourceName(
   };
 }
 
+/// The automation target of the project tempo.
+const AutomationTargetDto tempoAutomationTarget = AutomationTargetDto.master(
+  MasterAutomationTargetDto.tempoBpm(),
+);
+
+/// Whether something drives the project tempo: an enabled automation lane,
+/// or another modulation source, linked to it. Mirrors the engine, which then
+/// plays the lane's tempo instead of the project tempo.
+bool isTempoAutomated(ApplicationDataStore project) =>
+    project.modulationLinks.values.any(
+      (link) =>
+          link.target == tempoAutomationTarget &&
+          switch (project.modulationSources[link.sourceId]) {
+            ModulationSourceDto_Automation(:final laneId) =>
+              project.automationPool[laneId]?.enabled ?? false,
+            null => false,
+            _ => true,
+          },
+    );
+
+/// Whether the project has a tempo automation lane, enabled or not.
+bool hasTempoAutomationLane(ApplicationDataStore project) => project
+    .modulationLinks
+    .values
+    .any((link) => link.target == tempoAutomationTarget);
+
+/// Whether tempo automation drives the project tempo; see [isTempoAutomated].
+final tempoAutomatedProvider = Provider<bool>(
+  (ref) => ref.watch(
+    projectProvider.select(
+      (project) => project.value != null && isTempoAutomated(project.value!),
+    ),
+  ),
+);
+
+/// Whether the project has a tempo automation lane, enabled or not.
+final hasTempoAutomationLaneProvider = Provider<bool>(
+  (ref) => ref.watch(
+    projectProvider.select(
+      (project) =>
+          project.value != null && hasTempoAutomationLane(project.value!),
+    ),
+  ),
+);
+
 /// A plugin parameter paired with its current automation availability.
 final class PluginAutomationCandidate {
   /// The unified parameter metadata exposed by the plugin.
@@ -359,6 +404,18 @@ class AutomationNotifier extends Notifier<AutomationDataState> {
       initialValue: parameter.value,
     );
     if (result.hasValue) _revealDrawerFor(target);
+    return result;
+  }
+
+  /// Automates the project tempo, starting from [bpm], then reveals the
+  /// master drawer that shows the new lane.
+  Future<AsyncValue<void>> handleAddTempoAutomation(double bpm) async {
+    final result = await handleAddAutomationForTarget(
+      target: tempoAutomationTarget,
+      label: tr('workspace-tempo'),
+      initialValue: bpm,
+    );
+    if (result.hasValue) ensureMasterAutomationDrawerOpened();
     return result;
   }
 

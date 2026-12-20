@@ -364,6 +364,15 @@ impl AudioWaveform {
         }
     }
 
+    /// Whether the waveform's length follows the project tempo: Stretch and Resampled modes
+    /// with a known source tempo. Clips of such a waveform measure their content in subticks.
+    pub fn follows_tempo(&self) -> bool {
+        matches!(
+            self.sample_mode,
+            AudioSampleMode::Stretch | AudioSampleMode::Resampled
+        ) && self.original_bpm.is_some_and(|bpm| bpm > 0.0)
+    }
+
     /// Read-speed multiplier for `project_bpm` under the waveform's sample mode. An unknown
     /// source tempo plays at its own speed.
     pub fn tempo_rate(&self, project_bpm: f32) -> f64 {

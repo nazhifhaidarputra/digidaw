@@ -16,8 +16,8 @@ use std::ops::Range;
 /// search can cut at both ends.
 #[derive(Default)]
 pub(super) struct ClipSchedule {
-    /// Tempo scale the spans were computed for; `None` forces a rebuild.
-    samples_per_tick: Option<u64>,
+    /// Bits of the tick scale the spans were computed for; `None` forces a rebuild.
+    scale_key: Option<u64>,
     /// One entry per graph track, in graph order.
     tracks: Vec<TrackSpans>,
 }
@@ -33,7 +33,7 @@ struct TrackSpans {
 impl ClipSchedule {
     /// Marks the spans stale after the track list or the clips changed.
     pub fn invalidate(&mut self) {
-        self.samples_per_tick = None;
+        self.scale_key = None;
     }
 
     /// Recomputes the spans when the graph or the tempo scale changed since the last call.
@@ -43,10 +43,10 @@ impl ClipSchedule {
         clips: &HashMap<ClipId, Clip>,
         scale: TickScale,
     ) {
-        if self.samples_per_tick == Some(scale.bits()) && self.tracks.len() == tracks.len() {
+        if self.scale_key == Some(scale.bits()) && self.tracks.len() == tracks.len() {
             return;
         }
-        self.samples_per_tick = Some(scale.bits());
+        self.scale_key = Some(scale.bits());
         self.tracks.resize_with(tracks.len(), TrackSpans::default);
         for (spans, track) in self.tracks.iter_mut().zip(tracks) {
             spans.start_ceiling.clear();
@@ -83,10 +83,13 @@ impl ClipSchedule {
     }
 }
 
-/// Timeline start, length, and source offset of a clip in project samples.
+/// Timeline start, length, and source offset of a clip in project samples at `scale`, the
+/// playing tempo.
 ///
 /// Tick clips convert their absolute start and end ticks, so a clip ends on the sample where
-/// a clip placed at its end tick starts.
+/// a clip placed at its end tick starts. Tempo-following audio converts its subticks the same
+/// way, so it covers the same ticks and the same audio at any tempo; other audio keeps its
+/// samples.
 pub(super) fn clip_span_samples(time: &ClipTimeUnit, scale: TickScale) -> (u32, u32, u32) {
     let to_samples = |ticks: u64| scale.to_samples(ticks) as u32;
     match time {
@@ -122,14 +125,32 @@ pub(super) fn clip_span_samples(time: &ClipTimeUnit, scale: TickScale) -> (u32, 
             *loop_length as u32,
             *offset_start as u32,
         ),
+        ClipTimeUnit::TempoAudio {
+            start_tick,
+            loop_length,
+            offset_start,
+        } => {
+            let saturate = |samples: u64| u32::try_from(samples).unwrap_or(u32::MAX);
+            (
+                to_samples(*start_tick),
+                saturate(scale.subtick_span_samples(*start_tick, *loop_length)),
+                saturate(scale.subticks_to_samples(*offset_start)),
+            )
+        }
     }
 }
 
 #[cfg(test)]
-#[allow(clippy::expect_used, reason = "fixtures hold the clips they index")]
+#[allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::float_cmp,
+    clippy::arithmetic_side_effects,
+    reason = "fixtures hold the clips they index, and exact factors are expected"
+)]
 mod tests {
     use super::*;
-    use karbeat_core::core::project::{ApplicationState, TrackType};
+    use karbeat_core::core::project::{ApplicationState, SUBTICKS_PER_TICK, TrackType};
     use karbeat_utils::color::Color;
 
     /// A track whose clips have the given `(start, length)` spans in samples, plus the IDs
@@ -238,5 +259,116 @@ mod tests {
         schedule.invalidate();
         schedule.ensure(&tracks, &clips, TickScale::new(60.0, 48_000));
         assert!(schedule.candidates(0, 500, 510).is_empty());
+    }
+
+    fn clip(time: ClipTimeUnit) -> Clip {
+        Clip {
+            time,
+            ..Clip::default()
+        }
+    }
+
+    fn tempo_audio(start_tick: u64, length_ticks: u64, offset_ticks: u64) -> ClipTimeUnit {
+        ClipTimeUnit::TempoAudio {
+            start_tick,
+            loop_length: length_ticks * SUBTICKS_PER_TICK,
+            offset_start: offset_ticks * SUBTICKS_PER_TICK,
+        }
+    }
+
+    #[test]
+    fn tempo_following_audio_covers_the_same_ticks_at_any_tempo() {
+        // One beat from beat two, offset by a tenth of a beat.
+        let time = tempo_audio(960, 960, 96);
+        assert_eq!(
+            clip_span_samples(&time, TickScale::new(120.0, 48_000)),
+            (24_000, 24_000, 2_400)
+        );
+        assert_eq!(
+            clip_span_samples(&time, TickScale::new(60.0, 48_000)),
+            (48_000, 48_000, 4_800)
+        );
+        assert_eq!(
+            clip_span_samples(&time, TickScale::new(240.0, 48_000)),
+            (12_000, 12_000, 1_200)
+        );
+    }
+
+    #[test]
+    fn audio_keeping_its_speed_keeps_its_samples_at_any_tempo() {
+        let time = ClipTimeUnit::Audio {
+            start_tick: 960,
+            loop_length: 4_800,
+            offset_start: 480,
+        };
+        assert_eq!(
+            clip_span_samples(&time, TickScale::new(120.0, 48_000)),
+            (24_000, 4_800, 480)
+        );
+        assert_eq!(
+            clip_span_samples(&time, TickScale::new(60.0, 48_000)),
+            (48_000, 4_800, 480)
+        );
+    }
+
+    #[test]
+    fn fractional_subticks_keep_sample_accuracy() {
+        let scale = TickScale::new(120.0, 48_000);
+        // 25 samples a tick: 1 001 samples is 40.04 ticks, not a whole tick count.
+        let subticks = scale.samples_to_subticks(1_001);
+        let time = ClipTimeUnit::TempoAudio {
+            start_tick: 0,
+            loop_length: subticks,
+            offset_start: scale.samples_to_subticks(7),
+        };
+        assert_eq!(clip_span_samples(&time, scale), (0, 1_001, 7));
+    }
+
+    #[test]
+    fn tempo_audio_clips_that_meet_in_subticks_meet_on_one_sample() {
+        // An odd tempo, so a subtick is not a whole number of samples.
+        let scale = TickScale::new(133.7, 44_100);
+        let left = ClipTimeUnit::TempoAudio {
+            start_tick: 17,
+            loop_length: 12_345,
+            offset_start: 0,
+        };
+        let (start, length, _) = clip_span_samples(&left, scale);
+        // The right half of a cut at tick 17 + 12 345 / 256, rounded down, starts there.
+        let cut_tick = 17 + 12_345 / SUBTICKS_PER_TICK;
+        let left_cut = ClipTimeUnit::TempoAudio {
+            start_tick: 17,
+            loop_length: (cut_tick - 17) * SUBTICKS_PER_TICK,
+            offset_start: 0,
+        };
+        let right = tempo_audio(cut_tick, 10, 0);
+        let (left_start, left_length, _) = clip_span_samples(&left_cut, scale);
+        let (right_start, _, _) = clip_span_samples(&right, scale);
+        assert_eq!(left_start + left_length, right_start);
+        assert!(start + length > right_start);
+    }
+
+    #[test]
+    fn tempo_audio_spans_saturate_instead_of_wrapping() {
+        let time = ClipTimeUnit::TempoAudio {
+            start_tick: 0,
+            loop_length: u64::MAX / 2,
+            offset_start: u64::MAX / 2,
+        };
+        let (_, length, offset) = clip_span_samples(&time, TickScale::new(10.0, 192_000));
+        assert_eq!((length, offset), (u32::MAX, u32::MAX));
+    }
+
+    #[test]
+    fn tempo_audio_spans_rebuild_when_the_tempo_changes() {
+        let (tracks, mut clips) = track(&[(0, 100)]);
+        let clip_id = *tracks[0].clips().first().expect("clip");
+        *clips.get_mut(&clip_id).expect("clip") = clip(tempo_audio(0, 40, 0));
+        let mut schedule = ClipSchedule::default();
+        // 40 ticks: 1 000 samples at 120 BPM, 2 000 at 60.
+        schedule.ensure(&tracks, &clips, TickScale::new(120.0, 48_000));
+        assert!(schedule.candidates(0, 1_500, 1_600).is_empty());
+        schedule.ensure(&tracks, &clips, TickScale::new(60.0, 48_000));
+        assert_eq!(schedule.candidates(0, 1_500, 1_600), 0..1);
     }
 }

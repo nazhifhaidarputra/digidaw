@@ -22,6 +22,15 @@ UiMixerChannel _channel(List<UiEffectSummary> effects) => UiMixerChannel(
 UiEffectSummary _effect(int id, String name) =>
     UiEffectSummary(id: id, registryId: 0, name: name, bypass: false, mix: 1);
 
+class _ProjectNotifier extends ProjectNotifier {
+  _ProjectNotifier(this.project);
+
+  final ApplicationDataStore project;
+
+  @override
+  Future<ApplicationDataStore> build() async => project;
+}
+
 final _project = ApplicationDataStore(
   metadata: const UiProjectMetadata(
     name: '',
@@ -241,5 +250,110 @@ void main() {
 
     notifier.toggleTrackCollapsed(trackId: 1);
     expect(container.read(trackListStateProvider).collapsedTrackIds, isEmpty);
+  });
+
+  group('tempo automation', () {
+    const volume = AutomationTargetDto.master(
+      MasterAutomationTargetDto.mixerChannel(
+        MixerChannelParamTargetDto.volume(),
+      ),
+    );
+
+    ModulationLinkDto link(int id, int sourceId, AutomationTargetDto target) =>
+        ModulationLinkDto(
+          id: id,
+          sourceId: sourceId,
+          target: target,
+          depth: 1,
+          baseValue: 0.5,
+          orderIdx: 0,
+        );
+
+    AutomationLaneDto lane(int id, {bool enabled = true}) => AutomationLaneDto(
+      id: id,
+      label: 'Tempo',
+      points: const [],
+      enabled: enabled,
+      defaultValue: 0.1,
+      regions: const [],
+    );
+
+    /// The fixture project with one source linked to [target].
+    ApplicationDataStore linked(
+      ModulationSourceDto? source, {
+      AutomationTargetDto target = tempoAutomationTarget,
+      bool laneEnabled = true,
+      bool withLane = true,
+    }) => _project.copyWith(
+      modulationLinks: IMap({1: link(1, 2, target)}),
+      modulationSources: IMap({2: ?source}),
+      automationPool: IMap({if (withLane) 3: lane(3, enabled: laneEnabled)}),
+    );
+
+    test('a project without tempo links is not tempo automated', () {
+      expect(isTempoAutomated(_project), isFalse);
+      expect(hasTempoAutomationLane(_project), isFalse);
+    });
+
+    test('an enabled tempo lane automates the tempo', () {
+      final project = linked(const ModulationSourceDto.automation(laneId: 3));
+      expect(isTempoAutomated(project), isTrue);
+      expect(hasTempoAutomationLane(project), isTrue);
+    });
+
+    test('a disabled tempo lane stays a lane but leaves the tempo', () {
+      final project = linked(
+        const ModulationSourceDto.automation(laneId: 3),
+        laneEnabled: false,
+      );
+      expect(isTempoAutomated(project), isFalse);
+      expect(hasTempoAutomationLane(project), isTrue);
+    });
+
+    test('a tempo link to a missing lane or source does not automate', () {
+      expect(
+        isTempoAutomated(
+          linked(
+            const ModulationSourceDto.automation(laneId: 3),
+            withLane: false,
+          ),
+        ),
+        isFalse,
+      );
+      expect(isTempoAutomated(linked(null)), isFalse);
+    });
+
+    test('other modulation sources on the tempo automate it', () {
+      expect(
+        isTempoAutomated(linked(const ModulationSourceDto.lfo(rateHz: 1))),
+        isTrue,
+      );
+    });
+
+    test('lanes on other targets leave the tempo alone', () {
+      final project = linked(
+        const ModulationSourceDto.automation(laneId: 3),
+        target: volume,
+      );
+      expect(isTempoAutomated(project), isFalse);
+      expect(hasTempoAutomationLane(project), isFalse);
+    });
+
+    test('the providers follow the project', () async {
+      final container = ProviderContainer(
+        overrides: [
+          projectProvider.overrideWith(
+            () => _ProjectNotifier(
+              linked(const ModulationSourceDto.automation(laneId: 3)),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(tempoAutomatedProvider), isFalse);
+      await container.read(projectProvider.future);
+      expect(container.read(tempoAutomatedProvider), isTrue);
+      expect(container.read(hasTempoAutomationLaneProvider), isTrue);
+    });
   });
 }

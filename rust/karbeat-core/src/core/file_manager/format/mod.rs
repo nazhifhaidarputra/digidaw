@@ -1,19 +1,27 @@
 //! Versioned project payloads inside the `.dgdaw` archive.
 //!
 //! Every archive written by this build carries a `format.json` entry naming its payload
-//! version. Archives without one predate versioning and are [`ProjectFormatVersion::V1`].
+//! version, and from v3 on the payload names its version too. Archives without `format.json`
+//! predate versioning and are [`ProjectFormatVersion::V1`].
 //!
-//! Loading goes through [`ProjectMigrator`], which reads the payload with the loader of the
-//! version it was written in and upgrades it step by step to [`ProjectFormatVersion::CURRENT`].
+//! Loading reads the payload with the loader of the version it was written in, as a
+//! [`ProjectDocument`], and hands it to a chain of responsibility of migration steps
+//! ([`MigrationHandler`]). Each step handles documents of its own source version: it upgrades
+//! them one version and passes them on, and passes any other document on untouched, so a
+//! document of any supported version leaves the chain at [`ProjectFormatVersion::CURRENT`].
 //! Saving always writes the current version.
 //!
-//! Adding a version: add a `vN` module with its loader, a variant here, and a migration step
-//! from the previous version. Steps from v2 onwards work on the JSON document
-//! ([`serde_json::Value`]) before it is decoded, so they can rename, move, or restructure
-//! fields that the current Rust types no longer describe.
+//! Adding a version: add a variant here, a `vN` module with its loader and writer, and a
+//! [`MigrationStep`] from the previous version at the end of [`migration_chain`]. Steps can work
+//! on the JSON document ([`serde_json::Value`]) before it is decoded, so they can rename, move,
+//! or restructure fields that the current Rust types no longer describe, or on the decoded
+//! state when the change needs the project's meaning, such as its tempo.
 
+mod chain;
+mod document;
 mod v1;
 mod v2;
+mod v3;
 
 use std::io::{Read, Seek, Write};
 
@@ -22,6 +30,9 @@ use serde::{Deserialize, Serialize};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::core::project::ApplicationState;
+
+pub(crate) use chain::{MigrationHandler, MigrationStep};
+pub(crate) use document::ProjectDocument;
 
 /// Archive entry that names the payload version.
 const FORMAT_ENTRY: &str = "format.json";
@@ -33,26 +44,43 @@ pub enum ProjectFormatVersion {
     V1,
     /// Named JSON in `project.json`. Fields can be added in any order.
     V2,
+    /// `project.json` holds `{"version": 3, "project": …}`. Audio clips that follow the tempo
+    /// measure their content, envelope, and modulation in subticks.
+    V3,
 }
 
 impl ProjectFormatVersion {
     /// Version written by this build.
-    pub const CURRENT: Self = Self::V2;
+    pub const CURRENT: Self = Self::V3;
 
-    /// Number stored in `format.json`.
+    /// Number stored in `format.json` and in the payload.
     pub fn number(self) -> u32 {
         match self {
             Self::V1 => 1,
             Self::V2 => 2,
+            Self::V3 => 3,
         }
     }
 
-    fn from_number(number: u32) -> Option<Self> {
+    /// The version stored as `number`; `None` for versions this build does not know.
+    pub fn from_number(number: u32) -> Option<Self> {
         match number {
             1 => Some(Self::V1),
             2 => Some(Self::V2),
+            3 => Some(Self::V3),
             _ => None,
         }
+    }
+
+    /// The version `number` names, or an error telling the user to update.
+    fn supported(number: u32) -> anyhow::Result<Self> {
+        Self::from_number(number).with_context(|| {
+            format!(
+                "This project uses format version {number}, which is newer than this version of \
+                 DigiDAW supports ({}). Update DigiDAW to open it.",
+                Self::CURRENT.number()
+            )
+        })
     }
 }
 
@@ -60,6 +88,11 @@ impl ProjectFormatVersion {
 #[derive(Serialize, Deserialize)]
 struct FormatManifest {
     version: u32,
+}
+
+/// The migration steps, oldest source version first, linked into one chain.
+pub(crate) fn migration_chain() -> MigrationHandler {
+    MigrationHandler::new(Box::new(v1::V1ToV2)).then(MigrationHandler::new(Box::new(v2::V2ToV3)))
 }
 
 /// Loads a project archive of any supported version as current state, and writes the
@@ -80,15 +113,9 @@ impl ProjectMigrator {
         entry.read_to_end(&mut bytes)?;
         let manifest: FormatManifest =
             serde_json::from_slice(&bytes).context("Failed to read the project format version")?;
-        let version = ProjectFormatVersion::from_number(manifest.version).with_context(|| {
-            format!(
-                "This project uses format version {}, which is newer than this version of \
-                 DigiDAW supports ({}). Update DigiDAW to open it.",
-                manifest.version,
-                ProjectFormatVersion::CURRENT.number()
-            )
-        })?;
-        Ok(Self { version })
+        Ok(Self {
+            version: ProjectFormatVersion::supported(manifest.version)?,
+        })
     }
 
     /// Version the archive was written in.
@@ -104,23 +131,12 @@ impl ProjectMigrator {
         &self,
         archive: &mut ZipArchive<R>,
     ) -> anyhow::Result<ApplicationState> {
-        let mut state = match self.version {
-            ProjectFormatVersion::V1 => {
-                let state = v1::V1Loader::read(archive)?;
-                tracing::info!(
-                    "Upgrading project from format v1 to v{}",
-                    ProjectFormatVersion::CURRENT.number()
-                );
-                v1::migrate_to_v2(state)
-            }
-            ProjectFormatVersion::V2 => {
-                let document = v2::V2Loader::read_document(archive)?;
-                v2::V2Loader::decode(document)?
-            }
+        let document = match self.version {
+            ProjectFormatVersion::V1 => v1::V1Loader::read(archive)?,
+            ProjectFormatVersion::V2 => v2::V2Loader::read(archive)?,
+            ProjectFormatVersion::V3 => v3::V3Loader::read(archive)?,
         };
-        // Audio clips placed in samples predate tick placement; converting them is idempotent
-        state.migrate_legacy_audio_clip_placement();
-        Ok(state)
+        migration_chain().upgrade(document)?.into_state()
     }
 
     /// Writes the format manifest and the project payload in the current version.
@@ -132,14 +148,17 @@ impl ProjectMigrator {
         state: &ApplicationState,
         options: SimpleFileOptions,
     ) -> anyhow::Result<()> {
-        let payload = v2::V2Loader::encode(state)?;
+        let payload = v3::V3Loader::encode(state)?;
         let manifest = serde_json::to_vec(&FormatManifest {
             version: ProjectFormatVersion::CURRENT.number(),
         })?;
         zip.start_file(FORMAT_ENTRY, options)?;
         zip.write_all(&manifest)?;
-        zip.start_file(v2::V2Loader::ENTRY, options)?;
+        zip.start_file(v3::V3Loader::ENTRY, options)?;
         zip.write_all(&payload)?;
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

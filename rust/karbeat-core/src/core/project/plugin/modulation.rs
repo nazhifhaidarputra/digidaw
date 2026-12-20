@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     core::project::{
         ApplicationState, AutomationCurveType, AutomationLane, AutomationPoint, BezierHandles,
-        PluginTarget, automation::AutomationTarget, detach_unless,
+        MasterAutomationTarget, PluginTarget, automation::AutomationTarget, detach_unless,
     },
     shared::{AutomationId, BusId, GeneratorId, ModulationId, ModulationLinkId, TrackId},
 };
@@ -113,6 +113,28 @@ impl ModulationEvent {
 }
 
 impl ApplicationState {
+    /// Whether something drives the project tempo: an enabled automation lane, or another
+    /// modulation source, linked to it. Mirrors what the audio engine plays.
+    ///
+    /// One offline render can only fit one tempo, so while this holds stretched audio follows
+    /// the tempo in real time.
+    pub fn tempo_is_automated(&self) -> bool {
+        let tempo = AutomationTarget::Master(MasterAutomationTarget::TempoBpm);
+        self.modulation_links
+            .values()
+            .filter(|link| link.prop.target == tempo)
+            .any(
+                |link| match self.modulation_sources.get(link.prop.source_id) {
+                    Some(ModulationSource::Automation { lane_id }) => self
+                        .automation_pool
+                        .get(*lane_id)
+                        .is_some_and(|lane| lane.enabled),
+                    Some(_) => true,
+                    None => false,
+                },
+            )
+    }
+
     // =========================================================================
     // MODULATION ROUTING (The Generic Master Methods)
     // =========================================================================
@@ -834,5 +856,79 @@ mod tests {
         assert!(app.modulation_links.is_empty());
         assert!(app.modulation_sources.is_empty());
         assert!(app.automation_pool.is_empty());
+    }
+
+    const TEMPO: AutomationTarget = AutomationTarget::Master(MasterAutomationTarget::TempoBpm);
+
+    #[test]
+    fn a_project_without_tempo_links_is_not_tempo_automated() {
+        assert!(!ApplicationState::default().tempo_is_automated());
+    }
+
+    #[test]
+    fn an_enabled_tempo_lane_automates_the_tempo_until_disabled_or_removed() {
+        let mut app = ApplicationState::default();
+        let result = app.add_automation_lane(TEMPO, "Tempo", NormalizedF64::new(0.2));
+        assert!(result.is_ok());
+        let Ok((lane, _)) = result else {
+            return;
+        };
+        assert!(app.tempo_is_automated());
+
+        assert!(app.set_automation_lane_enabled(lane.id, false).is_ok());
+        assert!(!app.tempo_is_automated());
+        assert!(app.set_automation_lane_enabled(lane.id, true).is_ok());
+        assert!(app.tempo_is_automated());
+
+        assert!(app.remove_automation_lane(TEMPO).is_some());
+        assert!(!app.tempo_is_automated());
+    }
+
+    #[test]
+    fn lanes_on_other_master_targets_leave_the_tempo_alone() {
+        let mut app = ApplicationState::default();
+        let result = app.add_automation_lane(
+            AutomationTarget::Master(MasterAutomationTarget::MixerChannel(
+                crate::core::project::MixerChannelParamTarget::Volume,
+            )),
+            "Volume",
+            NormalizedF64::new(0.5),
+        );
+        assert!(result.is_ok());
+        assert!(!app.tempo_is_automated());
+    }
+
+    #[test]
+    fn other_modulation_sources_on_the_tempo_automate_it() {
+        let mut app = ApplicationState::default();
+        let source = app.add_modulation_source(ModulationSource::LFO { rate_hz: 1.0 });
+        assert!(app.link_modulation(source, TEMPO, 0.5, 0.5).is_ok());
+        assert!(app.tempo_is_automated());
+
+        app.remove_modulation_source(source);
+        assert!(!app.tempo_is_automated());
+    }
+
+    #[test]
+    fn a_tempo_link_to_a_missing_source_or_lane_does_not_automate() {
+        let mut app = ApplicationState::default();
+        let result = app.add_automation_lane(TEMPO, "Tempo", NormalizedF64::new(0.2));
+        assert!(result.is_ok());
+        let Ok((lane, link)) = result else {
+            return;
+        };
+        let Some(source) = app
+            .modulation_links
+            .get(link)
+            .map(|link| link.prop.source_id)
+        else {
+            return;
+        };
+
+        app.automation_pool.detach(lane.id);
+        assert!(!app.tempo_is_automated());
+
+        app.modulation_sources.detach(source);
+        assert!(!app.tempo_is_automated());
     }
 }

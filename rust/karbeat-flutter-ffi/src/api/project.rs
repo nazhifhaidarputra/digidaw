@@ -11,11 +11,11 @@ use karbeat_audio::writer::{
 use karbeat_core::core::file_manager::audio_loader::AudioLoader;
 use karbeat_core::core::project::{
     ApplicationState, ClipLoop, ClipModulation, CoverArt, CoverImage, CurvePoint, EnvelopeCursor,
-    EnvelopePoint, Fade, GainEnvelope, PluginInstance, audio_waveform::AudioSampleMode,
+    EnvelopePoint, Fade, GainEnvelope, PluginInstance, TickScale, audio_waveform::AudioSampleMode,
 };
 use karbeat_core::core::project::{
     AudioHardwareConfig, DawSource, ProjectMetadata,
-    clip::Clip,
+    clip::{Clip, ClipTimeUnit},
     generator::{GeneratorInstance, GeneratorInstanceType},
     track::{AudioTrack, TrackInputSettings, TrackType, audio_waveform::AudioWaveform},
     transport::TransportState,
@@ -291,7 +291,7 @@ impl UiTrack {
             clips: value
                 .clips_to_vec(&state.clips_pool)
                 .iter()
-                .map(|c| UiClip::from(c))
+                .map(|c| UiClip::new(c, project_scale(state)))
                 .collect(),
             generator_id,
             order_idx: value.order_idx,
@@ -669,8 +669,18 @@ pub enum UiClipSource {
     None, // represent clip with empty source, this is placeholder, as this will be removed when I already implement MIDI Pattern and automation
 }
 
-impl From<&Clip> for UiClip {
-    fn from(value: &Clip) -> Self {
+/// Ticks to samples at the project tempo: Dart counts audio clip content, envelopes, and
+/// curves in samples at this scale.
+pub(crate) fn project_scale(app: &ApplicationState) -> TickScale {
+    TickScale::new(app.transport.bpm, app.audio_config.sample_rate)
+}
+
+impl UiClip {
+    /// `value` as Dart sees it. Audio content, envelope, and curves of a clip that follows the
+    /// tempo count subticks; Dart gets them in samples at `scale`, the project tempo, like the
+    /// content of other audio clips.
+    #[frb(ignore)]
+    pub fn new(value: &Clip, scale: TickScale) -> Self {
         // Map source to either AudioWaveform, midi
         let source = match value.source.as_ref() {
             Some(DawSource::Audio(source_id)) => UiClipSource::Audio {
@@ -686,11 +696,28 @@ impl From<&Clip> for UiClip {
             id: value.id.to_u64(),
             start_time: value.time.start_time_raw(),
             source,
-            offset_start: value.time.offset_start_raw(),
-            loop_length: value.time.loop_length_raw(),
+            offset_start: if value.time.follows_tempo() {
+                scale.subticks_to_samples(value.time.offset_start_raw())
+            } else {
+                value.time.offset_start_raw()
+            },
+            loop_length: match value.time {
+                ClipTimeUnit::TempoAudio {
+                    start_tick,
+                    loop_length,
+                    ..
+                } => scale.subtick_span_samples(start_tick, loop_length),
+                _ => value.time.loop_length_raw(),
+            },
             is_sample_based: value.time.is_samples(),
-            envelope: value.envelope.as_deref().map(UiGainEnvelope::from),
-            modulation: value.modulation.as_deref().map(UiClipModulation::from),
+            envelope: value
+                .envelope_in_samples(scale)
+                .as_ref()
+                .map(UiGainEnvelope::from),
+            modulation: value
+                .modulation_in_samples(scale)
+                .as_ref()
+                .map(UiClipModulation::from),
         }
     }
 }

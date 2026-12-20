@@ -20,7 +20,8 @@ pub const MAX_ENVELOPE_GAIN: f32 = 2.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Fade {
-    /// Stage length in samples. Zero disables the stage.
+    /// Stage length in the envelope's unit: samples, or subticks on a clip whose content
+    /// follows the tempo. Zero disables the stage.
     pub length: u32,
     /// Shape of the fade, rising from silence to unity.
     pub curve_type: AutomationCurveType,
@@ -45,8 +46,9 @@ impl Fade {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct EnvelopePoint {
-    /// Position in samples. Waveform envelopes count source frames from the trim start; clip
-    /// envelopes count project-rate samples of the clip content, the unit of `offset_start`.
+    /// Position. Waveform envelopes count source frames from the trim start; clip envelopes
+    /// count the clip's content in the unit of its `offset_start`: project-rate samples, or
+    /// subticks when the content follows the tempo.
     pub position: u64,
     /// Linear gain, 0.0 to [`MAX_ENVELOPE_GAIN`].
     pub gain: f32,
@@ -80,7 +82,7 @@ pub struct GainEnvelope {
     pub fade_in: Fade,
     /// Release: falls from the sustain level to silence at the end edge.
     pub fade_out: Fade,
-    /// Equal-power crossfade length in samples. On a waveform it blends the loop end into the
+    /// Equal-power crossfade length in the envelope's unit (see [`Fade::length`]). On a waveform it blends the loop end into the
     /// loop start; on a clip it crossfades with an overlapping neighbour on the same track.
     pub crossfade: u32,
     /// Gain breakpoints sorted by position.

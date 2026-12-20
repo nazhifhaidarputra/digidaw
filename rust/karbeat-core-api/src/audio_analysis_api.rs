@@ -24,7 +24,7 @@ use karbeat_core::{
         },
         project::{
             ApplicationState, AudioSourceId, DawSource,
-            clip::{Clip, ClipTimeUnit, ResizeEdge},
+            clip::{Clip, ClipTimeUnit, ResizeEdge, SUBTICKS_PER_TICK, TickScale},
             track::audio_waveform::{
                 AudioSampleMode, AudioWaveform, BeatGrid, EditedWaveform, WaveformEdits,
             },
@@ -72,12 +72,14 @@ struct RenderBasis {
     before: TempoSnapshot,
     purpose: RenderPurpose,
     target_bpm: f32,
+    /// Whether tempo automation drove the tempo when the render was captured.
+    tempo_automated: bool,
 }
 
 impl RenderBasis {
-    /// Whether the project tempo shapes the render: a fit, or a refresh of a source that
-    /// stretches to the project tempo offline.
-    fn follows_tempo(&self) -> bool {
+    /// Whether tempo automation shapes the recipe: a fit, or a refresh of a source that
+    /// stretches to the project tempo offline unless the tempo is automated.
+    fn follows_tempo_automation(&self) -> bool {
         let realtime = self
             .before
             .edits
@@ -85,6 +87,13 @@ impl RenderBasis {
             .is_some_and(|edits| edits.realtime);
         matches!(self.purpose, RenderPurpose::Fit { .. })
             || (self.before.sample_mode == AudioSampleMode::Stretch && !realtime)
+    }
+
+    /// Whether the project tempo shapes the render: a fit, or a refresh of a source that
+    /// stretches to the project tempo offline while the tempo is not automated.
+    fn follows_tempo(&self) -> bool {
+        matches!(self.purpose, RenderPurpose::Fit { .. })
+            || (self.follows_tempo_automation() && !self.tempo_automated)
     }
 
     /// Whether the render still matches its source and the project tempo.
@@ -97,6 +106,8 @@ impl RenderBasis {
                 .get(self.source_id)
                 .is_some_and(|waveform| TempoSnapshot::of(waveform) == self.before)
             && (!self.follows_tempo() || app.transport.bpm == self.target_bpm)
+            && (!self.follows_tempo_automation()
+                || app.tempo_is_automated() == self.tempo_automated)
     }
 }
 
@@ -185,6 +196,8 @@ pub struct PendingRender {
     target_bpm: f32,
     /// Raised when the render turns stale; see [`Self::with_cancel_flag`].
     cancel: Arc<AtomicBool>,
+    /// Whether tempo automation drove the tempo when the render was captured.
+    tempo_automated: bool,
 }
 
 impl PendingRender {
@@ -199,6 +212,7 @@ impl PendingRender {
             before: self.before.clone(),
             purpose: self.purpose,
             target_bpm: self.target_bpm,
+            tempo_automated: self.tempo_automated,
         }
     }
 
@@ -236,6 +250,13 @@ fn project_bpm(ctx: &DawContext) -> f32 {
     ctx.app_state.transport.bpm
 }
 
+/// The tempo offline renders fit stretched sources to: the project tempo, or `None` while
+/// tempo automation drives the tempo. One render can only fit one tempo, so automated tempo
+/// plays through the realtime stretcher, whether or not the source renders offline.
+fn render_bpm(ctx: &DawContext) -> Option<f32> {
+    (!ctx.app_state.tempo_is_automated()).then(|| project_bpm(ctx))
+}
+
 /// The octave of `source_bpm`, doubled or halved as often as needed, nearest `target_bpm`.
 ///
 /// Double and half tempos describe the same beat felt at double or half time, so fitting
@@ -270,6 +291,7 @@ fn pending(
         beat_grid: waveform.beat_grid.clone(),
         target_bpm: project_bpm(ctx),
         cancel: Arc::new(AtomicBool::new(false)),
+        tempo_automated: ctx.app_state.tempo_is_automated(),
     }
 }
 
@@ -278,7 +300,8 @@ fn pending(
 /// The source tempo is the detected tempo when tempo detection ran, else the source's stored
 /// tempo, doubled or halved to the octave nearest the project tempo (see [`nearest_octave`]).
 /// `warp` stretches beat by beat and requires detected beats and offline stretching.
-/// With realtime stretching the fit only sets the tempo, and playback follows it.
+/// With realtime stretching, or while tempo automation drives the tempo, the fit only sets the
+/// tempo, and playback follows it in real time.
 pub fn begin_fit_to_tempo(
     ctx: &DawContext,
     source_id: AudioSourceId,
@@ -316,7 +339,12 @@ pub fn begin_fit_to_tempo(
         !warp || !edits.realtime,
         "Beat-by-beat fitting needs offline stretching"
     );
-    if !edits.realtime {
+    let automated = ctx.app_state.tempo_is_automated();
+    anyhow::ensure!(
+        !warp || !automated,
+        "Beat-by-beat fitting is unavailable while the tempo is automated"
+    );
+    if !edits.realtime && !automated {
         edits.time_ratio = source_bpm / target_bpm;
     }
     edits.warp = warp;
@@ -333,15 +361,16 @@ pub fn begin_fit_to_tempo(
 const COPY_BLOCK_FRAMES: usize = 8192;
 
 /// The recipe a source should be rendered with now: in [`AudioSampleMode::Stretch`] with
-/// offline stretching, its time ratio fits the source to the project tempo.
-fn current_recipe(waveform: &AudioWaveform, target_bpm: f32) -> WaveformEdits {
+/// offline stretching, its time ratio fits the source to `render_bpm`. Without a render tempo,
+/// as while tempo automation drives the tempo, the stored recipe stays as it is.
+fn current_recipe(waveform: &AudioWaveform, render_bpm: Option<f32>) -> WaveformEdits {
     let edits = waveform
         .edited
         .as_ref()
         .map(|edited| edited.edits.clone())
         .unwrap_or_default();
-    match waveform.original_bpm {
-        Some(source_bpm)
+    match (waveform.original_bpm, render_bpm) {
+        (Some(source_bpm), Some(target_bpm))
             if waveform.sample_mode == AudioSampleMode::Stretch
                 && !edits.realtime
                 && BPM_RANGE.contains(&source_bpm)
@@ -358,8 +387,8 @@ fn current_recipe(waveform: &AudioWaveform, target_bpm: f32) -> WaveformEdits {
 
 /// The recipe to render, or `None` when the loaded render already matches it or nothing
 /// needs rendering.
-fn refresh_recipe(waveform: &AudioWaveform, target_bpm: f32) -> Option<WaveformEdits> {
-    let edits = current_recipe(waveform, target_bpm);
+fn refresh_recipe(waveform: &AudioWaveform, render_bpm: Option<f32>) -> Option<WaveformEdits> {
+    let edits = current_recipe(waveform, render_bpm);
     let stored = waveform.edited.as_ref();
     let rendered = stored.is_some_and(|edited| edited.buffer.is_some());
     let up_to_date = if rendered {
@@ -373,20 +402,22 @@ fn refresh_recipe(waveform: &AudioWaveform, target_bpm: f32) -> Option<WaveformE
 /// Prepares rendering a source's recipe again, or returns `None` when it has nothing to
 /// render.
 ///
-/// Sources in [`AudioSampleMode::Stretch`] are re-fitted to the current project tempo.
+/// Sources in [`AudioSampleMode::Stretch`] are re-fitted to the current project tempo, unless
+/// tempo automation drives it.
 pub fn begin_refresh_render(
     ctx: &DawContext,
     source_id: AudioSourceId,
 ) -> anyhow::Result<Option<PendingRender>> {
     let waveform = waveform(ctx, source_id)?;
-    Ok(refresh_recipe(waveform, project_bpm(ctx))
+    Ok(refresh_recipe(waveform, render_bpm(ctx))
         .map(|edits| pending(ctx, waveform, source_id, RenderPurpose::Refresh, edits)))
 }
 
 /// Sources whose render does not match their recipe, such as every edited source after
-/// loading, or stretched sources after a tempo change.
+/// loading, or stretched sources after a tempo change. A tempo change renders nothing while
+/// tempo automation drives the tempo.
 pub fn sources_needing_render(ctx: &DawContext) -> Vec<AudioSourceId> {
-    let target_bpm = project_bpm(ctx);
+    let target_bpm = render_bpm(ctx);
     ctx.app_state
         .asset_library
         .source_map
@@ -467,7 +498,9 @@ pub fn set_sample_mode(
     {
         waveform.edited = None;
     }
-    let clips = ctx.app_state.follow_source_durations(&duration);
+    let clips = ctx
+        .app_state
+        .follow_source_durations(ctx.app_state.transport.bpm, &duration);
     let rescaled = !clips.is_empty();
     ctx.push_history(
         SourceTempoChanged::new(source_id, previous, "Change Sample Mode").with_clips(clips),
@@ -616,6 +649,14 @@ fn stretch_factor(
             start_tick as i64,
             ClipTimeUnit::samples_to_ticks(loop_length, bpm, sample_rate) as i64,
         ),
+        ClipTimeUnit::TempoAudio {
+            start_tick,
+            loop_length,
+            ..
+        } => (
+            start_tick as i64,
+            (loop_length.div_ceil(SUBTICKS_PER_TICK)) as i64,
+        ),
         ClipTimeUnit::Samples {
             start_time,
             loop_length,
@@ -660,6 +701,32 @@ fn stretched_time(
                 }
             };
             ClipTimeUnit::Audio {
+                start_tick,
+                loop_length: new_length,
+                offset_start: (offset_start as f64 * factor).round() as u64,
+            }
+        }
+        ClipTimeUnit::TempoAudio {
+            start_tick,
+            loop_length,
+            offset_start,
+        } => {
+            let new_length = scale(loop_length);
+            let start = start_tick.saturating_mul(SUBTICKS_PER_TICK);
+            let (start_tick, new_length) = match edge {
+                ResizeEdge::Right => (start_tick, new_length),
+                ResizeEdge::Left => {
+                    // The end stays put; the start lands on a whole tick.
+                    let end = start.saturating_add(loop_length);
+                    let start_tick = end.saturating_sub(new_length) / SUBTICKS_PER_TICK;
+                    (
+                        start_tick,
+                        end.saturating_sub(start_tick.saturating_mul(SUBTICKS_PER_TICK))
+                            .max(1),
+                    )
+                }
+            };
+            ClipTimeUnit::TempoAudio {
                 start_tick,
                 loop_length: new_length,
                 offset_start: (offset_start as f64 * factor).round() as u64,
@@ -764,6 +831,8 @@ pub fn stretch_resize_clips(
         track.remove_clip(&clip_id)?;
         if let Some(clip) = app.clips_pool.get_mut(clip_id) {
             clip.time = stretched_time(&clip.time, edge, factor, bpm, sample_rate);
+            // The source now follows the tempo, so the clip counts subticks.
+            clip.follow_tempo(true, TickScale::new(bpm, sample_rate));
         }
         track.add_clip(clip_id, &app.clips_pool)?;
         sources.push(source);
@@ -1019,7 +1088,9 @@ pub fn commit_render(ctx: &mut DawContext, completed: CompletedRender) -> bool {
         RenderPurpose::Fit { source_bpm } => {
             waveform.original_bpm = Some(source_bpm);
             waveform.sample_mode = AudioSampleMode::Stretch;
-            let clips = ctx.app_state.follow_source_durations(&duration);
+            let clips = ctx
+                .app_state
+                .follow_source_durations(ctx.app_state.transport.bpm, &duration);
             if !clips.is_empty() {
                 ctx.broadcast_track_graph();
             }
@@ -1045,7 +1116,9 @@ pub fn commit_beat_grid(ctx: &mut DawContext, source_id: AudioSourceId, grid: Be
     let previous = tempo_state(waveform);
     waveform.original_bpm = Some(grid.bpm);
     waveform.beat_grid = Some(grid);
-    let clips = ctx.app_state.follow_source_durations(&duration);
+    let clips = ctx
+        .app_state
+        .follow_source_durations(ctx.app_state.transport.bpm, &duration);
     let rescaled = !clips.is_empty();
     ctx.push_history(
         SourceTempoChanged::new(source_id, previous, "Detect Tempo").with_clips(clips),
@@ -1097,7 +1170,9 @@ pub fn set_source_tempo(
         };
         replace_edits(&mut waveform.edited, edits);
     }
-    let clips = ctx.app_state.follow_source_durations(&duration);
+    let clips = ctx
+        .app_state
+        .follow_source_durations(ctx.app_state.transport.bpm, &duration);
     let rescaled = !clips.is_empty();
     ctx.push_history(
         SourceTempoChanged::new(source_id, previous, "Set Source Tempo").with_clips(clips),

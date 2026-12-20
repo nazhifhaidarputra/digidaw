@@ -104,3 +104,8 @@ workspace-readout-time = ZEIT
 workspace-dock-switch-view = Ansicht wechseln
 workspace-dock-pick-tool = Werkzeug wählen
 workspace-dock-more = Raster, Folgen, Metronom und Tastatur
+
+## Tempo
+
+workspace-tempo = Tempo
+workspace-tempo-automated-hint = Die Tempo-Automation steuert das Tempo. Änderungen setzen das Projekt-Tempo, das gilt, solange die Automation aus ist.

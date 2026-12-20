@@ -10,6 +10,7 @@ use crate::api::{
     context::{project_ctx, read_ctx},
     project::{
         UiApplicationState, UiClip, UiClipModulation, UiGainEnvelope, UiTrack, UiTrackInput,
+        project_scale,
     },
 };
 use flutter_rust_bridge::frb;
@@ -76,6 +77,7 @@ pub fn create_clip(
     start_time: u32,
 ) -> Result<UiClip, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let track_id = TrackId::from_u64(track_id);
     let core_source_type = match source_type {
         UiSourceType::Audio => ClipSourceType::Audio,
@@ -85,7 +87,7 @@ pub fn create_clip(
     let clip = clip_api::add_clip(ctx, source_id, core_source_type, track_id, start_time)
         .map_err(|e| format!("{}", e))?;
 
-    let ui_clip = UiClip::from(&clip);
+    let ui_clip = UiClip::new(&clip, scale);
     Ok(ui_clip)
 }
 
@@ -110,6 +112,7 @@ pub fn resize_clip(
     new_time_val: u64,
     stretch: bool,
 ) -> Result<UiClip, String> {
+    let scale = project_scale(&ctx.project_write().app_state);
     let track_id = TrackId::from_u64(track_id);
     let clip_id = ClipId::from_u64(clip_id);
     let core_edge: ResizeEdge = edge.into();
@@ -128,7 +131,7 @@ pub fn resize_clip(
         schedule_source_renders(ctx, false);
     }
 
-    Ok(UiClip::from(&res))
+    Ok(UiClip::new(&res, scale))
 }
 
 pub fn move_clip(
@@ -139,6 +142,7 @@ pub fn move_clip(
     new_track_id: Option<u64>,
 ) -> Result<UiClip, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let source_track_id = TrackId::from_u64(source_track_id);
     let clip_id = ClipId::from_u64(clip_id);
     let target_track_id = new_track_id
@@ -154,7 +158,7 @@ pub fn move_clip(
     )
     .map_err(|e| format!("{}", e))?;
 
-    Ok(UiClip::from(&res))
+    Ok(UiClip::new(&res, scale))
 }
 
 /// Cut a clip in half.
@@ -174,13 +178,14 @@ pub fn slice_clip(
     cut_point: u64,
 ) -> Result<Vec<UiClip>, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let source_track_id_typed = TrackId::from_u64(source_track_id);
     let clip_id_typed = ClipId::from_u64(clip_id);
 
     let (c1, c2) = clip_api::slice_clip(ctx, source_track_id_typed, clip_id_typed, cut_point)
         .map_err(|e| format!("{}", e))?;
 
-    Ok(vec![UiClip::from(&c1), UiClip::from(&c2)])
+    Ok(vec![UiClip::new(&c1, scale), UiClip::new(&c2, scale)])
 }
 
 /// What importing a MIDI file added to the project.
@@ -337,11 +342,12 @@ fn replace_track_generator_blocking(
 
 pub fn get_clip(ctx: &DawContext, track_id: u64, clip_id: u64) -> Result<UiClip, String> {
     read_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     clip_api::get_clip(
         ctx,
         TrackId::from_u64(track_id),
         ClipId::from_u64(clip_id),
-        |c| UiClip::from(c),
+        |c| UiClip::new(c, scale),
     )
     .map_err(|e| e.to_string())
 }
@@ -367,6 +373,7 @@ pub fn move_clip_batch(
     new_track_id: Option<u64>,
 ) -> Result<Vec<UiClip>, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let source_track_id = TrackId::from_u64(source_track_id);
     let target_track_id = new_track_id
         .map(TrackId::from_u64)
@@ -377,7 +384,7 @@ pub fn move_clip_batch(
         clip_api::batch_move_clips(ctx, source_track_id, target_track_id, clip_ids, delta_ticks)
             .map_err(|e| format!("{}", e))?;
 
-    Ok(res.iter().map(UiClip::from).collect())
+    Ok(res.iter().map(|clip| UiClip::new(clip, scale)).collect())
 }
 
 /// Resize clips in batch by a delta amount. With `stretch` (the timeline's stretch mode),
@@ -390,6 +397,7 @@ pub fn resize_clip_batch(
     delta_ticks: i64,
     stretch: bool,
 ) -> Result<Vec<UiClip>, String> {
+    let scale = project_scale(&ctx.project_write().app_state);
     let track_id = TrackId::from_u64(track_id);
     let clip_ids: Vec<ClipId> = clip_ids.into_iter().map(ClipId::from_u64).collect();
     let core_edge: ResizeEdge = edge.into();
@@ -407,7 +415,7 @@ pub fn resize_clip_batch(
         schedule_source_renders(ctx, false);
     }
 
-    Ok(res.iter().map(UiClip::from).collect())
+    Ok(res.iter().map(|clip| UiClip::new(clip, scale)).collect())
 }
 
 /// Atomically duplicate a selected clip group at predetermined start times.
@@ -420,13 +428,17 @@ pub fn duplicate_clip_groups(
     group_start_times: Vec<u64>,
 ) -> Result<Vec<UiClip>, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let track_id = TrackId::from_u64(track_id);
     let clip_ids = clip_ids.into_iter().map(ClipId::from_u64).collect();
     let duplicated =
         clip_api::batch_duplicate_clip_groups(ctx, track_id, clip_ids, group_start_times)
             .map_err(|error| error.to_string())?;
 
-    Ok(duplicated.iter().map(UiClip::from).collect())
+    Ok(duplicated
+        .iter()
+        .map(|clip| UiClip::new(clip, scale))
+        .collect())
 }
 
 /// Clips of one track in a timeline selection.
@@ -557,12 +569,16 @@ fn retime_clips(
     timing: ClipRetiming,
 ) -> Result<Vec<UiClip>, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let track_id = TrackId::from_u64(track_id);
     let clip_ids: Vec<ClipId> = clip_ids.into_iter().map(ClipId::from_u64).collect();
     let changed = clip_api::retime_clips(ctx, track_id, &clip_ids, timing)
         .map_err(|error| error.to_string())?;
 
-    Ok(changed.iter().map(UiClip::from).collect())
+    Ok(changed
+        .iter()
+        .map(|clip| UiClip::new(clip, scale))
+        .collect())
 }
 
 /// Snaps clip starts and ends to multiples of `step_ticks`, as one undo step. Returns the
@@ -710,13 +726,18 @@ pub fn make_clips_unique(
     clip_ids: Vec<u64>,
 ) -> Result<UiMadeUnique, String> {
     project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
     let clip_ids = clip_ids.into_iter().map(ClipId::from_u64).collect();
     let made = clip_api::make_clips_unique(ctx, TrackId::from_u64(track_id), clip_ids)
         .map_err(|error| error.to_string())?;
 
     let app = &ctx.app_state;
     Ok(UiMadeUnique {
-        clips: made.clips.iter().map(UiClip::from).collect(),
+        clips: made
+            .clips
+            .iter()
+            .map(|clip| UiClip::new(clip, scale))
+            .collect(),
         patterns: made
             .patterns
             .iter()
@@ -740,9 +761,16 @@ pub fn set_clip_envelope(
     envelope: UiGainEnvelope,
 ) -> Result<UiClip, String> {
     project_ctx!(ctx);
-    let clip = clip_api::set_clip_envelope(ctx, ClipId::from_u64(clip_id), envelope.into())
-        .map_err(|error| error.to_string())?;
-    Ok(UiClip::from(&clip))
+    let scale = project_scale(&ctx.app_state);
+    let clip_id = ClipId::from_u64(clip_id);
+    // Dart counts samples at the project tempo; a tempo-following clip keeps subticks.
+    let envelope = match ctx.app_state.clips_pool.get(clip_id) {
+        Some(clip) => clip.envelope_from_samples(envelope.into(), scale),
+        None => envelope.into(),
+    };
+    let clip =
+        clip_api::set_clip_envelope(ctx, clip_id, envelope).map_err(|error| error.to_string())?;
+    Ok(UiClip::new(&clip, scale))
 }
 
 /// Replaces an audio clip's pan and pitch curves and loop.
@@ -752,7 +780,196 @@ pub fn set_clip_modulation(
     modulation: UiClipModulation,
 ) -> Result<UiClip, String> {
     project_ctx!(ctx);
-    let clip = clip_api::set_clip_modulation(ctx, ClipId::from_u64(clip_id), modulation.into())
+    let scale = project_scale(&ctx.app_state);
+    let clip_id = ClipId::from_u64(clip_id);
+    // Dart counts samples at the project tempo; a tempo-following clip keeps subticks.
+    let modulation = match ctx.app_state.clips_pool.get(clip_id) {
+        Some(clip) => clip.modulation_from_samples(modulation.into(), scale),
+        None => modulation.into(),
+    };
+    let clip = clip_api::set_clip_modulation(ctx, clip_id, modulation)
         .map_err(|error| error.to_string())?;
-    Ok(UiClip::from(&clip))
+    Ok(UiClip::new(&clip, scale))
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    reason = "fixtures fail immediately on a broken project"
+)]
+mod tempo_audio_tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::sync::check_random;
+    use karbeat_audio::context::DawContext as CoreDawContext;
+    use karbeat_core::core::project::{
+        AudioWaveform, Clip, ClipLoop, ClipModulation, ClipTimeUnit, DawSource, EnvelopePoint,
+        GainEnvelope, SUBTICKS_PER_TICK, TickScale, audio_waveform::AudioSampleMode,
+    };
+
+    const S: u64 = SUBTICKS_PER_TICK;
+
+    /// 120 BPM at 48 kHz: 25 samples a tick, so 256 / 25 subticks a sample.
+    fn scale() -> TickScale {
+        TickScale::new(120.0, 48_000)
+    }
+
+    fn envelope_at(position: u64) -> GainEnvelope {
+        GainEnvelope {
+            points: vec![EnvelopePoint {
+                position,
+                gain: 0.5,
+                ..EnvelopePoint::default()
+            }],
+            ..GainEnvelope::default()
+        }
+    }
+
+    fn looping(time: u64) -> ClipModulation {
+        ClipModulation::new(
+            Vec::new(),
+            Vec::new(),
+            ClipLoop {
+                enabled: true,
+                time,
+                curve: Vec::new(),
+            },
+        )
+    }
+
+    #[test]
+    fn dart_sees_tempo_audio_in_samples_at_the_project_tempo() {
+        let clip = Clip {
+            time: ClipTimeUnit::TempoAudio {
+                start_tick: 960,
+                loop_length: 1_920 * S,
+                offset_start: 96 * S,
+            },
+            envelope: Some(Arc::new(envelope_at(96 * S))),
+            modulation: Some(Arc::new(looping(48 * S))),
+            ..Clip::default()
+        };
+        let ui = UiClip::new(&clip, scale());
+        assert_eq!(ui.start_time, 960);
+        assert_eq!(ui.loop_length, 48_000);
+        assert_eq!(ui.offset_start, 2_400);
+        assert!(ui.is_sample_based);
+        assert_eq!(ui.envelope.unwrap().points[0].position, 2_400);
+        assert_eq!(ui.modulation.unwrap().looping.time, 1_200);
+
+        // At another project tempo the same subticks are other samples.
+        let ui = UiClip::new(&clip, TickScale::new(60.0, 48_000));
+        assert_eq!(ui.loop_length, 96_000);
+    }
+
+    #[test]
+    fn dart_sees_other_audio_as_stored() {
+        let clip = Clip {
+            time: ClipTimeUnit::Audio {
+                start_tick: 960,
+                loop_length: 48_000,
+                offset_start: 2_400,
+            },
+            envelope: Some(Arc::new(envelope_at(1_000))),
+            ..Clip::default()
+        };
+        let ui = UiClip::new(&clip, TickScale::new(60.0, 48_000));
+        assert_eq!((ui.loop_length, ui.offset_start), (48_000, 2_400));
+        assert_eq!(ui.envelope.unwrap().points[0].position, 1_000);
+    }
+
+    /// A session with a stretched clip, two beats long, counted in subticks.
+    fn session() -> (DawContext, u64) {
+        let session = DawContext::new(CoreDawContext::new());
+        let clip = {
+            let mut guard = session.project_write();
+            let app = &mut guard.app_state;
+            app.transport.bpm = 120.0;
+            app.audio_config.sample_rate = 48_000;
+            let track = app.add_new_audio_track().id;
+            let source = app.asset_library.source_map.insert_with_key(|id| {
+                Arc::new(AudioWaveform {
+                    id: Some(id),
+                    sample_mode: AudioSampleMode::Stretch,
+                    original_bpm: Some(120.0),
+                    ..AudioWaveform::default()
+                })
+            });
+            let clip = app.clips_pool.insert_with_key(|id| Clip {
+                id,
+                source: Some(DawSource::Audio(source)),
+                time: ClipTimeUnit::TempoAudio {
+                    start_tick: 0,
+                    loop_length: 1_920 * S,
+                    offset_start: 0,
+                },
+                ..Clip::default()
+            });
+            app.tracks[track]
+                .add_clip(clip, &app.clips_pool)
+                .expect("track takes the clip");
+            clip
+        };
+        (session, clip.to_u64())
+    }
+
+    #[test]
+    fn an_envelope_from_dart_is_stored_in_subticks() {
+        check_random(
+            || {
+                let (session, clip) = session();
+                let ui =
+                    set_clip_envelope(&session, clip, UiGainEnvelope::from(&envelope_at(2_400)))
+                        .unwrap();
+                assert_eq!(ui.envelope.unwrap().points[0].position, 2_400);
+                let guard = session.project_write();
+                let stored = guard.app_state.clips_pool[ClipId::from_u64(clip)]
+                    .envelope
+                    .clone()
+                    .unwrap();
+                assert_eq!(
+                    stored.points[0].position,
+                    scale().samples_to_subticks(2_400)
+                );
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn modulation_from_dart_is_stored_in_subticks() {
+        check_random(
+            || {
+                let (session, clip) = session();
+                let ui =
+                    set_clip_modulation(&session, clip, UiClipModulation::from(&looping(1_200)))
+                        .unwrap();
+                assert_eq!(ui.modulation.unwrap().looping.time, 1_200);
+                let guard = session.project_write();
+                let stored = guard.app_state.clips_pool[ClipId::from_u64(clip)]
+                    .modulation
+                    .clone()
+                    .unwrap();
+                assert_eq!(stored.looping.time, 48 * S);
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn an_envelope_for_a_missing_clip_is_refused() {
+        check_random(
+            || {
+                let (session, _) = session();
+                assert!(
+                    set_clip_envelope(&session, 9_999, UiGainEnvelope::from(&envelope_at(1)))
+                        .is_err()
+                );
+            },
+            1,
+        );
+    }
 }

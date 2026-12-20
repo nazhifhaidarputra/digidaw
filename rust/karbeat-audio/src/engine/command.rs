@@ -161,7 +161,17 @@ impl AudioEngine {
                 }
             }
             AudioCommand::SetBPM(bpm) => {
-                self.transport.bpm = bpm;
+                self.transport.base_bpm = bpm;
+                // Tempo automation keeps the tempo while it drives it; the project tempo
+                // plays again once no lane does.
+                // The playheads keep their ticks, so playback and MIDI scheduling carry on
+                // from the same beat.
+                if !self
+                    .modulation
+                    .drives_tempo(&self.current_state.graph.automation_lanes)
+                {
+                    self.retime_tempo(bpm);
+                }
                 self.emit_current_playback_position(FeedbackTiming::Audible);
                 self.recalculate_max_sample_index();
             }
@@ -1064,6 +1074,7 @@ impl AudioEngine {
             }
             AudioCommand::RemoveModulationSource(modulation_id) => {
                 self.modulation.active_sources.remove(&modulation_id);
+                self.refresh_automated_tempo();
                 tracing::info!(
                     "[AudioEngine] Removed Modulation Source {:?}",
                     modulation_id
@@ -1071,6 +1082,7 @@ impl AudioEngine {
             }
             AudioCommand::AddModulationLink { link, .. } => {
                 self.modulation.active_links.push(link);
+                self.refresh_automated_tempo();
             }
             AudioCommand::UpdateModulationLinkDepth { id, depth } => {
                 if let Some(link) = self.modulation.active_links.iter_mut().find(|l| l.id == id) {
@@ -1081,6 +1093,7 @@ impl AudioEngine {
                 self.modulation
                     .active_links
                     .retain(|l| l.id != modulation_link_id);
+                self.refresh_automated_tempo();
                 tracing::info!(
                     "[AudioEngine] Removed Modulation Link {:?}",
                     modulation_link_id
@@ -1162,9 +1175,11 @@ impl AudioEngine {
                 tracing::info!("Receive update automation lane of Id {}", id);
                 // A replaced lane retires when dropped.
                 self.current_state.graph.automation_lanes.insert(id, lane);
+                self.refresh_automated_tempo();
             }
             AudioCommand::RemoveAutomationLane { id } => {
                 self.current_state.graph.automation_lanes.remove(&id);
+                self.refresh_automated_tempo();
             }
             AudioCommand::StartRecordingTake(take) => {
                 if let Err(rejected) = self.record.start(take) {
@@ -1231,7 +1246,8 @@ impl AudioEngine {
                                     *loop_length = (*loop_length as f64 * ratio) as u64;
                                     *offset_start = (*offset_start as f64 * ratio) as u64;
                                 }
-                                ClipTimeUnit::Ticks { .. } => {}
+                                // Ticks and subticks do not depend on the sample rate.
+                                ClipTimeUnit::Ticks { .. } | ClipTimeUnit::TempoAudio { .. } => {}
                             }
                         }
 
@@ -1319,6 +1335,7 @@ impl AudioEngine {
 
                 self.modulation
                     .replace_from_graph(&self.current_state.graph);
+                self.refresh_automated_tempo();
 
                 tracing::debug!("[AudioEngine] ReplaceFullGraph applied");
                 self.recalculate_max_sample_index();

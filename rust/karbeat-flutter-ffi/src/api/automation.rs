@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use flutter_rust_bridge::frb;
+use karbeat_audio::context::DawContext as CoreDawContext;
 use karbeat_core::{
     core::project::{
         AutomationCurveType, AutomationLane, AutomationPoint, AutomationRegion,
@@ -15,6 +16,7 @@ use karbeat_core_api::automation_api;
 use karbeat_utils::types::{BipolarF64, NormalizedF64};
 
 use crate::api::{
+    audio_analysis::schedule_source_renders,
     context::{DawContext, project_ctx, read_ctx},
     plugin::UiPluginTarget,
     track::UiResizeEdge,
@@ -629,6 +631,32 @@ pub fn get_automation_lanes_for_bus(
         .collect()
 }
 
+/// Runs `edit` on the project, then renders stretched sources again when the edit turned tempo
+/// automation on or off: an automated tempo plays through the realtime stretcher, and the
+/// project tempo through offline renders again. Renders the change made stale stop.
+fn tracking_tempo_automation<T>(
+    ctx: &DawContext,
+    edit: impl FnOnce(&mut CoreDawContext) -> T,
+) -> T {
+    let (result, toggled) = edit_toggling_tempo_automation(ctx, edit);
+    if toggled {
+        schedule_source_renders(ctx, false);
+    }
+    result
+}
+
+/// Runs `edit` on the project. Returns its result and whether it turned tempo automation on
+/// or off.
+fn edit_toggling_tempo_automation<T>(
+    ctx: &DawContext,
+    edit: impl FnOnce(&mut CoreDawContext) -> T,
+) -> (T, bool) {
+    let mut project = ctx.project_write();
+    let before = project.app_state.tempo_is_automated();
+    let result = edit(&mut project);
+    (result, project.app_state.tempo_is_automated() != before)
+}
+
 /// Creates an automation lane for `target`.
 ///
 /// `initial_value` is the parameter's current value in its own unit; the parameter normalizes
@@ -639,15 +667,16 @@ pub fn add_automation_lane(
     label: &str,
     initial_value: Option<f64>,
 ) -> Result<(AutomationLaneDto, ModulationLinkDto), String> {
-    project_ctx!(ctx);
-    match automation_api::add_automation_lane(ctx, target.into(), label, initial_value) {
-        Ok((lane, mod_link)) => {
-            let lane_dto = AutomationLaneDto::from(&lane);
-            let mod_link_dto = ModulationLinkDto::from(&mod_link);
-            Ok((lane_dto, mod_link_dto))
-        }
-        Err(e) => Err(e.to_string()),
-    }
+    tracking_tempo_automation(ctx, |ctx| {
+        automation_api::add_automation_lane(ctx, target.into(), label, initial_value)
+            .map(|(lane, mod_link)| {
+                (
+                    AutomationLaneDto::from(&lane),
+                    ModulationLinkDto::from(&mod_link),
+                )
+            })
+            .map_err(|e| e.to_string())
+    })
 }
 
 /// Fetch all automation lanes across all targets
@@ -721,16 +750,17 @@ pub fn remove_automation_lane_for(
     ctx: &DawContext,
     target: AutomationTargetDto,
 ) -> Result<(u64, Vec<u64>, Vec<u64>), String> {
-    project_ctx!(ctx);
-    automation_api::remove_automation_lane(ctx, target.into())
-        .map(|(automation_id, mod_ids, mod_link_ids)| {
-            (
-                automation_id.to_u64(),
-                mod_ids.into_iter().map(|m| m.to_u64()).collect(),
-                mod_link_ids.into_iter().map(|m| m.to_u64()).collect(),
-            )
-        })
-        .map_err(|e| e.to_string())
+    tracking_tempo_automation(ctx, |ctx| {
+        automation_api::remove_automation_lane(ctx, target.into())
+            .map(|(automation_id, mod_ids, mod_link_ids)| {
+                (
+                    automation_id.to_u64(),
+                    mod_ids.into_iter().map(|m| m.to_u64()).collect(),
+                    mod_link_ids.into_iter().map(|m| m.to_u64()).collect(),
+                )
+            })
+            .map_err(|e| e.to_string())
+    })
 }
 
 /// Sets whether a lane controls its target while preserving its data and link.
@@ -739,10 +769,11 @@ pub fn set_automation_lane_enabled(
     automation_id: u64,
     enabled: bool,
 ) -> Result<AutomationLaneDto, String> {
-    project_ctx!(ctx);
-    automation_api::set_automation_lane_enabled(ctx, automation_id.into(), enabled)
-        .map(|lane| (&lane).into())
-        .map_err(|e| e.to_string())
+    tracking_tempo_automation(ctx, |ctx| {
+        automation_api::set_automation_lane_enabled(ctx, automation_id.into(), enabled)
+            .map(|lane| (&lane).into())
+            .map_err(|e| e.to_string())
+    })
 }
 
 pub fn add_new_automation_point(
@@ -1228,14 +1259,16 @@ pub fn add_modulation_source(ctx: &DawContext, source: ModulationSourceDto) -> u
 /// Remove the modulation source. This function also cascade delete all link
 /// with this source
 pub fn remove_modulation_source(ctx: &DawContext, mod_id: u64) {
-    project_ctx!(ctx);
-    automation_api::remove_modulation_source(ctx, mod_id.into());
+    tracking_tempo_automation(ctx, |ctx| {
+        automation_api::remove_modulation_source(ctx, mod_id.into());
+    });
 }
 
 /// Remove modulation link based on queried modulation link id
 pub fn remove_modulation_link(ctx: &DawContext, mod_link_id: u64) {
-    project_ctx!(ctx);
-    automation_api::remove_modulation_link(ctx, mod_link_id.into());
+    tracking_tempo_automation(ctx, |ctx| {
+        automation_api::remove_modulation_link(ctx, mod_link_id.into());
+    });
 }
 
 /// Link the target param to a modulation source
@@ -1246,16 +1279,17 @@ pub fn link_this_param_to_controller(
     depth: f32,
     base_value: f32,
 ) -> Result<u64, String> {
-    project_ctx!(ctx);
-    automation_api::link_this_param_to_controller(
-        ctx,
-        source_id.into(),
-        target.into(),
-        depth,
-        base_value,
-    )
-    .map_err(|e| e.to_string())
-    .map(|v| v.to_u64())
+    tracking_tempo_automation(ctx, |ctx| {
+        automation_api::link_this_param_to_controller(
+            ctx,
+            source_id.into(),
+            target.into(),
+            depth,
+            base_value,
+        )
+        .map_err(|e| e.to_string())
+        .map(|v| v.to_u64())
+    })
 }
 
 pub fn get_modulation_link_by_id(ctx: &DawContext, link_id: u64) -> Option<ModulationLinkDto> {
@@ -1271,4 +1305,178 @@ pub fn get_all_modulation_sources(ctx: &DawContext) -> HashMap<u64, ModulationSo
 pub fn get_modulation_source(ctx: &DawContext, id: u64) -> Option<ModulationSourceDto> {
     read_ctx!(ctx);
     automation_api::get_modulation_source(ctx, id)
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "fixtures fail immediately on a broken project"
+)]
+mod tests {
+    use super::*;
+    use crate::sync::check_random;
+    use karbeat_core::core::project::ModulationSource;
+
+    const TEMPO: AutomationTarget = AutomationTarget::Master(MasterAutomationTarget::TempoBpm);
+
+    fn session() -> DawContext {
+        DawContext::new(CoreDawContext::new())
+    }
+
+    fn toggles(
+        session: &DawContext,
+        edit: impl FnOnce(&mut CoreDawContext) -> anyhow::Result<()>,
+    ) -> bool {
+        let (result, toggled) = edit_toggling_tempo_automation(session, edit);
+        result.unwrap();
+        toggled
+    }
+
+    #[test]
+    fn adding_and_removing_a_tempo_lane_toggle_tempo_automation() {
+        check_random(
+            || {
+                let session = session();
+                assert!(toggles(&session, |ctx| {
+                    automation_api::add_automation_lane(ctx, TEMPO, "Tempo", None).map(drop)
+                }));
+                assert!(toggles(&session, |ctx| {
+                    automation_api::remove_automation_lane(ctx, TEMPO).map(drop)
+                }));
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn disabling_and_enabling_the_tempo_lane_toggle_tempo_automation() {
+        check_random(
+            || {
+                let session = session();
+                let (lane, _) = edit_toggling_tempo_automation(&session, |ctx| {
+                    automation_api::add_automation_lane(ctx, TEMPO, "Tempo", None).unwrap()
+                })
+                .0;
+                assert!(toggles(&session, |ctx| {
+                    automation_api::set_automation_lane_enabled(ctx, lane.id, false).map(drop)
+                }));
+                // Disabling it again changes nothing.
+                assert!(!toggles(&session, |ctx| {
+                    automation_api::set_automation_lane_enabled(ctx, lane.id, false).map(drop)
+                }));
+                assert!(toggles(&session, |ctx| {
+                    automation_api::set_automation_lane_enabled(ctx, lane.id, true).map(drop)
+                }));
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn removing_a_disabled_tempo_lane_leaves_tempo_automation_off() {
+        check_random(
+            || {
+                let session = session();
+                let (lane, _) = edit_toggling_tempo_automation(&session, |ctx| {
+                    automation_api::add_automation_lane(ctx, TEMPO, "Tempo", None).unwrap()
+                })
+                .0;
+                assert!(toggles(&session, |ctx| {
+                    automation_api::set_automation_lane_enabled(ctx, lane.id, false).map(drop)
+                }));
+                assert!(!toggles(&session, |ctx| {
+                    automation_api::remove_automation_lane(ctx, TEMPO).map(drop)
+                }));
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn lanes_on_other_targets_do_not_toggle_tempo_automation() {
+        check_random(
+            || {
+                let session = session();
+                let volume = AutomationTarget::Master(MasterAutomationTarget::MixerChannel(
+                    MixerChannelParamTarget::Volume,
+                ));
+                assert!(!toggles(&session, |ctx| {
+                    automation_api::add_automation_lane(ctx, volume.clone(), "Volume", None)
+                        .map(drop)
+                }));
+                assert!(!toggles(&session, |ctx| {
+                    automation_api::remove_automation_lane(ctx, volume).map(drop)
+                }));
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn linking_and_unlinking_a_modulation_source_toggle_tempo_automation() {
+        check_random(
+            || {
+                let session = session();
+                let source = edit_toggling_tempo_automation(&session, |ctx| {
+                    automation_api::add_modulation_source(
+                        ctx,
+                        ModulationSource::LFO { rate_hz: 1.0 },
+                    )
+                })
+                .0;
+                let mut link = None;
+                assert!(toggles(&session, |ctx| {
+                    link = Some(automation_api::link_this_param_to_controller(
+                        ctx, source, TEMPO, 0.1, 0.5,
+                    )?);
+                    Ok(())
+                }));
+                assert!(toggles(&session, |ctx| {
+                    automation_api::remove_modulation_link(ctx, link.unwrap());
+                    Ok(())
+                }));
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn removing_the_source_of_the_tempo_link_toggles_tempo_automation() {
+        check_random(
+            || {
+                let session = session();
+                let source = edit_toggling_tempo_automation(&session, |ctx| {
+                    automation_api::add_modulation_source(
+                        ctx,
+                        ModulationSource::LFO { rate_hz: 1.0 },
+                    )
+                })
+                .0;
+                assert!(toggles(&session, |ctx| {
+                    automation_api::link_this_param_to_controller(ctx, source, TEMPO, 0.1, 0.5)
+                        .map(drop)
+                }));
+                assert!(toggles(&session, |ctx| {
+                    automation_api::remove_modulation_source(ctx, source);
+                    Ok(())
+                }));
+            },
+            1,
+        );
+    }
+
+    #[test]
+    fn a_failed_edit_reports_no_toggle() {
+        check_random(
+            || {
+                let session = session();
+                let (result, toggled) = edit_toggling_tempo_automation(&session, |ctx| {
+                    automation_api::remove_automation_lane(ctx, TEMPO)
+                });
+                assert!(result.is_err());
+                assert!(!toggled);
+            },
+            1,
+        );
+    }
 }

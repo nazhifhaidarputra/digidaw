@@ -1,6 +1,6 @@
 use karbeat_audio::context::DawContext;
 use karbeat_core::core::project::clip::{
-    Clip, ClipSourceType, ClipTimeUnit, MadeUnique, ResizeEdge,
+    Clip, ClipSourceType, ClipTimeUnit, MadeUnique, ResizeEdge, SUBTICKS_PER_TICK,
 };
 use karbeat_core::core::project::clip_modulation::ClipModulation;
 use karbeat_core::core::project::envelope::GainEnvelope;
@@ -267,6 +267,11 @@ fn timeline_span(time: &ClipTimeUnit, app: &ApplicationState) -> (u64, u64) {
                 app.audio_config.sample_rate,
             ),
         ),
+        ClipTimeUnit::TempoAudio {
+            start_tick,
+            loop_length,
+            ..
+        } => (start_tick, loop_length.div_ceil(SUBTICKS_PER_TICK)),
         ClipTimeUnit::Samples {
             start_time,
             loop_length,

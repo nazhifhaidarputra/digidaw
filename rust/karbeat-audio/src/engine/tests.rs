@@ -2335,3 +2335,143 @@ fn a_sampler_plays_the_project_source_it_names() {
     let missing = render_sampler(|_| u64::MAX);
     assert!(missing.iter().all(|sample| *sample == 0.0));
 }
+
+/// One MIDI note event a generator received: note-on or note-off, note id and key.
+type LoggedNote = (bool, Option<u64>, u8);
+
+/// Generator that logs the note events it receives, in the order it receives them.
+struct NoteLog(Arc<Mutex<Vec<LoggedNote>>>);
+
+impl AudioPlugin for NoteLog {
+    test_effect_boilerplate!();
+    fn process(&mut self, _: &mut AudioBuffers, context: &ProcessContext) {
+        let mut log = self.0.lock().expect("log lock");
+        for event in context.midi_events {
+            match event.data {
+                MidiMessage::NoteOn { note_id, key, .. } => log.push((true, note_id, key)),
+                MidiMessage::NoteOff { note_id, key, .. } => log.push((false, note_id, key)),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Back-to-back notes on one key, and short notes with gaps on another, with odd lengths
+/// so their ends round differently at every tempo. Ticks 0 to 7,680.
+const RETIMED_NOTES: [(u8, u64, u64, usize); 2] = [(60, 0, 120, 64), (64, 13, 77, 76)];
+
+fn note_log_rig() -> (
+    AudioEngine,
+    PatternId,
+    GeneratorId,
+    Arc<Mutex<Vec<LoggedNote>>>,
+) {
+    let mut app_state = ApplicationState::default();
+    let (track_id, generator_id) = add_synth_track(&mut app_state, SAMPLER_ID);
+    let pattern = app_state.pattern_pool.insert_with_key(|id| Pattern {
+        id,
+        length_ticks: 7_680,
+        ..Pattern::default()
+    });
+    for (key, first, length, count) in RETIMED_NOTES {
+        let step = if key == 60 { length } else { 100 };
+        for index in 0..count as u64 {
+            app_state.pattern_pool[pattern]
+                .add_note(key, first + index * step, Some(length))
+                .expect("valid note");
+        }
+    }
+    app_state
+        .create_new_clip(Some(pattern.to_u64()), ClipSourceType::Midi, track_id, 0)
+        .expect("pattern clip");
+    let mut engine = engine(512);
+    publish(&mut engine, &app_state);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    engine.process_command(AudioCommand::InstallGenerator {
+        generator_id,
+        track_id,
+        registry_id: 0,
+        plugin: retiring_plugin(Box::new(NoteLog(log.clone()))),
+        telemetry: None,
+    });
+    (engine, pattern, generator_id, log)
+}
+
+/// Plays `blocks` blocks of varied sizes, setting a new tempo before each, the way dragging
+/// the tempo control does.
+fn play_through_tempo_changes(engine: &mut AudioEngine, blocks: usize) {
+    const TEMPOS: [f32; 7] = [120.0, 121.7, 89.3, 160.2, 133.3, 75.1, 240.0];
+    let mut buffer = vec![0.0_f32; 512 * 2];
+    for block in 0..blocks {
+        engine.process_command(AudioCommand::SetBPM(TEMPOS[block % TEMPOS.len()]));
+        let frames = [256, 512, 37, 480][block % 4];
+        engine.process(&mut buffer[..frames * 2]);
+    }
+}
+
+/// Replays `log` on a generator that tracks notes by key, as most instruments do, and fails
+/// on a note-on for a key still sounding or a note-off for a key the note does not hold:
+/// either leaves a note silent or hanging.
+fn assert_keys_voice_cleanly(log: &[LoggedNote]) {
+    let mut sounding: HashMap<u8, Option<u64>> = HashMap::new();
+    for (index, &(on, note_id, key)) in log.iter().enumerate() {
+        if on {
+            let previous = sounding.insert(key, note_id);
+            assert_eq!(
+                previous, None,
+                "event {index}: key {key} started while sounding"
+            );
+        } else {
+            let held = sounding.remove(&key);
+            assert_eq!(
+                held,
+                Some(note_id),
+                "event {index}: key {key} released wrongly"
+            );
+        }
+    }
+    assert!(sounding.is_empty(), "hanging: {sounding:?}");
+}
+
+#[test]
+fn tempo_changes_while_playing_the_song_start_and_release_every_note_once() {
+    let (mut engine, _, _, log) = note_log_rig();
+    play(&mut engine, 0);
+    // At least 7,680 ticks at the slowest tempo, 40 samples each.
+    play_through_tempo_changes(&mut engine, 1_600);
+    let log = log.lock().expect("log lock").clone();
+    assert_keys_voice_cleanly(&log);
+
+    let notes: usize = RETIMED_NOTES.iter().map(|(_, _, _, count)| count).sum();
+    let mut ids: Vec<_> = log.iter().map(|&(on, id, _)| (id, on)).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(log.len(), notes * 2, "every note started and released once");
+    assert_eq!(ids.len(), notes * 2);
+}
+
+#[test]
+fn tempo_changes_while_playing_a_pattern_voice_every_note_cleanly() {
+    let (mut engine, pattern_id, generator_id, log) = note_log_rig();
+    engine.process_command(AudioCommand::TogglePatternPlayback {
+        pattern_id,
+        generator_id,
+    });
+    // The pattern loops several times, releasing what sounds at each wrap.
+    play_through_tempo_changes(&mut engine, 4_000);
+    engine.process_command(AudioCommand::StopPatternPlayback);
+    engine.process(&mut [0.0; 128]);
+    let log = log.lock().expect("log lock").clone();
+    assert!(log.len() > 300, "only {} events", log.len());
+    assert_keys_voice_cleanly(&log);
+}
+
+#[test]
+fn a_tempo_change_keeps_the_song_playhead_on_its_beat() {
+    let (mut engine, _, _, _) = note_log_rig();
+    play(&mut engine, 24_000);
+    engine.process_command(AudioCommand::SetBPM(60.0));
+    assert_eq!(engine.transport.song.playhead_samples, 48_000);
+    engine.process_command(AudioCommand::SetBPM(240.0));
+    assert_eq!(engine.transport.song.playhead_samples, 12_000);
+}

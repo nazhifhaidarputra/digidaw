@@ -104,3 +104,8 @@ workspace-readout-time = DURAÇÃO
 workspace-dock-switch-view = Mudar de vista
 workspace-dock-pick-tool = Escolher ferramenta
 workspace-dock-more = Ajuste, seguimento, metrónomo e teclado
+
+## Tempo
+
+workspace-tempo = Andamento
+workspace-tempo-automated-hint = A automação de andamento controla o andamento. As alterações definem o andamento do projeto, usado enquanto a automação está desligada.

@@ -104,3 +104,8 @@ workspace-readout-time = DURÉE
 workspace-dock-switch-view = Changer de vue
 workspace-dock-pick-tool = Choisir un outil
 workspace-dock-more = Aimantation, suivi, métronome et clavier
+
+## Tempo
+
+workspace-tempo = Tempo
+workspace-tempo-automated-hint = L’automation du tempo pilote le tempo. Les modifications règlent le tempo du projet, joué tant que l’automation est désactivée.

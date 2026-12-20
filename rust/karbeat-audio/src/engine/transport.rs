@@ -1,8 +1,75 @@
+use std::ops::Range;
+
 use crate::event::{FeedbackTiming, TransportFeedback};
 use karbeat_core::{
     core::project::TickScale,
     shared::{GeneratorId, PatternId},
 };
+
+/// The first tick whose sample at `scale` is `sample` or later: where a block starting on
+/// `sample` begins, in ticks.
+pub fn first_tick_at(scale: TickScale, sample: u32) -> u64 {
+    let sample = u64::from(sample);
+    let mut tick = scale.to_ticks(sample);
+    // Ticks round to the nearest sample, so the rounded guess can be one off either way.
+    while tick > 0 && scale.to_samples(tick.saturating_sub(1)) >= sample {
+        tick = tick.saturating_sub(1);
+    }
+    while scale.to_samples(tick) < sample {
+        tick = tick.saturating_add(1);
+    }
+    tick
+}
+
+/// Where MIDI scheduling stopped: the first tick not yet scheduled, and the playhead sample
+/// the next block starts on.
+///
+/// Blocks schedule note-ons and note-offs by tick, each from the tick the last one stopped
+/// at. A tempo change converts the playhead to a sample with rounding, so a block bounded by
+/// samples alone could skip a tick (a note-off that never comes leaves the note hanging) or
+/// repeat one (a note started twice). The cursor makes the ticks of consecutive blocks
+/// meet exactly whatever the tempo does between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SequencerCursor {
+    pub tick: u64,
+    pub sample: u32,
+}
+
+impl SequencerCursor {
+    /// Whether a block starting on sample `start` at `scale` follows on from the block this
+    /// cursor ended: no seek, loop or stop came between, tempo changes aside.
+    pub fn follows(cursor: Option<Self>, scale: TickScale, start: u32) -> bool {
+        cursor.is_some_and(|carried| carried.carries(first_tick_at(scale, start), start))
+    }
+
+    fn carries(self, at_playhead: u64, start: u32) -> bool {
+        self.sample == start && self.tick.abs_diff(at_playhead) <= Self::CARRY_TOLERANCE
+    }
+
+    /// How far, in ticks, a carried-over cursor may sit from the playhead's own tick. Retiming
+    /// rounds the playhead by under a sample, which is under a tick at any usable tempo.
+    const CARRY_TOLERANCE: u64 = 2;
+
+    /// The ticks to schedule for the block `start..end` at `scale`, moving `cursor` past them.
+    ///
+    /// The block continues from the cursor while the playhead is where the last block left
+    /// it, tempo changes included. After a seek, a loop or a stop it starts at the
+    /// playhead's own tick, as a block bounded by samples does. At a steady tempo the ticks
+    /// are exactly those whose samples fall in `start..end`.
+    pub fn window(cursor: &mut Option<Self>, scale: TickScale, start: u32, end: u32) -> Range<u64> {
+        let at_playhead = first_tick_at(scale, start);
+        let first = match *cursor {
+            Some(carried) if carried.carries(at_playhead, start) => carried.tick,
+            _ => at_playhead,
+        };
+        let last = first_tick_at(scale, end).max(first);
+        *cursor = Some(Self {
+            tick: last,
+            sample: end,
+        });
+        first..last
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 /// Selects which timeline advances during an engine render block.
@@ -37,6 +104,8 @@ pub struct SongPlaybackState {
     pub last_emitted_samples: u32,
     /// Loop region as `(start_tick, end_tick)`; looping wraps at the song end when `None`.
     pub loop_region: Option<(u64, u64)>,
+    /// Where the song's MIDI scheduling stopped.
+    pub sequencer: Option<SequencerCursor>,
 }
 
 impl Default for SongPlaybackState {
@@ -50,6 +119,7 @@ impl Default for SongPlaybackState {
             current_bar: 1,
             last_emitted_samples: 0,
             loop_region: None,
+            sequencer: None,
         }
     }
 }
@@ -69,6 +139,8 @@ pub struct PatternPlaybackState {
     pub last_emitted_samples: u32,
     /// Loop region as `(start_tick, end_tick)`; the whole pattern loops when `None`.
     pub loop_region: Option<(u64, u64)>,
+    /// Where the pattern's MIDI scheduling stopped.
+    pub sequencer: Option<SequencerCursor>,
 }
 
 impl Default for PatternPlaybackState {
@@ -80,13 +152,17 @@ impl Default for PatternPlaybackState {
             current_bar: 1,
             last_emitted_samples: 0,
             loop_region: None,
+            sequencer: None,
         }
     }
 }
 
 #[derive(Clone)]
 pub(super) struct TransportState {
+    /// Tempo the engine plays at now: the project tempo, or the tempo automation's value.
     pub bpm: f32,
+    /// Project tempo, which tempo automation overrides while it drives the tempo.
+    pub base_bpm: f32,
     pub time_sig_numerator: u8,
     pub time_sig_denominator: u8,
     pub song: SongPlaybackState,
@@ -100,6 +176,7 @@ impl TransportState {
     pub fn new(bpm: f32) -> Self {
         Self {
             bpm,
+            base_bpm: bpm,
             time_sig_numerator: 4,
             time_sig_denominator: 4,
             song: SongPlaybackState::default(),
@@ -128,6 +205,40 @@ impl TransportState {
         self.pattern.current_beat = 1;
         self.pattern.current_bar = 1;
         self.pattern.last_emitted_samples = 0;
+    }
+
+    /// Changes the playing tempo to `bpm`, keeping both playheads on the tick they are on.
+    ///
+    /// Playheads count samples at the playing tempo, so a tempo change without this would
+    /// move them to another tick. Returns whether the tempo changed. Real-time safe.
+    pub fn retime(&mut self, bpm: f32) -> bool {
+        if !bpm.is_finite() || bpm <= 0.0 || bpm.to_bits() == self.bpm.to_bits() {
+            return false;
+        }
+        if self.bpm > 0.0 {
+            let ratio = f64::from(self.bpm) / f64::from(bpm);
+            let scale = |samples: u32| {
+                let scaled = (f64::from(samples) * ratio).round();
+                if scaled >= f64::from(u32::MAX) {
+                    u32::MAX
+                } else {
+                    scaled as u32
+                }
+            };
+            self.song.playhead_samples = scale(self.song.playhead_samples);
+            self.song.last_emitted_samples = scale(self.song.last_emitted_samples);
+            self.pattern.playhead_samples = scale(self.pattern.playhead_samples);
+            self.pattern.last_emitted_samples = scale(self.pattern.last_emitted_samples);
+            // Rounded the same way as the playheads, so scheduling carries on from its tick.
+            for cursor in [&mut self.song.sequencer, &mut self.pattern.sequencer]
+                .into_iter()
+                .flatten()
+            {
+                cursor.sample = scale(cursor.sample);
+            }
+        }
+        self.bpm = bpm;
+        true
     }
 
     pub fn recalculate_song_position(&mut self, sample_rate: u32) {
@@ -194,8 +305,154 @@ impl TransportState {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    reason = "fixtures fail immediately"
+)]
 mod tests {
-    use super::TransportState;
+    use super::{SequencerCursor, TransportState, first_tick_at};
+    use karbeat_core::core::project::TickScale;
+
+    const TEMPOS: [f32; 7] = [120.0, 121.7, 89.3, 160.2, 133.3, 75.1, 240.0];
+
+    #[test]
+    fn the_first_tick_at_a_sample_is_the_first_that_does_not_play_before_it() {
+        for bpm in TEMPOS {
+            for sample_rate in [44_100, 48_000, 96_000] {
+                let scale = TickScale::new(bpm, sample_rate);
+                for sample in (0..200_000).step_by(37).chain([u32::MAX - 1]) {
+                    let tick = first_tick_at(scale, sample);
+                    assert!(scale.to_samples(tick) >= u64::from(sample));
+                    if tick > 0 {
+                        assert!(scale.to_samples(tick - 1) < u64::from(sample));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn at_a_steady_tempo_a_block_schedules_the_ticks_whose_samples_it_covers() {
+        for bpm in TEMPOS {
+            let scale = TickScale::new(bpm, 48_000);
+            let mut cursor = None;
+            let mut start = 0_u32;
+            for frames in [64_u32, 480, 512, 1, 333].into_iter().cycle().take(400) {
+                let end = start + frames;
+                let ticks = SequencerCursor::window(&mut cursor, scale, start, end);
+                let expected: Vec<u64> = (ticks.start.saturating_sub(3)..ticks.end + 3)
+                    .filter(|tick| {
+                        (u64::from(start)..u64::from(end)).contains(&scale.to_samples(*tick))
+                    })
+                    .collect();
+                assert_eq!(ticks.collect::<Vec<_>>(), expected, "{bpm} BPM at {start}");
+                start = end;
+            }
+        }
+    }
+
+    #[test]
+    fn blocks_meet_on_the_same_tick_through_every_tempo_change() {
+        let mut transport = TransportState::new(120.0);
+        let mut scheduled_until = 0;
+        for (block, bpm) in TEMPOS.into_iter().cycle().take(2_000).enumerate() {
+            transport.retime(bpm);
+            let scale = TickScale::new(transport.bpm, 48_000);
+            let start = transport.song.playhead_samples;
+            let end = start + [256, 512, 37][block % 3];
+            let ticks = SequencerCursor::window(&mut transport.song.sequencer, scale, start, end);
+            // Nothing skipped, nothing scheduled twice.
+            assert_eq!(ticks.start, scheduled_until, "block {block} at {bpm} BPM");
+            // And the music stays where the playhead is.
+            assert!(ticks.start.abs_diff(first_tick_at(scale, start)) <= 1);
+            scheduled_until = ticks.end;
+            transport.song.playhead_samples = end;
+        }
+        assert!(scheduled_until > 10_000);
+    }
+
+    #[test]
+    fn a_jump_starts_scheduling_at_the_playhead() {
+        let scale = TickScale::new(120.0, 48_000);
+        let mut cursor = None;
+        SequencerCursor::window(&mut cursor, scale, 0, 512);
+        // A seek, a loop or a stop moves the playhead away from where the block ended.
+        let ticks = SequencerCursor::window(&mut cursor, scale, 96_000, 96_512);
+        assert_eq!(ticks.start, 3_840);
+        let ticks = SequencerCursor::window(&mut cursor, scale, 0, 512);
+        assert_eq!(ticks, 0..first_tick_at(scale, 512));
+    }
+
+    #[test]
+    fn a_tempo_change_that_moved_the_playhead_tick_starts_at_the_playhead() {
+        let mut cursor = None;
+        SequencerCursor::window(&mut cursor, TickScale::new(120.0, 48_000), 0, 96_000);
+        // Same sample, but at 60 BPM it is tick 1920, not 3840: the cursor is not carried.
+        let ticks =
+            SequencerCursor::window(&mut cursor, TickScale::new(60.0, 48_000), 96_000, 96_512);
+        assert_eq!(ticks.start, 1_920);
+    }
+
+    #[test]
+    fn a_block_follows_on_only_from_where_the_last_one_ended() {
+        let mut transport = TransportState::new(120.0);
+        let scale = TickScale::new(120.0, 48_000);
+        assert!(!SequencerCursor::follows(
+            transport.song.sequencer,
+            scale,
+            0
+        ));
+        SequencerCursor::window(&mut transport.song.sequencer, scale, 0, 24_001);
+        assert!(SequencerCursor::follows(
+            transport.song.sequencer,
+            scale,
+            24_001
+        ));
+        assert!(!SequencerCursor::follows(
+            transport.song.sequencer,
+            scale,
+            30_000
+        ));
+        // A tempo change carries the cursor with the playhead.
+        transport.song.playhead_samples = 24_001;
+        transport.retime(97.0);
+        let scale = TickScale::new(97.0, 48_000);
+        let start = transport.song.playhead_samples;
+        assert!(SequencerCursor::follows(
+            transport.song.sequencer,
+            scale,
+            start
+        ));
+    }
+
+    #[test]
+    fn an_empty_block_schedules_nothing_and_keeps_its_place() {
+        let scale = TickScale::new(120.0, 48_000);
+        let mut cursor = None;
+        let first = SequencerCursor::window(&mut cursor, scale, 0, 500);
+        assert!(SequencerCursor::window(&mut cursor, scale, 500, 500).is_empty());
+        assert_eq!(
+            SequencerCursor::window(&mut cursor, scale, 500, 1_000).start,
+            first.end
+        );
+    }
+
+    #[test]
+    fn retiming_carries_both_cursors_with_their_playheads() {
+        let mut transport = TransportState::new(120.0);
+        let scale = TickScale::new(120.0, 48_000);
+        SequencerCursor::window(&mut transport.song.sequencer, scale, 0, 24_001);
+        SequencerCursor::window(&mut transport.pattern.sequencer, scale, 0, 12_001);
+        transport.song.playhead_samples = 24_001;
+        transport.pattern.playhead_samples = 12_001;
+        transport.retime(97.0);
+        let song = transport.song.sequencer.expect("song cursor");
+        let pattern = transport.pattern.sequencer.expect("pattern cursor");
+        assert_eq!(song.sample, transport.song.playhead_samples);
+        assert_eq!(pattern.sample, transport.pattern.playhead_samples);
+        assert_eq!((song.tick, pattern.tick), (961, 481));
+    }
 
     #[test]
     fn recalculates_song_and_pattern_positions() {
@@ -217,5 +474,85 @@ mod tests {
             ),
             (5, 2)
         );
+    }
+
+    #[test]
+    fn starts_with_the_playing_tempo_as_the_project_tempo() {
+        let transport = TransportState::new(97.5);
+        assert_eq!(transport.bpm, 97.5);
+        assert_eq!(transport.base_bpm, 97.5);
+    }
+
+    #[test]
+    fn retime_keeps_both_playheads_on_their_tick() {
+        let mut transport = TransportState::new(120.0);
+        transport.song.playhead_samples = 48_000;
+        transport.song.last_emitted_samples = 47_520;
+        transport.pattern.playhead_samples = 24_000;
+        transport.pattern.last_emitted_samples = 12_000;
+
+        // Half the tempo: every tick lasts twice the samples.
+        assert!(transport.retime(60.0));
+        assert_eq!(transport.bpm, 60.0);
+        assert_eq!(transport.song.playhead_samples, 96_000);
+        assert_eq!(transport.song.last_emitted_samples, 95_040);
+        assert_eq!(transport.pattern.playhead_samples, 48_000);
+        assert_eq!(transport.pattern.last_emitted_samples, 24_000);
+
+        // Four times faster.
+        assert!(transport.retime(240.0));
+        assert_eq!(transport.song.playhead_samples, 24_000);
+        assert_eq!(transport.pattern.playhead_samples, 12_000);
+    }
+
+    #[test]
+    fn retime_leaves_the_project_tempo_alone() {
+        let mut transport = TransportState::new(120.0);
+        assert!(transport.retime(80.0));
+        assert_eq!(transport.base_bpm, 120.0);
+    }
+
+    #[test]
+    fn retime_to_the_same_tempo_changes_nothing() {
+        let mut transport = TransportState::new(120.0);
+        transport.song.playhead_samples = 12_345;
+        assert!(!transport.retime(120.0));
+        assert_eq!(transport.song.playhead_samples, 12_345);
+    }
+
+    #[test]
+    fn retime_ignores_tempos_that_cannot_play() {
+        let mut transport = TransportState::new(120.0);
+        transport.song.playhead_samples = 12_345;
+        for bpm in [0.0, -60.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(!transport.retime(bpm), "{bpm}");
+            assert_eq!(transport.bpm, 120.0);
+            assert_eq!(transport.song.playhead_samples, 12_345);
+        }
+    }
+
+    #[test]
+    fn retime_from_an_unset_tempo_only_sets_it() {
+        let mut transport = TransportState::new(0.0);
+        transport.song.playhead_samples = 1_000;
+        assert!(transport.retime(120.0));
+        assert_eq!(transport.bpm, 120.0);
+        assert_eq!(transport.song.playhead_samples, 1_000);
+    }
+
+    #[test]
+    fn retime_saturates_instead_of_wrapping() {
+        let mut transport = TransportState::new(999.0);
+        transport.song.playhead_samples = u32::MAX / 2;
+        assert!(transport.retime(10.0));
+        assert_eq!(transport.song.playhead_samples, u32::MAX);
+    }
+
+    #[test]
+    fn retime_at_the_start_keeps_the_playhead_at_zero() {
+        let mut transport = TransportState::new(120.0);
+        assert!(transport.retime(33.3));
+        assert_eq!(transport.song.playhead_samples, 0);
+        assert_eq!(transport.pattern.playhead_samples, 0);
     }
 }

@@ -104,3 +104,8 @@ workspace-readout-time = 時間
 workspace-dock-switch-view = 表示を切り替え
 workspace-dock-pick-tool = ツールを選択
 workspace-dock-more = スナップ、追従、メトロノーム、鍵盤
+
+## Tempo
+
+workspace-tempo = テンポ
+workspace-tempo-automated-hint = テンポはテンポオートメーションが制御しています。変更するとプロジェクトのテンポが設定され、オートメーションがオフの間はそのテンポで再生されます。

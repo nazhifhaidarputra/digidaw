@@ -104,3 +104,8 @@ workspace-readout-time = TIME
 workspace-dock-switch-view = Switch view
 workspace-dock-pick-tool = Pick tool
 workspace-dock-more = Snap, follow, metronome and keyboard
+
+## Tempo
+
+workspace-tempo = Tempo
+workspace-tempo-automated-hint = Tempo automation drives the tempo. Changes set the project tempo, which plays while the automation is off.

@@ -14,6 +14,8 @@ pub mod pattern_api_tests;
 pub mod project_api_tests;
 pub mod recording_api_tests;
 pub mod save_status_tests;
+pub mod tempo_audio_clip_tests;
+pub mod tempo_automation_render_tests;
 pub mod timeline_api_tests;
 pub mod track_api_tests;
 pub mod transport_api_tests;

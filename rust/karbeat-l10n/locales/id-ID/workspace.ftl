@@ -104,3 +104,8 @@ workspace-readout-time = WAKTU
 workspace-dock-switch-view = Ganti tampilan
 workspace-dock-pick-tool = Pilih alat
 workspace-dock-more = Snap, ikuti, metronom, dan keyboard
+
+## Tempo
+
+workspace-tempo = Tempo
+workspace-tempo-automated-hint = Otomasi tempo mengendalikan tempo. Perubahan mengatur tempo proyek, yang dipakai selama otomasi nonaktif.

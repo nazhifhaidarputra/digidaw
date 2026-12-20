@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_material_design_icons/flutter_material_design_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
@@ -791,6 +792,9 @@ class BpmControl extends ConsumerStatefulWidget {
   static const double minBpm = 10.0;
   static const double maxBpm = 999.0;
 
+  /// Tempo of a new project, which "Reset to default" returns to.
+  static const double defaultBpm = 120.0;
+
   @override
   ConsumerState<BpmControl> createState() => _BpmControlState();
 }
@@ -847,19 +851,40 @@ class _BpmControlState extends ConsumerState<BpmControl> {
     final transportBpm = ref.watch(
       transportProvider.select((s) => s.value?.state?.bpm ?? 120.0),
     );
+    final playingBpm = ref.watch(
+      transportProvider.select((s) => s.value?.playingBpm),
+    );
+    final tempoAutomated = ref.watch(tempoAutomatedProvider);
+    final hasTempoLane = ref.watch(hasTempoAutomationLaneProvider);
+    // Edits always set the project tempo; while automation drives the tempo,
+    // the tempo it plays is shown when no edit is in progress.
     final bpm = switch (_drag) {
       _TempoDragIdle() => transportBpm,
       _TempoDragActive(:final preview) => preview,
       _TempoDragCommitting(bpm: final committing) => committing,
     };
+    final shownBpm = tempoAutomated && _drag is _TempoDragIdle
+        ? playingBpm ?? bpm
+        : bpm;
     final isSmallScreen = MediaQuery.sizeOf(context).width < 600;
+    final automation = ref.read(automationProvider.notifier);
 
-    return FineGrainedInputWrapper<double>(
+    final control = ParameterInteractionWrapper<double>(
+      parameterName: tr('workspace-tempo'),
       value: bpm,
+      defaultValue: BpmControl.defaultBpm,
       min: BpmControl.minBpm,
       max: BpmControl.maxBpm,
       step: 1.0,
       onChanged: _setBpm,
+      onAddAutomation: hasTempoLane
+          ? null
+          : () => automation.handleAddTempoAutomation(transportBpm),
+      onRemoveAutomation: hasTempoLane
+          ? () => automation.handleRemoveAutomationForTarget(
+              target: tempoAutomationTarget,
+            )
+          : null,
       child: Listener(
         onPointerSignal: (event) {
           if (event is PointerScrollEvent) {
@@ -895,10 +920,12 @@ class _BpmControlState extends ConsumerState<BpmControl> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      bpm.toStringAsFixed(1),
+                      shownBpm.toStringAsFixed(1),
                       maxLines: 1,
                       style: TextStyle(
-                        color: colors.tertiary,
+                        color: tempoAutomated
+                            ? colors.primary
+                            : colors.tertiary,
                         fontSize: isSmallScreen ? 11 : 14,
                       ),
                     ),
@@ -909,6 +936,11 @@ class _BpmControlState extends ConsumerState<BpmControl> {
           ),
         ),
       ),
+    );
+    if (!tempoAutomated) return control;
+    return Tooltip(
+      message: tr('workspace-tempo-automated-hint'),
+      child: control,
     );
   }
 }

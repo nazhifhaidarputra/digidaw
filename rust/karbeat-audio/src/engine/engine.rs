@@ -10,7 +10,7 @@ use crate::{
         helper::*,
         input::{InputCapture, InputSource, InputState},
         metronome::{ClickTiming, MetronomeState},
-        modulation::{LiveModulationSource, ModulationState},
+        modulation::{LiveModulationSource, ModulationState, is_tempo_target},
         record::{RecordBlock, RecordState, RecordTake},
         render_plan::{
             BlockCtx, GatherSources, PlanGraph, PlanNodeKind, RenderJob, RenderPlan, SendPtr,
@@ -20,9 +20,9 @@ use crate::{
         runtime::*,
         schedule::{ClipSchedule, clip_span_samples},
         telemetry::AudioEngineTelemetry,
-        transport::{PlaybackMode, TransportState},
+        transport::{PlaybackMode, SequencerCursor, TransportState},
         types::*,
-        voices::{ClipSpan, GeneratorVoice, NeighbourCrossfade, VoiceState},
+        voices::{ClipSpan, ContentClock, GeneratorVoice, NeighbourCrossfade, VoiceState},
         workspace::RenderWorkspace,
     },
     event::{FeedbackTiming, PluginTarget, TransportFeedback},
@@ -45,6 +45,7 @@ use smallvec::SmallVec;
 use std::{
     any::Any,
     mem::take as mem_take,
+    ops::Range,
     slice::from_ref,
     sync::{atomic::Ordering, mpsc},
 };
@@ -295,7 +296,8 @@ impl AudioEngine {
         AudioExportSnapshot {
             render_state: self.current_state.clone(),
             config: self.config,
-            bpm: self.transport.bpm,
+            // Tempo automation plays from the project tempo again in the export.
+            bpm: self.transport.base_bpm,
             time_sig_numerator: self.transport.time_sig_numerator,
             time_sig_denominator: self.transport.time_sig_denominator,
             bus_ids: self.workspace.bus_buffers.keys().copied().collect(),
@@ -837,8 +839,10 @@ impl AudioEngine {
         output_buffer: &mut [f32],
         channels: usize,
     ) {
-        self.resolve_sequencer_events(buffer_size);
+        // Modulation first: tempo automation retimes the playhead, and the block's clips and
+        // notes must be scheduled at the tempo it plays at.
         self.evaluate_pre_block_modulations(buffer_size);
+        self.resolve_sequencer_events(buffer_size);
         self.render_voices_to_buffer(output_buffer, channels, true);
         let timing = self.click_timing(self.transport.song.playhead_samples);
         self.metronome_state.render(output_buffer, channels, timing);
@@ -926,6 +930,12 @@ impl AudioEngine {
                 self.voices.active_generators.len() - 1
             });
 
+        let ticks = SequencerCursor::window(
+            &mut self.transport.pattern.sequencer,
+            scale,
+            start_time,
+            end_time,
+        );
         let gen_voice = &mut self.voices.active_generators[voice_idx];
         gen_voice.active = true;
 
@@ -934,6 +944,7 @@ impl AudioEngine {
             pattern_id,
             &pattern.notes,
             scale,
+            ticks,
             start_time,
             end_time,
         );
@@ -1516,12 +1527,18 @@ impl AudioEngine {
         let end_time = start_time + (buffer_size as u32);
 
         let tracks = mem_take(&mut self.current_state.graph.tracks);
-        let scale = TickScale::new(self.transport.bpm, self.config.sample_rate);
+        let scale = self.timeline_scale();
         self.clip_schedule
             .ensure(&tracks, &self.current_state.graph.clips, scale);
+        let block = SequencedBlock::new(
+            &mut self.transport.song.sequencer,
+            scale,
+            start_time,
+            end_time,
+        );
 
         for (track_index, track) in tracks.iter().enumerate() {
-            self.process_track(track_index, track, scale, start_time, end_time);
+            self.process_track(track_index, track, scale, &block);
         }
 
         self.current_state.graph.tracks = tracks;
@@ -1532,9 +1549,9 @@ impl AudioEngine {
         track_index: usize,
         track: &AudioTrack,
         scale: TickScale,
-        start_time: u32,
-        end_time: u32,
+        block: &SequencedBlock,
     ) {
+        let (start_time, end_time) = (block.start, block.end);
         let track_id = track.id;
 
         let mut gen_voice_idx = None;
@@ -1549,9 +1566,10 @@ impl AudioEngine {
 
         let clip_ids = track.clips();
         // Only the clips that can overlap this block; the checks below still decide.
+        // MIDI may reach a little before the block, to ticks a tempo change rounded behind it.
         for index in self
             .clip_schedule
-            .candidates(track_index, start_time, end_time)
+            .candidates(track_index, block.reach, end_time)
         {
             let Some(clip_id) = clip_ids.get(index) else {
                 break;
@@ -1565,12 +1583,12 @@ impl AudioEngine {
                 break;
             }
             let clip_end = clip_start + clip_length;
-            if clip_end < start_time {
+            if clip_end < block.reach {
                 continue;
             }
 
             match &clip_data.source {
-                Some(DawSource::Audio(source_id)) => {
+                Some(DawSource::Audio(source_id)) if clip_end >= start_time => {
                     let waveform_opt = self
                         .current_state
                         .graph
@@ -1595,6 +1613,12 @@ impl AudioEngine {
                             clip_start,
                             clip_length,
                             clip_offset,
+                            ContentClock::for_clip(
+                                &clip_data.time,
+                                scale,
+                                clip_offset,
+                                clip_length,
+                            ),
                             waveform,
                             clip_data.envelope.as_ref(),
                             clip_data.modulation.as_ref(),
@@ -1603,6 +1627,7 @@ impl AudioEngine {
                             end_time,
                             self.config.sample_rate,
                             self.transport.bpm,
+                            block.continues,
                         );
                     }
                 }
@@ -1617,6 +1642,7 @@ impl AudioEngine {
                                 pattern,
                                 &clip_data.time,
                                 scale,
+                                block.ticks.clone(),
                                 start_time,
                                 end_time,
                             );
@@ -1660,6 +1686,7 @@ impl AudioEngine {
         pattern_id: PatternId,
         notes: &[Note],
         scale: TickScale,
+        ticks: Range<u64>,
         buffer_start: u32,
         buffer_end: u32,
     ) {
@@ -1668,6 +1695,7 @@ impl AudioEngine {
             pattern_id,
             notes,
             scale,
+            ticks,
             buffer_start,
             buffer_end,
         );
@@ -1812,12 +1840,23 @@ impl AudioEngine {
             &self.current_state.graph.automation_lanes,
             &mut parameter_changes,
         );
+        let tempo_automated = self
+            .modulation
+            .drives_tempo(&self.current_state.graph.automation_lanes);
         for (target, (automation_override, modulation)) in &parameter_changes {
+            if !tempo_automated && is_tempo_target(target) {
+                continue;
+            }
             let base = automation_override.unwrap_or_else(|| self.modulation.base_value(target));
             let final_value = (base + modulation).clamp(0.0, 1.0);
             self.apply_parameter_change(target, final_value);
         }
         self.modulation.target_accumulators = parameter_changes;
+        // Without a lane driving it, as after removing or disabling one, the project tempo
+        // plays again.
+        if !tempo_automated {
+            self.retime_tempo(self.transport.base_bpm);
+        }
     }
 
     fn apply_parameter_change(&mut self, target: &AutomationTarget, final_value: f32) {
@@ -1867,11 +1906,11 @@ impl AudioEngine {
                 }
                 MasterAutomationTarget::TempoBpm => {
                     // Lanes are normalized; tempo owns the mapping to beats per minute.
-                    self.transport.bpm = lerp(
+                    self.retime_tempo(lerp(
                         final_value,
                         TEMPO_AUTOMATION_MIN_BPM,
                         TEMPO_AUTOMATION_MAX_BPM,
-                    );
+                    ));
                 }
             },
         }
@@ -2090,31 +2129,76 @@ impl AudioEngine {
     /// Recalculate max samples index of the timeline after
     /// changes in the tracks
     pub(super) fn recalculate_max_sample_index(&mut self) {
-        let scale = TickScale::new(self.transport.bpm, self.config.sample_rate);
-        let mut max_clip_end: u32 = 0;
-
-        // Find the absolute furthest boundary of any clip on the timeline
-        for track in self.current_state.graph.tracks.iter() {
-            for clip_id in track.clips.iter() {
-                let Some(clip) = self.current_state.graph.clips.get(clip_id) else {
-                    continue;
-                };
-                let (start, length, _) = clip_span_samples(&clip.time, scale);
-                let end_sample = start.saturating_add(length);
-                if end_sample > max_clip_end {
-                    max_clip_end = end_sample;
-                }
-            }
-        }
-
-        // Set max_sample_index to ONLY the end of the clips (No Tails)
-        // This ensures looping and song-stop behaves perfectly in the UI.
-        self.current_state.graph.max_sample_index = max_clip_end;
+        self.update_song_end();
 
         tracing::debug!(
             "[AudioEngine] Max Sample Index recalculated (Clips only): {}",
             self.current_state.graph.max_sample_index
         );
+    }
+
+    /// Sets the song end to the end of the last clip at the playing tempo. Allocation-free.
+    fn update_song_end(&mut self) {
+        let scale = self.timeline_scale();
+        let graph = &self.current_state.graph;
+        // Find the absolute furthest boundary of any clip on the timeline
+        let max_clip_end = graph
+            .tracks
+            .iter()
+            .flat_map(|track| track.clips.iter())
+            .filter_map(|clip_id| graph.clips.get(clip_id))
+            .map(|clip| {
+                let (start, length, _) = clip_span_samples(&clip.time, scale);
+                start.saturating_add(length)
+            })
+            .max()
+            .unwrap_or(0);
+
+        // Set max_sample_index to ONLY the end of the clips (No Tails)
+        // This ensures looping and song-stop behaves perfectly in the UI.
+        self.current_state.graph.max_sample_index = max_clip_end;
+    }
+
+    /// Converts clip placements to samples at the playing tempo.
+    pub(super) fn timeline_scale(&self) -> TickScale {
+        TickScale::new(self.transport.bpm, self.config.sample_rate)
+    }
+
+    /// Plays at `bpm` from here on, with the playheads kept on their ticks and the song end
+    /// moved with the tempo. Real-time safe.
+    pub(super) fn retime_tempo(&mut self, bpm: f32) {
+        if self.transport.retime(bpm) {
+            self.recalculate_beat_bar();
+            self.recalculate_pattern_beat_bar();
+            self.update_song_end();
+        }
+    }
+
+    /// Brings the tempo in line with the tempo automation after lanes or links changed, so it
+    /// follows at once rather than at the next played block: the lane's value at the song
+    /// playhead, or the project tempo when no lane drives it. Real-time safe.
+    pub(super) fn refresh_automated_tempo(&mut self) {
+        let previous = self.transport.bpm;
+        let lanes = &self.current_state.graph.automation_lanes;
+        if !self.modulation.drives_tempo(lanes) {
+            self.retime_tempo(self.transport.base_bpm);
+        } else {
+            let tick = self
+                .timeline_scale()
+                .to_ticks(u64::from(self.transport.song.playhead_samples));
+            let tick = u32::try_from(tick).unwrap_or(u32::MAX);
+            if let Some(value) = self.modulation.tempo_lane_value(lanes, tick) {
+                self.retime_tempo(lerp(
+                    value.clamp(0.0, 1.0),
+                    TEMPO_AUTOMATION_MIN_BPM,
+                    TEMPO_AUTOMATION_MAX_BPM,
+                ));
+            }
+        }
+        // A stopped transport emits no positions, so the new tempo is reported here.
+        if self.transport.bpm.to_bits() != previous.to_bits() {
+            self.emit_current_playback_position(FeedbackTiming::Immediate);
+        }
     }
 
     /// Emits snapshots of all active mixer channels via the triple-buffer.
@@ -2163,15 +2247,50 @@ impl AudioEngine {
     }
 }
 
-/// Timeline span and crossfade length of an audio clip, for neighbour crossfades.
+/// Timeline span and crossfade length of an audio clip in samples at `scale`, for neighbour
+/// crossfades.
 fn audio_clip_span(clip: &Clip, scale: TickScale) -> ClipSpan {
     let (start, length, _) = clip_span_samples(&clip.time, scale);
+    let crossfade = clip
+        .envelope
+        .as_ref()
+        .map_or(0, |envelope| envelope.crossfade);
     ClipSpan {
         start,
         length,
-        crossfade: clip
-            .envelope
-            .as_ref()
-            .map_or(0, |envelope| envelope.crossfade),
+        crossfade: if clip.time.follows_tempo() {
+            u32::try_from(scale.subticks_to_samples(u64::from(crossfade))).unwrap_or(u32::MAX)
+        } else {
+            crossfade
+        },
+    }
+}
+
+/// A song block's samples, and the ticks its MIDI is scheduled on.
+struct SequencedBlock {
+    start: u32,
+    end: u32,
+    ticks: Range<u64>,
+    /// The first sample the ticks reach: the block start, or a little before it when a tempo
+    /// change rounded a tick still to play behind the playhead.
+    reach: u32,
+    /// Whether the block follows on from the last one, so voices may carry on from it.
+    continues: bool,
+}
+
+impl SequencedBlock {
+    fn new(cursor: &mut Option<SequencerCursor>, scale: TickScale, start: u32, end: u32) -> Self {
+        let continues = SequencerCursor::follows(*cursor, scale, start);
+        let ticks = SequencerCursor::window(cursor, scale, start, end);
+        let reach = u32::try_from(scale.to_samples(ticks.start))
+            .unwrap_or(u32::MAX)
+            .min(start);
+        Self {
+            start,
+            end,
+            ticks,
+            reach,
+            continues,
+        }
     }
 }

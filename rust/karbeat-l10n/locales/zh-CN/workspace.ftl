@@ -104,3 +104,8 @@ workspace-readout-time = 时间
 workspace-dock-switch-view = 切换视图
 workspace-dock-pick-tool = 选择工具
 workspace-dock-more = 吸附、跟随、节拍器和键盘
+
+## Tempo
+
+workspace-tempo = 速度
+workspace-tempo-automated-hint = 速度由速度自动化控制。更改会设置项目速度，在自动化关闭时按该速度播放。

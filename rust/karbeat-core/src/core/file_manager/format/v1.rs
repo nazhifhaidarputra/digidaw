@@ -9,7 +9,7 @@ use std::io::{Read, Seek};
 use anyhow::Context;
 use zip::ZipArchive;
 
-use crate::core::project::ApplicationState;
+use super::{MigrationStep, ProjectDocument, ProjectFormatVersion};
 
 pub(super) struct V1Loader;
 
@@ -18,20 +18,36 @@ impl V1Loader {
 
     pub(super) fn read<R: Read + Seek>(
         archive: &mut ZipArchive<R>,
-    ) -> anyhow::Result<ApplicationState> {
+    ) -> anyhow::Result<ProjectDocument> {
         let mut bytes = Vec::new();
         archive
             .by_name(Self::ENTRY)
             .with_context(|| format!("{} missing from project archive", Self::ENTRY))?
             .read_to_end(&mut bytes)?;
-        rmp_serde::from_slice(&bytes)
-            .with_context(|| format!("Failed to deserialize {}", Self::ENTRY))
+        let state = rmp_serde::from_slice(&bytes)
+            .with_context(|| format!("Failed to deserialize {}", Self::ENTRY))?;
+        Ok(ProjectDocument::state(ProjectFormatVersion::V1, state))
     }
 }
 
 /// Upgrades a v1 project to v2.
 ///
 /// v2 changed only the encoding, not the schema, so the decoded state carries over as is.
-pub(super) fn migrate_to_v2(state: ApplicationState) -> ApplicationState {
-    state
+pub(super) struct V1ToV2;
+
+impl MigrationStep for V1ToV2 {
+    fn source(&self) -> ProjectFormatVersion {
+        ProjectFormatVersion::V1
+    }
+
+    fn target(&self) -> ProjectFormatVersion {
+        ProjectFormatVersion::V2
+    }
+
+    fn migrate(&self, document: ProjectDocument) -> anyhow::Result<ProjectDocument> {
+        Ok(ProjectDocument {
+            version: ProjectFormatVersion::V2,
+            body: document.body,
+        })
+    }
 }

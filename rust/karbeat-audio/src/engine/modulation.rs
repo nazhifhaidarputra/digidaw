@@ -7,7 +7,7 @@ use crate::{
     render_state::{AudioAutomationLane, AudioGraphState},
 };
 use karbeat_core::{
-    core::project::{AutomationTarget, ModulationLink, ModulationSource},
+    core::project::{AutomationTarget, MasterAutomationTarget, ModulationLink, ModulationSource},
     shared::{AutomationId, ModulationId, constants::f64::PPQ},
 };
 use std::f32::consts::TAU;
@@ -135,11 +135,183 @@ impl ModulationState {
         }
     }
 
+    /// Whether a link drives the project tempo: one from an enabled automation lane, or from
+    /// another modulation source. A disabled lane leaves the tempo to the project.
+    /// Allocation-free and real-time safe.
+    pub fn drives_tempo(
+        &self,
+        automation_lanes: &HashMap<AutomationId, Retiree<AudioAutomationLane>>,
+    ) -> bool {
+        self.active_links.iter().any(|link| {
+            if !is_tempo_target(&link.target) || self.suspended_targets.contains(&link.target) {
+                return false;
+            }
+            match self.active_sources.get(&link.source_id) {
+                Some((LiveModulationSource::Automation { lane_id }, _)) => automation_lanes
+                    .get(lane_id)
+                    .is_some_and(|lane| lane.enabled),
+                Some(_) => true,
+                None => false,
+            }
+        })
+    }
+
+    /// Normalized value at `tick` of the enabled automation lane that drives the tempo, if
+    /// one does. Allocation-free and real-time safe.
+    pub fn tempo_lane_value(
+        &self,
+        automation_lanes: &HashMap<AutomationId, Retiree<AudioAutomationLane>>,
+        tick: u32,
+    ) -> Option<f32> {
+        self.active_links
+            .iter()
+            .filter(|link| {
+                is_tempo_target(&link.target) && !self.suspended_targets.contains(&link.target)
+            })
+            .find_map(|link| match self.active_sources.get(&link.source_id) {
+                Some((LiveModulationSource::Automation { lane_id }, _)) => automation_lanes
+                    .get(lane_id)
+                    .filter(|lane| lane.enabled)
+                    .map(|lane| lane.value_at_ticks(tick) as f32),
+                _ => None,
+            })
+    }
+
     pub fn base_value(&self, target: &AutomationTarget) -> f32 {
         self.active_links
             .iter()
             .find(|link| link.target == *target)
             .map(|link| link.base_value)
             .unwrap_or(0.0)
+    }
+}
+
+/// Whether `target` is the project tempo.
+pub(super) fn is_tempo_target(target: &AutomationTarget) -> bool {
+    matches!(
+        target,
+        AutomationTarget::Master(MasterAutomationTarget::TempoBpm)
+    )
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::expect_used,
+    clippy::float_cmp,
+    reason = "fixtures are deterministic and lane values exact"
+)]
+mod tests {
+    use super::*;
+    use karbeat_core::core::project::{AutomationLane, MixerChannelParamTarget};
+    use karbeat_host::retire::Owner;
+    use karbeat_utils::types::NormalizedF64;
+
+    const TEMPO: AutomationTarget = AutomationTarget::Master(MasterAutomationTarget::TempoBpm);
+
+    type Lanes = HashMap<AutomationId, Retiree<AudioAutomationLane>>;
+
+    /// Modulation with one source linked to `target`, and the lanes it may read.
+    fn linked(source: ModulationSource, target: AutomationTarget) -> ModulationState {
+        let mut state = ModulationState::default();
+        let source_id = ModulationId::from_u64(1);
+        state.add_source(source_id, &source);
+        state.active_links.push(ModulationLink {
+            id: Default::default(),
+            source_id,
+            target,
+            depth: 1.0,
+            base_value: 0.5,
+        });
+        state
+    }
+
+    fn lanes(enabled: bool, value: f64) -> Lanes {
+        let mut lane =
+            AutomationLane::new(AutomationId::from_u64(7), "Tempo", NormalizedF64::new(0.0));
+        lane.enabled = enabled;
+        lane.add_point(karbeat_core::core::project::AutomationPoint::new(
+            0,
+            NormalizedF64::new(value),
+        ));
+        let mut lanes = Lanes::new();
+        lanes.insert(
+            AutomationId::from_u64(7),
+            Retiree::new(Owner::AnyThread, lane.into()),
+        );
+        lanes
+    }
+
+    fn tempo_lane() -> ModulationState {
+        linked(
+            ModulationSource::Automation {
+                lane_id: AutomationId::from_u64(7),
+            },
+            TEMPO,
+        )
+    }
+
+    #[test]
+    fn an_enabled_lane_drives_the_tempo() {
+        let state = tempo_lane();
+        let lanes = lanes(true, 0.25);
+        assert!(state.drives_tempo(&lanes));
+        assert_eq!(state.tempo_lane_value(&lanes, 0), Some(0.25));
+    }
+
+    #[test]
+    fn a_disabled_lane_does_not_drive_the_tempo() {
+        let state = tempo_lane();
+        let lanes = lanes(false, 0.25);
+        assert!(!state.drives_tempo(&lanes));
+        assert_eq!(state.tempo_lane_value(&lanes, 0), None);
+    }
+
+    #[test]
+    fn a_link_to_a_missing_lane_or_source_does_not_drive_the_tempo() {
+        let state = tempo_lane();
+        assert!(!state.drives_tempo(&Lanes::new()));
+        assert_eq!(state.tempo_lane_value(&Lanes::new(), 0), None);
+
+        let mut state = tempo_lane();
+        state.active_sources.clear();
+        assert!(!state.drives_tempo(&lanes(true, 0.25)));
+    }
+
+    #[test]
+    fn a_suspended_tempo_is_not_driven() {
+        let mut state = tempo_lane();
+        state.suspended_targets.insert(TEMPO);
+        let lanes = lanes(true, 0.25);
+        assert!(!state.drives_tempo(&lanes));
+        assert_eq!(state.tempo_lane_value(&lanes, 0), None);
+    }
+
+    #[test]
+    fn other_sources_drive_the_tempo_without_a_lane_value() {
+        let state = linked(ModulationSource::LFO { rate_hz: 2.0 }, TEMPO);
+        assert!(state.drives_tempo(&Lanes::new()));
+        assert_eq!(state.tempo_lane_value(&Lanes::new(), 0), None);
+    }
+
+    #[test]
+    fn lanes_on_other_targets_leave_the_tempo_alone() {
+        let state = linked(
+            ModulationSource::Automation {
+                lane_id: AutomationId::from_u64(7),
+            },
+            AutomationTarget::Master(MasterAutomationTarget::MixerChannel(
+                MixerChannelParamTarget::Volume,
+            )),
+        );
+        let lanes = lanes(true, 0.25);
+        assert!(!state.drives_tempo(&lanes));
+        assert_eq!(state.tempo_lane_value(&lanes, 0), None);
+        assert!(
+            state
+                .active_links
+                .iter()
+                .all(|link| !is_tempo_target(&link.target))
+        );
+        assert!(is_tempo_target(&TEMPO));
     }
 }
