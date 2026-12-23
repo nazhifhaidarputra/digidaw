@@ -20,6 +20,7 @@ import 'package:karbeat/core/widgets/overlap_shade.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
 import 'package:karbeat/features/piano_roll/models/key_helper.dart';
 import 'package:karbeat/features/piano_roll/services/musical_scales_provider.dart';
+import 'package:karbeat/features/piano_roll/view/controller_lane_editor.dart';
 import 'package:karbeat/features/piano_roll/view/scrollable_virtual_keyboard.dart';
 import 'package:karbeat/features/piano_roll/view/note_param_editor.dart';
 import 'package:karbeat/features/piano_roll/view/pattern_ruler.dart';
@@ -70,6 +71,9 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
   late final MultiSplitViewController _editorSplitController;
 
   _PianoRollBottomPanel _bottomPanel = _PianoRollBottomPanel.keyboard;
+
+  /// Lane shown in the controllers panel, kept while another panel is open.
+  UiControllerTarget _controllerTarget = sustainPedal;
 
   /// Whether a zoom or pan press is in progress, which dims the playhead.
   bool _isInteracting = false;
@@ -749,6 +753,10 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                             onPanelChanged: (panel) {
                               setState(() => _bottomPanel = panel);
                             },
+                            controllerTarget: _controllerTarget,
+                            onControllerTargetChanged: (target) {
+                              setState(() => _controllerTarget = target);
+                            },
                             onNoteOn: _handleNoteOn,
                             onNoteOff: _handleNoteOff,
                             activeNotes: _activeKeyboardNotes,
@@ -1349,7 +1357,7 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
   }
 }
 
-enum _PianoRollBottomPanel { keyboard, noteParameters }
+enum _PianoRollBottomPanel { keyboard, noteParameters, controllers }
 
 class _PianoRollBottomPanelView extends StatelessWidget {
   final ScrollController scrollController;
@@ -1357,6 +1365,8 @@ class _PianoRollBottomPanelView extends StatelessWidget {
   final double gutterWidth;
   final _PianoRollBottomPanel selectedPanel;
   final ValueChanged<_PianoRollBottomPanel> onPanelChanged;
+  final UiControllerTarget controllerTarget;
+  final ValueChanged<UiControllerTarget> onControllerTargetChanged;
   final ValueChanged<int> onNoteOn;
   final ValueChanged<int> onNoteOff;
   final Set<int> activeNotes;
@@ -1367,6 +1377,8 @@ class _PianoRollBottomPanelView extends StatelessWidget {
     required this.gutterWidth,
     required this.selectedPanel,
     required this.onPanelChanged,
+    required this.controllerTarget,
+    required this.onControllerTargetChanged,
     required this.onNoteOn,
     required this.onNoteOff,
     required this.activeNotes,
@@ -1396,27 +1408,40 @@ class _PianoRollBottomPanelView extends StatelessWidget {
                   onTap: () =>
                       onPanelChanged(_PianoRollBottomPanel.noteParameters),
                 ),
+                _BottomPanelTab(
+                  label: tr('piano-roll-controllers'),
+                  selected: selectedPanel == _PianoRollBottomPanel.controllers,
+                  onTap: () =>
+                      onPanelChanged(_PianoRollBottomPanel.controllers),
+                ),
               ],
             ),
           ),
           Divider(height: 1, color: colors.borderSubtle),
           Expanded(
-            child: selectedPanel == _PianoRollBottomPanel.keyboard
-                ? LayoutBuilder(
-                    builder: (context, constraints) =>
-                        ScrollableVirtualKeyboard(
-                          height: constraints.maxHeight,
-                          onNoteOn: onNoteOn,
-                          onNoteOff: onNoteOff,
-                          activeNotes: activeNotes,
-                          initialCenterNote: 72,
-                        ),
-                  )
-                : NoteParamEditorPanel(
-                    scrollController: scrollController,
-                    zoomX: zoomX,
-                    gutterWidth: gutterWidth,
-                  ),
+            child: switch (selectedPanel) {
+              _PianoRollBottomPanel.keyboard => LayoutBuilder(
+                builder: (context, constraints) => ScrollableVirtualKeyboard(
+                  height: constraints.maxHeight,
+                  onNoteOn: onNoteOn,
+                  onNoteOff: onNoteOff,
+                  activeNotes: activeNotes,
+                  initialCenterNote: 72,
+                ),
+              ),
+              _PianoRollBottomPanel.noteParameters => NoteParamEditorPanel(
+                scrollController: scrollController,
+                zoomX: zoomX,
+                gutterWidth: gutterWidth,
+              ),
+              _PianoRollBottomPanel.controllers => ControllerLanePanel(
+                target: controllerTarget,
+                onTargetChanged: onControllerTargetChanged,
+                scrollController: scrollController,
+                zoomX: zoomX,
+                gutterWidth: gutterWidth,
+              ),
+            },
           ),
         ],
       ),

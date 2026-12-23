@@ -122,3 +122,27 @@ piano-roll-scale-in-sen = 阴旋法
 piano-roll-scale-whole-tone = 全音阶
 piano-roll-scale-diminished = 减音阶
 piano-roll-scale-chromatic = 半音阶
+
+## Controller lanes: sustain pedal, pitch bend, and MIDI control changes
+
+piano-roll-controllers = 控制器
+piano-roll-controller-choose = 选择要绘制的控制器
+piano-roll-controller-pitch-bend = 弯音
+piano-roll-controller-modulation = 调制
+piano-roll-controller-volume = 音量
+piano-roll-controller-expression = 表情
+piano-roll-controller-sustain = 延音踏板
+piano-roll-controller-sostenuto = 持音踏板
+piano-roll-controller-soft = 柔音踏板
+piano-roll-controller-brightness = 明亮度
+piano-roll-controller-number = CC { $number }
+piano-roll-controller-named = { $name } · CC { $number }
+piano-roll-controller-other = 其他控制器…
+piano-roll-controller-ramp = 绘制的数值平滑过渡。点击可改为绘制阶梯。
+piano-roll-controller-hold = 绘制的数值以阶梯保持。点击可改为绘制平滑过渡。
+piano-roll-controller-draw-hint = 拖动以绘制，按右键拖动以擦除。按住 Shift 绘制直线。
+piano-roll-controller-pedal-hint = 拖动以踩下踏板，按右键拖动以松开。
+piano-roll-controller-clear = 清空此通道
+piano-roll-controller-number-title = 选择 MIDI 控制器
+piano-roll-controller-number-label = 控制器编号 (0–{ $max })
+piano-roll-controller-edit-failed = 无法编辑控制器通道

@@ -245,6 +245,7 @@ void main() {
           name: 'Lead',
           lengthTicks: 3840,
           notes: [],
+          controllerLanes: [],
         ),
       }),
     );
@@ -286,7 +287,13 @@ void main() {
   testWidgets('tapping a pattern opens it in the piano roll', (tester) async {
     final project = _ProjectNotifier(
       patterns: IMap({
-        3: const UiPattern(id: 3, name: 'Lead', lengthTicks: 3840, notes: []),
+        3: const UiPattern(
+          id: 3,
+          name: 'Lead',
+          lengthTicks: 3840,
+          notes: [],
+          controllerLanes: [],
+        ),
       }),
     );
     late WidgetRef ref;

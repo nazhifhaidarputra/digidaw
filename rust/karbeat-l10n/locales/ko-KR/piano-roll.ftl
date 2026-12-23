@@ -122,3 +122,27 @@ piano-roll-scale-in-sen = 인센
 piano-roll-scale-whole-tone = 홀톤
 piano-roll-scale-diminished = 디미니시
 piano-roll-scale-chromatic = 크로매틱
+
+## Controller lanes: sustain pedal, pitch bend, and MIDI control changes
+
+piano-roll-controllers = 컨트롤러
+piano-roll-controller-choose = 그릴 컨트롤러 선택
+piano-roll-controller-pitch-bend = 피치 벤드
+piano-roll-controller-modulation = 모듈레이션
+piano-roll-controller-volume = 볼륨
+piano-roll-controller-expression = 익스프레션
+piano-roll-controller-sustain = 서스테인 페달
+piano-roll-controller-sostenuto = 소스테누토 페달
+piano-roll-controller-soft = 소프트 페달
+piano-roll-controller-brightness = 밝기
+piano-roll-controller-number = CC { $number }
+piano-roll-controller-named = { $name } · CC { $number }
+piano-roll-controller-other = 다른 컨트롤러…
+piano-roll-controller-ramp = 그린 값이 부드럽게 이어집니다. 클릭하면 계단식으로 그립니다.
+piano-roll-controller-hold = 그린 값이 계단식으로 유지됩니다. 클릭하면 부드럽게 이어 그립니다.
+piano-roll-controller-draw-hint = 드래그해 그리고 오른쪽 버튼으로 드래그해 지우세요. Shift를 누르면 직선을 그립니다.
+piano-roll-controller-pedal-hint = 드래그해 페달을 밟고 오른쪽 버튼으로 드래그해 떼세요.
+piano-roll-controller-clear = 이 레인 지우기
+piano-roll-controller-number-title = MIDI 컨트롤러 선택
+piano-roll-controller-number-label = 컨트롤러 번호 (0–{ $max })
+piano-roll-controller-edit-failed = 컨트롤러 레인을 편집할 수 없습니다

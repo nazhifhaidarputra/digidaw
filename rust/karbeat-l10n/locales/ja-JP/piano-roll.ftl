@@ -122,3 +122,27 @@ piano-roll-scale-in-sen = 陰旋法
 piano-roll-scale-whole-tone = ホールトーン
 piano-roll-scale-diminished = ディミニッシュ
 piano-roll-scale-chromatic = クロマチック
+
+## Controller lanes: sustain pedal, pitch bend, and MIDI control changes
+
+piano-roll-controllers = コントローラー
+piano-roll-controller-choose = 描画するコントローラーを選択
+piano-roll-controller-pitch-bend = ピッチベンド
+piano-roll-controller-modulation = モジュレーション
+piano-roll-controller-volume = ボリューム
+piano-roll-controller-expression = エクスプレッション
+piano-roll-controller-sustain = サステインペダル
+piano-roll-controller-sostenuto = ソステヌートペダル
+piano-roll-controller-soft = ソフトペダル
+piano-roll-controller-brightness = ブライトネス
+piano-roll-controller-number = CC { $number }
+piano-roll-controller-named = { $name } · CC { $number }
+piano-roll-controller-other = その他のコントローラー…
+piano-roll-controller-ramp = 描いた値は滑らかに変化します。クリックすると階段状に描きます。
+piano-roll-controller-hold = 描いた値は階段状に保たれます。クリックすると滑らかに描きます。
+piano-roll-controller-draw-hint = ドラッグで描画、右ドラッグで消去します。Shift を押しながらで直線になります。
+piano-roll-controller-pedal-hint = ドラッグでペダルを踏み、右ドラッグで離します。
+piano-roll-controller-clear = このレーンを消去
+piano-roll-controller-number-title = MIDI コントローラーを選択
+piano-roll-controller-number-label = コントローラー番号 (0–{ $max })
+piano-roll-controller-edit-failed = コントローラーレーンを編集できませんでした

@@ -228,12 +228,17 @@ mod midi_import {
     use karbeat_core::{
         core::{
             file_manager::midi::{MidiFile, MidiFileTrack},
-            project::{ClipTimeUnit, DawSource, GeneratorInstanceType, Note, NoteId, TrackType},
+            project::{
+                ClipTimeUnit, DawSource, GeneratorInstanceType, Note, NoteId, TrackType,
+                track::controller_lane::{
+                    ControllerLane, ControllerPoint, ControllerShape, ControllerTarget,
+                },
+            },
         },
         shared::id::{AudioSourceId, TrackId},
     };
     use karbeat_plugins::generator::sampler::SAMPLER_ID;
-    use karbeat_utils::hash::hash_str;
+    use karbeat_utils::{hash::hash_str, types::NormalizedF32};
 
     fn note(start_tick: u64, duration: u64, key: u8) -> Note {
         Note {
@@ -250,6 +255,17 @@ mod midi_import {
         }
     }
 
+    fn pedal_lane() -> ControllerLane {
+        ControllerLane::new(
+            ControllerTarget::SUSTAIN,
+            vec![ControllerPoint {
+                tick: 0,
+                value: NormalizedF32::new(1.0),
+                shape: ControllerShape::Hold,
+            }],
+        )
+    }
+
     fn file() -> MidiFile {
         MidiFile {
             tracks: vec![
@@ -257,12 +273,14 @@ mod midi_import {
                     name: "Piano".into(),
                     channel: 0,
                     notes: vec![note(0, 960, 60), note(960, 960, 64)],
+                    controller_lanes: vec![pedal_lane()],
                 },
                 MidiFileTrack {
                     name: "Bass".into(),
                     channel: 1,
                     // Ends past the first 4/4 bar, so its clip lasts two bars.
                     notes: vec![note(3_840, 480, 36)],
+                    controller_lanes: Vec::new(),
                 },
             ],
             bpm: Some(128.0),
@@ -310,6 +328,8 @@ mod midi_import {
             };
             assert_eq!((start_time, loop_length), (0, bar_count * 3_840));
             let pattern = &ctx.app_state.pattern_pool[pattern_id];
+            let pedals = usize::from(bar_count == 1);
+            assert_eq!(pattern.controller_lanes.len(), pedals);
             let pattern_keys: Vec<_> = pattern.notes.iter().map(|note| note.key).collect();
             assert_eq!(pattern_keys, keys);
             assert_eq!(pattern.length_ticks, u64::from(bar_count) * 3_840);

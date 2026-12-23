@@ -242,6 +242,12 @@ impl AudioEngine {
                     registry_id,
                     plugin,
                 });
+                // A new plugin has received none of the controllers the previous one was sent.
+                for voice in &mut self.voices.active_generators {
+                    if voice.id == generator_id {
+                        voice.controllers.forget();
+                    }
+                }
 
                 // Register a new triple-buffer pair for this generator's telemetry.
                 let target = PluginTarget::Generator(generator_id);

@@ -122,3 +122,27 @@ piano-roll-scale-in-sen = In-Sen
 piano-roll-scale-whole-tone = Nada Utuh
 piano-roll-scale-diminished = Diminished
 piano-roll-scale-chromatic = Kromatik
+
+## Controller lanes: sustain pedal, pitch bend, and MIDI control changes
+
+piano-roll-controllers = Kontroler
+piano-roll-controller-choose = Pilih kontroler yang akan digambar
+piano-roll-controller-pitch-bend = Pitch bend
+piano-roll-controller-modulation = Modulasi
+piano-roll-controller-volume = Volume
+piano-roll-controller-expression = Ekspresi
+piano-roll-controller-sustain = Pedal sustain
+piano-roll-controller-sostenuto = Pedal sostenuto
+piano-roll-controller-soft = Pedal lembut
+piano-roll-controller-brightness = Kecerahan
+piano-roll-controller-number = CC { $number }
+piano-roll-controller-named = { $name } · CC { $number }
+piano-roll-controller-other = Kontroler lain…
+piano-roll-controller-ramp = Nilai yang digambar berubah secara halus. Klik untuk menggambar bertingkat.
+piano-roll-controller-hold = Nilai yang digambar bertahan secara bertingkat. Klik untuk menggambar perubahan halus.
+piano-roll-controller-draw-hint = Seret untuk menggambar, seret dengan tombol kanan untuk menghapus. Tahan Shift untuk garis lurus.
+piano-roll-controller-pedal-hint = Seret untuk menekan pedal, seret dengan tombol kanan untuk melepasnya.
+piano-roll-controller-clear = Kosongkan lajur ini
+piano-roll-controller-number-title = Pilih kontroler MIDI
+piano-roll-controller-number-label = Nomor kontroler (0–{ $max })
+piano-roll-controller-edit-failed = Tidak dapat menyunting lajur kontroler

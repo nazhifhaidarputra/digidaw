@@ -12,7 +12,7 @@ The project is desktop-first today: **Linux x64 and Windows x64 are released**. 
 
 - **Audio engine**: A real-time Rust engine built on [CPAL](https://github.com/RustAudio/cpal), with pre-allocated buffers, lock-free telemetry, and a dedicated DSP path.
 - **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. Automation regions can be named, copied, saved as templates, and dissolved, and a Clips panel lists every clip and region in the project. Undo and redo are backed by the engine's action history.
-- **Piano roll**: MIDI note drawing and editing, note copy/paste, and an on-screen MIDI keyboard.
+- **Piano roll**: MIDI note drawing and editing, note copy/paste, sustain pedal, pitch bend and CC lanes, and an on-screen MIDI keyboard.
 - **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters. Every effect slot has an automatable wet/dry Mix, and a master scope shows the output as a waveform or a spectrum.
 - **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Delay, Pitch Shifter, Sidechain Compressor, and Stereo Shaper effects.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.

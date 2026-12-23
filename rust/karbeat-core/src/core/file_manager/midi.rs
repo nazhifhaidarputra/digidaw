@@ -1,15 +1,21 @@
 //! Standard MIDI file (`.mid`) reader.
 //!
 //! Every channel of every track that plays notes becomes one [`MidiFileTrack`], with its notes
-//! in project ticks (960 per quarter note), ready to become a pattern. Tempo and time signature
-//! are reported, not applied; controllers, programs, and pitch bends are not read.
+//! in project ticks (960 per quarter note), ready to become a pattern. Its control changes and
+//! pitch bends become controller lanes. Tempo and time signature are reported, not applied;
+//! programs, banks, and registered parameters, such as the pitch bend range, are not read.
 
-use std::{array::from_fn, collections::VecDeque, fs::read, io, path::Path};
+use std::{array::from_fn, collections::VecDeque, fs::read, io, mem::take, path::Path};
 
 use midly::{MetaMessage, MidiMessage, Smf, Timing, TrackEventKind};
 
 use crate::{
-    core::project::Note,
+    core::project::{
+        Note,
+        track::controller_lane::{
+            ControllerLane, ControllerNumber, ControllerPoint, ControllerShape, ControllerTarget,
+        },
+    },
     shared::{constants::f64::PPQ, id::NoteId},
 };
 
@@ -39,6 +45,8 @@ pub struct MidiFileTrack {
     pub channel: u8,
     /// Notes in project ticks from the start of the file, sorted by start.
     pub notes: Vec<Note>,
+    /// Controllers the channel moves away from their neutral value.
+    pub controller_lanes: Vec<ControllerLane>,
 }
 
 impl MidiFileTrack {
@@ -105,6 +113,8 @@ struct ChannelNotes {
     notes: Vec<Note>,
     /// Start tick and velocity of the sounding notes, per key, oldest first.
     sounding: [VecDeque<(u64, u8)>; 128],
+    /// Values each controller is set to, in time order.
+    controllers: Vec<(ControllerTarget, Vec<ControllerPoint>)>,
 }
 
 impl ChannelNotes {
@@ -113,7 +123,44 @@ impl ChannelNotes {
             channel,
             notes: Vec::new(),
             sounding: from_fn(|_| VecDeque::new()),
+            controllers: Vec::new(),
         }
+    }
+
+    /// Sets `target` to the MIDI value `message` from `tick` on.
+    fn control(&mut self, target: ControllerTarget, tick: u64, message: i16) {
+        let point = ControllerPoint {
+            tick,
+            value: target.value_of(message),
+            shape: ControllerShape::Hold,
+        };
+        match self
+            .controllers
+            .iter_mut()
+            .find(|(existing, _)| *existing == target)
+        {
+            Some((_, points)) => {
+                if points.last().is_none_or(|last| last.value != point.value) {
+                    points.push(point);
+                }
+            }
+            None => self.controllers.push((target, vec![point])),
+        }
+    }
+
+    /// The controllers as lanes. Files often set every controller to its neutral value at the
+    /// start; a controller that never leaves it gets no lane.
+    fn take_lanes(&mut self) -> Vec<ControllerLane> {
+        take(&mut self.controllers)
+            .into_iter()
+            .filter(|(target, points)| {
+                let neutral = target.message(target.neutral());
+                points
+                    .iter()
+                    .any(|point| target.message(point.value) != neutral)
+            })
+            .map(|(target, points)| ControllerLane::new(target, points))
+            .collect()
     }
 
     fn start(&mut self, key: u8, tick: u64, velocity: u8) {
@@ -158,6 +205,17 @@ impl ChannelNotes {
             }
         }
     }
+}
+
+/// The lane a control change is read into, or `None` for one that is not a playable controller:
+/// bank selection, registered parameter numbers and their data, and channel mode messages.
+fn lane_target(controller: u8) -> Option<ControllerTarget> {
+    if matches!(controller, 0 | 6 | 32 | 38 | 96..=101) {
+        return None;
+    }
+    ControllerNumber::try_from(controller)
+        .ok()
+        .map(ControllerTarget::Control)
 }
 
 /// Reads a MIDI file from its bytes.
@@ -228,6 +286,14 @@ pub fn parse_mid(bytes: &[u8]) -> Result<MidiFile, MidLoaderError> {
                         MidiMessage::NoteOn { key, .. } | MidiMessage::NoteOff { key, .. } => {
                             notes.end(key.as_int(), tick);
                         }
+                        MidiMessage::Controller { controller, value } => {
+                            if let Some(target) = lane_target(controller.as_int()) {
+                                notes.control(target, tick, i16::from(value.as_int()));
+                            }
+                        }
+                        MidiMessage::PitchBend { bend } => {
+                            notes.control(ControllerTarget::PitchBend, tick, bend.as_int());
+                        }
                         _ => {}
                     }
                 }
@@ -251,6 +317,7 @@ pub fn parse_mid(bytes: &[u8]) -> Result<MidiFile, MidLoaderError> {
                     base.clone()
                 },
                 channel: notes.channel,
+                controller_lanes: notes.take_lanes(),
                 notes: notes.notes,
             });
         }
@@ -271,7 +338,7 @@ pub fn parse_mid(bytes: &[u8]) -> Result<MidiFile, MidLoaderError> {
 mod tests {
     use super::*;
     use midly::{
-        Format, Header, MetaMessage, Track, TrackEvent,
+        Format, Header, MetaMessage, PitchBend, Track, TrackEvent,
         num::{u4, u7, u15, u24, u28},
     };
 
@@ -304,6 +371,26 @@ mod tests {
                     key: u7::new(key),
                     vel: u7::new(0),
                 },
+            },
+        )
+    }
+
+    fn channel_event(delta: u32, message: MidiMessage) -> TrackEvent<'static> {
+        event(
+            delta,
+            TrackEventKind::Midi {
+                channel: u4::new(0),
+                message,
+            },
+        )
+    }
+
+    fn controller(delta: u32, controller: u8, value: u8) -> TrackEvent<'static> {
+        channel_event(
+            delta,
+            MidiMessage::Controller {
+                controller: u7::new(controller),
+                value: u7::new(value),
             },
         )
     }
@@ -393,6 +480,57 @@ mod tests {
         assert_eq!(
             summary(&file.tracks[0]),
             [(0, 1_920, 60, 100), (960, 2_880, 60, 50)]
+        );
+    }
+
+    #[test]
+    fn reads_controllers_into_lanes() {
+        let bend = |delta, value| {
+            channel_event(
+                delta,
+                MidiMessage::PitchBend {
+                    bend: PitchBend::from_int(value),
+                },
+            )
+        };
+        let track = vec![
+            // Bank, bend range, and a centered pan: nothing to play.
+            controller(0, 0, 1),
+            controller(0, 101, 0),
+            controller(0, 6, 12),
+            controller(0, 10, 64),
+            controller(0, 64, 127),
+            note(0, 0, 60, 100),
+            bend(48, 4_096),
+            // The same value again adds no point.
+            bend(0, 4_096),
+            bend(48, 0),
+            controller(0, 64, 0),
+            note_off(0, 0, 60),
+            // "All notes off" is a channel mode message.
+            controller(0, 123, 0),
+            end(),
+        ];
+        let file = parse_mid(&write(Format::SingleTrack, 96, vec![track])).unwrap();
+
+        let lanes: Vec<_> = file.tracks[0]
+            .controller_lanes
+            .iter()
+            .map(|lane| {
+                let points: Vec<_> = lane
+                    .points()
+                    .iter()
+                    .map(|point| (point.tick, lane.target().message(point.value)))
+                    .collect();
+                (lane.target(), points)
+            })
+            .collect();
+        assert_eq!(
+            lanes,
+            [
+                (ControllerTarget::SUSTAIN, vec![(0, 127), (960, 0)]),
+                (ControllerTarget::PitchBend, vec![(480, 4_096), (960, 0)]),
+            ]
         );
     }
 

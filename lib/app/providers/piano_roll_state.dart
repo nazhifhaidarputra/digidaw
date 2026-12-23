@@ -968,8 +968,9 @@ class PianoRollNotifier extends Notifier<PianoRollStateData> {
 
   Future<Result<void>> _transformPattern(
     String action,
-    Future<UiPattern> Function(DawContext ctx, int patternId) transform,
-  ) async {
+    Future<UiPattern> Function(DawContext ctx, int patternId) transform, {
+    String? failureTitle,
+  }) async {
     final patternId = state.editingPatternId;
     if (patternId == null) {
       return ref.notifyErrorResult(Exception('No pattern is open'));
@@ -982,7 +983,9 @@ class PianoRollNotifier extends Notifier<PianoRollStateData> {
     AppLogger.error('Could not $action notes: ${result.error}');
     return ref.notifyErrorResult(
       result.error ?? Exception('Unknown error'),
-      title: tr('piano-roll-notes-action-failed', {'action': action}),
+      title:
+          failureTitle ??
+          tr('piano-roll-notes-action-failed', {'action': action}),
     );
   }
 
@@ -1095,6 +1098,22 @@ class PianoRollNotifier extends Notifier<PianoRollStateData> {
           updates: updates,
         ),
       );
+
+  /// Replaces the points of the open pattern's lane for [target], such as the
+  /// sustain pedal or pitch bend. No points remove the lane.
+  Future<Result<void>> setControllerLane(
+    UiControllerTarget target,
+    List<UiControllerPoint> points,
+  ) => _transformPattern(
+    'edit the controller lane of',
+    (ctx, patternId) => pattern_api.setControllerLane(
+      ctx: ctx,
+      patternId: patternId,
+      target: target,
+      points: points,
+    ),
+    failureTitle: tr('piano-roll-controller-edit-failed'),
+  );
 
   /// Inserts complete copies of notes, such as the draw tool's stamps.
   Future<Result<void>> stampNotes(List<UiNoteDraft> notes) => _transformPattern(

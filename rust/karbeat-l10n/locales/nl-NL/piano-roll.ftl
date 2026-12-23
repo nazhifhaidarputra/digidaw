@@ -125,3 +125,27 @@ piano-roll-scale-in-sen = In-Sen
 piano-roll-scale-whole-tone = Hele toon
 piano-roll-scale-diminished = Verminderd
 piano-roll-scale-chromatic = Chromatisch
+
+## Controller lanes: sustain pedal, pitch bend, and MIDI control changes
+
+piano-roll-controllers = Controllers
+piano-roll-controller-choose = Kies de controller om te tekenen
+piano-roll-controller-pitch-bend = Pitchbend
+piano-roll-controller-modulation = Modulatie
+piano-roll-controller-volume = Volume
+piano-roll-controller-expression = Expressie
+piano-roll-controller-sustain = Sustainpedaal
+piano-roll-controller-sostenuto = Sostenutopedaal
+piano-roll-controller-soft = Zachtpedaal
+piano-roll-controller-brightness = Helderheid
+piano-roll-controller-number = CC { $number }
+piano-roll-controller-named = { $name } · CC { $number }
+piano-roll-controller-other = Andere controller…
+piano-roll-controller-ramp = Getekende waarden verlopen vloeiend. Klik om stappen te tekenen.
+piano-roll-controller-hold = Getekende waarden blijven staan in stappen. Klik om vloeiende overgangen te tekenen.
+piano-roll-controller-draw-hint = Sleep om te tekenen, sleep met rechts om te wissen. Houd Shift ingedrukt voor een rechte lijn.
+piano-roll-controller-pedal-hint = Sleep om het pedaal in te drukken, sleep met rechts om het los te laten.
+piano-roll-controller-clear = Deze baan wissen
+piano-roll-controller-number-title = Kies een MIDI-controller
+piano-roll-controller-number-label = Controllernummer (0–{ $max })
+piano-roll-controller-edit-failed = Kan de controllerbaan niet bewerken

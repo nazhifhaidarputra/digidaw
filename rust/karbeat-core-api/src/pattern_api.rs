@@ -1,7 +1,10 @@
 use karbeat_audio::{commands::AudioCommand, context::DawContext, engine::PlaybackMode};
 use karbeat_core::core::{
     history::actions::{ClipEditRecorder, PatternRemoved, PatternRenamed},
-    project::{DawSource, GeneratorId, Pattern, PatternId},
+    project::{
+        DawSource, GeneratorId, Pattern, PatternId,
+        track::controller_lane::{ControllerPoint, ControllerTarget},
+    },
 };
 use karbeat_core::shared::id::{ClipId, TrackId};
 use std::mem::replace;
@@ -94,6 +97,24 @@ pub fn delete_pattern(ctx: &mut DawContext, pattern_id: PatternId) -> anyhow::Re
         clip_ids.len()
     );
     Ok(clip_ids.len())
+}
+
+/// Replaces the points of the pattern's lane for one controller, such as the sustain pedal or
+/// pitch bend, as one undo step. No points remove the lane. Returns the updated pattern.
+pub fn set_controller_lane(
+    ctx: &mut DawContext,
+    pattern_id: PatternId,
+    target: ControllerTarget,
+    points: Vec<ControllerPoint>,
+) -> anyhow::Result<Pattern> {
+    if let Some(action) = ctx
+        .app_state
+        .set_controller_lane(pattern_id, target, points)?
+    {
+        ctx.push_history(action);
+        ctx.broadcast_track_graph();
+    }
+    get_pattern(ctx, &pattern_id)
 }
 
 /// Toggles isolated preview playback of a pattern through a selected generator.

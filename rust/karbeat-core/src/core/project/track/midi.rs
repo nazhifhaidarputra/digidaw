@@ -2,6 +2,7 @@ use std::{mem::replace, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 
+use super::controller_lane::ControllerLane;
 use super::note_transform::NoteEdit;
 use crate::core::project::ClipboardContent;
 use crate::core::project::Note;
@@ -19,6 +20,10 @@ pub struct Pattern {
     pub notes: Vec<Note>,
 
     pub next_note_id: u32,
+
+    /// Sustain pedal, pitch bend, and control change lanes, at most one per controller. Kept
+    /// last because projects of format 1 are positional, so older patterns load without lanes.
+    pub controller_lanes: Vec<ControllerLane>,
 }
 
 impl Default for Pattern {
@@ -29,6 +34,7 @@ impl Default for Pattern {
             length_ticks: 0,
             notes: Vec::new(),
             next_note_id: 0,
+            controller_lanes: Vec::new(),
         }
     }
 }
@@ -62,6 +68,7 @@ impl Pattern {
             length_ticks: length_ticks.max(end),
             notes,
             next_note_id,
+            controller_lanes: Vec::new(),
         }
     }
 

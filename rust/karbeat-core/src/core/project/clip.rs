@@ -1204,8 +1204,7 @@ impl ApplicationState {
                         id,
                         name: format!("Pattern {pattern_number}"),
                         length_ticks: default_ticks,
-                        notes: Vec::new(),
-                        next_note_id: 0,
+                        ..Pattern::default()
                     });
                     (new_pattern_id, timeline_length)
                 };

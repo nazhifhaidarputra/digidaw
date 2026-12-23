@@ -111,8 +111,9 @@ pub fn import_midi(ctx: &mut DawContext, file: MidiFile) -> anyhow::Result<Impor
     for (track_id, midi_track) in track_ids.iter().zip(file.tracks) {
         let length = midi_track.end_tick().div_ceil(bar_ticks).max(1) * bar_ticks;
         notes += midi_track.notes.len();
-        let pattern_id = ctx.app_state.pattern_pool.insert_with_key(|id| {
-            Pattern::from_notes(id, midi_track.name, midi_track.notes, length)
+        let pattern_id = ctx.app_state.pattern_pool.insert_with_key(|id| Pattern {
+            controller_lanes: midi_track.controller_lanes,
+            ..Pattern::from_notes(id, midi_track.name, midi_track.notes, length)
         });
         pattern_ids.push(pattern_id);
         ctx.app_state.create_new_clip(

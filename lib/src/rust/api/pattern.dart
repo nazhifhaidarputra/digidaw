@@ -14,7 +14,7 @@ import 'timeline.dart';
 part 'pattern.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `note_ids`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
 Future<UiPattern> getPattern({
   required DawContext ctx,
@@ -168,6 +168,24 @@ Future<List<UiNote>> resizeNotesBatch({
   ctx: ctx,
   patternId: patternId,
   updates: updates,
+);
+
+/// The resting value and kind of a controller.
+UiControllerInfo describeController({required UiControllerTarget target}) =>
+    RustLib.instance.api.crateApiPatternDescribeController(target: target);
+
+/// Replaces the points of the pattern's lane for `target` as one undo step, and returns the
+/// updated pattern. No points remove the lane.
+Future<UiPattern> setControllerLane({
+  required DawContext ctx,
+  required int patternId,
+  required UiControllerTarget target,
+  required List<UiControllerPoint> points,
+}) => RustLib.instance.api.crateApiPatternSetControllerLane(
+  ctx: ctx,
+  patternId: patternId,
+  target: target,
+  points: points,
 );
 
 /// Play a pattern in isolation with a specific generator (looping automatically).
@@ -353,6 +371,45 @@ Future<UiPattern> duplicatePatternNotes({
   startTick: startTick,
 );
 
+/// How the editor shows a controller.
+@freezed
+sealed class UiControllerInfo with _$UiControllerInfo {
+  const factory UiControllerInfo({
+    required double neutral,
+    required bool isSwitch,
+  }) = _UiControllerInfo;
+}
+
+/// One controller over the length of a pattern.
+@freezed
+sealed class UiControllerLane with _$UiControllerLane {
+  const factory UiControllerLane({
+    required UiControllerTarget target,
+    required List<UiControllerPoint> points,
+  }) = _UiControllerLane;
+}
+
+/// A controller value at one tick of the pattern.
+@freezed
+sealed class UiControllerPoint with _$UiControllerPoint {
+  const factory UiControllerPoint({
+    required int tick,
+    required double value,
+    required bool ramp,
+  }) = _UiControllerPoint;
+}
+
+@freezed
+sealed class UiControllerTarget with _$UiControllerTarget {
+  const UiControllerTarget._();
+
+  const factory UiControllerTarget.pitchBend() = UiControllerTarget_PitchBend;
+
+  /// A MIDI control change, 0 to 119; 64 is the sustain pedal.
+  const factory UiControllerTarget.control({required int number}) =
+      UiControllerTarget_Control;
+}
+
 @freezed
 sealed class UiNote with _$UiNote {
   const factory UiNote({
@@ -400,5 +457,6 @@ sealed class UiPattern with _$UiPattern {
     required String name,
     required int lengthTicks,
     required List<UiNote> notes,
+    required List<UiControllerLane> controllerLanes,
   }) = _UiPattern;
 }

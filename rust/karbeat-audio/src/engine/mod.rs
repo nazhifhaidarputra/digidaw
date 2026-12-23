@@ -1,5 +1,6 @@
 mod buffer;
 mod command;
+mod controllers;
 mod effect_mix;
 mod engine;
 pub mod factory;

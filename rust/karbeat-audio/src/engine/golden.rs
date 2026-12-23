@@ -47,11 +47,16 @@ use karbeat_core::{
     core::project::{
         ApplicationState, ClipSourceType, EnvelopePoint, Fade, GainEnvelope, MixerChannelParams,
         RoutingConnection, RoutingNode, RoutingTap, SidechainRoute,
-        audio_waveform::AudioSampleMode, track::midi::Pattern,
+        audio_waveform::AudioSampleMode,
+        track::{
+            controller_lane::{ControllerPoint, ControllerShape, ControllerTarget},
+            midi::Pattern,
+        },
     },
     shared::{BusId, EffectId, PatternId, TrackId},
 };
 use karbeat_host::{HostInstanceId, HostedProcessor, ProcessingConfig};
+use karbeat_utils::types::NormalizedF32;
 
 /// Largest per-sample difference from a stored render that still passes (-100 dBFS).
 const TOLERANCE: f32 = 1.0e-5;
@@ -725,14 +730,27 @@ fn playing_projects_render_without_allocating() {
     }
 }
 
-/// A sampler playing the chord pattern from a project source: one note at its root, two
-/// pitch shifted.
+/// A sampler playing the chord pattern from a project source, under a pedal and a pitch bend:
+/// one note at its root, two pitch shifted.
 fn sampler_chord() -> Scenario {
     let mut app = project();
     let spec = WaveformSpec::stereo(SAMPLE_RATE as usize);
     let source = add_waveform(&mut app, &spec, tone(SAMPLE_RATE, 220.0, 330.0));
     let (track, generator) = add_synth_track(&mut app, SAMPLER_ID);
     let pattern = chord_pattern(&mut app);
+    // A pedal and a bend sweeping over the whole chord, so the controller lanes are covered too.
+    for (target, end) in [
+        (ControllerTarget::SUSTAIN, 0.0),
+        (ControllerTarget::PitchBend, 1.0),
+    ] {
+        let points = [(0, 1.0 - end), (110, end)].map(|(tick, value)| ControllerPoint {
+            tick,
+            value: NormalizedF32::new(value),
+            shape: ControllerShape::Ramp,
+        });
+        app.set_controller_lane(pattern, target, points.to_vec())
+            .expect("lane");
+    }
     app.create_new_clip(Some(pattern.to_u64()), ClipSourceType::Midi, track, 4)
         .expect("pattern clip");
     let mut engine = engine(512);

@@ -431,6 +431,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiClipModulation dco_decode_box_autoadd_ui_clip_modulation(dynamic raw);
 
   @protected
+  UiControllerTarget dco_decode_box_autoadd_ui_controller_target(dynamic raw);
+
+  @protected
   UiExternalPluginDescriptor
   dco_decode_box_autoadd_ui_external_plugin_descriptor(dynamic raw);
 
@@ -684,6 +687,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiClip> dco_decode_list_ui_clip(dynamic raw);
+
+  @protected
+  List<UiControllerLane> dco_decode_list_ui_controller_lane(dynamic raw);
+
+  @protected
+  List<UiControllerPoint> dco_decode_list_ui_controller_point(dynamic raw);
 
   @protected
   List<UiCrashReportSummary> dco_decode_list_ui_crash_report_summary(
@@ -1157,6 +1166,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiColorThemeChoice dco_decode_ui_color_theme_choice(dynamic raw);
+
+  @protected
+  UiControllerInfo dco_decode_ui_controller_info(dynamic raw);
+
+  @protected
+  UiControllerLane dco_decode_ui_controller_lane(dynamic raw);
+
+  @protected
+  UiControllerPoint dco_decode_ui_controller_point(dynamic raw);
+
+  @protected
+  UiControllerTarget dco_decode_ui_controller_target(dynamic raw);
 
   @protected
   UiCrashReportSummary dco_decode_ui_crash_report_summary(dynamic raw);
@@ -1872,6 +1893,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiControllerTarget sse_decode_box_autoadd_ui_controller_target(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiExternalPluginDescriptor
   sse_decode_box_autoadd_ui_external_plugin_descriptor(
     SseDeserializer deserializer,
@@ -2183,6 +2209,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiClip> sse_decode_list_ui_clip(SseDeserializer deserializer);
+
+  @protected
+  List<UiControllerLane> sse_decode_list_ui_controller_lane(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiControllerPoint> sse_decode_list_ui_controller_point(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<UiCrashReportSummary> sse_decode_list_ui_crash_report_summary(
@@ -2778,6 +2814,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiColorThemeChoice sse_decode_ui_color_theme_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiControllerInfo sse_decode_ui_controller_info(SseDeserializer deserializer);
+
+  @protected
+  UiControllerLane sse_decode_ui_controller_lane(SseDeserializer deserializer);
+
+  @protected
+  UiControllerPoint sse_decode_ui_controller_point(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiControllerTarget sse_decode_ui_controller_target(
     SseDeserializer deserializer,
   );
 
@@ -3633,6 +3685,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ui_controller_target(
+    UiControllerTarget self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ui_external_plugin_descriptor(
     UiExternalPluginDescriptor self,
     SseSerializer serializer,
@@ -4011,6 +4069,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_ui_clip(List<UiClip> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ui_controller_lane(
+    List<UiControllerLane> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_controller_point(
+    List<UiControllerPoint> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_ui_crash_report_summary(
@@ -4732,6 +4802,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_color_theme_choice(
     UiColorThemeChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_controller_info(
+    UiControllerInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_controller_lane(
+    UiControllerLane self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_controller_point(
+    UiControllerPoint self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_controller_target(
+    UiControllerTarget self,
     SseSerializer serializer,
   );
 

@@ -6,6 +6,7 @@ use crate::{
     dsp_engine::{AudioWorkerPool, LevelJob, MAX_DSP_WORKERS},
     engine::{
         buffer::AudioBuffer,
+        controllers::ClipTicks,
         effect_mix::EffectMix,
         helper::*,
         input::{InputCapture, InputSource, InputState},
@@ -44,6 +45,7 @@ use rtrb::{Consumer, Producer};
 use smallvec::SmallVec;
 use std::{
     any::Any,
+    iter::once,
     mem::take as mem_take,
     ops::Range,
     slice::from_ref,
@@ -621,6 +623,7 @@ impl AudioEngine {
                 }
             }
         } else {
+            self.release_controllers();
             self.render_voices_to_buffer(output_buffer, channels, false);
             self.metronome_state.render_tail(
                 output_buffer,
@@ -930,7 +933,7 @@ impl AudioEngine {
                 self.voices.active_generators.len() - 1
             });
 
-        let ticks = SequencerCursor::window(
+        let block_ticks = SequencerCursor::window(
             &mut self.transport.pattern.sequencer,
             scale,
             start_time,
@@ -944,12 +947,23 @@ impl AudioEngine {
             pattern_id,
             &pattern.notes,
             scale,
-            ticks,
+            block_ticks.clone(),
             start_time,
             end_time,
         );
 
         gen_voice.midi_events.sort_by_key(|e| e.sample_offset);
+
+        if !(pattern.controller_lanes.is_empty() && gen_voice.controllers.is_idle()) {
+            let offset = VoiceState::block_offset(scale, start_time, end_time);
+            let controllers = &mut gen_voice.controllers;
+            controllers.begin_block();
+            for lane in &pattern.controller_lanes {
+                controllers.play(lane, ClipTicks::PATTERN, &block_ticks, &offset);
+            }
+            controllers.settle(once(ClipTicks::PATTERN), &block_ticks, &offset);
+            controllers.merge_into(&mut gen_voice.midi_events);
+        }
 
         self.evaluate_pre_block_modulations(frame_count);
 
@@ -979,6 +993,16 @@ impl AudioEngine {
 
     pub(super) fn stop_all_active_generators(&mut self) {
         Self::stop_all_active_generators_impl(&mut self.voices.active_generators);
+    }
+
+    /// Returns controllers that pattern lanes left away from neutral, while the transport is
+    /// stopped. Stopping queues this too, but a generator that did not run then, such as one on
+    /// a muted track, still has to receive it before it is played live.
+    fn release_controllers(&mut self) {
+        for voice in &mut self.voices.active_generators {
+            voice.controllers.release(&mut voice.midi_events);
+            voice.active |= !voice.midi_events.is_empty();
+        }
     }
 
     /// Queues note-offs for every held note. Tracking clears as the plugins receive them,
@@ -1186,7 +1210,8 @@ impl AudioEngine {
             let has_activity = had_events
                 || has_pending_work
                 || !gen_voice.midi_events.is_empty()
-                || !gen_voice.playing_notes.is_empty();
+                || !gen_voice.playing_notes.is_empty()
+                || gen_voice.controllers.holds_notes();
             if has_activity {
                 gen_voice.active = true;
                 gen_voice.tail_remaining =
@@ -1565,6 +1590,7 @@ impl AudioEngine {
         }
 
         let clip_ids = track.clips();
+        let mut has_lanes = false;
         // Only the clips that can overlap this block; the checks below still decide.
         // MIDI may reach a little before the block, to ticks a tempo change rounded behind it.
         for index in self
@@ -1635,6 +1661,7 @@ impl AudioEngine {
                     let fresh_pattern = self.current_state.graph.patterns.get(id);
 
                     if let Some(pattern) = fresh_pattern {
+                        has_lanes |= !pattern.controller_lanes.is_empty();
                         if let Some(idx) = gen_voice_idx {
                             let gen_voice = &mut self.voices.active_generators[idx];
                             VoiceState::schedule_midi_events(
@@ -1657,6 +1684,31 @@ impl AudioEngine {
         if let Some(idx) = gen_voice_idx {
             let voice = &mut self.voices.active_generators[idx];
             voice.midi_events.sort_by_key(|e| e.sample_offset);
+            if has_lanes || !voice.controllers.is_idle() {
+                let graph = &self.current_state.graph;
+                let candidates = self
+                    .clip_schedule
+                    .candidates(track_index, block.reach, end_time);
+                let clips = candidates.filter_map(|index| {
+                    let clip = graph.clips.get(clip_ids.get(index)?)?;
+                    let Some(DawSource::Midi(id)) = &clip.source else {
+                        return None;
+                    };
+                    let time = VoiceState::clip_ticks(&clip.time, scale)?;
+                    Some((graph.patterns.get(id)?, time))
+                });
+                let offset = VoiceState::block_offset(scale, start_time, end_time);
+                voice.controllers.begin_block();
+                for (pattern, time) in clips.clone() {
+                    for lane in &pattern.controller_lanes {
+                        voice.controllers.play(lane, time, &block.ticks, &offset);
+                    }
+                }
+                voice
+                    .controllers
+                    .settle(clips.map(|(_, time)| time), &block.ticks, &offset);
+                voice.controllers.merge_into(&mut voice.midi_events);
+            }
             // A parked generator must wake for the block that has scheduled events.
             if !voice.midi_events.is_empty() {
                 voice.active = true;

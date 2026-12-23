@@ -44,7 +44,10 @@ use karbeat_core::{
             MasterAutomationTarget, MixerChannelParamTarget, TEMPO_AUTOMATION_MAX_BPM,
             TEMPO_AUTOMATION_MIN_BPM, TrackAutomationTarget,
         },
-        track::midi::Pattern,
+        track::{
+            controller_lane::{ControllerPoint, ControllerShape, ControllerTarget},
+            midi::Pattern,
+        },
     },
     shared::{BusId, GeneratorId, PatternId},
 };
@@ -66,7 +69,7 @@ use karbeat_plugins::{
 };
 use karbeat_utils::color::Color;
 use karbeat_utils::hash::hash_str;
-use karbeat_utils::types::NormalizedF64;
+use karbeat_utils::types::{NormalizedF32, NormalizedF64};
 use rtrb::RingBuffer;
 use serde_json::json;
 #[cfg(test)]
@@ -2474,4 +2477,175 @@ fn a_tempo_change_keeps_the_song_playhead_on_its_beat() {
     assert_eq!(engine.transport.song.playhead_samples, 48_000);
     engine.process_command(AudioCommand::SetBPM(240.0));
     assert_eq!(engine.transport.song.playhead_samples, 12_000);
+}
+
+/// Frame, kind, and value of every event that reached a [`ControllerLog`].
+type LoggedControllers = Arc<Mutex<Vec<(u64, &'static str, i16)>>>;
+
+/// Generator that logs the frame each controller message and note edge reaches it on.
+struct ControllerLog {
+    log: LoggedControllers,
+    frame: u64,
+}
+
+impl AudioPlugin for ControllerLog {
+    test_effect_boilerplate!();
+    fn process(&mut self, buffers: &mut AudioBuffers, context: &ProcessContext) {
+        let mut log = self.log.lock().expect("log lock");
+        for event in context.midi_events {
+            let (kind, value) = match event.data {
+                MidiMessage::NoteOn { key, .. } => ("on", i16::from(key)),
+                MidiMessage::NoteOff { key, .. } => ("off", i16::from(key)),
+                MidiMessage::ControlChange { value, .. } => ("pedal", i16::from(value)),
+                MidiMessage::PitchBend { value, .. } => ("bend", value),
+                MidiMessage::NoteExpression { .. } => continue,
+            };
+            log.push((self.frame + event.sample_offset as u64, kind, value));
+        }
+        let output = buffers.main_outputs.first();
+        self.frame += output.map_or(0, |bus| bus.channel_data[0].len() as u64);
+    }
+}
+
+/// A one-beat note under a pedal held for two beats, with a bend sweeping over them, in a clip
+/// at the song start.
+fn controller_rig(block: usize) -> (AudioEngine, PatternId, GeneratorId, LoggedControllers) {
+    let mut app = project();
+    let (track_id, generator_id) = add_synth_track(&mut app, SAMPLER_ID);
+    let pattern = app.pattern_pool.insert_with_key(|id| Pattern {
+        id,
+        length_ticks: 3_840,
+        ..Pattern::default()
+    });
+    app.pattern_pool[pattern]
+        .add_note(60, 0, Some(960))
+        .expect("note");
+    app.pattern_pool[pattern].length_ticks = 3_840;
+    let point = |tick, value, shape| ControllerPoint {
+        tick,
+        value: NormalizedF32::new(value),
+        shape,
+    };
+    for (target, points) in [
+        (
+            ControllerTarget::SUSTAIN,
+            vec![
+                point(0, 1.0, ControllerShape::Hold),
+                point(1_920, 0.0, ControllerShape::Hold),
+            ],
+        ),
+        (
+            ControllerTarget::PitchBend,
+            vec![
+                point(480, 0.5, ControllerShape::Ramp),
+                point(960, 1.0, ControllerShape::Hold),
+            ],
+        ),
+    ] {
+        app.set_controller_lane(pattern, target, points)
+            .expect("lane");
+    }
+    app.create_new_clip(Some(pattern.to_u64()), ClipSourceType::Midi, track_id, 0)
+        .expect("pattern clip");
+    let mut engine = engine(block);
+    publish(&mut engine, &app);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    engine.process_command(AudioCommand::InstallGenerator {
+        generator_id,
+        track_id,
+        registry_id: 0,
+        plugin: retiring_plugin(Box::new(ControllerLog {
+            log: log.clone(),
+            frame: 0,
+        })),
+        telemetry: None,
+    });
+    (engine, pattern, generator_id, log)
+}
+
+#[test]
+fn controller_lanes_play_on_their_ticks_whatever_the_block_size() {
+    let played = |block: usize| {
+        let (mut engine, _, _, log) = controller_rig(block);
+        play(&mut engine, 0);
+        render(&mut engine, SAMPLE_RATE as usize * 3 / 2, block);
+        log.lock().expect("log lock").clone()
+    };
+    let whole = played(512);
+    let frame = |ticks: u64| ticks * u64::from(SAMPLE_RATE) / 1_920;
+    let without_bend: Vec<_> = whole
+        .iter()
+        .copied()
+        .filter(|(_, kind, _)| *kind != "bend")
+        .collect();
+    assert_eq!(
+        without_bend,
+        [
+            (0, "pedal", 127),
+            (0, "on", 60),
+            (frame(960), "off", 60),
+            (frame(1_920), "pedal", 0)
+        ]
+    );
+    let bends: Vec<_> = whole
+        .iter()
+        .filter(|(_, kind, _)| *kind == "bend")
+        .collect();
+    // Centered at the start, then up to the top in steps.
+    assert_eq!(bends.first(), Some(&&(0, "bend", 0)));
+    assert_eq!(bends.last(), Some(&&(frame(960), "bend", 8_191)));
+    assert_eq!(bends.len(), 61);
+    assert!(bends.windows(2).all(|pair| pair[0].2 < pair[1].2));
+
+    assert_eq!(played(64), whole);
+    assert_eq!(played(333), whole);
+}
+
+#[test]
+fn starting_and_stopping_under_the_pedal_presses_and_lifts_it() {
+    let (mut engine, _, _, log) = controller_rig(512);
+    // Halfway through the pedal and past the bend.
+    play(&mut engine, SAMPLE_RATE / 2 + SAMPLE_RATE / 4);
+    render(&mut engine, 1_024, 512);
+    engine.process_command(AudioCommand::SetPlaying(false));
+    render(&mut engine, 1_024, 512);
+    let log = log.lock().expect("log lock").clone();
+    let mut started: Vec<_> = log[..2].to_vec();
+    started.sort_unstable();
+    assert_eq!(started, [(0, "bend", 8_191), (0, "pedal", 127)]);
+    let mut stopped: Vec<_> = log[2..].to_vec();
+    stopped.sort_unstable();
+    assert_eq!(stopped, [(1_024, "bend", 0), (1_024, "pedal", 0)]);
+}
+
+#[test]
+fn a_looping_pattern_lets_go_of_the_pedal_each_time_around() {
+    let (mut engine, pattern_id, generator_id, log) = controller_rig(512);
+    engine.process_command(AudioCommand::SetPatternLoop(Some((0, 1_440))));
+    engine.process_command(AudioCommand::TogglePatternPlayback {
+        pattern_id,
+        generator_id,
+    });
+    render(&mut engine, SAMPLE_RATE as usize * 2, 512);
+    let log = log.lock().expect("log lock").clone();
+    let pedals: Vec<_> = log
+        .iter()
+        .filter(|(_, kind, _)| *kind == "pedal")
+        .map(|(_, _, value)| *value)
+        .collect();
+    assert_eq!(pedals, [127, 0, 127, 0, 127]);
+}
+
+#[test]
+fn a_held_pedal_keeps_a_generator_running_past_its_tail() {
+    let (mut engine, _, _, _) = controller_rig(512);
+    play(&mut engine, 0);
+    render(&mut engine, SAMPLE_RATE as usize * 3 / 4, 512);
+    let voice = &mut engine.voices.active_generators[0];
+    assert!(voice.playing_notes.is_empty());
+    // The tail of the note alone would let the generator stop here.
+    voice.tail_remaining = 1;
+    render(&mut engine, 512, 512);
+    assert!(engine.voices.active_generators[0].active);
+    assert!(engine.voices.active_generators[0].tail_remaining > 1);
 }

@@ -4,10 +4,16 @@ use crate::api::context::{DawContext, project_ctx, read_ctx};
 use crate::api::project::UiApplicationState;
 use flutter_rust_bridge::frb;
 use karbeat_core::core::project::{
-    GeneratorId, Note, NoteId, track::midi::Pattern, track::note_transform,
+    GeneratorId, Note, NoteId,
+    track::controller_lane::{
+        ControllerLane, ControllerNumber, ControllerPoint, ControllerShape, ControllerTarget,
+    },
+    track::midi::Pattern,
+    track::note_transform,
 };
 use karbeat_core::shared::id::*;
 use karbeat_core_api::{note_api, pattern_api};
+use karbeat_utils::types::NormalizedF32;
 
 #[derive(Clone)]
 #[frb(dart_metadata=("freezed"))]
@@ -17,6 +23,107 @@ pub struct UiPattern {
     pub length_ticks: u64,
 
     pub notes: Vec<UiNote>,
+
+    /// Sustain pedal, pitch bend, and control change lanes that have points.
+    pub controller_lanes: Vec<UiControllerLane>,
+}
+
+/// What a controller lane drives.
+#[derive(Clone, Copy)]
+#[frb(dart_metadata=("freezed"))]
+pub enum UiControllerTarget {
+    PitchBend,
+    /// A MIDI control change, 0 to 119; 64 is the sustain pedal.
+    Control {
+        number: u8,
+    },
+}
+
+impl From<ControllerTarget> for UiControllerTarget {
+    fn from(value: ControllerTarget) -> Self {
+        match value {
+            ControllerTarget::PitchBend => Self::PitchBend,
+            ControllerTarget::Control(number) => Self::Control {
+                number: number.get(),
+            },
+        }
+    }
+}
+
+impl TryFrom<UiControllerTarget> for ControllerTarget {
+    type Error = String;
+
+    fn try_from(value: UiControllerTarget) -> Result<Self, Self::Error> {
+        match value {
+            UiControllerTarget::PitchBend => Ok(Self::PitchBend),
+            UiControllerTarget::Control { number } => {
+                ControllerNumber::try_from(number).map(Self::Control)
+            }
+        }
+    }
+}
+
+/// How the editor shows a controller.
+#[derive(Clone)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiControllerInfo {
+    /// Value from 0 to 1 while no lane drives the controller, and before a lane's first point.
+    pub neutral: f32,
+    /// Whether it is a pedal or switch, only ever on or off.
+    pub is_switch: bool,
+}
+
+/// A controller value at one tick of the pattern.
+#[derive(Clone)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiControllerPoint {
+    pub tick: u64,
+    /// 0 to 1, from the controller's lowest message to its highest; pitch bend rests at 0.5.
+    pub value: f32,
+    /// Whether the value moves to the next point in a straight line instead of holding.
+    pub ramp: bool,
+}
+
+impl From<&ControllerPoint> for UiControllerPoint {
+    fn from(value: &ControllerPoint) -> Self {
+        Self {
+            tick: value.tick,
+            value: value.value.get(),
+            ramp: value.shape == ControllerShape::Ramp,
+        }
+    }
+}
+
+impl From<UiControllerPoint> for ControllerPoint {
+    fn from(value: UiControllerPoint) -> Self {
+        Self {
+            tick: value.tick,
+            value: NormalizedF32::new(value.value),
+            shape: if value.ramp {
+                ControllerShape::Ramp
+            } else {
+                ControllerShape::Hold
+            },
+        }
+    }
+}
+
+/// One controller over the length of a pattern.
+#[derive(Clone)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiControllerLane {
+    pub target: UiControllerTarget,
+    /// Points in time order, one per tick at most.
+    pub points: Vec<UiControllerPoint>,
+}
+
+impl From<&ControllerLane> for UiControllerLane {
+    fn from(value: &ControllerLane) -> Self {
+        Self {
+            target: value.target().into(),
+            points: value.points().iter().map(UiControllerPoint::from).collect(),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -102,6 +209,11 @@ impl From<&Pattern> for UiPattern {
             name: value.name.clone(),
             length_ticks: value.length_ticks,
             notes: ui_notes,
+            controller_lanes: value
+                .controller_lanes
+                .iter()
+                .map(UiControllerLane::from)
+                .collect(),
         }
     }
 }
@@ -318,6 +430,38 @@ pub fn resize_notes_batch(
         .map_err(|e| e.to_string())?;
     let resized_notes = resized_notes.iter().map(|n| n.into()).collect();
     Ok(resized_notes)
+}
+
+// ========================= CONTROLLER LANES ============================
+
+/// The resting value and kind of a controller.
+#[frb(sync)]
+pub fn describe_controller(target: UiControllerTarget) -> Result<UiControllerInfo, String> {
+    let target = ControllerTarget::try_from(target)?;
+    Ok(UiControllerInfo {
+        neutral: target.neutral().get(),
+        is_switch: target.is_switch(),
+    })
+}
+
+/// Replaces the points of the pattern's lane for `target` as one undo step, and returns the
+/// updated pattern. No points remove the lane.
+pub fn set_controller_lane(
+    ctx: &DawContext,
+    pattern_id: u64,
+    target: UiControllerTarget,
+    points: Vec<UiControllerPoint>,
+) -> Result<UiPattern, String> {
+    project_ctx!(ctx);
+    let target = ControllerTarget::try_from(target)?;
+    pattern_api::set_controller_lane(
+        ctx,
+        PatternId::from_u64(pattern_id),
+        target,
+        points.into_iter().map(ControllerPoint::from).collect(),
+    )
+    .map(|pattern| UiPattern::from(&pattern))
+    .map_err(|e| e.to_string())
 }
 
 // ========================= PATTERN PREVIEW TRANSPORT ============================

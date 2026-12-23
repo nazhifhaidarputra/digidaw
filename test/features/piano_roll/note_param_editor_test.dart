@@ -36,6 +36,7 @@ final _pattern = UiPattern(
   name: 'Lead',
   lengthTicks: 3840,
   notes: [_note(1, 0, 60), _note(2, 480, 64)],
+  controllerLanes: const [],
 );
 
 const _channel = UiMixerChannel(

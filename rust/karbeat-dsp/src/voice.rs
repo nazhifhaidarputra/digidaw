@@ -56,7 +56,11 @@ impl MidiChannelState {
         match controller {
             1 => self.modulation = normalized,
             7 => self.volume = normalized,
-            10 => self.pan = normalized * 2.0 - 1.0,
+            10 => {
+                // 64 is the exact center, with one step less above it than below.
+                let steps = f32::from(value.min(127)) - 64.0;
+                self.pan = steps / if steps > 0.0 { 63.0 } else { 64.0 };
+            }
             11 => self.expression = normalized,
             64 => {
                 let was_sustained = self.sustain;
@@ -227,6 +231,10 @@ mod tests {
 
         assert!((channel.volume - 64.0 / 127.0).abs() < f32::EPSILON);
         assert_eq!(channel.pan, 1.0);
+        channel.apply_control_change(10, 64);
+        assert_eq!(channel.pan, 0.0);
+        channel.apply_control_change(10, 0);
+        assert_eq!(channel.pan, -1.0);
         assert_eq!(channel.pitch_bend_semitones, 2.0);
     }
 

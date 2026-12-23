@@ -125,3 +125,27 @@ piano-roll-scale-in-sen = In-Sen
 piano-roll-scale-whole-tone = Ganzton
 piano-roll-scale-diminished = Vermindert
 piano-roll-scale-chromatic = Chromatisch
+
+## Controller lanes: sustain pedal, pitch bend, and MIDI control changes
+
+piano-roll-controllers = Controller
+piano-roll-controller-choose = Controller zum Zeichnen wählen
+piano-roll-controller-pitch-bend = Pitch Bend
+piano-roll-controller-modulation = Modulation
+piano-roll-controller-volume = Lautstärke
+piano-roll-controller-expression = Expression
+piano-roll-controller-sustain = Haltepedal
+piano-roll-controller-sostenuto = Sostenuto-Pedal
+piano-roll-controller-soft = Leisepedal
+piano-roll-controller-brightness = Helligkeit
+piano-roll-controller-number = CC { $number }
+piano-roll-controller-named = { $name } · CC { $number }
+piano-roll-controller-other = Anderer Controller…
+piano-roll-controller-ramp = Gezeichnete Werte gehen fließend ineinander über. Klicken, um Stufen zu zeichnen.
+piano-roll-controller-hold = Gezeichnete Werte halten in Stufen. Klicken, um fließende Übergänge zu zeichnen.
+piano-roll-controller-draw-hint = Ziehen zum Zeichnen, mit rechts ziehen zum Löschen. Umschalt halten für eine gerade Linie.
+piano-roll-controller-pedal-hint = Ziehen, um das Pedal zu drücken, mit rechts ziehen, um es loszulassen.
+piano-roll-controller-clear = Diese Spur leeren
+piano-roll-controller-number-title = MIDI-Controller wählen
+piano-roll-controller-number-label = Controller-Nummer (0–{ $max })
+piano-roll-controller-edit-failed = Die Controller-Spur konnte nicht bearbeitet werden

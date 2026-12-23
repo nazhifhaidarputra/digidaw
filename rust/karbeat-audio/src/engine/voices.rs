@@ -4,6 +4,7 @@ use std::{ops::Range, sync::Arc};
 
 use crate::{
     engine::{
+        controllers::{ClipTicks, ControllerTracker},
         helper::{FrameGain, LoopBounds, render_audio_waveform},
         stretch_pool::{StretchKey, StretchLease, StretchPool, StretchRate, StretchSource},
     },
@@ -78,6 +79,9 @@ impl<'a> GraphView<'a> {
     }
 }
 
+/// MIDI events a generator voice has room for before a block has to grow its queue.
+const EVENT_CAPACITY: usize = 64;
+
 /// Audio-thread reference to one active generator instance.
 pub struct GeneratorVoice {
     pub id: GeneratorId,
@@ -94,6 +98,8 @@ pub struct GeneratorVoice {
     pub parked: bool,
     /// Frames still owed after the last note/event before the generator can park.
     pub tail_remaining: u32,
+    /// Controllers the pattern lanes drive on the generator.
+    pub controllers: ControllerTracker,
 }
 
 /// What one audio voice plays in a block, decided before anything renders.
@@ -908,13 +914,15 @@ impl GeneratorVoice {
         Self {
             id,
             track_id,
-            midi_events: SmallVec::new(),
+            // Controller lanes send several events a block, so make room for them once.
+            midi_events: SmallVec::with_capacity(EVENT_CAPACITY),
             active,
             playing_keys: Vec::new(),
             playing_notes: SmallVec::new(),
             delivered: false,
             parked: true,
             tail_remaining: 0,
+            controllers: ControllerTracker::default(),
         }
     }
 
@@ -954,11 +962,13 @@ impl GeneratorVoice {
         }
     }
 
-    /// Queues note-offs for every note the plugin is holding.
+    /// Queues note-offs for every note the plugin is holding, then returns the controllers its
+    /// lanes drive to neutral, which lifts the pedal.
     pub fn release_all(&mut self) {
         for index in 0..self.playing_notes.len() {
             self.queue_release(self.playing_notes[index]);
         }
+        self.controllers.release(&mut self.midi_events);
     }
 
     /// Settles this block's events once rendering is done.
@@ -990,6 +1000,7 @@ impl GeneratorVoice {
             self.midi_events
                 .extend(pending.into_iter().map(Self::note_off));
         }
+        self.controllers.finish_block(self.delivered);
         self.parked = !self.delivered;
         self.delivered = false;
     }
@@ -1938,30 +1949,15 @@ impl VoiceState {
         if pattern.length_ticks == 0 {
             return;
         }
-        let (clip_start, clip_length, clip_offset) = match *clip_time {
-            ClipTimeUnit::Ticks {
-                start_time,
-                loop_length,
-                offset_start,
-            } => (
-                u64::from(start_time),
-                u64::from(loop_length),
-                u64::from(offset_start),
-            ),
-            // Legacy sample placement; MIDI clips are created in ticks.
-            ClipTimeUnit::Samples {
-                start_time,
-                loop_length,
-                offset_start,
-            } => (
-                scale.to_ticks(start_time),
-                scale.to_ticks(loop_length),
-                scale.to_ticks(offset_start),
-            ),
-            ClipTimeUnit::Audio { .. } | ClipTimeUnit::TempoAudio { .. } => return,
+        let Some(ClipTicks {
+            start: clip_start,
+            end: clip_end,
+            offset: clip_offset,
+        }) = Self::clip_ticks(clip_time, scale)
+        else {
+            return;
         };
-        let clip_end = clip_start + clip_length;
-        let content_end = clip_offset + clip_length;
+        let content_end = clip_offset + (clip_end - clip_start);
         let offset = Self::block_offset(scale, buffer_start, buffer_end);
 
         for note in &pattern.notes {
@@ -2001,9 +1997,44 @@ impl VoiceState {
         }
     }
 
+    /// Where a MIDI clip plays its pattern, in ticks, or `None` for an audio placement.
+    pub(super) fn clip_ticks(clip_time: &ClipTimeUnit, scale: TickScale) -> Option<ClipTicks> {
+        let (start, length, offset) = match *clip_time {
+            ClipTimeUnit::Ticks {
+                start_time,
+                loop_length,
+                offset_start,
+            } => (
+                u64::from(start_time),
+                u64::from(loop_length),
+                u64::from(offset_start),
+            ),
+            // Legacy sample placement; MIDI clips are created in ticks.
+            ClipTimeUnit::Samples {
+                start_time,
+                loop_length,
+                offset_start,
+            } => (
+                scale.to_ticks(start_time),
+                scale.to_ticks(loop_length),
+                scale.to_ticks(offset_start),
+            ),
+            ClipTimeUnit::Audio { .. } | ClipTimeUnit::TempoAudio { .. } => return None,
+        };
+        Some(ClipTicks {
+            start,
+            end: start + length,
+            offset,
+        })
+    }
+
     /// The frame in the block `buffer_start..buffer_end` that a tick plays on. A tick before
     /// the block plays on its first frame.
-    fn block_offset(scale: TickScale, buffer_start: u32, buffer_end: u32) -> impl Fn(u64) -> usize {
+    pub(super) fn block_offset(
+        scale: TickScale,
+        buffer_start: u32,
+        buffer_end: u32,
+    ) -> impl Fn(u64) -> usize {
         let last_frame = buffer_end.saturating_sub(buffer_start).saturating_sub(1);
         move |tick: u64| {
             let sample = scale.to_samples(tick);

@@ -49,6 +49,7 @@ macro_rules! swap_action {
 mod automation;
 mod batch;
 mod clips;
+mod controllers;
 mod names;
 mod notes;
 mod pools;
@@ -62,6 +63,7 @@ pub use clips::{
     AudioSourceRemoved, ClipEditRecorder, ClipsChanged, ClipsMadeUnique, PatternRemoved,
     PatternsAdded,
 };
+pub use controllers::ControllerLaneChanged;
 pub use names::{
     BusRecolored, BusRenamed, GeneratorRenamed, PatternRenamed, TrackRecolored, TrackRenamed,
     TracksReordered,

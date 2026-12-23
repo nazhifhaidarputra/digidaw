@@ -10,8 +10,14 @@ mod tests {
         test::helpers::{make_ctx, make_seeded_ctx},
         undo,
     };
-    use karbeat_core::core::project::{ClipboardContent, DawSource, clip::ClipSourceType};
+    use karbeat_audio::context::DawContext;
+    use karbeat_core::core::project::{
+        ClipboardContent, DawSource,
+        clip::ClipSourceType,
+        track::controller_lane::{ControllerPoint, ControllerShape, ControllerTarget},
+    };
     use karbeat_core::shared::id::{GeneratorId, PatternId};
+    use karbeat_utils::types::NormalizedF32;
 
     #[test]
     fn get_pattern_happy_path() {
@@ -27,6 +33,38 @@ mod tests {
         let bogus_id = PatternId::from(99999);
         let result = pattern_api::get_pattern(&ctx, &bogus_id);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn a_controller_lane_is_set_and_cleared_as_single_undo_steps() {
+        let (mut ctx, _audio_id, _midi_id, pattern_id) = make_seeded_ctx();
+        let target = ControllerTarget::SUSTAIN;
+        let point = |tick, value| ControllerPoint {
+            tick,
+            value: NormalizedF32::new(value),
+            shape: ControllerShape::Hold,
+        };
+        let points = vec![point(0, 1.0), point(960, 0.0)];
+        let pattern =
+            pattern_api::set_controller_lane(&mut ctx, pattern_id, target, points.clone()).unwrap();
+        assert_eq!(pattern.controller_lane(target).unwrap().points(), points);
+        pattern_api::set_controller_lane(&mut ctx, pattern_id, target, Vec::new()).unwrap();
+
+        let lanes = |ctx: &DawContext| {
+            ctx.app_state.pattern_pool[pattern_id]
+                .controller_lanes
+                .len()
+        };
+        assert_eq!(lanes(&ctx), 0);
+        undo(&mut ctx).unwrap();
+        assert_eq!(lanes(&ctx), 1);
+        undo(&mut ctx).unwrap();
+        assert_eq!(lanes(&ctx), 0);
+        redo(&mut ctx).unwrap();
+        assert_eq!(lanes(&ctx), 1);
+
+        let missing = PatternId::from(99_999);
+        assert!(pattern_api::set_controller_lane(&mut ctx, missing, target, points).is_err());
     }
 
     #[test]

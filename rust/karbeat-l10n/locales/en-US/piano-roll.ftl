@@ -129,3 +129,27 @@ piano-roll-scale-in-sen = In-Sen
 piano-roll-scale-whole-tone = Whole Tone
 piano-roll-scale-diminished = Diminished
 piano-roll-scale-chromatic = Chromatic
+
+## Controller lanes: sustain pedal, pitch bend, and MIDI control changes
+
+piano-roll-controllers = Controllers
+piano-roll-controller-choose = Choose the controller to draw
+piano-roll-controller-pitch-bend = Pitch bend
+piano-roll-controller-modulation = Modulation
+piano-roll-controller-volume = Volume
+piano-roll-controller-expression = Expression
+piano-roll-controller-sustain = Sustain pedal
+piano-roll-controller-sostenuto = Sostenuto pedal
+piano-roll-controller-soft = Soft pedal
+piano-roll-controller-brightness = Brightness
+piano-roll-controller-number = CC { $number }
+piano-roll-controller-named = { $name } · CC { $number }
+piano-roll-controller-other = Other controller…
+piano-roll-controller-ramp = Drawn values ramp smoothly. Click to draw steps.
+piano-roll-controller-hold = Drawn values hold in steps. Click to draw smooth ramps.
+piano-roll-controller-draw-hint = Drag to draw, right-drag to erase. Hold Shift for a straight line.
+piano-roll-controller-pedal-hint = Drag to press the pedal, right-drag to lift it.
+piano-roll-controller-clear = Clear this lane
+piano-roll-controller-number-title = Choose a MIDI controller
+piano-roll-controller-number-label = Controller number (0–{ $max })
+piano-roll-controller-edit-failed = Could not edit the controller lane
