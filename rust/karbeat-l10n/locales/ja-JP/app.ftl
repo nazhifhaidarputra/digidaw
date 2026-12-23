@@ -89,6 +89,9 @@ app-mixer-template-saved = チャンネルテンプレートを { $path } に保
 app-mixer-template-load-failed = チャンネルテンプレートを読み込めませんでした
 app-mixer-template-loaded = チャンネルテンプレートを読み込みました
 app-mixer-template-skipped = 使用できないプラグインをスキップしました：{ $plugins }
+app-track-clone-failed = トラックを複製できませんでした
+app-track-cloned = トラックを複製しました
+app-track-clone-skipped = 使用できないプラグインをスキップしました：{ $plugins }
 
 ## Menu bar
 
@@ -110,3 +113,32 @@ app-menu-redo = やり直す
 app-menu-view = 表示
 app-menu-zoom-in = 拡大
 app-menu-zoom-out = 縮小
+
+## Updates
+
+app-update-available = 新しいアップデート { $version }
+app-update-downloading = アップデートをダウンロード中… { $percent }%
+app-update-installing = アップデートをインストール中…
+app-update-ready = 再起動してアップデート
+app-update-notification-title = アップデートがあります
+app-update-notification-message = { -app-name } { $version } が利用できます。上部の「新しいアップデート」をクリックしてインストールしてください。
+app-update-dialog-title = { $version } にアップデートしますか？
+app-update-dialog-message = { -app-name } { $version } が利用できます (現在のバージョンは { $current })。アップデートをダウンロードしてインストールした後、{ -app-name } が再起動します。
+app-update-dialog-install = ダウンロードしてインストール
+app-update-dialog-later = 後で
+app-update-dialog-release-page = リリースページ
+app-update-dialog-installing = アップデートをインストールしています。パスワードの入力を求められることがあります。
+app-update-dialog-ready = { -app-name } { $version } の準備ができました。今すぐ再起動してアップデートを完了してください。
+app-update-dialog-restart = 今すぐ再起動
+app-update-dialog-failed = アップデートに失敗しました: { $reason }
+app-update-dialog-unsupported = この { -app-name } は「{ $package }」としてインストールされているため、自身でアップデートできません。インストールしたときと同じ方法でアップデートするか、リリースページから { $version } をダウンロードしてください。
+app-update-error-status = アップデートサーバーがステータス { $status } を返しました。
+app-update-error-response = アップデートサーバーから読み取れない応答が返されました。
+app-update-error-no-package = このリリースには「{ $package }」パッケージがありません。
+app-update-error-no-checksum = このリリースには { $file } のチェックサムがありません。
+app-update-error-checksum = ダウンロードしたファイルが破損しています: チェックサムが一致しません。
+app-update-error-download-size = ファイル全体を受信する前にダウンロードが終了しました。
+app-update-error-install = インストーラーが終了コード { $code } で停止しました。
+app-update-error-cancelled = ダウンロードはキャンセルされました。
+app-update-error-not-ready = アップデートはまだインストールされていません。
+app-update-error-restart = 新しいバージョンを起動できませんでした: { $reason }

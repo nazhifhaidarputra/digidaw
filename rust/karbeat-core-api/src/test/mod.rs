@@ -18,5 +18,6 @@ pub mod tempo_audio_clip_tests;
 pub mod tempo_automation_render_tests;
 pub mod timeline_api_tests;
 pub mod track_api_tests;
+pub mod track_clone_api_tests;
 pub mod transport_api_tests;
 pub mod undo_redo_tests;

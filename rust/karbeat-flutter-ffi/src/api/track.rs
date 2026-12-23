@@ -28,8 +28,9 @@ use karbeat_core_api::{
         descriptor, execute_install, execute_removal, track_targets,
     },
     jobs::{JobClass, JobKind, JobSpec},
+    mixer_api::execute_template_effect,
     timeline_selection_api::{self, TimelineSelection},
-    track_api,
+    track_api, track_clone_api,
 };
 
 pub enum UiSourceType {
@@ -265,6 +266,53 @@ fn add_midi_track_with_generator_id_blocking(
             Err("External instrument transaction returned an effect".into())
         }
     }
+}
+
+/// What cloning a track added to the project.
+pub struct UiTrackClone {
+    /// The project with the clone in it.
+    pub state: UiApplicationState,
+    /// Names of the effects that could not be recreated, such as external plugins that are no
+    /// longer on this machine.
+    pub skipped: Vec<String>,
+}
+
+/// Clones a track with its clips, instrument, effects, mixer settings, routing, and automation,
+/// and places the clone below it.
+///
+/// Undone as one step when the track has only built-in plugins; external plugins cannot be
+/// undone and clear the undo history.
+pub async fn clone_track(ctx: &DawContext, track_id: u64) -> Result<UiTrackClone, String> {
+    let ctx = ctx.clone();
+    run_job(
+        JobSpec::new(JobKind::PluginInstall, JobClass::Control),
+        move |_| {
+            clone_track_blocking(&ctx, TrackId::from_u64(track_id))
+                .map_err(|error| format!("{error:#}"))
+        },
+    )
+    .await
+}
+
+fn clone_track_blocking(ctx: &DawContext, track_id: TrackId) -> anyhow::Result<UiTrackClone> {
+    let operation = ctx.begin_project_operation();
+    let pending = track_clone_api::begin_clone_track(&operation.read_core(), track_id)?;
+    let captured = track_clone_api::execute_track_clone_capture(pending)?;
+    let instrument = track_clone_api::begin_clone_instrument(&operation.read_core(), &captured)?;
+    let instrument = instrument.map(execute_install).transpose()?;
+    let mut clone =
+        track_clone_api::create_track_clone(&mut operation.write_core(), captured, instrument)?;
+    for (source, saved) in clone.take_effects() {
+        let pending = clone.begin_effect(&operation.read_core(), saved);
+        let completed = execute_template_effect(pending);
+        clone.commit_effect(&mut operation.write_core(), source, completed);
+    }
+    let mut core = operation.write_core();
+    let cloned = track_clone_api::commit_clone_track(&mut core, clone)?;
+    Ok(UiTrackClone {
+        state: UiApplicationState::from(core.app_state.clone()),
+        skipped: cloned.skipped,
+    })
 }
 
 /// Swaps the generator of a MIDI track for another one by its registry ID, keeping the track's

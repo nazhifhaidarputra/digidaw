@@ -1,9 +1,9 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/blocking_task_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
@@ -49,11 +49,16 @@ Future<void> importMidiFileWithPicker(
 /// picker fails, which is reported.
 Future<String?> _pickMidiFile(WidgetRef ref) async {
   try {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['mid', 'midi'],
+    return await pickFile(
+      purpose: FilePickerPurpose.midi,
+      title: tr('source-choose-midi'),
+      filters: [
+        FileTypeFilter(
+          label: tr('common-file-type-midi'),
+          extensions: const ['mid', 'midi'],
+        ),
+      ],
     );
-    return result?.files.single.path;
   } catch (error, stackTrace) {
     AppLogger.error('Could not select a MIDI file: $error');
     ref

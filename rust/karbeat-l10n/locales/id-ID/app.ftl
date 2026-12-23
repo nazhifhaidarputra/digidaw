@@ -92,6 +92,9 @@ app-mixer-template-saved = Templat kanal disimpan ke { $path }
 app-mixer-template-load-failed = Tidak dapat memuat templat kanal
 app-mixer-template-loaded = Templat kanal dimuat
 app-mixer-template-skipped = Plugin yang tidak tersedia dilewati: { $plugins }
+app-track-clone-failed = Tidak dapat mengkloning trek
+app-track-cloned = Trek dikloning
+app-track-clone-skipped = Plugin yang tidak tersedia dilewati: { $plugins }
 
 ## Menu bar
 
@@ -113,3 +116,32 @@ app-menu-redo = Ulangi
 app-menu-view = Tampilan
 app-menu-zoom-in = Perbesar
 app-menu-zoom-out = Perkecil
+
+## Updates
+
+app-update-available = Pembaruan Baru { $version }
+app-update-downloading = Mengunduh pembaruan… { $percent }%
+app-update-installing = Memasang pembaruan…
+app-update-ready = Mulai ulang untuk memperbarui
+app-update-notification-title = Pembaruan tersedia
+app-update-notification-message = { -app-name } { $version } sudah tersedia. Klik "Pembaruan Baru" di bagian atas untuk memasangnya.
+app-update-dialog-title = Perbarui ke { $version }?
+app-update-dialog-message = { -app-name } { $version } sudah tersedia; salinan ini versi { $current }. Pembaruan akan diunduh dan dipasang, lalu { -app-name } dimulai ulang.
+app-update-dialog-install = Unduh dan pasang
+app-update-dialog-later = Nanti
+app-update-dialog-release-page = Halaman rilis
+app-update-dialog-installing = Memasang pembaruan. Sistem mungkin meminta kata sandi Anda.
+app-update-dialog-ready = { -app-name } { $version } sudah siap. Mulai ulang sekarang untuk menyelesaikan pembaruan.
+app-update-dialog-restart = Mulai ulang sekarang
+app-update-dialog-failed = Pembaruan gagal: { $reason }
+app-update-dialog-unsupported = Salinan { -app-name } ini dipasang sebagai "{ $package }" dan tidak dapat memperbarui dirinya sendiri. Perbarui dengan cara yang sama seperti saat memasangnya, atau unduh { $version } dari halaman rilis.
+app-update-error-status = Server pembaruan menjawab dengan status { $status }.
+app-update-error-response = Server pembaruan mengirim respons yang tidak dapat dibaca.
+app-update-error-no-package = Rilis ini tidak memiliki paket "{ $package }".
+app-update-error-no-checksum = Rilis ini tidak memiliki checksum untuk { $file }.
+app-update-error-checksum = Berkas yang diunduh rusak: checksum-nya tidak cocok.
+app-update-error-download-size = Unduhan berhenti sebelum seluruh berkas diterima.
+app-update-error-install = Pemasang berhenti dengan kode keluar { $code }.
+app-update-error-cancelled = Unduhan dibatalkan.
+app-update-error-not-ready = Pembaruan belum dipasang.
+app-update-error-restart = Tidak dapat memulai versi baru: { $reason }

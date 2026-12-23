@@ -32,6 +32,9 @@ pub struct Preferences {
     /// Where and how hosted plugins are scanned.
     #[serde(deserialize_with = "lenient::section")]
     pub plugin_scan: PluginScanSettings,
+    /// Folders the file dialogs open in.
+    #[serde(deserialize_with = "lenient::section")]
+    pub file_dialogs: FileDialogSettings,
 }
 
 impl SettingsFile for Preferences {
@@ -338,6 +341,15 @@ pub struct ShortcutSettings {
     /// Chord bound to each changed action, by action id.
     #[serde(deserialize_with = "lenient::map")]
     pub overrides: BTreeMap<String, ShortcutChord>,
+}
+
+/// Folders the file dialogs open in.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FileDialogSettings {
+    /// Folder last used for each kind of file, by kind id.
+    #[serde(deserialize_with = "lenient::map")]
+    pub folders: BTreeMap<String, PathBuf>,
 }
 
 /// Where and how hosted plugins are scanned.

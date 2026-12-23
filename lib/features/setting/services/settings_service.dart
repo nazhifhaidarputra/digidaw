@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart' as picker;
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/src/rust/api/mitigation.dart' as mitigation_api;
 import 'package:karbeat/src/rust/api/project.dart';
@@ -120,8 +120,9 @@ class SettingsService {
     String? initialDirectory,
   }) {
     return attemptAsync(
-      () => FilePicker.getDirectoryPath(
-        dialogTitle: dialogTitle,
+      () => picker.pickFolder(
+        purpose: picker.FilePickerPurpose.defaultFolder,
+        title: dialogTitle,
         initialDirectory: initialDirectory,
       ),
     );

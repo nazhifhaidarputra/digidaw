@@ -95,6 +95,9 @@ app-mixer-template-saved = Kanaalsjabloon opgeslagen in { $path }
 app-mixer-template-load-failed = Kan het kanaalsjabloon niet laden
 app-mixer-template-loaded = Kanaalsjabloon geladen
 app-mixer-template-skipped = Niet-beschikbare plug-ins overgeslagen: { $plugins }
+app-track-clone-failed = Kan de track niet klonen
+app-track-cloned = Track gekloond
+app-track-clone-skipped = Niet-beschikbare plug-ins overgeslagen: { $plugins }
 
 ## Menu bar
 
@@ -116,3 +119,32 @@ app-menu-redo = Opnieuw
 app-menu-view = Beeld
 app-menu-zoom-in = Inzoomen
 app-menu-zoom-out = Uitzoomen
+
+## Updates
+
+app-update-available = Nieuwe update { $version }
+app-update-downloading = Update downloaden… { $percent }%
+app-update-installing = Update installeren…
+app-update-ready = Herstarten om bij te werken
+app-update-notification-title = Update beschikbaar
+app-update-notification-message = { -app-name } { $version } is beschikbaar. Klik bovenaan op ‘Nieuwe update’ om die te installeren.
+app-update-dialog-title = Bijwerken naar { $version }?
+app-update-dialog-message = { -app-name } { $version } is beschikbaar; deze kopie is versie { $current }. De update wordt gedownload en geïnstalleerd, daarna herstart { -app-name }.
+app-update-dialog-install = Downloaden en installeren
+app-update-dialog-later = Later
+app-update-dialog-release-page = Releasepagina
+app-update-dialog-installing = De update wordt geïnstalleerd. Je systeem kan om je wachtwoord vragen.
+app-update-dialog-ready = { -app-name } { $version } is klaar. Herstart nu om de update af te ronden.
+app-update-dialog-restart = Nu herstarten
+app-update-dialog-failed = De update is mislukt: { $reason }
+app-update-dialog-unsupported = Deze kopie van { -app-name } is geïnstalleerd als ‘{ $package }’ en kan zichzelf niet bijwerken. Werk haar bij op de manier waarop je haar hebt geïnstalleerd, of download { $version } van de releasepagina.
+app-update-error-status = De updateserver antwoordde met status { $status }.
+app-update-error-response = De updateserver stuurde een antwoord dat niet gelezen kon worden.
+app-update-error-no-package = De release heeft geen ‘{ $package }’-pakket.
+app-update-error-no-checksum = De release heeft geen controlesom voor { $file }.
+app-update-error-checksum = Het gedownloade bestand is beschadigd: de controlesom komt niet overeen.
+app-update-error-download-size = De download stopte voordat het hele bestand binnen was.
+app-update-error-install = Het installatieprogramma stopte met afsluitcode { $code }.
+app-update-error-cancelled = De download is geannuleerd.
+app-update-error-not-ready = De update is nog niet geïnstalleerd.
+app-update-error-restart = Kan de nieuwe versie niet starten: { $reason }

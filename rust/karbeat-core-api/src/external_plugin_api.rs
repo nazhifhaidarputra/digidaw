@@ -355,23 +355,42 @@ pub fn begin_add_template_effect(
     target: EffectTarget,
     saved: &PluginInstance,
 ) -> anyhow::Result<PendingPluginInstall> {
+    let (registry_id, preset) = saved_install(ctx, saved)?;
+    let mut pending = begin_add_effect(ctx, target, registry_id)?;
+    pending.preset = preset;
+    Ok(pending)
+}
+
+/// Prepares to add a new MIDI track played by a copy of an external instrument, with its saved
+/// state. The plugin is found as in [`begin_add_template_effect`].
+pub(crate) fn begin_add_saved_instrument(
+    ctx: &DawContext,
+    saved: &PluginInstance,
+) -> anyhow::Result<PendingPluginInstall> {
+    let (registry_id, preset) = saved_install(ctx, saved)?;
+    let mut pending = begin_add_instrument(ctx, registry_id)?;
+    pending.preset = preset;
+    Ok(pending)
+}
+
+/// The catalog ID and settings that recreate a saved external plugin.
+fn saved_install(ctx: &DawContext, saved: &PluginInstance) -> anyhow::Result<(u32, InstallPreset)> {
     let external = saved
         .external
         .as_ref()
-        .context("Saved effect is not an external plugin")?;
+        .context("Saved plugin is not an external plugin")?;
     let registry_id = ctx
         .plugin_catalog
         .resolve(&external.descriptor.identity)
         .with_context(|| format!("{} is not installed on this computer", saved.name))?
         .id;
-    let mut pending = begin_add_effect(ctx, target, registry_id)?;
-    pending.preset = InstallPreset {
+    let preset = InstallPreset {
         state: external.state.clone(),
         bypass: saved.bypass,
         mix: saved.mix(),
         display_name: saved.display_name.clone(),
     };
-    Ok(pending)
+    Ok((registry_id, preset))
 }
 
 fn wait_for_install(

@@ -95,6 +95,9 @@ app-mixer-template-saved = Modello di canale salvato in { $path }
 app-mixer-template-load-failed = Impossibile caricare il modello di canale
 app-mixer-template-loaded = Modello di canale caricato
 app-mixer-template-skipped = Plugin non disponibili ignorati: { $plugins }
+app-track-clone-failed = Impossibile clonare la traccia
+app-track-cloned = Traccia clonata
+app-track-clone-skipped = Plugin non disponibili ignorati: { $plugins }
 
 ## Menu bar
 
@@ -116,3 +119,32 @@ app-menu-redo = Ripeti
 app-menu-view = Vista
 app-menu-zoom-in = Ingrandisci
 app-menu-zoom-out = Riduci
+
+## Updates
+
+app-update-available = Nuovo aggiornamento { $version }
+app-update-downloading = Download dell’aggiornamento… { $percent }%
+app-update-installing = Installazione dell’aggiornamento…
+app-update-ready = Riavvia per aggiornare
+app-update-notification-title = Aggiornamento disponibile
+app-update-notification-message = { -app-name } { $version } è disponibile. Fai clic su «Nuovo aggiornamento» in alto per installarlo.
+app-update-dialog-title = Aggiornare a { $version }?
+app-update-dialog-message = { -app-name } { $version } è disponibile; questa copia è la versione { $current }. L’aggiornamento viene scaricato e installato, poi { -app-name } si riavvia.
+app-update-dialog-install = Scarica e installa
+app-update-dialog-later = Più tardi
+app-update-dialog-release-page = Pagina della release
+app-update-dialog-installing = Installazione dell’aggiornamento in corso. Il sistema potrebbe chiederti la password.
+app-update-dialog-ready = { -app-name } { $version } è pronto. Riavvia ora per completare l’aggiornamento.
+app-update-dialog-restart = Riavvia ora
+app-update-dialog-failed = L’aggiornamento non è riuscito: { $reason }
+app-update-dialog-unsupported = Questa copia di { -app-name } è stata installata come «{ $package }» e non può aggiornarsi da sola. Aggiornala nello stesso modo in cui l’hai installata, oppure scarica { $version } dalla pagina della release.
+app-update-error-status = Il server degli aggiornamenti ha risposto con lo stato { $status }.
+app-update-error-response = Il server degli aggiornamenti ha inviato una risposta illeggibile.
+app-update-error-no-package = La release non contiene un pacchetto «{ $package }».
+app-update-error-no-checksum = La release non contiene un checksum per { $file }.
+app-update-error-checksum = Il file scaricato è danneggiato: il checksum non corrisponde.
+app-update-error-download-size = Il download si è interrotto prima di ricevere l’intero file.
+app-update-error-install = Il programma di installazione si è fermato con il codice di uscita { $code }.
+app-update-error-cancelled = Il download è stato annullato.
+app-update-error-not-ready = L’aggiornamento non è ancora installato.
+app-update-error-restart = Impossibile avviare la nuova versione: { $reason }

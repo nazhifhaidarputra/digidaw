@@ -14,7 +14,7 @@ import 'project.dart';
 import 'timeline.dart';
 part 'track.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `add_midi_track_with_generator_id_blocking`, `delete_track_blocking`, `replace_track_generator_blocking`, `retime_clips`, `timeline_selection`
+// These functions are ignored because they are not marked as `pub`: `add_midi_track_with_generator_id_blocking`, `clone_track_blocking`, `delete_track_blocking`, `replace_track_generator_blocking`, `retime_clips`, `timeline_selection`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `from`, `from`, `from`
 
 Future<UiClip> createClip({
@@ -110,6 +110,16 @@ Future<UiTrack> addMidiTrackWithGeneratorId({
   ctx: ctx,
   registryId: registryId,
 );
+
+/// Clones a track with its clips, instrument, effects, mixer settings, routing, and automation,
+/// and places the clone below it.
+///
+/// Undone as one step when the track has only built-in plugins; external plugins cannot be
+/// undone and clear the undo history.
+Future<UiTrackClone> cloneTrack({
+  required DawContext ctx,
+  required int trackId,
+}) => RustLib.instance.api.crateApiTrackCloneTrack(ctx: ctx, trackId: trackId);
 
 /// Swaps the generator of a MIDI track for another one by its registry ID, keeping the track's
 /// clips, mixer channel, and routing. Returns the updated track.
@@ -476,3 +486,26 @@ class UiSelectedRegions {
 }
 
 enum UiSourceType { audio, midi }
+
+/// What cloning a track added to the project.
+class UiTrackClone {
+  /// The project with the clone in it.
+  final UiApplicationState state;
+
+  /// Names of the effects that could not be recreated, such as external plugins that are no
+  /// longer on this machine.
+  final List<String> skipped;
+
+  const UiTrackClone({required this.state, required this.skipped});
+
+  @override
+  int get hashCode => state.hashCode ^ skipped.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiTrackClone &&
+          runtimeType == other.runtimeType &&
+          state == other.state &&
+          skipped == other.skipped;
+}

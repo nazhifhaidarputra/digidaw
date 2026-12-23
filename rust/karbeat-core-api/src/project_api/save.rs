@@ -29,7 +29,7 @@ use karbeat_core::core::{
         channel_template::{ChannelTemplate, ensure_channel_template_path, save_channel_template},
         project_loader::save_daw_project,
     },
-    project::{ApplicationState, GeneratorInstanceType, plugin::PluginInstance},
+    project::{ApplicationState, GeneratorInstanceType, TrackId, plugin::PluginInstance},
 };
 
 static NEXT_REQUEST: AtomicU32 = AtomicU32::new(1);
@@ -865,6 +865,59 @@ fn execute_channel_template_save_with(
         .map(|effect| effect.instance.clone())
         .collect();
     save_channel_template(&project.path, &ChannelTemplate::new(effects))
+}
+
+/// A copy of the project in which one track is about to get its live state.
+pub(crate) struct PendingTrackCapture {
+    track: TrackId,
+    project: PendingProjectSave,
+}
+
+pub(crate) fn begin_track_capture(ctx: &DawContext, track: TrackId) -> PendingTrackCapture {
+    PendingTrackCapture {
+        track,
+        project: begin_save(ctx, Path::new("")),
+    }
+}
+
+/// Returns the copied project with the track's generator, effects, and mixer channel as they
+/// currently sound. The live project stays as it was.
+///
+/// A failed external plugin has no live instance to ask, so it keeps its stored state.
+pub(crate) fn execute_track_capture(
+    pending: PendingTrackCapture,
+) -> anyhow::Result<ApplicationState> {
+    let PendingTrackCapture { track, mut project } = pending;
+    if !project.has_engine {
+        return Ok(project.saved);
+    }
+    let channel = MixerChannelTarget::Track(track);
+    let generator = project
+        .saved
+        .tracks
+        .get(track)
+        .and_then(|track| track.generator.as_ref())
+        .map(|generator| PluginTarget::Generator(generator.id));
+    let requested = generator
+        .into_iter()
+        .chain(channel_plugin_targets(&project.saved, &channel))
+        .filter(|target| !project.external_plugin_failures.contains_key(target))
+        .map(PendingTarget::Plugin)
+        .chain([PendingTarget::Mixer(channel)])
+        .collect();
+    let (plugins, mixer) = collect(&project.handles, Duration::from_secs(2), requested)?;
+    let host_state_capture = project.host_state_capture.clone();
+    apply_captured_plugins(
+        &mut project.saved,
+        &project.plugin_registry,
+        plugins,
+        &mut |identity, instance| host_state_capture.capture_state(identity, instance),
+    )?;
+    for snapshot in mixer {
+        apply_mixer_snapshot(&mut project.saved, &snapshot)
+            .context("Mixer channel disappeared during capture")?;
+    }
+    Ok(project.saved)
 }
 
 /// The plugin targets of a channel's effects, in processing order.

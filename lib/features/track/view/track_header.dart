@@ -319,6 +319,16 @@ class TrackHeader extends ConsumerWidget {
           },
         ),
         DawContextAction(
+          title: tr('track-clone-track'),
+          icon: Icons.copy,
+          onTap: () async {
+            AppLogger.info("Clone track requested for ID: ${track.id}");
+            await ref
+                .read(trackListStateProvider.notifier)
+                .cloneTrack(trackId: trackId);
+          },
+        ),
+        DawContextAction(
           title: tr('track-move-up'),
           icon: Icons.arrow_upward,
           onTap: () async {

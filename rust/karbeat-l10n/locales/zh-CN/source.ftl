@@ -84,3 +84,5 @@ source-audio-load-failed = 加载音频源时出错：{ $error }
 source-patterns = 样式
 source-no-patterns = 没有样式。
 source-pattern-subtitle = ID：{ $id } | { $name }
+source-choose-audio = 选择音频文件
+source-choose-midi = 选择 MIDI 文件

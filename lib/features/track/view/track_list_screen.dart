@@ -31,6 +31,7 @@ import 'package:karbeat/features/track/view/gain_envelope_editor.dart';
 import 'package:karbeat/features/track/view/grid_painter.dart';
 import 'package:karbeat/features/track/view/mixer_channel_side_panel.dart';
 import 'package:karbeat/features/track/view/track_header.dart';
+import 'package:karbeat/features/track/view/track_height_control.dart';
 import 'package:karbeat/features/track/view/timeline_items_panel.dart';
 import 'package:karbeat/shared/enums/global.dart';
 import 'package:karbeat/shared/models/export_audio.dart';
@@ -47,7 +48,9 @@ import 'package:karbeat/core/widgets/db_level_meter.dart';
 import 'package:karbeat/core/widgets/overlap_shade.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
 import 'package:karbeat/core/widgets/rename_dialog.dart';
-import 'package:karbeat/core/widgets/daw_input_detector.dart';
+import 'package:karbeat/core/input/cursor/cursor_gesture_controller.dart'
+    show CursorZoom;
+import 'package:karbeat/core/input/cursor/cursor_gesture_region.dart';
 import 'package:karbeat/features/track/view/midi_drawer.dart';
 import 'package:karbeat/features/track/view/waveform_painter.dart';
 

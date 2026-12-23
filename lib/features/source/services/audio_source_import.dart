@@ -1,10 +1,10 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/blocking_task_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
@@ -74,8 +74,11 @@ Future<void> replaceAudioSourceWithPicker(
 /// the picker fails, which is reported.
 Future<String?> _pickAudioFile(WidgetRef ref) async {
   try {
-    final result = await FilePicker.pickFiles(type: FileType.audio);
-    return result?.files.single.path;
+    return await pickFile(
+      purpose: FilePickerPurpose.audio,
+      title: tr('source-choose-audio'),
+      filters: [FileTypeFilter.audio()],
+    );
   } catch (error, stackTrace) {
     AppLogger.error('Could not select an audio file: $error');
     ref

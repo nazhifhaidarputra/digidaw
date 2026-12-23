@@ -1,5 +1,23 @@
 part of 'track_list_screen.dart';
 
+/// Height of the automation rows under a track: the expand bar, and the lanes
+/// while it is open.
+final _trackAutomationExtentProvider = Provider.family<double, int>((
+  ref,
+  trackId,
+) {
+  final lanes = ref.watch(trackAutomationProvider(trackId));
+  if (lanes.isEmpty) return 0;
+  if (!ref.watch(trackAutomationExpandedProvider(trackId))) {
+    return AutomationExpandBar.extent;
+  }
+  return lanes.fold(
+    AutomationExpandBar.extent,
+    (extent, entry) =>
+        extent + ref.watch(automationLaneLayoutProvider(entry.laneId)).height,
+  );
+});
+
 class _SplitTrackView extends ConsumerStatefulWidget {
   final List<int> trackIds;
   final double itemHeight;
@@ -51,6 +69,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   StreamSubscription? _posSub;
 
   bool _isCtrlPressed = false;
+  bool _isAltPressed = false;
 
   // Range selection state is now managed by rangeSelectProvider.
   // No local state needed here — the per-track TrackRangeSelectOverlay
@@ -178,9 +197,12 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
           LogicalKeyboardKey.controlRight,
         );
 
-    if (isCtrl != _isCtrlPressed && mounted) {
+    final isAlt = HardwareKeyboard.instance.isAltPressed;
+
+    if ((isCtrl != _isCtrlPressed || isAlt != _isAltPressed) && mounted) {
       setState(() {
         _isCtrlPressed = isCtrl;
+        _isAltPressed = isAlt;
       });
     }
     return false;
@@ -254,6 +276,52 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
       controller.jumpTo(newScroll);
     }
   }
+
+  /// Scales every track's height, keeping what is at [focalY] of the vertical
+  /// scroll view in place (its top edge by default).
+  void _setTrackHeightScale(double scale, {double focalY = 0}) {
+    final before = ref.read(trackListStateProvider);
+    ref
+        .read(trackListStateProvider.notifier)
+        .setTrackHeightScale(scale, defaultHeight: widget.itemHeight);
+    final after = ref.read(trackListStateProvider);
+    final trackIds = _trackOrderController.value;
+    if (after.trackHeightScale == before.trackHeightScale ||
+        trackIds.isEmpty ||
+        !_timelineController.hasClients) {
+      return;
+    }
+
+    final position = _timelineController.position;
+    final focalOffset = position.pixels + focalY;
+    var top = _timelineRowOffset(TimelineRow.track(trackIds.first)) ?? 0;
+    // Growth of the rows so far, and of what is above the focal point.
+    var growth = 0.0;
+    var growthAboveFocal = 0.0;
+    for (final trackId in trackIds) {
+      final height = _trackHeightOf(before, trackId);
+      final change = _trackHeightOf(after, trackId) - height;
+      if (focalOffset > top) {
+        final passed = ((focalOffset - top) / height).clamp(0.0, 1.0);
+        growthAboveFocal = growth + change * passed;
+      }
+      top += height + ref.read(_trackAutomationExtentProvider(trackId));
+      growth += change;
+    }
+
+    final maxScroll = math.max(0.0, position.maxScrollExtent + growth);
+    final target = (position.pixels + growthAboveFocal).clamp(0.0, maxScroll);
+    // The rows take their new height in the coming layout, so the offset must
+    // change with it instead of scrolling now, against the old extent.
+    for (final controller in [_timelineController, _headerController]) {
+      if (controller.hasClients) controller.position.correctPixels(target);
+    }
+  }
+
+  void _zoomTrackHeights(CursorZoom zoom) => _setTrackHeightScale(
+    ref.read(trackListStateProvider).trackHeightScale * zoom.scale,
+    focalY: zoom.focalPoint.dy,
+  );
 
   void _handleTimelineGesture(BuildContext context, Offset localPosition) {
     final selectedTool = ref.read(workspaceStateProvider).selectedTool;
@@ -381,46 +449,62 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
       height: 36,
       color: colors.surfaceContainerLow,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Text(
-              tr('workspace-snap-to-grid'),
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-            ),
-            const SizedBox(width: 8),
-            PopupSelect<GridSize>(
-              value: workspaceState.gridSize,
-              items: [
-                for (final size in GridSize.values)
-                  PopupSelectItem(value: size, label: size.label),
-              ],
-              onChanged: (size) =>
-                  ref.read(workspaceStateProvider.notifier).setGridSize(size),
-            ),
-            const SizedBox(width: 16),
-            _buildToolbarToggle(
-              icon: Icons.vertical_split,
-              label: tr('track-right-panel'),
-              isActive: workspaceState.isRightPanelExpanded,
-              onPressed: () =>
-                  ref.read(workspaceStateProvider.notifier).toggleRightPanel(),
-            ),
-            const SizedBox(width: 8),
-            Tooltip(
-              message: tr('track-resizing-audio-clips-stretches-their'),
-              child: _buildToolbarToggle(
-                icon: Icons.open_in_full,
-                label: tr('track-stretch'),
-                isActive: workspaceState.resizeStretches,
-                onPressed: () => ref
-                    .read(workspaceStateProvider.notifier)
-                    .toggleResizeStretches(),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Text(
+                    tr('workspace-snap-to-grid'),
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  PopupSelect<GridSize>(
+                    value: workspaceState.gridSize,
+                    items: [
+                      for (final size in GridSize.values)
+                        PopupSelectItem(value: size, label: size.label),
+                    ],
+                    onChanged: (size) => ref
+                        .read(workspaceStateProvider.notifier)
+                        .setGridSize(size),
+                  ),
+                  const SizedBox(width: 16),
+                  _buildToolbarToggle(
+                    icon: Icons.vertical_split,
+                    label: tr('track-right-panel'),
+                    isActive: workspaceState.isRightPanelExpanded,
+                    onPressed: () => ref
+                        .read(workspaceStateProvider.notifier)
+                        .toggleRightPanel(),
+                  ),
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: tr('track-resizing-audio-clips-stretches-their'),
+                    child: _buildToolbarToggle(
+                      icon: Icons.open_in_full,
+                      label: tr('track-stretch'),
+                      isActive: workspaceState.resizeStretches,
+                      onPressed: () => ref
+                          .read(workspaceStateProvider.notifier)
+                          .toggleResizeStretches(),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 12),
+          TrackHeightControl(
+            defaultHeight: widget.itemHeight,
+            onScaleChanged: _setTrackHeightScale,
+          ),
+        ],
       ),
     );
   }
@@ -484,7 +568,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   /// [_buildBusAutomationTimelineSection] and [_buildTimelineTrackWidget].
   /// Null when the row is not shown.
   double? _timelineRowOffset(TimelineRow target) {
-    const expandBarHeight = 26.0;
+    const expandBarHeight = AutomationExpandBar.extent;
     const channelLanePadding = 4.0;
     final automation = ref.read(automationProvider);
     final index = ref.read(automationLaneIndexProvider);
@@ -557,9 +641,44 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
 
   /// Effective arranger row height of a track, honoring shrunk tracks.
   double _trackHeightOf(TrackListState state, int trackId) =>
-      state.collapsedTrackIds.contains(trackId)
-      ? TrackListNotifier.collapsedLaneHeight
-      : (state.trackIdHeightMap.get(trackId) ?? widget.itemHeight).toDouble();
+      state.trackHeightOf(trackId, defaultHeight: widget.itemHeight);
+
+  /// The rows of every track, on the header or the timeline side.
+  ///
+  /// Each row's extent is computed rather than measured: a measured list keeps
+  /// the old offsets of rows it has scrolled past, so changing every height at
+  /// once would misplace the visible rows.
+  Widget _buildTrackSliver(
+    Widget Function(BuildContext context, List<int> trackIds, int index)
+    itemBuilder,
+  ) {
+    return ValueListenableBuilder<List<int>>(
+      valueListenable: _trackOrderController,
+      builder: (context, trackIds, _) => Consumer(
+        builder: (context, ref, _) {
+          final heights = ref.watch(
+            trackListStateProvider.select(
+              (state) => [
+                for (final trackId in trackIds) _trackHeightOf(state, trackId),
+              ].lock,
+            ),
+          );
+          final extents = [
+            for (final (index, trackId) in trackIds.indexed)
+              heights[index] +
+                  ref.watch(_trackAutomationExtentProvider(trackId)),
+          ];
+          return SliverVariedExtentList.builder(
+            itemCount: trackIds.length,
+            findChildIndexCallback: _findTrackIndex,
+            itemExtentBuilder: (index, _) => extents.elementAtOrNull(index),
+            itemBuilder: (context, index) =>
+                itemBuilder(context, trackIds, index),
+          );
+        },
+      ),
+    );
+  }
 
   /// Header side of one automation lane. Mirrors
   /// [_buildAutomationLaneTimelineRow] so both sides share the same height.
@@ -681,22 +800,21 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
           ),
         ),
         Expanded(
-          child: CustomScrollView(
-            controller: _headerController,
-            slivers: [
-              SliverToBoxAdapter(child: _buildMasterHeader()),
-              _buildBusAutomationHeaderSection(),
-              ValueListenableBuilder<List<int>>(
-                valueListenable: _trackOrderController,
-                builder: (context, trackIds, _) => SliverList.builder(
-                  itemCount: trackIds.length,
-                  findChildIndexCallback: _findTrackIndex,
-                  itemBuilder: (context, index) =>
-                      _buildHeaderItem(context, trackIds, index),
-                ),
-              ),
-              SliverToBoxAdapter(child: _buildAddButton()),
-            ],
+          child: CursorGestureRegion(
+            onSecondaryZoom: _zoomTrackHeights,
+            child: CustomScrollView(
+              controller: _headerController,
+              // While Alt is held, scrolling changes the track heights.
+              physics: _isAltPressed
+                  ? const UnclampedNeverScrollableScrollPhysics()
+                  : null,
+              slivers: [
+                SliverToBoxAdapter(child: _buildMasterHeader()),
+                _buildBusAutomationHeaderSection(),
+                _buildTrackSliver(_buildHeaderItem),
+                SliverToBoxAdapter(child: _buildAddButton()),
+              ],
+            ),
           ),
         ),
       ],
@@ -803,16 +921,10 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   }
 
   void _onHeaderResize(int trackId, double dy) {
-    final current =
-        ref
-            .read(trackListStateProvider)
-            .trackIdHeightMap
-            .get(trackId)
-            ?.toDouble() ??
-        widget.itemHeight;
+    final current = _trackHeightOf(ref.read(trackListStateProvider), trackId);
     ref
         .read(trackListStateProvider.notifier)
-        .changeHeight(trackId: trackId, newHeight: (current + dy).round());
+        .changeHeight(trackId: trackId, newHeight: current + dy);
   }
 
   void _onHeaderResizeReset(int trackId) {
@@ -936,7 +1048,8 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
     // whole split view on every zoom step.
     double currentZoom() =>
         ref.read(workspaceStateProvider).horizontalZoomLevel;
-    final bool isZooming = _isCtrlPressed || selectedTool == ToolSelection.zoom;
+    final bool isZooming =
+        _isCtrlPressed || _isAltPressed || selectedTool == ToolSelection.zoom;
 
     MouseCursor handleCursor() {
       if (isPlacing) return SystemMouseCursors.move;
@@ -986,17 +1099,14 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
                       setState(() {});
                     }
                   },
-                  child: DawInputDetector(
-                    onCtrlScroll: (delta, localPosition) {
-                      final double multiplier = delta > 0 ? 0.9 : 1.1;
-                      _updateZoom(currentZoom() * multiplier, localPosition.dx);
-                    },
-                    onPinchZoom: (details) {
-                      _updateZoom(
-                        currentZoom() * details.scale,
-                        details.focalPoint.dx,
-                      );
-                    },
+                  child: CursorGestureRegion(
+                    // The zoom level counts ticks per pixel, so zooming in
+                    // lowers it.
+                    onZoom: (zoom) => _updateZoom(
+                      currentZoom() / zoom.scale,
+                      zoom.focalPoint.dx,
+                    ),
+                    onSecondaryZoom: _zoomTrackHeights,
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onPanUpdate: (details) {
@@ -1253,74 +1363,62 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   }
 
   Widget _buildTimelineTrackWidget() {
-    return ValueListenableBuilder<List<int>>(
-      valueListenable: _trackOrderController,
-      builder: (context, trackIds, _) => SliverList.builder(
-        itemCount: trackIds.length,
-        findChildIndexCallback: _findTrackIndex,
-        itemBuilder: (context, index) {
-          final trackId = trackIds[index];
-          return Consumer(
-            key: ValueKey(trackId),
-            builder: (context, ref, _) {
-              final isExpanded = ref.watch(
-                trackAutomationExpandedProvider(trackId),
-              );
-              final lanes = ref.watch(trackAutomationProvider(trackId));
-              final trackColor = ref.watch(
-                projectProvider.select(
-                  (s) =>
-                      s.value?.tracks[trackId]?.color.fromRGBorRGBAtoColor() ??
-                      Theme.of(context).colorScheme.outline,
-                ),
-              );
+    return _buildTrackSliver((context, trackIds, index) {
+      final trackId = trackIds[index];
+      return Consumer(
+        key: ValueKey(trackId),
+        builder: (context, ref, _) {
+          final isExpanded = ref.watch(
+            trackAutomationExpandedProvider(trackId),
+          );
+          final lanes = ref.watch(trackAutomationProvider(trackId));
+          final trackColor = ref.watch(
+            projectProvider.select(
+              (s) =>
+                  s.value?.tracks[trackId]?.color.fromRGBorRGBAtoColor() ??
+                  Theme.of(context).colorScheme.outline,
+            ),
+          );
 
-              final height = ref.watch(
-                trackListStateProvider.select(
-                  (s) => _trackHeightOf(s, trackId),
-                ),
-              );
-              final isCollapsed = ref.watch(
-                trackListStateProvider.select(
-                  (s) => s.collapsedTrackIds.contains(trackId),
-                ),
-              );
+          final height = ref.watch(
+            trackListStateProvider.select((s) => _trackHeightOf(s, trackId)),
+          );
+          final isCollapsed = ref.watch(
+            trackListStateProvider.select(
+              (s) => s.collapsedTrackIds.contains(trackId),
+            ),
+          );
 
-              final sr = ref.read(transportProvider).value?.sampleRate ?? 48000;
+          final sr = ref.read(transportProvider).value?.sampleRate ?? 48000;
 
-              return Column(
-                children: [
-                  AudioTrackSlot(
-                    trackId: trackId,
-                    height: height,
-                    collapsed: isCollapsed,
-                    horizontalScrollController: _trackContentController,
-                    sampleRate: sr,
-                  ),
-                  if (lanes.isNotEmpty)
-                    AutomationExpandBar(
-                      isExpanded: isExpanded,
-                      laneCount: lanes.length,
-                      trackColor: trackColor,
-                      onTap: () => ref
-                          .read(automationProvider.notifier)
-                          .toggleTrackAutomationExpanded(trackId),
-                    ),
-                  if (isExpanded)
-                    ...lanes.map(
-                      (entry) => _buildAutomationLaneTimelineRow(
-                        entry,
-                        trackColor,
-                        sr,
-                      ),
-                    ),
-                ],
-              );
-            },
+          return Column(
+            children: [
+              AudioTrackSlot(
+                trackId: trackId,
+                height: height,
+                collapsed: isCollapsed,
+                horizontalScrollController: _trackContentController,
+                sampleRate: sr,
+              ),
+              if (lanes.isNotEmpty)
+                AutomationExpandBar(
+                  isExpanded: isExpanded,
+                  laneCount: lanes.length,
+                  trackColor: trackColor,
+                  onTap: () => ref
+                      .read(automationProvider.notifier)
+                      .toggleTrackAutomationExpanded(trackId),
+                ),
+              if (isExpanded)
+                ...lanes.map(
+                  (entry) =>
+                      _buildAutomationLaneTimelineRow(entry, trackColor, sr),
+                ),
+            ],
           );
         },
-      ),
-    );
+      );
+    });
   }
 
   Widget _buildMasterTimelineAutomationLanes() {
@@ -1624,6 +1722,11 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
 }
 
 class AutomationExpandBar extends StatelessWidget {
+  /// Height it takes up, with its bottom margin.
+  static const double extent = _height + _bottomMargin;
+  static const double _height = 24;
+  static const double _bottomMargin = 2;
+
   final bool isExpanded;
   final int laneCount;
   final Color trackColor;
@@ -1641,8 +1744,8 @@ class AutomationExpandBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      height: 24,
-      margin: const EdgeInsets.only(bottom: 2),
+      height: _height,
+      margin: const EdgeInsets.only(bottom: _bottomMargin),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,

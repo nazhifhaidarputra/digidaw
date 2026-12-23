@@ -92,6 +92,9 @@ app-mixer-template-saved = 通道模板已保存到 { $path }
 app-mixer-template-load-failed = 无法加载通道模板
 app-mixer-template-loaded = 已加载通道模板
 app-mixer-template-skipped = 已跳过不可用的插件：{ $plugins }
+app-track-clone-failed = 无法克隆轨道
+app-track-cloned = 已克隆轨道
+app-track-clone-skipped = 已跳过不可用的插件：{ $plugins }
 
 ## Menu bar
 
@@ -113,3 +116,32 @@ app-menu-redo = 重做
 app-menu-view = 视图
 app-menu-zoom-in = 放大
 app-menu-zoom-out = 缩小
+
+## Updates
+
+app-update-available = 新版本 { $version }
+app-update-downloading = 正在下载更新… { $percent }%
+app-update-installing = 正在安装更新…
+app-update-ready = 重启以完成更新
+app-update-notification-title = 有可用更新
+app-update-notification-message = { -app-name } { $version } 已发布。点击顶部的“新版本”即可安装。
+app-update-dialog-title = 更新到 { $version }？
+app-update-dialog-message = { -app-name } { $version } 已发布；当前版本为 { $current }。更新将被下载并安装，然后 { -app-name } 会重新启动。
+app-update-dialog-install = 下载并安装
+app-update-dialog-later = 稍后
+app-update-dialog-release-page = 发布页面
+app-update-dialog-installing = 正在安装更新。系统可能会要求输入密码。
+app-update-dialog-ready = { -app-name } { $version } 已准备就绪。立即重启以完成更新。
+app-update-dialog-restart = 立即重启
+app-update-dialog-failed = 更新失败：{ $reason }
+app-update-dialog-unsupported = 此 { -app-name } 以“{ $package }”方式安装，无法自行更新。请按照安装时的方式进行更新，或从发布页面下载 { $version }。
+app-update-error-status = 更新服务器返回了状态 { $status }。
+app-update-error-response = 更新服务器发送了无法读取的响应。
+app-update-error-no-package = 此发布版本没有“{ $package }”安装包。
+app-update-error-no-checksum = 此发布版本没有 { $file } 的校验和。
+app-update-error-checksum = 下载的文件已损坏：校验和不匹配。
+app-update-error-download-size = 下载在接收完整个文件之前就结束了。
+app-update-error-install = 安装程序以退出代码 { $code } 停止。
+app-update-error-cancelled = 下载已取消。
+app-update-error-not-ready = 更新尚未安装。
+app-update-error-restart = 无法启动新版本：{ $reason }

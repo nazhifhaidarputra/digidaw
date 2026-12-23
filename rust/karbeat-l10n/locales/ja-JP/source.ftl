@@ -84,3 +84,5 @@ source-audio-load-failed = オーディオソースの読み込みエラー：{ 
 source-patterns = パターン
 source-no-patterns = パターンはありません。
 source-pattern-subtitle = ID：{ $id } | { $name }
+source-choose-audio = オーディオファイルを選択
+source-choose-midi = MIDI ファイルを選択

@@ -92,6 +92,9 @@ app-mixer-template-saved = 채널 템플릿을 { $path }에 저장했습니다
 app-mixer-template-load-failed = 채널 템플릿을 불러올 수 없습니다
 app-mixer-template-loaded = 채널 템플릿을 불러왔습니다
 app-mixer-template-skipped = 사용할 수 없는 플러그인을 건너뛰었습니다: { $plugins }
+app-track-clone-failed = 트랙을 복제할 수 없습니다
+app-track-cloned = 트랙을 복제했습니다
+app-track-clone-skipped = 사용할 수 없는 플러그인을 건너뛰었습니다: { $plugins }
 
 ## Menu bar
 
@@ -113,3 +116,32 @@ app-menu-redo = 다시 실행
 app-menu-view = 보기
 app-menu-zoom-in = 확대
 app-menu-zoom-out = 축소
+
+## Updates
+
+app-update-available = 새 업데이트 { $version }
+app-update-downloading = 업데이트 다운로드 중… { $percent }%
+app-update-installing = 업데이트 설치 중…
+app-update-ready = 다시 시작하여 업데이트
+app-update-notification-title = 업데이트 사용 가능
+app-update-notification-message = { -app-name } { $version }을(를) 사용할 수 있습니다. 위쪽의 "새 업데이트"를 클릭하여 설치하세요.
+app-update-dialog-title = { $version }(으)로 업데이트할까요?
+app-update-dialog-message = { -app-name } { $version }을(를) 사용할 수 있습니다. 현재 버전은 { $current }입니다. 업데이트를 다운로드하여 설치한 다음 { -app-name }이(가) 다시 시작됩니다.
+app-update-dialog-install = 다운로드 및 설치
+app-update-dialog-later = 나중에
+app-update-dialog-release-page = 릴리스 페이지
+app-update-dialog-installing = 업데이트를 설치하는 중입니다. 시스템에서 암호를 물을 수 있습니다.
+app-update-dialog-ready = { -app-name } { $version } 준비가 끝났습니다. 지금 다시 시작하여 업데이트를 완료하세요.
+app-update-dialog-restart = 지금 다시 시작
+app-update-dialog-failed = 업데이트 실패: { $reason }
+app-update-dialog-unsupported = 이 { -app-name }은(는) "{ $package }"(으)로 설치되어 스스로 업데이트할 수 없습니다. 설치한 방법과 같은 방법으로 업데이트하거나 릴리스 페이지에서 { $version }을(를) 다운로드하세요.
+app-update-error-status = 업데이트 서버가 상태 { $status }(으)로 응답했습니다.
+app-update-error-response = 업데이트 서버가 읽을 수 없는 응답을 보냈습니다.
+app-update-error-no-package = 이 릴리스에는 "{ $package }" 패키지가 없습니다.
+app-update-error-no-checksum = 이 릴리스에는 { $file }의 체크섬이 없습니다.
+app-update-error-checksum = 다운로드한 파일이 손상되었습니다. 체크섬이 일치하지 않습니다.
+app-update-error-download-size = 전체 파일을 받기 전에 다운로드가 끝났습니다.
+app-update-error-install = 설치 프로그램이 종료 코드 { $code }(으)로 중지되었습니다.
+app-update-error-cancelled = 다운로드가 취소되었습니다.
+app-update-error-not-ready = 업데이트가 아직 설치되지 않았습니다.
+app-update-error-restart = 새 버전을 시작할 수 없습니다: { $reason }

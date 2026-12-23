@@ -93,6 +93,9 @@ app-mixer-template-saved = Saved channel template to { $path }
 app-mixer-template-load-failed = Could not load channel template
 app-mixer-template-loaded = Loaded channel template
 app-mixer-template-skipped = Skipped unavailable plugins: { $plugins }
+app-track-clone-failed = Could not clone the track
+app-track-cloned = Track cloned
+app-track-clone-skipped = Skipped unavailable plugins: { $plugins }
 
 ## Menu bar
 
@@ -117,3 +120,34 @@ app-menu-zoom-out = Zoom out
 
 app-project-saved-title = Project saved
 app-project-saved-message = Project successfully saved to { $path }
+
+## Updates
+
+# Shown at the top of the workspace once a newer release is known. $version is its tag, such as v0.11.0.
+app-update-available = New Update { $version }
+app-update-downloading = Downloading update… { $percent }%
+app-update-installing = Installing update…
+app-update-ready = Restart to update
+app-update-notification-title = Update available
+app-update-notification-message = { -app-name } { $version } is available. Click "New Update" at the top to install it.
+app-update-dialog-title = Update to { $version }?
+app-update-dialog-message = { -app-name } { $version } is available; this copy is version { $current }. The update is downloaded and installed, then { -app-name } restarts.
+app-update-dialog-install = Download and install
+app-update-dialog-later = Later
+app-update-dialog-release-page = Release page
+app-update-dialog-installing = Installing the update. Your system may ask for your password.
+app-update-dialog-ready = { -app-name } { $version } is ready. Restart now to finish the update.
+app-update-dialog-restart = Restart now
+app-update-dialog-failed = The update failed: { $reason }
+# $package is how this copy was installed, such as flatpak or source.
+app-update-dialog-unsupported = This copy of { -app-name } was installed as "{ $package }" and cannot update itself. Update it the way you installed it, or download { $version } from the release page.
+app-update-error-status = The update server answered with status { $status }.
+app-update-error-response = The update server sent a response that could not be read.
+app-update-error-no-package = The release has no "{ $package }" package.
+app-update-error-no-checksum = The release has no checksum for { $file }.
+app-update-error-checksum = The downloaded file is damaged: its checksum does not match.
+app-update-error-download-size = The download ended before the whole file arrived.
+app-update-error-install = The installer stopped with exit code { $code }.
+app-update-error-cancelled = The download was cancelled.
+app-update-error-not-ready = The update is not installed yet.
+app-update-error-restart = Could not start the new version: { $reason }

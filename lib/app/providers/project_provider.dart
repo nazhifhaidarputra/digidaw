@@ -281,6 +281,24 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
     };
   }
 
+  /// Clones the track [trackId] and publishes the project with the clone.
+  /// Returns the names of effects that could not be recreated.
+  Future<Result<List<String>>> cloneTrack(int trackId) async {
+    var skipped = const <String>[];
+    final result = await _applyHistoryOperation(() async {
+      final value = await track_api.cloneTrack(
+        ctx: dawContext,
+        trackId: trackId,
+      );
+      skipped = value.skipped;
+      return value.state;
+    }, errorTitle: tr('app-track-clone-failed'));
+    return switch (result) {
+      Ok() => Result.ok(skipped),
+      Error(:final error) => Result.error(error),
+    };
+  }
+
   /// Deletes a pattern and every clip that plays it as one undo step, then
   /// publishes the project the backend returns.
   Future<Result<void>> removePattern(int patternId) {

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/crash_recovery_provider.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/workspace/services/project_file_actions.dart';
 import 'package:karbeat/src/rust/api/mitigation.dart' as mitigation_api;
@@ -185,11 +185,14 @@ class _CrashReportTile extends ConsumerWidget {
         tooltip: tr('workspace-recovery-export-report'),
         icon: const Icon(Icons.download),
         onPressed: () async {
-          final destination = await FilePicker.saveFile(
-            dialogTitle: tr('workspace-recovery-export-dialog'),
-            fileName: '${report.id}.json',
-            type: FileType.custom,
-            allowedExtensions: const ['json'],
+          final destination = await pickSaveFile(
+            purpose: FilePickerPurpose.crashReport,
+            title: tr('workspace-recovery-export-dialog'),
+            suggestedName: '${report.id}.json',
+            filter: FileTypeFilter(
+              label: tr('common-file-type-json'),
+              extensions: const ['json'],
+            ),
           );
           if (destination == null) return;
           await ref

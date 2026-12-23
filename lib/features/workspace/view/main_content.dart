@@ -136,7 +136,7 @@ class _MainContentState extends ConsumerState<MainContent>
                 left: false,
                 child: showInfoBar
                     ? const WorkspaceInfoBar()
-                    : const SizedBox.shrink(),
+                    : const WorkspaceUpdateBar(),
               ),
               Expanded(child: _buildMainContentNavigator(currentView)),
               // Floating action panels in the views sit right above the dock.

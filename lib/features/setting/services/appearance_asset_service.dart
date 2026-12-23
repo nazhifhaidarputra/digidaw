@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 
@@ -19,47 +19,66 @@ class AppearanceAssetService {
   static const catppuccinLatteColorThemeSource =
       'assets/themes/catppuccin_latte.json';
 
+  static const momoTalkColorThemeSource = 'assets/themes/momotalk.json';
+  static const draculaColorThemeSource = 'assets/themes/dracula.json';
+  static const tokyoNightColorThemeSource = 'assets/themes/tokyo_night.json';
+
   /// Asset keys of the colour themes shipped with the app, in menu order.
   static const bundledColorThemes = [
     digidawDarkColorThemeSource,
     digidawLightColorThemeSource,
     catppuccinMochaColorThemeSource,
     catppuccinLatteColorThemeSource,
+    momoTalkColorThemeSource,
+    draculaColorThemeSource,
+    tokyoNightColorThemeSource,
   ];
 
   static const maxColorThemeFileBytes = 1024 * 1024;
 
   Future<Result<String?>> pickBackgroundImage() {
-    return attemptAsync(() async {
-      final result = await FilePicker.pickFiles(
-        dialogTitle: tr('settings-appearance-background-dialog'),
-        type: FileType.custom,
-        allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp'],
-      );
-      return result?.files.single.path;
-    });
+    return attemptAsync(
+      () => pickFile(
+        purpose: FilePickerPurpose.image,
+        title: tr('settings-appearance-background-dialog'),
+        filters: [
+          FileTypeFilter(
+            label: tr('common-file-type-image'),
+            extensions: const ['jpg', 'jpeg', 'png', 'webp'],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<Result<String?>> pickFontFile() {
-    return attemptAsync(() async {
-      final result = await FilePicker.pickFiles(
-        dialogTitle: tr('settings-appearance-font-dialog'),
-        type: FileType.custom,
-        allowedExtensions: const ['ttf', 'otf'],
-      );
-      return result?.files.single.path;
-    });
+    return attemptAsync(
+      () => pickFile(
+        purpose: FilePickerPurpose.font,
+        title: tr('settings-appearance-font-dialog'),
+        filters: [
+          FileTypeFilter(
+            label: tr('common-file-type-font'),
+            extensions: const ['ttf', 'otf'],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<Result<String?>> pickColorThemeFile() {
-    return attemptAsync(() async {
-      final result = await FilePicker.pickFiles(
-        dialogTitle: tr('settings-appearance-theme-dialog'),
-        type: FileType.custom,
-        allowedExtensions: const ['json'],
-      );
-      return result?.files.single.path;
-    });
+    return attemptAsync(
+      () => pickFile(
+        purpose: FilePickerPurpose.colorTheme,
+        title: tr('settings-appearance-theme-dialog'),
+        filters: [
+          FileTypeFilter(
+            label: tr('common-file-type-json'),
+            extensions: const ['json'],
+          ),
+        ],
+      ),
+    );
   }
 
   /// Reads the JSON text of a colour theme from a bundled asset key or a

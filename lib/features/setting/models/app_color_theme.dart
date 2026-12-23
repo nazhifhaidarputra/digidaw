@@ -42,5 +42,11 @@ abstract class AppColorTheme with _$AppColorTheme {
     Color? inverseSurface,
     Color? onInverseSurface,
     Color? inversePrimary,
+
+    /// Background of the bar along the top of the workspace and of app bars.
+    Color? appBar,
+
+    /// Text and icons on [appBar].
+    Color? onAppBar,
   }) = _AppColorTheme;
 }

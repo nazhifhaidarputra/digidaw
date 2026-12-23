@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/app/providers/app_update_provider.dart';
 import 'package:karbeat/app/providers/background_jobs_provider.dart';
 import 'package:karbeat/app/providers/crash_recovery_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/app_theme.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/input/input.dart';
 import 'package:karbeat/core/input/text_input_shortcut_manager.dart';
 import 'package:karbeat/core/l10n/fluent_localizer.dart';
@@ -182,6 +184,8 @@ class _KarbeatAppState extends ConsumerState<KarbeatApp> {
       setState(() {
         _isRustInitialized = true;
       });
+      // Runs in the background; a newer release is announced once.
+      unawaited(ref.read(appUpdateProvider.notifier).checkForUpdate());
     } catch (e, stackTrace) {
       if (mounted) {
         ref
@@ -321,6 +325,7 @@ class _KarbeatAppState extends ConsumerState<KarbeatApp> {
     return Shortcuts.manager(
       manager: _shortcutManager,
       child: MaterialApp(
+        navigatorKey: filePickerNavigatorKey,
         title: 'DigiDAW',
         theme: lightTheme,
         darkTheme: darkTheme,

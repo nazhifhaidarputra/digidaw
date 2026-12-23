@@ -109,6 +109,19 @@ Future<void> saveShortcutOverrides({
   overrides: overrides,
 );
 
+/// Folder the file dialog last used for each kind of file, by kind id.
+Future<Map<String, String>> loadFileDialogFolders() =>
+    RustLib.instance.api.crateApiSettingsLoadFileDialogFolders();
+
+/// Remembers `folder` as the one the file dialog opens in for `kind`.
+Future<void> saveFileDialogFolder({
+  required String kind,
+  required String folder,
+}) => RustLib.instance.api.crateApiSettingsSaveFileDialogFolder(
+  kind: kind,
+  folder: folder,
+);
+
 Future<List<UiAutomationTemplate>> loadAutomationTemplates() =>
     RustLib.instance.api.crateApiSettingsLoadAutomationTemplates();
 

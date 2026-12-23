@@ -1,7 +1,8 @@
-import 'package:file_picker/file_picker.dart' as picker;
-import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+
+export 'package:karbeat/core/file_picker/file_type_filter.dart'
+    show withFileExtension;
 
 /// Native file extension for DigiDAW projects.
 const dgdawProjectExtension = 'dgdaw';
@@ -9,43 +10,26 @@ const dgdawProjectExtension = 'dgdaw';
 /// Extension used by projects saved before the `.dgdaw` format.
 const karbeatProjectExtension = 'karbeat';
 
-/// Project save filter. The description is shown by the desktop file dialog.
-XTypeGroup get dgdawProjectTypeGroup => XTypeGroup(
+/// Project save filter.
+FileTypeFilter get dgdawProjectTypeGroup => FileTypeFilter(
   label: tr('workspace-file-type-project'),
-  extensions: const <String>[dgdawProjectExtension],
+  extensions: const [dgdawProjectExtension],
 );
 
 /// Legacy project filter, kept so old `.karbeat` projects can still be opened.
-XTypeGroup get karbeatProjectTypeGroup => XTypeGroup(
+FileTypeFilter get karbeatProjectTypeGroup => FileTypeFilter(
   label: tr('workspace-file-type-karbeat-project'),
-  extensions: const <String>[karbeatProjectExtension],
+  extensions: const [karbeatProjectExtension],
 );
 
 /// File extension for mixer channel templates.
 const channelTemplateExtension = 'effch';
 
-/// Channel template save filter.
-XTypeGroup get channelTemplateTypeGroup => XTypeGroup(
+/// Channel template filter.
+FileTypeFilter get channelTemplateTypeGroup => FileTypeFilter(
   label: tr('workspace-file-type-channel-template'),
-  extensions: const <String>[channelTemplateExtension],
+  extensions: const [channelTemplateExtension],
 );
-
-List<XTypeGroup> get _projectOpenTypeGroups => [
-  dgdawProjectTypeGroup,
-  karbeatProjectTypeGroup,
-];
-
-/// Desktop file dialogs can show named filter groups. Mobile pickers fall back
-/// to `file_picker`, which only supports extension filters.
-bool get _usesDesktopTypeLabels {
-  if (kIsWeb) return false;
-  return switch (defaultTargetPlatform) {
-    TargetPlatform.linux ||
-    TargetPlatform.windows ||
-    TargetPlatform.macOS => true,
-    _ => false,
-  };
-}
 
 /// Whether [path] names a project file this app can open.
 bool isSupportedProjectFile(String path) {
@@ -59,64 +43,38 @@ bool isSupportedProjectFile(String path) {
 ///
 /// Returns `null` when the user cancels.
 Future<String?> pickProjectFileToOpen({String? initialDirectory}) async {
-  if (!_usesDesktopTypeLabels) {
-    final result = await picker.FilePicker.pickFiles(
-      initialDirectory: initialDirectory,
-      type: picker.FileType.custom,
-      allowedExtensions: <String>[
-        dgdawProjectExtension,
-        karbeatProjectExtension,
-      ],
-    );
-    final path = result?.files.single.path;
-    if (path == null) return null;
-    return isSupportedProjectFile(path) ? path : null;
-  }
-
-  final file = await openFile(
-    acceptedTypeGroups: _projectOpenTypeGroups,
+  final path = await pickFile(
+    purpose: FilePickerPurpose.project,
+    title: tr('workspace-file-open-project'),
+    filters: [dgdawProjectTypeGroup, karbeatProjectTypeGroup],
     initialDirectory: initialDirectory,
-    confirmButtonText: tr('workspace-file-open'),
   );
-  if (file == null) return null;
-  final path = file.path;
-  return isSupportedProjectFile(path) ? path : null;
+  return path != null && isSupportedProjectFile(path) ? path : null;
 }
 
 /// Opens the save chooser, starting in [initialDirectory] when given, and
 /// returns a path ending in `.dgdaw`.
 ///
 /// Returns `null` when the user cancels.
-Future<String?> pickProjectFileToSave({String? initialDirectory}) async {
-  if (!_usesDesktopTypeLabels) {
-    final path = await picker.FilePicker.saveFile(
-      initialDirectory: initialDirectory,
-      fileName: 'untitled.$dgdawProjectExtension',
-      type: picker.FileType.custom,
-      allowedExtensions: const <String>[dgdawProjectExtension],
-    );
-    return path == null ? null : withFileExtension(path, dgdawProjectExtension);
-  }
-
-  final location = await getSaveLocation(
-    acceptedTypeGroups: <XTypeGroup>[dgdawProjectTypeGroup],
-    initialDirectory: initialDirectory,
+Future<String?> pickProjectFileToSave({String? initialDirectory}) {
+  return pickSaveFile(
+    purpose: FilePickerPurpose.project,
+    title: tr('workspace-file-save-project'),
+    filter: dgdawProjectTypeGroup,
     suggestedName: 'untitled.$dgdawProjectExtension',
-    confirmButtonText: tr('common-save'),
+    initialDirectory: initialDirectory,
   );
-  if (location == null) return null;
-  return withFileExtension(location.path, dgdawProjectExtension);
 }
 
 /// File dialog filter for an audio export format.
-XTypeGroup audioExportTypeGroup(String extension) {
+FileTypeFilter audioExportTypeGroup(String extension) {
   final normalizedExtension = extension.toLowerCase();
-  return XTypeGroup(
+  return FileTypeFilter(
     label: tr('workspace-file-type-audio', {
       'format': normalizedExtension.toUpperCase(),
       'extension': normalizedExtension,
     }),
-    extensions: <String>[normalizedExtension],
+    extensions: [normalizedExtension],
   );
 }
 
@@ -128,27 +86,15 @@ Future<String?> pickAudioExportFileToSave({
   required String fileName,
   required String extension,
   String? initialDirectory,
-}) async {
-  final normalizedExtension = extension.toLowerCase();
-  final suggestedName = withFileExtension(fileName, normalizedExtension);
-  if (!_usesDesktopTypeLabels) {
-    final path = await picker.FilePicker.saveFile(
-      initialDirectory: initialDirectory,
-      fileName: suggestedName,
-      type: picker.FileType.custom,
-      allowedExtensions: <String>[normalizedExtension],
-    );
-    return path == null ? null : withFileExtension(path, normalizedExtension);
-  }
-
-  final location = await getSaveLocation(
-    acceptedTypeGroups: <XTypeGroup>[audioExportTypeGroup(normalizedExtension)],
+}) {
+  return pickSaveFile(
+    purpose: FilePickerPurpose.audioExport,
+    title: tr('workspace-file-export-audio'),
+    filter: audioExportTypeGroup(extension),
+    suggestedName: withFileExtension(fileName, extension),
+    confirmLabel: tr('workspace-file-export'),
     initialDirectory: initialDirectory,
-    suggestedName: suggestedName,
-    confirmButtonText: tr('workspace-file-export'),
   );
-  if (location == null) return null;
-  return withFileExtension(location.path, normalizedExtension);
 }
 
 /// Suggested file name for a template of the channel called [channelName].
@@ -163,59 +109,22 @@ String channelTemplateFileName(String channelName) {
 /// `.effch`.
 ///
 /// Returns `null` when the user cancels.
-Future<String?> pickChannelTemplateFileToSave(String channelName) async {
-  final suggestedName = channelTemplateFileName(channelName);
-  if (!_usesDesktopTypeLabels) {
-    final path = await picker.FilePicker.saveFile(
-      fileName: suggestedName,
-      type: picker.FileType.custom,
-      allowedExtensions: const <String>[channelTemplateExtension],
-    );
-    return path == null
-        ? null
-        : withFileExtension(path, channelTemplateExtension);
-  }
-
-  final location = await getSaveLocation(
-    acceptedTypeGroups: <XTypeGroup>[channelTemplateTypeGroup],
-    suggestedName: suggestedName,
-    confirmButtonText: tr('common-save'),
+Future<String?> pickChannelTemplateFileToSave(String channelName) {
+  return pickSaveFile(
+    purpose: FilePickerPurpose.channelTemplate,
+    title: tr('workspace-file-save-template'),
+    filter: channelTemplateTypeGroup,
+    suggestedName: channelTemplateFileName(channelName),
   );
-  if (location == null) return null;
-  return withFileExtension(location.path, channelTemplateExtension);
 }
 
 /// Opens the chooser for a channel template to load.
 ///
 /// Returns `null` when the user cancels.
-Future<String?> pickChannelTemplateFileToOpen() async {
-  if (!_usesDesktopTypeLabels) {
-    final result = await picker.FilePicker.pickFiles(
-      type: picker.FileType.custom,
-      allowedExtensions: const <String>[channelTemplateExtension],
-    );
-    return result?.files.single.path;
-  }
-
-  final file = await openFile(
-    acceptedTypeGroups: <XTypeGroup>[channelTemplateTypeGroup],
-    confirmButtonText: tr('workspace-file-open'),
+Future<String?> pickChannelTemplateFileToOpen() {
+  return pickFile(
+    purpose: FilePickerPurpose.channelTemplate,
+    title: tr('workspace-file-open-template'),
+    filters: [channelTemplateTypeGroup],
   );
-  return file?.path;
-}
-
-/// [path] with exactly [extension] as its final extension.
-///
-/// An existing extension is replaced so a save dialog cannot leave the file
-/// with a type the app did not offer.
-String withFileExtension(String path, String extension) {
-  final normalizedExtension = extension.toLowerCase();
-  if (path.toLowerCase().endsWith('.$normalizedExtension')) return path;
-
-  final lastSlash = path.lastIndexOf(RegExp(r'[/\\]'));
-  final lastDot = path.lastIndexOf('.');
-  if (lastDot > lastSlash + 1) {
-    return '${path.substring(0, lastDot)}.$normalizedExtension';
-  }
-  return '$path.$normalizedExtension';
 }

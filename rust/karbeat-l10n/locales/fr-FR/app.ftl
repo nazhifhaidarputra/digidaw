@@ -95,6 +95,9 @@ app-mixer-template-saved = Modèle de piste enregistré dans { $path }
 app-mixer-template-load-failed = Impossible de charger le modèle de piste
 app-mixer-template-loaded = Modèle de piste chargé
 app-mixer-template-skipped = Plugins indisponibles ignorés : { $plugins }
+app-track-clone-failed = Impossible de cloner la piste
+app-track-cloned = Piste clonée
+app-track-clone-skipped = Plugins indisponibles ignorés : { $plugins }
 
 ## Menu bar
 
@@ -116,3 +119,32 @@ app-menu-redo = Rétablir
 app-menu-view = Affichage
 app-menu-zoom-in = Zoom avant
 app-menu-zoom-out = Zoom arrière
+
+## Updates
+
+app-update-available = Nouvelle mise à jour { $version }
+app-update-downloading = Téléchargement de la mise à jour… { $percent } %
+app-update-installing = Installation de la mise à jour…
+app-update-ready = Redémarrer pour mettre à jour
+app-update-notification-title = Mise à jour disponible
+app-update-notification-message = { -app-name } { $version } est disponible. Cliquez sur « Nouvelle mise à jour » en haut pour l’installer.
+app-update-dialog-title = Mettre à jour vers { $version } ?
+app-update-dialog-message = { -app-name } { $version } est disponible ; cette copie est la version { $current }. La mise à jour est téléchargée et installée, puis { -app-name } redémarre.
+app-update-dialog-install = Télécharger et installer
+app-update-dialog-later = Plus tard
+app-update-dialog-release-page = Page de la version
+app-update-dialog-installing = Installation de la mise à jour. Votre système peut vous demander votre mot de passe.
+app-update-dialog-ready = { -app-name } { $version } est prêt. Redémarrez maintenant pour terminer la mise à jour.
+app-update-dialog-restart = Redémarrer maintenant
+app-update-dialog-failed = La mise à jour a échoué : { $reason }
+app-update-dialog-unsupported = Cette copie de { -app-name } a été installée en tant que « { $package } » et ne peut pas se mettre à jour elle-même. Mettez-la à jour comme vous l’avez installée, ou téléchargez { $version } depuis la page de la version.
+app-update-error-status = Le serveur de mise à jour a répondu avec le statut { $status }.
+app-update-error-response = Le serveur de mise à jour a envoyé une réponse illisible.
+app-update-error-no-package = La version ne contient pas de paquet « { $package } ».
+app-update-error-no-checksum = La version ne contient pas de somme de contrôle pour { $file }.
+app-update-error-checksum = Le fichier téléchargé est endommagé : sa somme de contrôle ne correspond pas.
+app-update-error-download-size = Le téléchargement s’est arrêté avant la réception du fichier complet.
+app-update-error-install = Le programme d’installation s’est arrêté avec le code de sortie { $code }.
+app-update-error-cancelled = Le téléchargement a été annulé.
+app-update-error-not-ready = La mise à jour n’est pas encore installée.
+app-update-error-restart = Impossible de lancer la nouvelle version : { $reason }

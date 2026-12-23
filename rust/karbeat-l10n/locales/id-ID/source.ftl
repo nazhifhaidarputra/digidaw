@@ -84,3 +84,5 @@ source-audio-load-failed = Galat saat memuat sumber audio: { $error }
 source-patterns = Pola
 source-no-patterns = Tidak ada pola.
 source-pattern-subtitle = ID: { $id } | { $name }
+source-choose-audio = Pilih file audio
+source-choose-midi = Pilih file MIDI

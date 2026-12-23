@@ -143,7 +143,7 @@ class WorkspaceControlDock extends ConsumerWidget {
             tooltip: tr('workspace-dock-pick-tool'),
             choices: toolChoices,
             selected: workspace.selectedTool,
-            color: colors.secondary,
+            color: colors.primary,
             onSelected: (tool) =>
                 ref.read(workspaceStateProvider.notifier).selectTool(tool),
           );
@@ -160,7 +160,7 @@ class WorkspaceControlDock extends ConsumerWidget {
           tools = _DockSegment<ToolSelection>(
             choices: toolChoices,
             selected: workspace.selectedTool,
-            color: colors.secondary,
+            color: colors.primary,
             labels: density == DockDensity.wide
                 ? _SegmentLabels.selected
                 : _SegmentLabels.none,
@@ -399,7 +399,7 @@ class _DockTransport extends ConsumerWidget {
         _RoundToggle(
           tooltip: tr('workspace-transport-loop'),
           icon: Icons.loop,
-          color: colors.tertiary,
+          color: colors.primary,
           isActive: isLooping,
           onTap: () => ref.read(transportProvider.notifier).toggleLoop(),
         ),
@@ -573,7 +573,7 @@ class _WorkspaceToggles extends ConsumerWidget {
           _RoundToggle(
             tooltip: toggle.label,
             icon: toggle.icon,
-            color: colors.secondary,
+            color: colors.primary,
             isActive: toggle.isActive,
             onTap: toggle.onToggle,
           ),
@@ -603,7 +603,7 @@ class _WorkspaceTogglesMenu extends ConsumerWidget {
             checked: toggle.isActive,
             child: Row(
               children: [
-                Icon(toggle.icon, size: 18, color: colors.secondary),
+                Icon(toggle.icon, size: 18, color: colors.primary),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
@@ -620,7 +620,7 @@ class _WorkspaceTogglesMenu extends ConsumerWidget {
         dimension: 38,
         child: Icon(
           Icons.more_horiz,
-          color: anyActive ? colors.secondary : colors.onSurfaceVariant,
+          color: anyActive ? colors.primary : colors.onSurfaceVariant,
         ),
       ),
     );

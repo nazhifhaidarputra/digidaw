@@ -1,6 +1,6 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/src/rust/api/audio.dart' as audio_api;
@@ -20,13 +20,13 @@ class MetronomeSoundService {
   }
 
   Future<Result<String?>> pickSound() {
-    return attemptAsync(() async {
-      final result = await FilePicker.pickFiles(
-        dialogTitle: tr('settings-audio-metronome-dialog'),
-        type: FileType.audio,
-      );
-      return result?.files.single.path;
-    });
+    return attemptAsync(
+      () => pickFile(
+        purpose: FilePickerPurpose.audio,
+        title: tr('settings-audio-metronome-dialog'),
+        filters: [FileTypeFilter.audio()],
+      ),
+    );
   }
 
   /// Renders the file at [path] into the downbeat and offbeat clicks, saves

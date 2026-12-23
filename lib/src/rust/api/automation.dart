@@ -11,7 +11,7 @@ import 'project.dart';
 import 'track.dart';
 part 'automation.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `narrow`, `to_region_ids`
+// These functions are ignored because they are not marked as `pub`: `edit_toggling_tempo_automation`, `narrow`, `to_region_ids`, `tracking_tempo_automation`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
 /// Fetch the list of (modulation_id, automation_id, automation_lane) where

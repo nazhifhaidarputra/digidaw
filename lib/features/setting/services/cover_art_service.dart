@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/src/rust/api/project.dart' show encodeCoverArt;
@@ -24,12 +24,16 @@ const coverImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'];
 /// returned image and must dispose it.
 Future<Result<ui.Image?>> pickCoverSource() {
   return attemptAsync(() async {
-    final picked = await FilePicker.pickFiles(
-      dialogTitle: tr('settings-project-cover-dialog'),
-      type: FileType.custom,
-      allowedExtensions: coverImageExtensions,
+    final path = await pickFile(
+      purpose: FilePickerPurpose.image,
+      title: tr('settings-project-cover-dialog'),
+      filters: [
+        FileTypeFilter(
+          label: tr('common-file-type-image'),
+          extensions: coverImageExtensions,
+        ),
+      ],
     );
-    final path = picked?.files.single.path;
     if (path == null) return null;
     return decodeCoverSource(await File(path).readAsBytes());
   });

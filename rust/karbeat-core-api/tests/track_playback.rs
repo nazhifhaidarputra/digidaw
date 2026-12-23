@@ -6,17 +6,17 @@
 )]
 
 use karbeat_audio::{
-    commands::AudioCommand,
+    commands::{AudioCommand, MixerChannelTarget},
     context::DawContext,
     engine::{AudioEngine, AudioEngineTelemetry, PlaybackMode},
 };
 use karbeat_core::{
-    core::project::{audio_waveform::AudioSampleMode, clip::ClipSourceType},
+    core::project::{MixerChannelParams, audio_waveform::AudioSampleMode, clip::ClipSourceType},
     shared::id::AudioSourceId,
 };
 use karbeat_core_api::{
-    audio_analysis_api, audio_waveform_api, bounce_api, clip_api, timeline_api, track_api,
-    transport_api,
+    audio_analysis_api, audio_waveform_api, bounce_api, clip_api, mixer_api, timeline_api,
+    track_api, track_clone_api, transport_api,
 };
 use std::{
     env::temp_dir,
@@ -161,4 +161,52 @@ fn bouncing_the_loop_region_adds_a_source_at_the_original_level() {
         .iter()
         .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
     assert!((peak - 0.488).abs() < 0.01, "peak {peak}");
+}
+
+#[test]
+fn a_cloned_track_plays_with_the_live_fader_of_the_original() {
+    let (mut ctx, mut engine) = session();
+    let source = import_tone(&mut ctx, "karbeat_cloned_tone.wav");
+    play_on_new_track(&mut ctx, &mut engine, source);
+    let original = ctx.app_state.tracks.keys().next().unwrap();
+    // The engine alone holds a fader move, so the clone has to ask it.
+    mixer_api::set_mixer_channel_param(
+        &mut ctx,
+        MixerChannelTarget::Track(original),
+        MixerChannelParams::Volume(-12.0),
+    );
+
+    let done = AtomicBool::new(false);
+    let clone = thread_scope(|scope| {
+        scope.spawn(|| {
+            while !done.load(Ordering::Acquire) {
+                engine.process(&mut [0.0_f32; 1_024][..]);
+                sleep(Duration::from_millis(1));
+            }
+        });
+        let cloned = track_clone_api::clone_track(&mut ctx, original);
+        done.store(true, Ordering::Release);
+        cloned.unwrap().track.id
+    });
+    let volume = ctx.app_state.mixer.channels[clone]
+        .channel
+        .volume
+        .get_base();
+    assert_eq!(volume, -12.0);
+
+    // With the original muted, only the clone is left to hear.
+    mixer_api::set_mixer_channel_param(
+        &mut ctx,
+        MixerChannelTarget::Track(original),
+        MixerChannelParams::Mute(true),
+    );
+    engine.process_command(AudioCommand::SetPlayhead(0));
+    engine.process_command(AudioCommand::SetPlaying(true));
+    let mut block = [0.0_f32; 1_024];
+    let mut peak = 0.0_f32;
+    for _ in 0..16 {
+        engine.process(&mut block);
+        peak = block.iter().fold(peak, |peak, s| peak.max(s.abs()));
+    }
+    assert!(peak > 0.01, "the clone is silent");
 }

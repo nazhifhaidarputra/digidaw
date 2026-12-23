@@ -41,6 +41,10 @@ fn saved_preferences_load_back() {
             preferences.appearance.theme_mode = ThemeMode::Light;
             preferences.appearance.color_theme = ColorThemeChoice::Source("/themes/a.json".into());
             preferences.appearance.font = FontChoice::Bundled("Inter".into());
+            preferences
+                .file_dialogs
+                .folders
+                .insert("audio".into(), "/music/samples".into());
             preferences.shortcuts.overrides.insert(
                 "transport.play".into(),
                 ShortcutChord {

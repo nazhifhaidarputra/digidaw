@@ -1,6 +1,6 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/workspace/models/browser_panel_state.dart';
@@ -11,8 +11,9 @@ import 'package:karbeat/src/rust/api/sample_browser.dart' as sample_browser_api;
 class SampleBrowserService {
   Future<Result<String?>> pickDirectory() {
     return attemptAsync(
-      () => FilePicker.getDirectoryPath(
-        dialogTitle: tr('workspace-sample-folder-dialog'),
+      () => pickFolder(
+        purpose: FilePickerPurpose.sampleFolder,
+        title: tr('workspace-sample-folder-dialog'),
       ),
     );
   }

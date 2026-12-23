@@ -84,3 +84,5 @@ source-audio-load-failed = 오디오 소스를 불러오는 중 오류: { $error
 source-patterns = 패턴
 source-no-patterns = 패턴이 없습니다.
 source-pattern-subtitle = ID: { $id } | { $name }
+source-choose-audio = 오디오 파일 선택
+source-choose-midi = MIDI 파일 선택

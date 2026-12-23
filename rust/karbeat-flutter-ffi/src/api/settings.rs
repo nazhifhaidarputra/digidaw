@@ -712,6 +712,36 @@ pub fn save_shortcut_overrides(overrides: HashMap<String, UiShortcutChord>) -> a
 }
 
 // =======================================
+// File dialogs
+// =======================================
+
+/// Folder the file dialog last used for each kind of file, by kind id.
+pub fn load_file_dialog_folders() -> anyhow::Result<HashMap<String, String>> {
+    read(|store| {
+        store
+            .preferences()
+            .file_dialogs
+            .folders
+            .iter()
+            .map(|(kind, folder)| (kind.clone(), folder.to_string_lossy().into_owned()))
+            .collect()
+    })
+}
+
+/// Remembers `folder` as the one the file dialog opens in for `kind`.
+pub fn save_file_dialog_folder(kind: String, folder: String) -> anyhow::Result<()> {
+    write(|store| {
+        store.update_preferences(|preferences| {
+            preferences
+                .file_dialogs
+                .folders
+                .insert(kind, PathBuf::from(folder));
+        })?;
+        Ok(())
+    })
+}
+
+// =======================================
 // Automation templates
 // =======================================
 

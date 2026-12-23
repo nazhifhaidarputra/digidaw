@@ -973,6 +973,22 @@ pub struct PendingChannelTemplateLoad {
 }
 
 impl PendingChannelTemplateLoad {
+    /// Loads `effects` onto `target`, which must exist, as if they came from a template file.
+    pub(crate) fn from_effects(target: EffectTarget, effects: Vec<PluginInstance>) -> Self {
+        Self {
+            target,
+            effects,
+            undoable: Vec::new(),
+            skipped: Vec::new(),
+        }
+    }
+
+    /// Ends the load without recording it, for a caller that records the whole edit itself.
+    /// Returns the names of the plugins that were skipped.
+    pub(crate) fn into_skipped(self) -> Vec<String> {
+        self.skipped
+    }
+
     /// Hands over the effects for the caller to run through the per-effect steps.
     pub fn take_effects(&mut self) -> Vec<PluginInstance> {
         take(&mut self.effects)
@@ -1012,12 +1028,10 @@ pub fn begin_load_channel_template(
             .is_some(),
         "Cannot find the target mixer channel"
     );
-    Ok(PendingChannelTemplateLoad {
-        target: effect_target_from_mixer_target(&target_channel),
-        effects: template.effects,
-        undoable: Vec::new(),
-        skipped: Vec::new(),
-    })
+    Ok(PendingChannelTemplateLoad::from_effects(
+        effect_target_from_mixer_target(&target_channel),
+        template.effects,
+    ))
 }
 
 /// Prepares one effect of a template. A failure is carried to [`commit_template_effect`], which

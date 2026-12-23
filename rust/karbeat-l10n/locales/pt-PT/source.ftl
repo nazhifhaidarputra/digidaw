@@ -97,3 +97,5 @@ source-audio-load-failed = Erro ao carregar as fontes de áudio: { $error }
 source-patterns = Padrões
 source-no-patterns = Não há padrões.
 source-pattern-subtitle = ID: { $id } | { $name }
+source-choose-audio = Escolher um ficheiro de áudio
+source-choose-midi = Escolher um ficheiro MIDI

@@ -115,6 +115,68 @@ void main() {
     ).thenAnswer((_) async => []);
   });
 
+  group('track heights', () {
+    test('a scale applies to every track within the limits', () async {
+      final container = await _container();
+      final notifier = container.read(trackListStateProvider.notifier);
+      double heightOf(int trackId) => container
+          .read(trackListStateProvider)
+          .trackHeightOf(trackId, defaultHeight: 100);
+
+      notifier.changeHeight(trackId: 1, newHeight: 150);
+      notifier.setTrackHeightScale(2, defaultHeight: 100);
+      expect((heightOf(1), heightOf(2)), (300, 200));
+
+      notifier.setTrackHeightScale(50, defaultHeight: 100);
+      expect((heightOf(1), heightOf(2)), (400, 400));
+      notifier.setTrackHeightScale(0, defaultHeight: 100);
+      expect((heightOf(1), heightOf(2)), (72, 48));
+
+      // Pinned tracks regain their proportions.
+      notifier.setTrackHeightScale(1, defaultHeight: 100);
+      expect((heightOf(1), heightOf(2)), (150, 100));
+    });
+
+    test('a scaled track is resized to the height it is dragged to', () async {
+      final container = await _container();
+      final notifier = container.read(trackListStateProvider.notifier);
+      double height() => container
+          .read(trackListStateProvider)
+          .trackHeightOf(1, defaultHeight: 100);
+
+      notifier.setTrackHeightScale(1.5, defaultHeight: 100);
+      notifier.changeHeight(trackId: 1, newHeight: 180);
+      expect(height(), closeTo(180, 1e-9));
+
+      notifier.toggleTrackCollapsed(trackId: 1);
+      expect(height(), TrackListNotifier.collapsedLaneHeight);
+      notifier.toggleTrackCollapsed(trackId: 1);
+      notifier.resetTrackHeight(trackId: 1);
+      expect(height(), 150);
+    });
+  });
+
+  group('cloning a track', () {
+    test('a failure leaves the project unchanged', () async {
+      final container = await _container();
+      final project = container.read(projectProvider).requireValue;
+      final original = project.tracks[1]!;
+      when(
+        () => api.crateApiTrackCloneTrack(ctx: any(named: 'ctx'), trackId: 1),
+      ).thenAnswer((_) async => throw 'the engine did not answer');
+
+      final result = await container
+          .read(trackListStateProvider.notifier)
+          .cloneTrack(trackId: 1);
+
+      expect(result.isErr(), isTrue);
+      expect(
+        container.read(projectProvider).requireValue.tracks,
+        {1: original}.lock,
+      );
+    });
+  });
+
   group('mixer channel panel', () {
     test(
       'selecting a channel opens it and selecting it again closes',

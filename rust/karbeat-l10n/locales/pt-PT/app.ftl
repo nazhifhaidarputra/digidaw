@@ -95,6 +95,9 @@ app-mixer-template-saved = Modelo de canal guardado em { $path }
 app-mixer-template-load-failed = Não foi possível carregar o modelo de canal
 app-mixer-template-loaded = Modelo de canal carregado
 app-mixer-template-skipped = Plugins indisponíveis ignorados: { $plugins }
+app-track-clone-failed = Não foi possível clonar a faixa
+app-track-cloned = Faixa clonada
+app-track-clone-skipped = Plugins indisponíveis ignorados: { $plugins }
 
 ## Menu bar
 
@@ -116,3 +119,32 @@ app-menu-redo = Refazer
 app-menu-view = Ver
 app-menu-zoom-in = Ampliar
 app-menu-zoom-out = Reduzir
+
+## Updates
+
+app-update-available = Nova atualização { $version }
+app-update-downloading = A transferir a atualização… { $percent }%
+app-update-installing = A instalar a atualização…
+app-update-ready = Reiniciar para atualizar
+app-update-notification-title = Atualização disponível
+app-update-notification-message = O { -app-name } { $version } está disponível. Clique em «Nova atualização» no topo para a instalar.
+app-update-dialog-title = Atualizar para { $version }?
+app-update-dialog-message = O { -app-name } { $version } está disponível; esta cópia é a versão { $current }. A atualização é transferida e instalada e depois o { -app-name } reinicia.
+app-update-dialog-install = Transferir e instalar
+app-update-dialog-later = Mais tarde
+app-update-dialog-release-page = Página da versão
+app-update-dialog-installing = A instalar a atualização. O sistema pode pedir a sua palavra-passe.
+app-update-dialog-ready = O { -app-name } { $version } está pronto. Reinicie agora para concluir a atualização.
+app-update-dialog-restart = Reiniciar agora
+app-update-dialog-failed = A atualização falhou: { $reason }
+app-update-dialog-unsupported = Esta cópia do { -app-name } foi instalada como «{ $package }» e não se consegue atualizar sozinha. Atualize-a da mesma forma que a instalou ou transfira a { $version } a partir da página da versão.
+app-update-error-status = O servidor de atualizações respondeu com o estado { $status }.
+app-update-error-response = O servidor de atualizações enviou uma resposta que não foi possível ler.
+app-update-error-no-package = A versão não tem um pacote «{ $package }».
+app-update-error-no-checksum = A versão não tem soma de verificação para { $file }.
+app-update-error-checksum = O ficheiro transferido está danificado: a soma de verificação não corresponde.
+app-update-error-download-size = A transferência terminou antes de o ficheiro completo chegar.
+app-update-error-install = O instalador parou com o código de saída { $code }.
+app-update-error-cancelled = A transferência foi cancelada.
+app-update-error-not-ready = A atualização ainda não está instalada.
+app-update-error-restart = Não foi possível iniciar a nova versão: { $reason }

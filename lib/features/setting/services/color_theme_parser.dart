@@ -87,6 +87,8 @@ Result<AppColorTheme> parseColorTheme(String source) {
     inverseSurface: colors.optional('inverseSurface'),
     onInverseSurface: colors.optional('onInverseSurface'),
     inversePrimary: colors.optional('inversePrimary'),
+    appBar: colors.optional('appBar'),
+    onAppBar: colors.optional('onAppBar'),
   );
   colors.reportUnknownRoles();
 

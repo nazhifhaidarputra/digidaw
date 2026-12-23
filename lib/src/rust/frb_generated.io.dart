@@ -189,6 +189,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
+
+  @protected
   Map<String, UiShortcutChord> dco_decode_Map_String_ui_shortcut_chord_None(
     dynamic raw,
   );
@@ -640,6 +643,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
+
+  @protected
   List<(String, UiShortcutChord)>
   dco_decode_list_record_string_ui_shortcut_chord(dynamic raw);
 
@@ -1012,6 +1018,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     dynamic raw,
   );
+
+  @protected
+  (String, String) dco_decode_record_string_string(dynamic raw);
 
   @protected
   (String, UiShortcutChord) dco_decode_record_string_ui_shortcut_chord(
@@ -1388,6 +1397,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrack dco_decode_ui_track(dynamic raw);
 
   @protected
+  UiTrackClone dco_decode_ui_track_clone(dynamic raw);
+
+  @protected
   UiTrackInput dco_decode_ui_track_input(dynamic raw);
 
   @protected
@@ -1546,6 +1558,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   Map<String, ZeroCopyHandle>
   sse_decode_Map_String_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerZeroCopyHandle_None(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Map<String, String> sse_decode_Map_String_String_None(
     SseDeserializer deserializer,
   );
 
@@ -2111,6 +2128,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<(String, String)> sse_decode_list_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<(String, UiShortcutChord)>
   sse_decode_list_record_string_ui_shortcut_chord(SseDeserializer deserializer);
 
@@ -2583,6 +2605,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  (String, String) sse_decode_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   (String, UiShortcutChord) sse_decode_record_string_ui_shortcut_chord(
     SseDeserializer deserializer,
   );
@@ -3049,6 +3076,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrack sse_decode_ui_track(SseDeserializer deserializer);
 
   @protected
+  UiTrackClone sse_decode_ui_track_clone(SseDeserializer deserializer);
+
+  @protected
   UiTrackInput sse_decode_ui_track_input(SseDeserializer deserializer);
 
   @protected
@@ -3229,6 +3259,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_Map_String_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerZeroCopyHandle_None(
     Map<String, ZeroCopyHandle> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_Map_String_String_None(
+    Map<String, String> self,
     SseSerializer serializer,
   );
 
@@ -3904,6 +3940,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_record_string_string(
+    List<(String, String)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_record_string_ui_shortcut_chord(
     List<(String, UiShortcutChord)> self,
     SseSerializer serializer,
@@ -4462,6 +4504,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     (String, ZeroCopyHandle) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_record_string_string(
+    (String, String) self,
     SseSerializer serializer,
   );
 
@@ -5046,6 +5094,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_track(UiTrack self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_track_clone(UiTrackClone self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_track_input(UiTrackInput self, SseSerializer serializer);

@@ -32,7 +32,13 @@ Future<void> quitApplication(BuildContext context, WidgetRef ref) async {
     _quitInProgress = false;
     return;
   }
+  await closeApplication(ref);
+}
 
+/// Records a clean shutdown and closes the app without asking about unsaved
+/// changes, for a caller that has already asked.
+Future<void> closeApplication(WidgetRef ref) async {
+  _quitInProgress = true;
   final dawContext = ref.read(projectProvider.notifier).dawContext;
   final shutdown = await attemptAsync(
     () => mitigation_api.markCleanShutdown(ctx: dawContext),

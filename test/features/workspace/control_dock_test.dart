@@ -76,6 +76,33 @@ void main() {
     expect(find.byTooltip(tr('workspace-dock-more')), findsNothing);
   });
 
+  testWidgets('the active tool and settings use the primary color', (
+    tester,
+  ) async {
+    await pumpDock(tester, 1400);
+    final colors = Theme.of(
+      tester.element(find.byType(WorkspaceControlDock)),
+    ).colorScheme;
+    Color? iconColor(String tooltip) => tester
+        .widget<Icon>(
+          find.descendant(
+            of: find.byTooltip(tooltip),
+            matching: find.byType(Icon),
+          ),
+        )
+        .color;
+
+    expect(iconColor(tr('workspace-tool-draw')), isNot(colors.primary));
+    expect(iconColor(tr('workspace-snap-to-grid')), isNot(colors.primary));
+
+    await tester.tap(find.byTooltip(tr('workspace-tool-draw')));
+    container.read(workspaceStateProvider.notifier).toggleSnapToGrid();
+    await tester.pumpAndSettle();
+
+    expect(iconColor(tr('workspace-tool-draw')), colors.primary);
+    expect(iconColor(tr('workspace-snap-to-grid')), colors.primary);
+  });
+
   testWidgets('a phone keeps one-tap segments and moves toggles behind more', (
     tester,
   ) async {

@@ -76,8 +76,12 @@ abstract class TrackListState with _$TrackListState {
     int? lastClickedTrackId,
     int? lastClickedTick,
 
-    /// Per-track pixel heights for the arranger rows, keyed by track ID.
-    @Default(IMapConst<int, int>({})) IMap<int, int> trackIdHeightMap,
+    /// Pixel heights of individually resized arranger rows, keyed by track ID,
+    /// before [trackHeightScale] applies.
+    @Default(IMapConst<int, double>({})) IMap<int, double> trackIdHeightMap,
+
+    /// Vertical zoom of the arranger: multiplies the height of every track.
+    @Default(1.0) double trackHeightScale,
 
     /// Tracks shrunk to a title-only row. Their stored height is kept so
     /// expanding restores it.
@@ -86,6 +90,19 @@ abstract class TrackListState with _$TrackListState {
     /// Mixer channel panel beside the track headers.
     @Default(MixerChannelPanelState()) MixerChannelPanelState mixerChannelPanel,
   }) = _TrackListState;
+
+  /// Height [trackId] is shown with. [defaultHeight] is the unscaled height of
+  /// a track that was not resized.
+  double trackHeightOf(int trackId, {required double defaultHeight}) {
+    if (collapsedTrackIds.contains(trackId)) {
+      return TrackListNotifier.collapsedLaneHeight;
+    }
+    return ((trackIdHeightMap.get(trackId) ?? defaultHeight) * trackHeightScale)
+        .clamp(
+          TrackListNotifier.minTrackHeight,
+          TrackListNotifier.maxTrackHeight,
+        );
+  }
 
   /// The track holding the whole selection, when the selection is clips of a
   /// single track. Single-track clip actions (copy, paste, duplicate,
@@ -191,20 +208,34 @@ class TrackListNotifier extends Notifier<TrackListState> {
   // CLIENT-SIDE REACTIVITY
   // ==================================================================
 
-  static const int minTrackHeight = 48;
-  static const int maxTrackHeight = 400;
+  static const double minTrackHeight = 48;
+  static const double maxTrackHeight = 400;
 
   /// Height of a shrunk track or automation lane: title row only.
   static const double collapsedLaneHeight = 24;
 
-  /// Sets (upserts) the pixel height of [trackId].
-  void changeHeight({required int trackId, required int newHeight}) {
-    final clamped = newHeight.clamp(minTrackHeight, maxTrackHeight).toInt();
+  /// Sets the pixel height [trackId] is shown with.
+  void changeHeight({required int trackId, required double newHeight}) {
+    final unscaled =
+        newHeight.clamp(minTrackHeight, maxTrackHeight) /
+        state.trackHeightScale;
     // Skip no-op notifications (e.g. when pinned at min/max during a drag).
-    if (state.trackIdHeightMap.get(trackId) == clamped) return;
+    if (state.trackIdHeightMap.get(trackId) == unscaled) return;
+    state = state.copyWith(
+      trackIdHeightMap: state.trackIdHeightMap.add(trackId, unscaled),
+    );
+  }
 
-    final builder = state.trackIdHeightMap.unlock..[trackId] = clamped;
-    state = state.copyWith(trackIdHeightMap: builder.lock);
+  /// Scales the height of every track. [defaultHeight] is the unscaled height
+  /// of a track that was not resized; its scaled height stays within
+  /// [minTrackHeight] and [maxTrackHeight].
+  void setTrackHeightScale(double scale, {required double defaultHeight}) {
+    final clamped = scale.clamp(
+      minTrackHeight / defaultHeight,
+      maxTrackHeight / defaultHeight,
+    );
+    if (state.trackHeightScale == clamped) return;
+    state = state.copyWith(trackHeightScale: clamped);
   }
 
   /// Removes the override so the track falls back to the default height.
@@ -584,6 +615,25 @@ class TrackListNotifier extends Notifier<TrackListState> {
         return Result.error(Exception(result.error.toString()));
       }
       return Result.ok(null);
+    }).suppressesTelemetryPolling(
+      ref.read(telemetryPollingSuppressionProvider.notifier),
+    )();
+  }
+
+  /// Clones a track with everything on it and shows the clone below it.
+  /// Warns about effects that could not be recreated.
+  Future<Result<void>> cloneTrack({required int trackId}) async {
+    return (() async {
+      final result = await _projectNotifierRead.cloneTrack(trackId);
+      return result.map<void>((skipped) {
+        if (skipped.isEmpty) return;
+        ref
+            .read(notificationProvider.notifier)
+            .warn(
+              tr('app-track-clone-skipped', {'plugins': skipped.join(', ')}),
+              title: tr('app-track-cloned'),
+            );
+      });
     }).suppressesTelemetryPolling(
       ref.read(telemetryPollingSuppressionProvider.notifier),
     )();
@@ -1700,17 +1750,6 @@ class TrackListNotifier extends Notifier<TrackListState> {
     // contiguous 0..n-1 guess (e.g. it leaves gaps or uses a different scheme).
     await syncTracks();
     return Result.ok(null);
-  }
-
-  // ------------------------------------------------------------------
-  // View metadata (non-backend)
-  // ------------------------------------------------------------------
-
-  /// Update the pixel height for a specific track row.
-  void setTrackHeight(int trackId, int height) {
-    state = state.copyWith(
-      trackIdHeightMap: state.trackIdHeightMap.add(trackId, height),
-    );
   }
 
   // ------------------------------------------------------------------

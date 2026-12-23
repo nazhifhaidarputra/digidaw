@@ -69,6 +69,8 @@ pub mod timeline_api;
 pub mod timeline_selection_api;
 /// Track lookup, creation, metadata, ordering, and deletion APIs.
 pub mod track_api;
+/// Cloning a track with everything it owns.
+pub mod track_clone_api;
 /// Playback, looping, tempo, playhead, and pattern transport APIs.
 pub mod transport_api;
 

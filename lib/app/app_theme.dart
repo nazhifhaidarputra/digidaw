@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/theme/app_bar_colors.dart';
 import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/features/setting/models/app_color_theme.dart';
@@ -71,6 +72,10 @@ abstract final class AppTheme {
         inversePrimary: theme.inversePrimary,
       ),
       fontFamily: fontFamily,
+      appBar: switch (theme.appBar) {
+        final background? => AppBarColors.resolve(background, theme.onAppBar),
+        null => null,
+      },
     );
   }
 
@@ -91,6 +96,7 @@ abstract final class AppTheme {
   static ThemeData _fromColorScheme(
     ColorScheme colorScheme, {
     String? fontFamily,
+    AppBarColors? appBar,
   }) {
     final border = BorderSide(color: colorScheme.border);
     final controlShape = RoundedRectangleBorder(
@@ -125,9 +131,10 @@ abstract final class AppTheme {
       dividerColor: colorScheme.borderSubtle,
       shadowColor: colorScheme.depthShadow,
       dividerTheme: DividerThemeData(color: colorScheme.borderSubtle),
+      extensions: [?appBar],
       appBarTheme: AppBarTheme(
-        backgroundColor: colorScheme.surfaceContainer,
-        foregroundColor: colorScheme.onSurface,
+        backgroundColor: appBar?.background ?? colorScheme.surfaceContainer,
+        foregroundColor: appBar?.foreground ?? colorScheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),

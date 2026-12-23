@@ -59,7 +59,10 @@ mod restore;
 mod save;
 pub use restore::{CompletedProjectRestore, PendingProjectRestore};
 pub use save::{CompletedProjectSave, PendingChannelTemplateSave, PendingProjectSave};
-pub(crate) use save::{capture_live_state, hosted_instance_with_handles};
+pub(crate) use save::{
+    PendingTrackCapture, begin_track_capture, capture_live_state, execute_track_capture,
+    hosted_instance_with_handles,
+};
 
 pub fn begin_save_project(ctx: &DawContext, path_name: &str) -> PendingProjectSave {
     save::begin_save(ctx, Path::new(path_name))

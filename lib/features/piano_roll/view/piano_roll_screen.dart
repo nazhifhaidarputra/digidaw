@@ -14,6 +14,7 @@ import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/oklch.dart';
 import 'package:karbeat/core/widgets/blurred_icon_switcher.dart';
+import 'package:karbeat/core/input/cursor/cursor_gesture_region.dart';
 import 'package:karbeat/core/widgets/context_menu.dart';
 import 'package:karbeat/core/widgets/overlap_shade.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
@@ -40,7 +41,6 @@ import 'package:karbeat/core/utils/formatter.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:linked_scroll_controller/linked_scroll_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:karbeat/core/widgets/daw_input_detector.dart';
 import 'package:karbeat/core/widgets/scroll_physics/unclamped_never_scrollable_physics.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 
@@ -528,56 +528,10 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
     }
   }
 
-  void _handleEditorPointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
-
-    final pressedKeys = HardwareKeyboard.instance.logicalKeysPressed;
-    final isControlPressed =
-        pressedKeys.contains(LogicalKeyboardKey.controlLeft) ||
-        pressedKeys.contains(LogicalKeyboardKey.controlRight);
-    final isAltPressed =
-        pressedKeys.contains(LogicalKeyboardKey.altLeft) ||
-        pressedKeys.contains(LogicalKeyboardKey.altRight);
-    if (isControlPressed || isAltPressed) return;
-
-    GestureBinding.instance.pointerSignalResolver.register(event, (
-      resolvedEvent,
-    ) {
-      if (resolvedEvent is! PointerScrollEvent) return;
-
-      final isShiftPressed =
-          pressedKeys.contains(LogicalKeyboardKey.shiftLeft) ||
-          pressedKeys.contains(LogicalKeyboardKey.shiftRight);
-      var horizontalDelta = resolvedEvent.scrollDelta.dx;
-      var verticalDelta = resolvedEvent.scrollDelta.dy;
-
-      // Mouse wheels report vertical deltas. Shift maps the wheel to the
-      // timeline, while trackpads can scroll both axes directly.
-      if (isShiftPressed) {
-        horizontalDelta = horizontalDelta == 0
-            ? verticalDelta
-            : horizontalDelta;
-        verticalDelta = 0;
-      }
-
-      _scrollBy(_gridHorizontalController, horizontalDelta);
-      _scrollBy(_gridVerticalController, verticalDelta);
-    });
-  }
-
-  /// Alt+scroll over the keys resizes rows; other scrolling pans the editor.
-  void _handleKeysPointerSignal(PointerSignalEvent event) {
-    if (event is PointerScrollEvent && HardwareKeyboard.instance.isAltPressed) {
-      GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
-        if (resolved is! PointerScrollEvent) return;
-        _handleKeyHeightZoom(
-          resolved.scrollDelta.dy > 0 ? 0.9 : 1.1,
-          resolved.localPosition.dy,
-        );
-      });
-      return;
-    }
-    _handleEditorPointerSignal(event);
+  /// Moves the editor by a scroll [delta], on both axes.
+  void _scrollEditor(Offset delta) {
+    _scrollBy(_gridHorizontalController, delta.dx);
+    _scrollBy(_gridVerticalController, delta.dy);
   }
 
   void _scrollBy(ScrollController controller, double delta) {
@@ -808,33 +762,42 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                               width: _keyWidth,
                               child: Listener(
                                 onPointerDown: (_) => _focusNode.requestFocus(),
-                                onPointerSignal: _handleKeysPointerSignal,
-                                child: ScrollConfiguration(
-                                  behavior: ScrollConfiguration.of(
-                                    context,
-                                  ).copyWith(scrollbars: false),
-                                  child: ListView.builder(
-                                    controller: _keysController,
-                                    itemCount: 128,
-                                    itemExtent: _keyHeight,
-                                    physics: isPan
-                                        ? const ClampingScrollPhysics()
-                                        : const UnclampedNeverScrollableScrollPhysics(),
-                                    itemBuilder: (context, index) {
-                                      // MIDI 127 is top, 0 is bottom. List index 0 is top.
-                                      final midiKey = 127 - index;
-                                      return _PianoKey(
-                                        midiKey: midiKey,
-                                        height: _keyHeight,
-                                        onPlayNote: (isOn) {
-                                          if (isOn) {
-                                            _handleNoteOn(midiKey);
-                                          } else {
-                                            _handleNoteOff(midiKey);
-                                          }
-                                        },
-                                      );
-                                    },
+                                child: CursorGestureRegion(
+                                  // Alt+scroll over the keys resizes rows;
+                                  // other scrolling pans the editor.
+                                  onSecondaryZoom: (zoom) =>
+                                      _handleKeyHeightZoom(
+                                        zoom.scale,
+                                        zoom.focalPoint.dy,
+                                      ),
+                                  onScroll: _scrollEditor,
+                                  child: ScrollConfiguration(
+                                    behavior: ScrollConfiguration.of(
+                                      context,
+                                    ).copyWith(scrollbars: false),
+                                    child: ListView.builder(
+                                      controller: _keysController,
+                                      itemCount: 128,
+                                      itemExtent: _keyHeight,
+                                      physics: isPan
+                                          ? const ClampingScrollPhysics()
+                                          : const UnclampedNeverScrollableScrollPhysics(),
+                                      itemBuilder: (context, index) {
+                                        // MIDI 127 is top, 0 is bottom. List index 0 is top.
+                                        final midiKey = 127 - index;
+                                        return _PianoKey(
+                                          midiKey: midiKey,
+                                          height: _keyHeight,
+                                          onPlayNote: (isOn) {
+                                            if (isOn) {
+                                              _handleNoteOn(midiKey);
+                                            } else {
+                                              _handleNoteOff(midiKey);
+                                            }
+                                          },
+                                        );
+                                      },
+                                    ),
                                   ),
                                 ),
                               ),
@@ -896,8 +859,6 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                         physics:
                                             const UnclampedNeverScrollableScrollPhysics(),
                                         child: Listener(
-                                          onPointerSignal:
-                                              _handleEditorPointerSignal,
                                           onPointerDown: (event) {
                                             _focusNode.requestFocus();
                                             _lastInteractionPos =
@@ -999,27 +960,21 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                               _selectionEnd = null;
                                             });
                                           },
-                                          child: DawInputDetector(
-                                            onCtrlScroll:
-                                                (delta, localPosition) {
-                                                  final double multiplier =
-                                                      delta > 0 ? 0.9 : 1.1;
-                                                  _handleZoom(
-                                                    multiplier,
-                                                    focalPointX: _viewportX(
-                                                      localPosition.dx,
-                                                    ),
-                                                  );
-                                                },
-                                            onAltScroll: (delta, localPosition) {
-                                              final double multiplier =
-                                                  delta > 0 ? 0.9 : 1.1;
-                                              // localPosition is in grid content
-                                              // coordinates; the focal point is
-                                              // relative to the visible viewport.
+                                          child: CursorGestureRegion(
+                                            onZoom: (zoom) => _handleZoom(
+                                              zoom.scale,
+                                              focalPointX: _viewportX(
+                                                zoom.focalPoint.dx,
+                                              ),
+                                            ),
+                                            onSecondaryZoom: (zoom) {
+                                              // The focal point is in grid
+                                              // content coordinates; the zoom
+                                              // pivots on the visible
+                                              // viewport.
                                               _handleKeyHeightZoom(
-                                                multiplier,
-                                                localPosition.dy -
+                                                zoom.scale,
+                                                zoom.focalPoint.dy -
                                                     (_gridVerticalController
                                                             .hasClients
                                                         ? _gridVerticalController
@@ -1027,17 +982,8 @@ class PianoRollScreenState extends ConsumerState<PianoRollScreen> {
                                                         : 0.0),
                                               );
                                             },
-                                            onPinchZoom: (details) {
-                                              _handleZoom(
-                                                details.scale,
-                                                focalPointX: _viewportX(
-                                                  details.localFocalPoint.dx,
-                                                ),
-                                              );
-                                            },
-                                            onOneFingerPan: isPan
-                                                ? _panEditor
-                                                : null,
+                                            onScroll: _scrollEditor,
+                                            onPan: isPan ? _panEditor : null,
                                             child: GestureDetector(
                                               behavior:
                                                   HitTestBehavior.translucent,
