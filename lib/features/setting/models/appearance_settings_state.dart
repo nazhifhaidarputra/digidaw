@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:karbeat/features/setting/models/app_color_theme.dart';
@@ -43,6 +45,10 @@ enum AppColorPalette {
 
 enum AppBackgroundFit { cover, contain, fill }
 
+/// A background crop that shows the whole image. Crops are in fractions of
+/// the image's size.
+const Rect fullBackgroundCrop = Rect.fromLTWH(0, 0, 1, 1);
+
 @freezed
 abstract class AppearanceSettingsState with _$AppearanceSettingsState {
   const AppearanceSettingsState._();
@@ -53,6 +59,10 @@ abstract class AppearanceSettingsState with _$AppearanceSettingsState {
     @Default(false) bool isInitialized,
     String? backgroundImagePath,
     @Default(AppBackgroundFit.cover) AppBackgroundFit backgroundFit,
+
+    /// The part of the background image that is shown, in fractions of the
+    /// image's size.
+    @Default(fullBackgroundCrop) Rect backgroundCrop,
     @Default(0.35) double backgroundOverlayOpacity,
     @Default(AppFontChoice.defaultFont) AppFontChoice font,
 

@@ -21,6 +21,7 @@ class _FakeAppearanceService extends AppearancePreferencesService {
     colorPalette: AppColorPalette.teal,
     backgroundImagePath: null,
     backgroundFit: AppBackgroundFit.cover,
+    backgroundCrop: fullBackgroundCrop,
     backgroundOverlayOpacity: 0.35,
     font: AppFontChoice.defaultFont,
     colorThemeSource: AppearanceAssetService.defaultColorThemeSource,
@@ -142,6 +143,7 @@ void main() {
         colorPalette: AppColorPalette.teal,
         backgroundImagePath: null,
         backgroundFit: AppBackgroundFit.cover,
+        backgroundCrop: fullBackgroundCrop,
         backgroundOverlayOpacity: 0.35,
         font: AppFontChoice.defaultFont,
         colorThemeSource: null,
@@ -258,6 +260,18 @@ void main() {
       );
     });
 
+    test('a cropped image keeps enough pixels for the crop', () {
+      expect(
+        backgroundDecodeSize(
+          imageSize: const Size(7680, 4320),
+          displaySize: display,
+          fit: AppBackgroundFit.cover,
+          cropSize: const Size(0.5, 0.5),
+        ),
+        (width: 3840, height: 2160),
+      );
+    });
+
     test('an unknown display size keeps the full image', () {
       expect(
         backgroundDecodeSize(
@@ -290,6 +304,9 @@ void main() {
       (await notifier.setBackgroundFit(AppBackgroundFit.contain)).isOk(),
       isTrue,
     );
+    const crop = Rect.fromLTRB(0.25, 0, 0.75, 1);
+    expect((await notifier.setBackgroundCrop(crop)).isOk(), isTrue);
+    expect(preferences.saved?.backgroundCrop, crop);
     expect((await notifier.setBackgroundOverlayOpacity(0.6)).isOk(), isTrue);
     expect((await notifier.chooseCustomFont()).isOk(), isTrue);
     expect(
@@ -317,6 +334,11 @@ void main() {
       const AppFontChoice.file('/tmp/studio.ttf'),
     );
 
+    // Another image starts uncropped.
+    assets.backgroundSelection = '/tmp/other.png';
+    await notifier.chooseBackgroundImage();
+    expect(preferences.saved?.backgroundCrop, fullBackgroundCrop);
+
     await notifier.clearBackgroundImage();
     await notifier.setFont(AppFontChoice.defaultFont);
     expect(
@@ -336,6 +358,7 @@ void main() {
         colorPalette: AppColorPalette.purple,
         backgroundImagePath: '/gone/background.png',
         backgroundFit: AppBackgroundFit.fill,
+        backgroundCrop: fullBackgroundCrop,
         backgroundOverlayOpacity: 0.5,
         font: const AppFontChoice.file('/gone/font.ttf'),
         colorThemeSource: null,
@@ -438,6 +461,7 @@ void main() {
           colorPalette: AppColorPalette.purple,
           backgroundImagePath: null,
           backgroundFit: AppBackgroundFit.cover,
+          backgroundCrop: fullBackgroundCrop,
           backgroundOverlayOpacity: 0.35,
           font: const AppFontChoice.bundled('Gone Sans'),
           colorThemeSource: null,
@@ -767,6 +791,7 @@ void main() {
           colorPalette: AppColorPalette.purple,
           backgroundImagePath: null,
           backgroundFit: AppBackgroundFit.cover,
+          backgroundCrop: fullBackgroundCrop,
           backgroundOverlayOpacity: 0.35,
           font: AppFontChoice.defaultFont,
           colorThemeSource: '/themes/mine.json',
@@ -829,6 +854,7 @@ void main() {
           colorPalette: AppColorPalette.purple,
           backgroundImagePath: null,
           backgroundFit: AppBackgroundFit.cover,
+          backgroundCrop: fullBackgroundCrop,
           backgroundOverlayOpacity: 0.35,
           font: AppFontChoice.defaultFont,
           colorThemeSource: '/themes/mine.json',

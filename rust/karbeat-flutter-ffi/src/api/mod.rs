@@ -2,6 +2,7 @@ pub mod audio;
 pub mod audio_analysis;
 pub mod audio_settings;
 pub mod automation;
+pub mod cache;
 pub(crate) mod context;
 pub mod external_plugins;
 pub mod jobs;

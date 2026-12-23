@@ -42,10 +42,22 @@ pub fn play_source_preview(ctx: &mut DawContext, id: AudioSourceId) -> anyhow::R
     }
 }
 
-/// Loads a file at the requested DSP sample rate and previews at most 15 seconds of frames.
+/// Loads a file and previews it as [`play_waveform_preview`] does.
+///
+/// Decoding a long file takes a while. Callers that share `ctx` across threads should decode with
+/// [`load_file_preview`] first and hold `ctx` only to play.
 pub fn play_file_preview(ctx: &mut DawContext, file_path: &str) -> anyhow::Result<()> {
+    play_waveform_preview(ctx, load_file_preview(file_path)?)
+}
+
+/// Decodes a file for [`play_waveform_preview`].
+pub fn load_file_preview(file_path: &str) -> anyhow::Result<AudioWaveform> {
+    load_audio_file(file_path, None)
+}
+
+/// Previews at most 15 seconds of a waveform, in place of any other preview.
+pub fn play_waveform_preview(ctx: &mut DawContext, waveform: AudioWaveform) -> anyhow::Result<()> {
     let sample_rate = ctx.audio_runtime_settings.read().requested_dsp.sample_rate;
-    let waveform = load_audio_file(file_path, None)?;
     let max_frames = u64::from(sample_rate) * SAMPLE_BROWSER_PREVIEW_SECONDS;
     ctx.send_audio_command(AudioCommand::PlayPreview {
         waveform,

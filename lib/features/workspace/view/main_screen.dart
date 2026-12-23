@@ -63,6 +63,7 @@ class MainScreen extends ConsumerWidget {
         (state) => (
           // path: state.backgroundImagePath,
           fit: state.backgroundFit,
+          crop: state.backgroundCrop,
           overlay: state.backgroundOverlayOpacity,
         ),
       ),
@@ -348,6 +349,7 @@ class MainScreen extends ConsumerWidget {
                   Positioned.fill(
                     child: WorkspaceBackground(
                       fit: background.fit,
+                      crop: background.crop,
                       overlayOpacity: background.overlay,
                     ),
                   ),

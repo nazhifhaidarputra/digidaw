@@ -1,5 +1,7 @@
 /// Audio decoding, resampling, caching, and waveform construction.
 pub mod audio_loader;
+/// Session directories, and measuring and clearing the app cache.
+pub mod cache;
 /// Mixer channel template files.
 pub mod channel_template;
 /// Versioned project payloads and their migrations.

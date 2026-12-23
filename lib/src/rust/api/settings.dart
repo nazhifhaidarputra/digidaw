@@ -11,7 +11,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'settings.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `audio_preferences`, `auto_save_settings`, `automation_templates`, `curve_type_dto`, `curve_type`, `display_path`, `general_settings`, `history_limit_is_valid`, `metronome_folder`, `non_empty_path`, `not_open`, `optional_path_string`, `path_string`, `read`, `record_recent_project`, `remember_sample_folder`, `sample_folders`, `store_language`, `store_plugin_scan`, `stored_language`, `stored_plugin_scan`, `update_audio`, `write`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Loads the settings from `<support_dir>/settings`. Call once at startup, before any other
 /// settings function; later calls change nothing and report no recovered files.
@@ -159,6 +159,7 @@ sealed class UiAppearanceSettings with _$UiAppearanceSettings {
     required UiColorPalette colorPalette,
     String? backgroundImage,
     required UiBackgroundFit backgroundFit,
+    required UiBackgroundCrop backgroundCrop,
     required double backgroundOverlay,
     required UiFontChoice font,
     required UiColorThemeChoice colorTheme,
@@ -211,6 +212,17 @@ class UiAutomationTemplate {
           name == other.name &&
           lengthTicks == other.lengthTicks &&
           points == other.points;
+}
+
+/// The part of the background image that is shown, in fractions of the image's size.
+@freezed
+sealed class UiBackgroundCrop with _$UiBackgroundCrop {
+  const factory UiBackgroundCrop({
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+  }) = _UiBackgroundCrop;
 }
 
 enum UiBackgroundFit { cover, contain, fill }

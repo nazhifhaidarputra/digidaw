@@ -1,3 +1,16 @@
+/// [bytes] in the largest unit that keeps it at 1 or more.
+String formatFileSize(int bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var value = bytes.toDouble();
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  final digits = unit == 0 || value >= 100 ? 0 : 1;
+  return '${value.toStringAsFixed(digits)} ${units[unit]}';
+}
+
 String formatTimeFromSamples(int playheadSamples, int sampleRate) {
   final totalSeconds = playheadSamples / sampleRate;
 

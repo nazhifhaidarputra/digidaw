@@ -518,7 +518,10 @@ mod tests {
     };
 
     use karbeat_core::{
-        core::project::{ApplicationState, AutomationCurveType, AutomationLane, AutomationPoint},
+        core::{
+            file_manager::cache::{SESSIONS_FOLDER, SessionDir},
+            project::{ApplicationState, AutomationCurveType, AutomationLane, AutomationPoint},
+        },
         shared::{AutomationId, EffectId},
     };
     use karbeat_host::retire::RetirementService;
@@ -591,7 +594,7 @@ mod tests {
 
     #[test]
     fn render_graph_does_not_retain_the_project_session_directory() {
-        let directory = tempfile::tempdir().unwrap();
+        let directory = SessionDir::create(SESSIONS_FOLDER).unwrap();
         let mut app = ApplicationState::default();
         app.asset_library.session_dir = Some(Arc::new(directory));
         let graph = AudioGraphState::from(&app);

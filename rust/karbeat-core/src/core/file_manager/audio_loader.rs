@@ -15,7 +15,7 @@ use anyhow::{Context, Result};
 use memmap2::MmapOptions;
 use rodio::Source;
 
-use crate::core::file_manager::app_cache_dir;
+use crate::core::file_manager::{app_cache_dir, cache::DECODED_AUDIO_FOLDER};
 use crate::core::project::{ApplicationState, AudioSourceId, track::audio_waveform::AudioWaveform};
 
 trait FileNameExt {
@@ -149,7 +149,7 @@ impl CachedSamplesWriter {
 /// It lives in the on-disk user cache so the kernel can evict its pages under memory
 /// pressure; the system temporary directory is often RAM-backed tmpfs.
 fn decoded_cache_file() -> Result<File> {
-    if let Some(directory) = app_cache_dir().map(|cache| cache.join("decoded-audio")) {
+    if let Some(directory) = app_cache_dir().map(|cache| cache.join(DECODED_AUDIO_FOLDER)) {
         match create_dir_all(&directory).and_then(|()| tempfile_in(&directory)) {
             Ok(file) => return Ok(file),
             Err(error) => tracing::warn!(

@@ -35,9 +35,9 @@ pub use library::{
     SampleFolders, TemplatePoint,
 };
 pub use preferences::{
-    AppearanceSettings, AudioPreferences, BackgroundFit, ColorPalette, ColorThemeChoice,
-    FileDialogSettings, FontChoice, GeneralSettings, LogLevel, LogSettings, PluginScanSettings,
-    Preferences, ShortcutChord, ShortcutSettings, ThemeMode,
+    AppearanceSettings, AudioPreferences, BackgroundCrop, BackgroundFit, ColorPalette,
+    ColorThemeChoice, FileDialogSettings, FontChoice, GeneralSettings, LogLevel, LogSettings,
+    PluginScanSettings, Preferences, ShortcutChord, ShortcutSettings, ThemeMode,
 };
 
 /// Failure while reading, changing or writing settings.

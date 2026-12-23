@@ -4,10 +4,14 @@ import 'package:karbeat/app/theme/app_radius.dart';
 
 /// Compact latching button for channel flags such as mute (M) and solo (S).
 class ChannelToggleButton extends StatelessWidget {
+  static const double defaultHeight = 22;
+
   final String label;
   final bool isActive;
   final Color activeColor;
   final VoidCallback onTap;
+
+  final double height;
 
   /// Hover text describing the action.
   final String? tooltip;
@@ -19,6 +23,7 @@ class ChannelToggleButton extends StatelessWidget {
     required this.activeColor,
     required this.onTap,
     this.tooltip,
+    this.height = defaultHeight,
   });
 
   @override
@@ -32,7 +37,7 @@ class ChannelToggleButton extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: 26,
-        height: 22,
+        height: height,
         decoration: BoxDecoration(
           color: isActive
               ? activeColor.withValues(alpha: 0.85)
@@ -49,6 +54,8 @@ class ChannelToggleButton extends StatelessWidget {
           style: TextStyle(
             color: isActive ? activeForeground : colors.onSurfaceVariant,
             fontSize: 10,
+            // No extra line spacing, so the label fits a low button.
+            height: 1,
             fontWeight: FontWeight.bold,
           ),
         ),

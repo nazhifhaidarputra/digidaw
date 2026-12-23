@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
-import 'package:karbeat/app/theme/app_depth.dart';
-import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/setting/models/app_distribution.dart';
 import 'package:karbeat/features/setting/services/app_info_service.dart';
+import 'package:karbeat/features/setting/view/cache_card.dart';
+import 'package:karbeat/features/setting/view/info_card.dart';
 
 class InfoSettingsPage extends ConsumerWidget {
   const InfoSettingsPage({super.key});
@@ -40,7 +40,7 @@ class InfoSettingsPage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
               const SizedBox(height: 24),
-              _InfoCard(
+              InfoCard(
                 title: tr('settings-info-application'),
                 child: infoState.isLoading
                     ? const LinearProgressIndicator()
@@ -61,16 +61,16 @@ class InfoSettingsPage extends ConsumerWidget {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _InfoRow(
+                          InfoRow(
                             label: tr('settings-info-name'),
                             value: 'DigiDAW',
                           ),
-                          _InfoRow(
+                          InfoRow(
                             label: tr('settings-info-version'),
                             value: infoState.version ?? tr('common-unknown'),
                           ),
                           if (distribution case final distribution?)
-                            _InfoRow(
+                            InfoRow(
                               label: tr('settings-info-distribution'),
                               value: _distributionLabel(distribution),
                             ),
@@ -78,7 +78,9 @@ class InfoSettingsPage extends ConsumerWidget {
                       ),
               ),
               const SizedBox(height: 16),
-              _InfoCard(
+              const CacheCard(),
+              const SizedBox(height: 16),
+              InfoCard(
                 title: tr('settings-info-report-bug'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,65 +120,6 @@ class InfoSettingsPage extends ConsumerWidget {
     ref
         .read(notificationProvider.notifier)
         .info(tr('settings-info-url-copied'));
-  }
-}
-
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh,
-        border: Border.all(color: colors.border),
-        borderRadius: AppRadius.circular(AppRadius.sm),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 90,
-            child: Text(
-              label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
-            ),
-          ),
-          Expanded(child: SelectableText(value)),
-        ],
-      ),
-    );
   }
 }
 

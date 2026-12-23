@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:karbeat/core/file_picker/file_browser_service.dart';
 import 'package:karbeat/core/file_picker/file_picker_dialog.dart';
+import 'package:karbeat/core/file_picker/file_preview.dart';
 import 'package:karbeat/core/file_picker/file_type_filter.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
@@ -65,6 +67,9 @@ void main() {
   FilePickerChoice? choice;
   late bool closed;
 
+  /// Files played, and 'stop' for each time playback was stopped.
+  late List<String> playback;
+
   Future<void> open(
     WidgetTester tester, {
     required FilePickerMode mode,
@@ -78,6 +83,7 @@ void main() {
     addTearDown(tester.view.reset);
     choice = null;
     closed = false;
+    playback = [];
     final service = _FakeService({
       '/': null,
       '/home': null,
@@ -88,10 +94,19 @@ void main() {
       '/home/ada/Music/song.wav': 1024,
       '/home/ada/Music/song.flac': 512,
       '/home/ada/Music/.hidden.wav': 1,
+      '/home/ada/Music/cover.png': 1,
     });
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [fileBrowserServiceProvider.overrideWithValue(service)],
+        overrides: [
+          fileBrowserServiceProvider.overrideWithValue(service),
+          audioFilePreviewServiceProvider.overrideWithValue(
+            AudioFilePreviewService(
+              playFile: (path) async => playback.add(path),
+              stopAll: () async => playback.add('stop'),
+            ),
+          ),
+        ],
         child: MaterialApp(
           home: Builder(
             builder: (context) => TextButton(
@@ -120,9 +135,10 @@ void main() {
   }
 
   Future<void> doubleClick(WidgetTester tester, String name) async {
-    await tester.tap(find.text(name));
+    // The preview repeats the name of a selected file after the list.
+    await tester.tap(find.text(name).first);
     await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(find.text(name));
+    await tester.tap(find.text(name).first);
     await tester.pumpAndSettle();
   }
 
@@ -246,6 +262,87 @@ void main() {
       path: '/home/ada/Music/Takes',
       folder: '/home/ada/Music/Takes',
     ));
+  });
+
+  testWidgets('a selected audio file plays until the picker closes', (
+    tester,
+  ) async {
+    await open(tester, mode: FilePickerMode.open);
+    expect(find.text(tr('common-file-preview-hint')), findsOneWidget);
+
+    await tester.tap(find.text('song.wav'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(playback, isEmpty);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(playback, ['/home/ada/Music/song.wav']);
+
+    await tester.tap(find.byTooltip(tr('common-file-preview-stop')));
+    await tester.tap(find.byTooltip(tr('common-file-preview-play')));
+    await tester.pump();
+    expect(playback.skip(1), ['stop', '/home/ada/Music/song.wav']);
+
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(playback.last, 'stop');
+    expect(choice?.path, '/home/ada/Music/song.wav');
+  });
+
+  testWidgets('a double click opens a file without playing it', (tester) async {
+    await open(tester, mode: FilePickerMode.open);
+    await doubleClick(tester, 'song.wav');
+    await tester.pump(const Duration(seconds: 1));
+    expect(playback, isNot(contains('/home/ada/Music/song.wav')));
+  });
+
+  testWidgets('a selected image is shown', (tester) async {
+    const images = [
+      FileTypeFilter(label: 'Images', extensions: ['png']),
+    ];
+    await open(tester, mode: FilePickerMode.open, filters: images);
+    expect(find.byType(Image), findsNothing);
+    await tester.tap(find.text('cover.png'));
+    await tester.pump();
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('files without a preview get no preview pane', (tester) async {
+    const projects = [
+      FileTypeFilter(label: 'Projects', extensions: ['dgdaw']),
+    ];
+    await open(tester, mode: FilePickerMode.open, filters: projects);
+    expect(find.byType(FilePreview), findsNothing);
+  });
+
+  for (final size in const [Size(560, 380), Size(820, 500)]) {
+    testWidgets('the preview fits a window of $size', (tester) async {
+      await open(tester, mode: FilePickerMode.open, size: size);
+      await tester.tap(find.text('drums'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(FilePreview), findsOneWidget);
+      expect(playback, ['/home/ada/Music/song.wav']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('a file that loads slowly never plays over a later one', () async {
+    final log = <String>[];
+    final slow = Completer<void>();
+    final service = AudioFilePreviewService(
+      playFile: (path) async {
+        if (path == 'slow') await slow.future;
+        log.add(path);
+      },
+      stopAll: () async => log.add('stop'),
+    );
+    final first = service.play('slow');
+    await pumpEventQueue();
+    final skipped = service.play('skipped');
+    final last = service.play('last');
+    slow.complete();
+    await Future.wait([first, skipped, last]);
+    expect(log, ['slow', 'stop', 'last']);
   });
 
   testWidgets('fits a small window', (tester) async {

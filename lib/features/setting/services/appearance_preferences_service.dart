@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/setting/models/app_fonts.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
@@ -9,6 +11,7 @@ typedef AppearancePreferences = ({
   AppColorPalette colorPalette,
   String? backgroundImagePath,
   AppBackgroundFit backgroundFit,
+  Rect backgroundCrop,
   double backgroundOverlayOpacity,
   AppFontChoice font,
   String? colorThemeSource,
@@ -85,6 +88,12 @@ class AppearancePreferencesService {
         backgroundFit: AppBackgroundFit.values.byName(
           stored.backgroundFit.name,
         ),
+        backgroundCrop: Rect.fromLTWH(
+          stored.backgroundCrop.left,
+          stored.backgroundCrop.top,
+          stored.backgroundCrop.width,
+          stored.backgroundCrop.height,
+        ),
         backgroundOverlayOpacity: stored.backgroundOverlay,
         font: fontFromStored(stored.font),
         colorThemeSource: colorThemeSourceFromStored(stored.colorTheme),
@@ -106,6 +115,12 @@ class AppearancePreferencesService {
           backgroundImage: value.backgroundImagePath,
           backgroundFit: settings_api.UiBackgroundFit.values.byName(
             value.backgroundFit.name,
+          ),
+          backgroundCrop: settings_api.UiBackgroundCrop(
+            left: value.backgroundCrop.left,
+            top: value.backgroundCrop.top,
+            width: value.backgroundCrop.width,
+            height: value.backgroundCrop.height,
           ),
           backgroundOverlay: value.backgroundOverlayOpacity,
           font: fontToStored(value.font),

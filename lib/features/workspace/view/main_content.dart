@@ -35,6 +35,10 @@ class _MainContentState extends ConsumerState<MainContent>
   late final DawContext _dawContext;
   late final ProviderSubscription<WorkspaceView> _workspaceSubscription;
   late final ProviderSubscription<int?> _patternSubscription;
+
+  /// Kept here so the information bar keeps its height when the window gets
+  /// narrow for a while.
+  final _infoBarSplitController = WorkspaceInfoBarSplit.createController();
   bool _telemetryActive = false;
   static const _telemetryInterval = Duration(microseconds: 33333);
   Duration _lastTelemetryPoll = -_telemetryInterval;
@@ -107,6 +111,7 @@ class _MainContentState extends ConsumerState<MainContent>
       unawaited(_updateTelemetrySubscription(false));
     }
     _mixerTelemetryTicker.dispose();
+    _infoBarSplitController.dispose();
     super.dispose();
   }
 
@@ -131,14 +136,25 @@ class _MainContentState extends ConsumerState<MainContent>
               DockDensity.forWidth(constraints.maxWidth) == DockDensity.wide;
           return Column(
             children: [
-              SafeArea(
-                bottom: false,
-                left: false,
+              if (!showInfoBar)
+                const SafeArea(
+                  bottom: false,
+                  left: false,
+                  child: WorkspaceUpdateBar(),
+                ),
+              Expanded(
                 child: showInfoBar
-                    ? const WorkspaceInfoBar()
-                    : const WorkspaceUpdateBar(),
+                    ? SafeArea(
+                        bottom: false,
+                        left: false,
+                        right: false,
+                        child: WorkspaceInfoBarSplit(
+                          controller: _infoBarSplitController,
+                          child: _buildMainContentNavigator(currentView),
+                        ),
+                      )
+                    : _buildMainContentNavigator(currentView),
               ),
-              Expanded(child: _buildMainContentNavigator(currentView)),
               // Floating action panels in the views sit right above the dock.
               SafeArea(
                 top: false,

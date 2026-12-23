@@ -499,72 +499,63 @@ class TrackHeader extends ConsumerWidget {
                         ),
                         if (!collapsed) ...[
                           const SizedBox(width: 8),
-                          if (isAudioTrack) ...[
-                            _ScaleDownColumn(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                children: [
-                                  ChannelToggleButton(
-                                    label: 'R',
-                                    tooltip: switch (take) {
-                                      null => tr('track-arm'),
-                                      TrackTake(startSamples: null) => tr(
-                                        'track-armed',
+                          _ChannelButtonColumn(
+                            builders: [
+                              (height) => ChannelToggleButton(
+                                label: 'M',
+                                height: height,
+                                tooltip: isMuted
+                                    ? tr('mixer-unmute')
+                                    : tr('mixer-mute'),
+                                isActive: isMuted,
+                                activeColor: colors.error,
+                                onTap: () => ref
+                                    .read(mixerStateProvider.notifier)
+                                    .setMixerChannelParam(
+                                      trackId: trackId,
+                                      param: UiMixerChannelParams.mute(
+                                        !isMuted,
                                       ),
-                                      _ => tr('track-recording-active'),
-                                    },
-                                    isActive: take != null,
-                                    // A take waiting for playback shows lighter than one recording.
-                                    activeColor: take?.startSamples == null
-                                        ? colors.error.withValues(alpha: 0.5)
-                                        : colors.error,
-                                    onTap: () => ref
-                                        .read(recordingProvider.notifier)
-                                        .toggleTrack(trackId),
-                                  ),
-                                ],
+                                    ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          _ScaleDownColumn(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                ChannelToggleButton(
-                                  label: 'M',
-                                  tooltip: isMuted
-                                      ? tr('mixer-unmute')
-                                      : tr('mixer-mute'),
-                                  isActive: isMuted,
-                                  activeColor: colors.error,
-                                  onTap: () => ref
-                                      .read(mixerStateProvider.notifier)
-                                      .setMixerChannelParam(
-                                        trackId: trackId,
-                                        param: UiMixerChannelParams.mute(
-                                          !isMuted,
-                                        ),
+                              (height) => ChannelToggleButton(
+                                label: 'S',
+                                height: height,
+                                tooltip: isSoloed
+                                    ? tr('mixer-unsolo')
+                                    : tr('mixer-solo'),
+                                isActive: isSoloed,
+                                activeColor: colors.tertiary,
+                                onTap: () => ref
+                                    .read(mixerStateProvider.notifier)
+                                    .setMixerChannelParam(
+                                      trackId: trackId,
+                                      param: UiMixerChannelParams.solo(
+                                        !isSoloed,
                                       ),
-                                ),
-                                ChannelToggleButton(
-                                  label: 'S',
-                                  tooltip: isSoloed
-                                      ? tr('mixer-unsolo')
-                                      : tr('mixer-solo'),
-                                  isActive: isSoloed,
-                                  activeColor: colors.tertiary,
+                                    ),
+                              ),
+                              if (isAudioTrack)
+                                (height) => ChannelToggleButton(
+                                  label: 'R',
+                                  height: height,
+                                  tooltip: switch (take) {
+                                    null => tr('track-arm'),
+                                    TrackTake(startSamples: null) => tr(
+                                      'track-armed',
+                                    ),
+                                    _ => tr('track-recording-active'),
+                                  },
+                                  isActive: take != null,
+                                  // A take waiting for playback shows lighter than one recording.
+                                  activeColor: take?.startSamples == null
+                                      ? colors.error.withValues(alpha: 0.5)
+                                      : colors.error,
                                   onTap: () => ref
-                                      .read(mixerStateProvider.notifier)
-                                      .setMixerChannelParam(
-                                        trackId: trackId,
-                                        param: UiMixerChannelParams.solo(
-                                          !isSoloed,
-                                        ),
-                                      ),
+                                      .read(recordingProvider.notifier)
+                                      .toggleTrack(trackId),
                                 ),
-                              ],
-                            ),
+                            ],
                           ),
                         ],
                       ],
@@ -591,18 +582,35 @@ class TrackHeader extends ConsumerWidget {
 /// Thickness of the output meter along the bottom of the header.
 const double _meterHeight = 6;
 
-/// A column of header buttons, 50 px tall when the header has room and scaled
-/// down to fit a shorter header.
-class _ScaleDownColumn extends StatelessWidget {
-  const _ScaleDownColumn({required this.child});
+/// The header's channel buttons in one column. A header too short for them at
+/// full height gets lower buttons, which keep their width.
+class _ChannelButtonColumn extends StatelessWidget {
+  const _ChannelButtonColumn({required this.builders});
 
-  final Widget child;
+  /// Builds each button at the height it is given, from top to bottom.
+  final List<Widget Function(double height)> builders;
+
+  static const double _maxGap = 4;
+  static const double _minGap = 1;
 
   @override
   Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: SizedBox(height: 50, child: child),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gaps = builders.length - 1;
+        final fullHeight = ChannelToggleButton.defaultHeight * builders.length;
+        final gap = ((constraints.maxHeight - fullHeight) / gaps).clamp(
+          _minGap,
+          _maxGap,
+        );
+        final height = ((constraints.maxHeight - gap * gaps) / builders.length)
+            .clamp(0.0, ChannelToggleButton.defaultHeight);
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: gap,
+          children: [for (final builder in builders) builder(height)],
+        );
+      },
     );
   }
 }

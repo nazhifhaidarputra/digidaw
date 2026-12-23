@@ -257,6 +257,34 @@ void main() {
     expect(find.byType(ChannelToggleButton), findsNWidgets(2));
   });
 
+  for (final height in [48.0, 90.0]) {
+    testWidgets('mute, solo and record share a column at $height px', (
+      tester,
+    ) async {
+      await _pumpTrackHeader(
+        tester,
+        service: _ExternalPluginService(isExternal: false),
+        launcher: _FlutterPluginLauncher(),
+        itemHeight: height,
+        trackType: UiTrackType.audio,
+      );
+
+      expect(tester.takeException(), isNull);
+      final [mute, solo, record] = [
+        for (final label in ['M', 'S', 'R'])
+          tester.getRect(find.widgetWithText(ChannelToggleButton, label)),
+      ];
+      expect(solo.left, mute.left);
+      expect(record.left, mute.left);
+      expect(solo.top, greaterThanOrEqualTo(mute.bottom));
+      expect(record.top, greaterThanOrEqualTo(solo.bottom));
+      expect(
+        record.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(DbLevelMeter)).top),
+      );
+    });
+  }
+
   testWidgets('tapping the header body selects the track', (tester) async {
     var selectCount = 0;
     await _pumpTrackHeader(
@@ -284,8 +312,9 @@ Future<void> _pumpTrackHeader(
   VoidCallback? onSelect,
   MixerNotifier? mixer,
   double itemHeight = 90,
+  UiTrackType trackType = UiTrackType.midi,
 }) async {
-  final project = _projectData(channel: channel);
+  final project = _projectData(channel: channel, trackType: trackType);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -313,7 +342,10 @@ Future<void> _pumpTrackHeader(
   await tester.pumpAndSettle();
 }
 
-ApplicationDataStore _projectData({UiMixerChannel? channel}) {
+ApplicationDataStore _projectData({
+  UiMixerChannel? channel,
+  UiTrackType trackType = UiTrackType.midi,
+}) {
   const master = UiMixerChannel(
     volume: 1,
     pan: 0,
@@ -340,12 +372,12 @@ ApplicationDataStore _projectData({UiMixerChannel? channel}) {
       cpuLoad: 0,
     ),
     tracks: IMap({
-      1: const UiTrack(
+      1: UiTrack(
         id: 1,
         name: 'MIDI Track',
         color: '#345678',
-        trackType: UiTrackType.midi,
-        clips: [],
+        trackType: trackType,
+        clips: const [],
         generatorId: 7,
         orderIdx: 0,
         input: const UiTrackInput(firstChannel: 0, channels: 2, monitor: false),

@@ -152,6 +152,39 @@ fn an_invalid_shortcut_drops_only_that_shortcut() {
 }
 
 #[test]
+fn a_background_crop_is_stored_and_an_impossible_one_shows_the_whole_image() {
+    let dir = tempdir().unwrap();
+    let crop = BackgroundCrop {
+        left: 0.7,
+        top: 0.1,
+        width: 0.3,
+        height: 0.5,
+    };
+    let (mut store, _) = open(&dir);
+    store
+        .update_preferences(|preferences| preferences.appearance.background_crop = crop)
+        .unwrap();
+    let (mut store, _) = open(&dir);
+    assert_eq!(store.preferences().appearance.background_crop, crop);
+
+    for impossible in [
+        BackgroundCrop { width: 0.4, ..crop },
+        BackgroundCrop { width: 0.0, ..crop },
+        BackgroundCrop {
+            left: f64::NAN,
+            ..crop
+        },
+    ] {
+        let saved = store
+            .update_preferences(|preferences| {
+                preferences.appearance.background_crop = impossible;
+            })
+            .unwrap();
+        assert_eq!(saved.appearance.background_crop, BackgroundCrop::FULL);
+    }
+}
+
+#[test]
 fn out_of_range_values_are_brought_into_range() {
     let dir = tempdir().unwrap();
     write(

@@ -7,6 +7,7 @@ import 'api/audio.dart';
 import 'api/audio_analysis.dart';
 import 'api/audio_settings.dart';
 import 'api/automation.dart';
+import 'api/cache.dart';
 import 'api/external_plugins.dart';
 import 'api/jobs.dart';
 import 'api/key_helper.dart';
@@ -1117,6 +1118,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiAutomationTemplate dco_decode_ui_automation_template(dynamic raw);
 
   @protected
+  UiBackgroundCrop dco_decode_ui_background_crop(dynamic raw);
+
+  @protected
   UiBackgroundFit dco_decode_ui_background_fit(dynamic raw);
 
   @protected
@@ -1124,6 +1128,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiBus dco_decode_ui_bus(dynamic raw);
+
+  @protected
+  UiCacheUsage dco_decode_ui_cache_usage(dynamic raw);
 
   @protected
   UiClip dco_decode_ui_clip(dynamic raw);
@@ -2730,6 +2737,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiBackgroundCrop sse_decode_ui_background_crop(SseDeserializer deserializer);
+
+  @protected
   UiBackgroundFit sse_decode_ui_background_fit(SseDeserializer deserializer);
 
   @protected
@@ -2737,6 +2747,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiBus sse_decode_ui_bus(SseDeserializer deserializer);
+
+  @protected
+  UiCacheUsage sse_decode_ui_cache_usage(SseDeserializer deserializer);
 
   @protected
   UiClip sse_decode_ui_clip(SseDeserializer deserializer);
@@ -4664,6 +4677,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_background_crop(
+    UiBackgroundCrop self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_background_fit(
     UiBackgroundFit self,
     SseSerializer serializer,
@@ -4674,6 +4693,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_bus(UiBus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_cache_usage(UiCacheUsage self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_clip(UiClip self, SseSerializer serializer);

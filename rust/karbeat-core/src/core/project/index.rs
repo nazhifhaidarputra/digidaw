@@ -18,7 +18,7 @@ use crate::core::project::{
     automation::AutomationLane, mixer::MixerState, session::SessionState, timeline::TimelineState,
 };
 use crate::core::{
-    file_manager::project_loader::extraction_session_dir,
+    file_manager::cache::{SESSIONS_FOLDER, SessionDir},
     project::{
         CoverArtError, CoverImage, GainEnvelope, ModulationLinkForOrderedLaneView, ModulationSource,
     },
@@ -342,7 +342,7 @@ pub struct AssetLibrary {
     /// Directory holding the loaded project's extracted audio files; deleted when the last
     /// project state that references those files is dropped.
     #[serde(skip)]
-    pub session_dir: Option<Arc<tempfile::TempDir>>,
+    pub session_dir: Option<Arc<SessionDir>>,
 }
 
 impl AssetLibrary {
@@ -352,7 +352,7 @@ impl AssetLibrary {
         if let Some(session) = &self.session_dir {
             return Ok(session.path().to_path_buf());
         }
-        let session = Arc::new(extraction_session_dir()?);
+        let session = Arc::new(SessionDir::create(SESSIONS_FOLDER)?);
         let path = session.path().to_path_buf();
         self.session_dir = Some(session);
         Ok(path)

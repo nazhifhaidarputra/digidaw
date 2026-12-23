@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
+import 'package:karbeat/features/setting/view/cropped_background_image.dart';
 
 class WorkspaceBackground extends ConsumerWidget {
   const WorkspaceBackground({
     required this.fit,
+    required this.crop,
     required this.overlayOpacity,
     super.key,
   });
 
   final AppBackgroundFit fit;
+
+  /// The part of the image shown, in fractions of its size.
+  final Rect crop;
   final double overlayOpacity;
 
   @override
@@ -28,11 +33,7 @@ class WorkspaceBackground extends ConsumerWidget {
             : Stack(
                 fit: StackFit.expand,
                 children: [
-                  RawImage(
-                    image: image,
-                    fit: _boxFit(fit),
-                    filterQuality: FilterQuality.medium,
-                  ),
+                  CroppedBackgroundImage(image: image, crop: crop, fit: fit),
                   ColoredBox(
                     color: Colors.black.withValues(alpha: overlayOpacity),
                   ),
@@ -42,9 +43,3 @@ class WorkspaceBackground extends ConsumerWidget {
     );
   }
 }
-
-BoxFit _boxFit(AppBackgroundFit fit) => switch (fit) {
-  AppBackgroundFit.cover => BoxFit.cover,
-  AppBackgroundFit.contain => BoxFit.contain,
-  AppBackgroundFit.fill => BoxFit.fill,
-};

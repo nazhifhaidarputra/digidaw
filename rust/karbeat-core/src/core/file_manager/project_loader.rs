@@ -17,7 +17,11 @@ use rayon::prelude::*;
 use zip::{CompressionMethod, ZipWriter, read::ZipArchive, write::SimpleFileOptions};
 
 use crate::core::{
-    file_manager::{app_cache_dir, audio_loader::load_audio_file, format::ProjectMigrator},
+    file_manager::{
+        audio_loader::load_audio_file,
+        cache::{SESSIONS_FOLDER, SessionDir},
+        format::ProjectMigrator,
+    },
     project::{ApplicationState, AudioSourceId, AudioWaveform, CoverImage, ProjectMetadata},
 };
 
@@ -150,7 +154,7 @@ pub fn load_daw_project(path: &Path) -> anyhow::Result<ApplicationState> {
     let library = &mut app_state.asset_library;
     // Extracted sources are re-read when the project is saved, so the directory lives as long
     // as any project state that references it and is deleted with the last one.
-    let session_dir = extraction_session_dir()?;
+    let session_dir = SessionDir::create(SESSIONS_FOLDER)?;
     let cache_dir = session_dir.path();
 
     app_state.metadata.cover = app_state
@@ -319,27 +323,6 @@ fn link_file(target: &Path, link: &Path) -> IoResult<()> {
 #[cfg(not(any(unix, windows)))]
 fn link_file(_target: &Path, _link: &Path) -> IoResult<()> {
     Err(ErrorKind::Unsupported.into())
-}
-
-/// Creates the directory that holds one loaded project's extracted audio files.
-///
-/// It lives in the on-disk user cache because the system temporary directory is often
-/// RAM-backed tmpfs on Linux.
-pub(crate) fn extraction_session_dir() -> anyhow::Result<tempfile::TempDir> {
-    let mut builder = tempfile::Builder::new();
-    builder.prefix("session_");
-    if let Some(directory) = app_cache_dir().map(|cache| cache.join("sessions")) {
-        match create_dir_all(&directory).and_then(|()| builder.tempdir_in(&directory)) {
-            Ok(session) => return Ok(session),
-            Err(error) => tracing::warn!(
-                "Project session cache unavailable in {}, using the temporary directory: {error}",
-                directory.display()
-            ),
-        }
-    }
-    builder
-        .tempdir()
-        .context("Failed to create temporary session cache directory")
 }
 
 pub fn peek_project_metadata(path: &Path) -> anyhow::Result<ProjectMetadata> {

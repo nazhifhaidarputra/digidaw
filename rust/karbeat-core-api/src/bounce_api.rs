@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 use std::{
-    fs::{create_dir_all, remove_file},
+    fs::remove_file,
     path::{Path, PathBuf},
 };
 
@@ -18,9 +18,13 @@ use karbeat_audio::exporter::{
     execute_export,
 };
 use karbeat_audio::writer::{AudioExportConfig, BitDepth, BitPerSample, wav::WavAudioWriterConfig};
-use karbeat_core::core::file_manager::{app_cache_dir, audio_loader::load_audio_file};
+use karbeat_core::core::file_manager::{
+    audio_loader::load_audio_file,
+    cache::{BOUNCES_FOLDER, SessionDir},
+};
 use karbeat_core::core::project::{ApplicationState, LoopRegion};
 use karbeat_core::shared::id::AudioSourceId;
+use parking_lot::Mutex;
 
 use crate::audio_waveform_api::{CompletedAudioImport, commit_audio_import};
 
@@ -124,19 +128,23 @@ pub fn bounce_loop_region(ctx: &mut DawContext) -> anyhow::Result<AudioSourceId>
     Ok(commit_bounce(ctx, completed))
 }
 
-/// Creates an empty, uniquely named WAV file in the app cache that outlives this session.
+/// Directory of the bounces made in this run. It is never dropped, so clearing the cache leaves
+/// the files alone until the app exits: undo and open projects may still refer to them.
+static BOUNCES: Mutex<Option<SessionDir>> = Mutex::new(None);
+
+/// Creates an empty, uniquely named WAV file in the app cache that lasts until the app exits.
 ///
 /// Saving the project embeds the file, so it only has to exist until then.
 fn new_bounce_file() -> anyhow::Result<PathBuf> {
-    let directory = app_cache_dir()
-        .context("No cache directory is available for bounced audio")?
-        .join("bounces");
-    create_dir_all(&directory)
-        .with_context(|| format!("Failed to create {}", directory.display()))?;
+    let mut bounces = BOUNCES.lock();
+    let directory = match &mut *bounces {
+        Some(directory) => directory,
+        empty => empty.insert(SessionDir::create(BOUNCES_FOLDER)?),
+    };
     let (_, path) = tempfile::Builder::new()
         .prefix("bounce-")
         .suffix(".wav")
-        .tempfile_in(&directory)
+        .tempfile_in(directory.path())
         .context("Failed to create the bounce file")?
         .keep()
         .context("Failed to keep the bounce file")?;

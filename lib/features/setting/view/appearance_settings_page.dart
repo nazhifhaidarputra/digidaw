@@ -10,6 +10,7 @@ import 'package:karbeat/features/setting/models/app_fonts.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 import 'package:karbeat/features/setting/services/appearance_asset_service.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
+import 'package:karbeat/features/setting/view/background_crop_editor.dart';
 
 class AppearanceSettingsPage extends ConsumerWidget {
   const AppearanceSettingsPage({super.key});
@@ -23,6 +24,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
           palette: state.colorPalette,
           backgroundPath: state.backgroundImagePath,
           backgroundFit: state.backgroundFit,
+          backgroundCrop: state.backgroundCrop,
           overlay: state.backgroundOverlayOpacity,
           font: state.font,
           fontFamily: state.fontFamily,
@@ -199,6 +201,16 @@ class AppearanceSettingsPage extends ConsumerWidget {
                   ),
                 ],
               ),
+              if (appearance.backgroundPath != null) ...[
+                const SizedBox(height: 16),
+                BackgroundCropEditor(
+                  crop: appearance.backgroundCrop,
+                  fit: appearance.backgroundFit,
+                  overlayOpacity: appearance.overlay,
+                  onChanged: (crop) =>
+                      unawaited(notifier.setBackgroundCrop(crop)),
+                ),
+              ],
               const SizedBox(height: 16),
               DropdownButtonFormField<AppBackgroundFit>(
                 key: const ValueKey('background-fit'),

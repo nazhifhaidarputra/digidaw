@@ -18,10 +18,10 @@ use flutter_rust_bridge::frb;
 use karbeat_core::core::{history::MAX_HISTORY_LIMIT, mitigation::AutoSaveSettings};
 use karbeat_core_api::audio_settings_api::validate_dsp_config;
 use karbeat_settings::{
-    AppearanceSettings, AudioPreferences, AutomationTemplate, AutomationTemplates, BackgroundFit,
-    ColorPalette, ColorThemeChoice, CurveType, FontChoice, GeneralSettings, LogLevel, LogSettings,
-    PluginFavorites, PluginScanSettings, RecentProjects, Recovered, SettingsError, SettingsStore,
-    ShortcutChord, TemplatePoint, ThemeMode,
+    AppearanceSettings, AudioPreferences, AutomationTemplate, AutomationTemplates, BackgroundCrop,
+    BackgroundFit, ColorPalette, ColorThemeChoice, CurveType, FontChoice, GeneralSettings,
+    LogLevel, LogSettings, PluginFavorites, PluginScanSettings, RecentProjects, Recovered,
+    SettingsError, SettingsStore, ShortcutChord, TemplatePoint, ThemeMode,
 };
 use parking_lot::RwLock;
 
@@ -357,6 +357,16 @@ pub enum UiBackgroundFit {
     Fill,
 }
 
+/// The part of the background image that is shown, in fractions of the image's size.
+#[derive(Clone, Copy, Debug)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiBackgroundCrop {
+    pub left: f64,
+    pub top: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 /// Where the app's colors come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UiColorThemeChoice {
@@ -389,6 +399,7 @@ pub struct UiAppearanceSettings {
     pub color_palette: UiColorPalette,
     pub background_image: Option<String>,
     pub background_fit: UiBackgroundFit,
+    pub background_crop: UiBackgroundCrop,
     /// Opacity of the layer over the background image, from 0.0 to 0.9.
     pub background_overlay: f64,
     pub font: UiFontChoice,
@@ -476,6 +487,28 @@ impl From<UiBackgroundFit> for BackgroundFit {
     }
 }
 
+impl From<BackgroundCrop> for UiBackgroundCrop {
+    fn from(crop: BackgroundCrop) -> Self {
+        Self {
+            left: crop.left,
+            top: crop.top,
+            width: crop.width,
+            height: crop.height,
+        }
+    }
+}
+
+impl From<UiBackgroundCrop> for BackgroundCrop {
+    fn from(crop: UiBackgroundCrop) -> Self {
+        Self {
+            left: crop.left,
+            top: crop.top,
+            width: crop.width,
+            height: crop.height,
+        }
+    }
+}
+
 impl From<ColorThemeChoice> for UiColorThemeChoice {
     fn from(choice: ColorThemeChoice) -> Self {
         match choice {
@@ -532,6 +565,7 @@ impl From<AppearanceSettings> for UiAppearanceSettings {
             color_palette: settings.color_palette.into(),
             background_image: optional_path_string(settings.background_image.as_ref()),
             background_fit: settings.background_fit.into(),
+            background_crop: settings.background_crop.into(),
             background_overlay: settings.background_overlay,
             font: settings.font.into(),
             color_theme: settings.color_theme.into(),
@@ -551,6 +585,7 @@ impl From<UiAppearanceSettings> for AppearanceSettings {
             color_palette: settings.color_palette.into(),
             background_image: non_empty_path(settings.background_image),
             background_fit: settings.background_fit.into(),
+            background_crop: settings.background_crop.into(),
             background_overlay: settings.background_overlay,
             font: settings.font.into(),
             color_theme: settings.color_theme.into(),

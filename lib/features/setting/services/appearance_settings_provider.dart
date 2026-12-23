@@ -13,6 +13,7 @@ import 'package:karbeat/features/setting/models/app_fonts.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 import 'package:karbeat/features/setting/services/appearance_asset_service.dart';
 import 'package:karbeat/features/setting/services/appearance_preferences_service.dart';
+import 'package:karbeat/features/setting/services/background_crop.dart';
 import 'package:karbeat/features/setting/services/color_theme_parser.dart';
 import 'package:karbeat/features/setting/services/system_font_service.dart';
 
@@ -20,21 +21,26 @@ import 'package:karbeat/features/setting/services/system_font_service.dart';
 /// window fills [displaySize], without decoding more than is ever shown.
 ///
 /// A cover fit scales the image until it covers the display, so the larger of
-/// the two axis ratios applies; the other fits stay inside or match it.
-/// Images are never decoded above their own resolution.
+/// the two axis ratios applies; the other fits stay inside or match it. Only
+/// [cropSize] of the image, in fractions, is scaled to the display, so a
+/// smaller crop needs more pixels. Images are never decoded above their own
+/// resolution.
 ({int width, int height}) backgroundDecodeSize({
   required ui.Size imageSize,
   required ui.Size displaySize,
   required AppBackgroundFit fit,
+  ui.Size cropSize = const ui.Size(1, 1),
 }) {
   final fullSize = (
     width: imageSize.width.round(),
     height: imageSize.height.round(),
   );
-  if (imageSize.isEmpty || displaySize.isEmpty) return fullSize;
+  if (imageSize.isEmpty || displaySize.isEmpty || cropSize.isEmpty) {
+    return fullSize;
+  }
 
-  final widthRatio = displaySize.width / imageSize.width;
-  final heightRatio = displaySize.height / imageSize.height;
+  final widthRatio = displaySize.width / (imageSize.width * cropSize.width);
+  final heightRatio = displaySize.height / (imageSize.height * cropSize.height);
   final scale = switch (fit) {
     AppBackgroundFit.cover ||
     AppBackgroundFit.fill => math.max(widthRatio, heightRatio),
@@ -47,18 +53,26 @@ import 'package:karbeat/features/setting/services/system_font_service.dart';
   );
 }
 
+/// [extent] of a crop rounded down to a step, so a small change of the crop
+/// does not decode the image again.
+double _cropDecodeStep(double extent) =>
+    math.max(minBackgroundCropExtent, (extent * 8).floorToDouble() / 8);
+
 final workspaceBackgroundImageProvider = FutureProvider<ui.Image?>((ref) async {
   final appearance = ref.watch(
     appearanceSettingsProvider.select(
-      (s) => (path: s.backgroundImagePath, fit: s.backgroundFit),
+      (s) => (
+        path: s.backgroundImagePath,
+        fit: s.backgroundFit,
+        cropSize: ui.Size(
+          _cropDecodeStep(s.backgroundCrop.width),
+          _cropDecodeStep(s.backgroundCrop.height),
+        ),
+      ),
     ),
   );
   final path = appearance.path;
   if (path == null) return null;
-
-  final bytes = await File(path).readAsBytes();
-  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-  final descriptor = await ui.ImageDescriptor.encoded(buffer);
 
   // Sized for the largest display rather than the current window: the window
   // starts small and is maximized afterwards.
@@ -70,13 +84,49 @@ final workspaceBackgroundImageProvider = FutureProvider<ui.Image?>((ref) async {
       math.max(displaySize.height, display.size.height),
     );
   }
-  final target = backgroundDecodeSize(
-    imageSize: ui.Size(
-      descriptor.width.toDouble(),
-      descriptor.height.toDouble(),
+  return _decodeImage(
+    ref,
+    path,
+    (imageSize) => backgroundDecodeSize(
+      imageSize: imageSize,
+      displaySize: displaySize,
+      fit: appearance.fit,
+      cropSize: appearance.cropSize,
     ),
-    displaySize: displaySize,
-    fit: appearance.fit,
+  );
+});
+
+/// The whole background image at a small size, for choosing its crop.
+final backgroundCropImageProvider = FutureProvider.autoDispose<ui.Image?>((
+  ref,
+) async {
+  final path = ref.watch(
+    appearanceSettingsProvider.select((s) => s.backgroundImagePath),
+  );
+  if (path == null) return null;
+  return _decodeImage(
+    ref,
+    path,
+    (imageSize) => backgroundDecodeSize(
+      imageSize: imageSize,
+      displaySize: const ui.Size.square(1024),
+      fit: AppBackgroundFit.contain,
+    ),
+  );
+});
+
+/// Decodes the image at [path] at the size [targetSize] gives for its own
+/// size. The image is disposed with the provider of [ref].
+Future<ui.Image> _decodeImage(
+  Ref ref,
+  String path,
+  ({int width, int height}) Function(ui.Size imageSize) targetSize,
+) async {
+  final bytes = await File(path).readAsBytes();
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final descriptor = await ui.ImageDescriptor.encoded(buffer);
+  final target = targetSize(
+    ui.Size(descriptor.width.toDouble(), descriptor.height.toDouble()),
   );
   final codec = await descriptor.instantiateCodec(
     targetWidth: target.width,
@@ -88,12 +138,15 @@ final workspaceBackgroundImageProvider = FutureProvider<ui.Image?>((ref) async {
   descriptor.dispose();
   buffer.dispose();
 
-  // Dispose the native buffer when this provider recomputes (path changed)
+  // Dispose the native buffer when the provider recomputes (path changed)
   // or is torn down, so we don't leak GPU memory on repeated picks.
-  ref.onDispose(image.dispose);
-
+  if (ref.mounted) {
+    ref.onDispose(image.dispose);
+  } else {
+    image.dispose();
+  }
   return image;
-});
+}
 
 final appearancePreferencesServiceProvider =
     Provider<AppearancePreferencesService>((ref) {
@@ -191,6 +244,7 @@ class AppearanceSettingsNotifier extends Notifier<AppearanceSettingsState> {
       colorPalette: appearance.colorPalette,
       backgroundImagePath: backgroundPath,
       backgroundFit: appearance.backgroundFit,
+      backgroundCrop: appearance.backgroundCrop,
       backgroundOverlayOpacity: appearance.backgroundOverlayOpacity,
       font: font,
       fontFamily: fontFamily,
@@ -292,6 +346,11 @@ class AppearanceSettingsNotifier extends Notifier<AppearanceSettingsState> {
     return _persist(state.copyWith(backgroundFit: fit));
   }
 
+  /// Shows only [crop] of the background image, in fractions of its size.
+  Future<Result<void>> setBackgroundCrop(ui.Rect crop) {
+    return _persist(state.copyWith(backgroundCrop: crop));
+  }
+
   Future<Result<void>> setBackgroundOverlayOpacity(double opacity) {
     return _persist(
       state.copyWith(backgroundOverlayOpacity: opacity.clamp(0.0, 0.9)),
@@ -310,11 +369,24 @@ class AppearanceSettingsNotifier extends Notifier<AppearanceSettingsState> {
     }
     final path = picked.ok();
     if (path == null) return Result.ok(null);
-    return _persist(state.copyWith(backgroundImagePath: path));
+    // A crop only makes sense for the image it was chosen on.
+    return _persist(
+      state.copyWith(
+        backgroundImagePath: path,
+        backgroundCrop: path == state.backgroundImagePath
+            ? state.backgroundCrop
+            : fullBackgroundCrop,
+      ),
+    );
   }
 
   Future<Result<void>> clearBackgroundImage() {
-    return _persist(state.copyWith(backgroundImagePath: null));
+    return _persist(
+      state.copyWith(
+        backgroundImagePath: null,
+        backgroundCrop: fullBackgroundCrop,
+      ),
+    );
   }
 
   /// Switches the interface to [font]. A font that cannot be loaded leaves
@@ -379,6 +451,7 @@ class AppearanceSettingsNotifier extends Notifier<AppearanceSettingsState> {
       colorPalette: state.colorPalette,
       backgroundImagePath: state.backgroundImagePath,
       backgroundFit: state.backgroundFit,
+      backgroundCrop: state.backgroundCrop,
       backgroundOverlayOpacity: state.backgroundOverlayOpacity,
       font: state.font,
       colorThemeSource: state.colorThemeSource,

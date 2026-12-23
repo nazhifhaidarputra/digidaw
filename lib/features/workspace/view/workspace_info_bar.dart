@@ -7,15 +7,21 @@ import 'package:karbeat/core/widgets/background_jobs_indicator.dart';
 import 'package:karbeat/features/track/view/performance_monitor.dart';
 import 'package:karbeat/features/update/view/update_button.dart';
 import 'package:karbeat/features/workspace/view/master_scope.dart';
+import 'package:multi_split_view/multi_split_view.dart';
 
-/// Height of the information bar along the top of the workspace.
+/// Default and smallest height of the information bar along the top of the
+/// workspace.
 const double kWorkspaceInfoBarHeight = 30;
+
+/// Largest height the information bar can be dragged to.
+const double kWorkspaceInfoBarMaxHeight = 160;
 
 /// A thin bar along the top of the workspace that only shows information:
 /// a newer release, the master output scope, running background jobs, and
 /// the engine performance monitor. Controls live in the dock at the bottom.
 ///
-/// Shown on large screens only; on phones the space goes to the editor.
+/// It fills the height it is given, which the user can drag. Shown on large
+/// screens only; on phones the space goes to the editor.
 class WorkspaceInfoBar extends StatelessWidget {
   const WorkspaceInfoBar({super.key});
 
@@ -29,9 +35,62 @@ class WorkspaceInfoBar extends StatelessWidget {
         SizedBox(width: 8),
         _OnBar(child: BackgroundJobsIndicator()),
         SizedBox(width: 8),
-        // The fixed height decides how many label rows fit per column.
+        // The bar's height decides how many label rows fit per column.
         DawPerformanceMonitor(),
       ],
+    );
+  }
+}
+
+/// [WorkspaceInfoBar] above [child], with a divider to drag for its height.
+class WorkspaceInfoBarSplit extends StatelessWidget {
+  const WorkspaceInfoBarSplit({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.bar = const WorkspaceInfoBar(),
+  });
+
+  static const _barArea = 'infoBar';
+
+  /// Holds the height; made by [createController] and kept by the owner.
+  final MultiSplitViewController controller;
+  final Widget child;
+  final Widget bar;
+
+  static MultiSplitViewController createController() =>
+      MultiSplitViewController(
+        areas: [
+          Area(
+            size: kWorkspaceInfoBarHeight,
+            min: kWorkspaceInfoBarHeight,
+            max: kWorkspaceInfoBarMaxHeight,
+            data: _barArea,
+          ),
+          Area(min: 120, data: 'view'),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return MultiSplitViewTheme(
+      data: MultiSplitViewThemeData(
+        // Thinner than the other dividers: the bar itself can be 30 px tall.
+        dividerThickness: 6,
+        dividerPainter: DividerPainters.grooved1(
+          color: colors.border,
+          highlightedColor: colors.primary,
+          thickness: 1,
+        ),
+      ),
+      child: MultiSplitView(
+        axis: Axis.vertical,
+        controller: controller,
+        builder: (context, area) => area.data == _barArea
+            ? SafeArea(top: false, bottom: false, left: false, child: bar)
+            : child,
+      ),
     );
   }
 }
@@ -47,7 +106,10 @@ class WorkspaceUpdateBar extends ConsumerWidget {
       appUpdateProvider.select((state) => state.release != null),
     );
     if (!hasUpdate) return const SizedBox.shrink();
-    return const _TopBar(children: [_OnBar(child: UpdateButton())]);
+    return const SizedBox(
+      height: kWorkspaceInfoBarHeight,
+      child: _TopBar(children: [_OnBar(child: UpdateButton())]),
+    );
   }
 }
 
@@ -61,7 +123,6 @@ class _TopBar extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final bar = AppBarColors.of(context);
     return Container(
-      height: kWorkspaceInfoBarHeight,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       decoration: BoxDecoration(
         color: bar?.background ?? colors.surfaceContainerLow,

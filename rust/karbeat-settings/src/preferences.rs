@@ -195,6 +195,48 @@ pub enum BackgroundFit {
     Fill,
 }
 
+/// The part of the background image that is shown, in fractions of the image's size.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[expect(missing_docs, reason = "each field is the edge or extent it names")]
+pub struct BackgroundCrop {
+    pub left: f64,
+    pub top: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl BackgroundCrop {
+    /// Shows the whole image.
+    pub const FULL: Self = Self {
+        left: 0.0,
+        top: 0.0,
+        width: 1.0,
+        height: 1.0,
+    };
+    /// Smallest width and height, so a crop always shows something.
+    pub const MIN_EXTENT: f64 = 0.05;
+    /// Slack for edges that rounding puts just outside the image.
+    const TOLERANCE: f64 = 1e-6;
+
+    fn is_valid(self) -> bool {
+        let extent = (Self::MIN_EXTENT - Self::TOLERANCE)..=(1.0 + Self::TOLERANCE);
+        let edge = -Self::TOLERANCE..=(1.0 + Self::TOLERANCE);
+        extent.contains(&self.width)
+            && extent.contains(&self.height)
+            && edge.contains(&self.left)
+            && edge.contains(&self.top)
+            && edge.contains(&(self.left + self.width))
+            && edge.contains(&(self.top + self.height))
+    }
+}
+
+impl Default for BackgroundCrop {
+    fn default() -> Self {
+        Self::FULL
+    }
+}
+
 /// Where the app's colors come from.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -235,6 +277,8 @@ pub struct AppearanceSettings {
     pub background_image: Option<PathBuf>,
     /// How the background image fills the window.
     pub background_fit: BackgroundFit,
+    /// Part of the background image that is shown.
+    pub background_crop: BackgroundCrop,
     /// Opacity of the layer over the background image, within [`Self::OVERLAY_RANGE`].
     pub background_overlay: f64,
     /// Interface font.
@@ -255,6 +299,9 @@ impl AppearanceSettings {
         if !Self::OVERLAY_RANGE.contains(&self.background_overlay) {
             self.background_overlay = Self::DEFAULT_OVERLAY;
         }
+        if !self.background_crop.is_valid() {
+            self.background_crop = BackgroundCrop::FULL;
+        }
     }
 }
 
@@ -265,6 +312,7 @@ impl Default for AppearanceSettings {
             color_palette: ColorPalette::default(),
             background_image: None,
             background_fit: BackgroundFit::default(),
+            background_crop: BackgroundCrop::FULL,
             background_overlay: Self::DEFAULT_OVERLAY,
             font: FontChoice::default(),
             color_theme: ColorThemeChoice::default(),

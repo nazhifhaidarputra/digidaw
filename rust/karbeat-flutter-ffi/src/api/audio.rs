@@ -474,7 +474,9 @@ pub fn play_source_preview(ctx: &DawContext, id: u64) {
 /// Preview a browser sample without adding it to the project asset library.
 /// Playback is capped by the audio engine at 15 seconds.
 pub fn play_file_preview(ctx: &DawContext, file_path: &str) -> Result<(), String> {
-    audio_api::play_file_preview(&mut ctx.runtime_write(), file_path)
+    // Decoded before taking the runtime, which a long file would hold for seconds.
+    let waveform = audio_api::load_file_preview(file_path).map_err(|error| error.to_string())?;
+    audio_api::play_waveform_preview(&mut ctx.runtime_write(), waveform)
         .map_err(|error| error.to_string())
 }
 

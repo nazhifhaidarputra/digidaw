@@ -7,8 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/file_picker/file_browser_service.dart';
+import 'package:karbeat/core/file_picker/file_preview.dart';
 import 'package:karbeat/core/file_picker/file_type_filter.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/utils/formatter.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/core/widgets/popup_select.dart';
 import 'package:path/path.dart' as p;
@@ -52,6 +54,7 @@ class FilePickerDialog extends ConsumerStatefulWidget {
 
 class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   static const _rowHeight = 32.0;
+  static const _previewWidth = 240.0;
   static const _doubleClick = Duration(milliseconds: 400);
 
   /// Characters Windows rejects in a file name, besides path separators.
@@ -189,6 +192,15 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     }
     return null;
   }
+
+  /// Whether any file offered can be seen or heard before it is opened.
+  bool get _offersPreview =>
+      widget.mode == FilePickerMode.open &&
+      widget.filters.any(
+        (filter) => filter.extensions.any(
+          (extension) => filePreviewKindOfExtension(extension) != null,
+        ),
+      );
 
   bool get _canConfirm => switch (widget.mode) {
     FilePickerMode.open => _selectedEntry != null,
@@ -396,10 +408,19 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
         clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.all(24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 860, maxHeight: 580),
+          constraints: BoxConstraints(
+            maxWidth: _offersPreview ? 1000 : 860,
+            maxHeight: 580,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final narrow = constraints.maxWidth < 620;
+              final previewBeside =
+                  _offersPreview && constraints.maxWidth >= 760;
+              final selected = _selectedEntry;
+              final previewPath = selected == null || selected.isFolder
+                  ? null
+                  : selected.path;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -419,10 +440,32 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
                       children: [
                         _buildPlaces(iconsOnly: narrow),
                         VerticalDivider(width: 1, color: colors.outlineVariant),
-                        Expanded(child: _buildFileList(narrow: narrow)),
+                        Expanded(
+                          child: _buildFileList(
+                            narrow:
+                                narrow ||
+                                (previewBeside && constraints.maxWidth < 900),
+                          ),
+                        ),
+                        if (previewBeside) ...[
+                          VerticalDivider(
+                            width: 1,
+                            color: colors.outlineVariant,
+                          ),
+                          SizedBox(
+                            width: _previewWidth,
+                            child: FilePreview(path: previewPath),
+                          ),
+                        ],
                       ],
                     ),
                   ),
+                  // A small window has no room for an empty preview.
+                  if (_offersPreview && !previewBeside && previewPath != null)
+                    SizedBox(
+                      height: 104,
+                      child: FilePreview(path: previewPath),
+                    ),
                   Divider(height: 1, color: colors.outlineVariant),
                   _buildFooter(),
                 ],
@@ -876,19 +919,6 @@ class _FileRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// [bytes] in the largest unit that keeps it at 1 or more.
-String formatFileSize(int bytes) {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  var value = bytes.toDouble();
-  var unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  final digits = unit == 0 || value >= 100 ? 0 : 1;
-  return '${value.toStringAsFixed(digits)} ${units[unit]}';
 }
 
 class _NewFolderDialog extends StatefulWidget {
