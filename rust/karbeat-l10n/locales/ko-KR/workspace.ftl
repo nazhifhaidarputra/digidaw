@@ -51,6 +51,8 @@ workspace-export-tail-leave = 나머지 유지
 workspace-export-tail-wrap = 나머지를 앞으로 감기
 workspace-export-range = 범위
 workspace-export-range-help = 루프 구간 내보내기는 곡 중간에서 시작합니다. 구간 전에 시작한 노트는 소리가 나지 않습니다.
+workspace-export-range-help-midi = 루프 구간 내보내기는 루프 시작에서 시작합니다. 구간 경계를 넘는 노트는 경계에서 잘립니다.
+workspace-export-midi-help = MIDI 트랙의 노트, 페달, 피치 벤드, CC, 템포를 저장합니다. 오디오 트랙은 제외됩니다.
 workspace-export-open-folder = 내보낸 후 폴더 열기
 workspace-export-rendering = 렌더링 중: { $percent }%
 workspace-export-cancel = 내보내기 취소
@@ -65,7 +67,6 @@ workspace-file-type-audio = { $format } 오디오 (.{ $extension })
 workspace-file-export = 내보내기
 workspace-file-open-project = 프로젝트 열기
 workspace-file-save-project = 프로젝트 저장
-workspace-file-export-audio = 오디오 내보내기
 workspace-file-save-template = 채널 템플릿 저장
 workspace-file-open-template = 채널 템플릿 불러오기
 workspace-saving-project = 프로젝트 저장 중...
@@ -77,6 +78,9 @@ workspace-mixer-telemetry-unavailable = 믹서 측정 데이터를 사용할 수
 workspace-master-scope-unavailable = 마스터 출력 스코프를 사용할 수 없습니다
 workspace-master-scope-waveform = 마스터 출력 파형입니다. 클릭하면 스펙트럼을 표시합니다.
 workspace-master-scope-spectrum = 마스터 출력 스펙트럼입니다. 클릭하면 파형을 표시합니다.
+workspace-loudness-unavailable = 라우드니스 미터를 사용할 수 없습니다
+workspace-loudness-tooltip = 최종 믹스의 라우드니스와 피크입니다. M: 최근 400 ms, S: 최근 3초, I: 마지막 초기화 이후. 클릭하면 I와 피크를 초기화합니다.
+workspace-loudness-peak = 피크
 
 ## Control panel
 
@@ -91,6 +95,11 @@ workspace-transport-loop = 루프
 workspace-snap-to-grid = 그리드에 맞추기
 workspace-follow-playhead = 재생 위치 따라가기
 workspace-metronome = 메트로놈
+workspace-count-in = { $bars ->
+    [0] 녹음 전 카운트인: 끔
+   *[other] 녹음 전 카운트인: { $bars }마디
+}
+workspace-punch = 펀치 인/아웃: 펀치 구간 안에서만 녹음
 workspace-midi-keyboard = MIDI 건반
 workspace-tool-pan-select = 이동/선택
 workspace-tool-slice = 자르기
@@ -101,13 +110,15 @@ workspace-tool-delete = 지우기
 workspace-tool-range-select = 범위 선택
 workspace-tool-select = 선택
 workspace-tool-resize = 크기 조절
+workspace-tool-time-rift = 타임 리프트
 workspace-readout-signature = 박자
 workspace-readout-bar = 마디
 workspace-readout-beat = 박
 workspace-readout-time = 시간
+workspace-readout-count-in = 카운트인
 workspace-dock-switch-view = 보기 전환
 workspace-dock-pick-tool = 도구 선택
-workspace-dock-more = 스냅, 따라가기, 메트로놈, 건반
+workspace-dock-more = 추가 컨트롤
 
 ## Tempo
 

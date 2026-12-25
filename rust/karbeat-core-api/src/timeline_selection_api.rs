@@ -65,7 +65,7 @@ fn clamp_toward_zero(delta: i64, limit: i64) -> i64 {
 
 /// Runs `edit` and folds the steps it records into one undo step named `label`, even when it
 /// fails part way, so one undo reverts whatever it did.
-fn as_one_step<T>(
+pub(crate) fn as_one_step<T>(
     ctx: &mut DawContext,
     label: &'static str,
     edit: impl FnOnce(&mut DawContext) -> anyhow::Result<T>,

@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = Slice Tool
 shortcuts-track-list-tool-move = Move Tool
 shortcuts-track-list-tool-range-select = Range Select Tool
 shortcuts-track-list-tool-delete = Delete Tool
+shortcuts-track-list-tool-time-rift = Time Rift Tool
 shortcuts-track-list-nudge-left = Move Clips Left One Step
 shortcuts-track-list-nudge-right = Move Clips Right One Step
 shortcuts-track-list-copy-clips = Copy Clips

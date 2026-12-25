@@ -60,6 +60,18 @@ pub fn set_looping(ctx: &DawContext, val: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Sets how many bars are counted in before playback that records; 0 starts at once.
+#[frb(sync)]
+pub fn set_count_in(ctx: &DawContext, bars: u8) -> Result<(), String> {
+    transport_api::set_count_in(&mut ctx.runtime_write(), bars).map_err(|e| e.to_string())
+}
+
+/// Limits recording to the punch region, or lets takes record from where playback starts.
+#[frb(sync)]
+pub fn set_punching(ctx: &DawContext, active: bool) -> Result<(), String> {
+    transport_api::set_punching(&mut ctx.runtime_write(), active).map_err(|e| e.to_string())
+}
+
 /// set the BPM of the transport.
 /// writes to both ApplicationState (for serialization) and AudioCommand (for audio thread)
 ///

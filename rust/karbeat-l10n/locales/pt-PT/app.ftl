@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = Não foi possível eliminar os relatórios de 
 
 app-timeline-loop-set-failed = Não foi possível definir a região de ciclo
 app-timeline-loop-clear-failed = Não foi possível limpar a região de ciclo
+app-timeline-punch-set-failed = Não foi possível definir a região de punch
+app-timeline-punch-clear-failed = Não foi possível limpar a região de punch
+app-timeline-rift-failed = Não foi possível abrir a fenda temporal
 app-timeline-cue-add-failed = Não foi possível adicionar o marcador
 app-timeline-cue-remove-failed = Não foi possível remover o marcador
 app-timeline-cue-edit-failed = Não foi possível editar o marcador
@@ -40,6 +43,9 @@ app-recording-input-on-title = Entrada de áudio ligada
 app-recording-input-on-message = A entrada de áudio estava desligada, por isso foi ligada. Altere o dispositivo de entrada nas Definições.
 app-recording-nothing-title = Nada para gravar
 app-recording-nothing-message = Selecione uma faixa de áudio onde gravar.
+app-recording-past-punch-message = A reprodução começou depois do punch out. Mova o cursor de reprodução para antes desse ponto ou desligue o punch in/out.
+app-punch-no-region-title = Sem região de punch
+app-punch-no-region-message = Clique com o botão direito na régua da linha temporal para definir onde a gravação começa e termina.
 app-recording-save-failed = Não foi possível guardar a gravação
 app-recordings-save-failed = Não foi possível guardar as gravações
 

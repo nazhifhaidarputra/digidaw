@@ -24,6 +24,7 @@ import 'package:karbeat/src/rust/api/serialization.dart' as serialization_api;
 import 'package:karbeat/src/rust/api/session.dart' as session_api;
 import 'package:karbeat/src/rust/api/simple.dart';
 import 'package:karbeat/src/rust/api/timeline.dart';
+import 'package:karbeat/src/rust/api/timeline.dart' as timeline_api;
 import 'package:karbeat/src/rust/api/track.dart' as track_api;
 
 part 'project_provider.freezed.dart';
@@ -486,6 +487,43 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
   }
 
   /// Publishes the timeline the backend returned after an edit.
+  /// Opens [lengthTicks] of empty room at [atTick] on every track and lane as
+  /// one undo step. The tracks, lanes, and timeline it moved are published
+  /// together, so they never disagree.
+  Future<Result<void>> openTimeRift({
+    required int atTick,
+    required int lengthTicks,
+  }) async {
+    final result = await ref.guardApi(
+      () => timeline_api.openTimeRift(
+        ctx: dawContext,
+        atTick: atTick,
+        lengthTicks: lengthTicks,
+      ),
+      title: tr('app-timeline-rift-failed'),
+    );
+    switch (result) {
+      case AsyncData(:final value):
+        final current = state.value;
+        if (current != null) {
+          state = AsyncValue.data(
+            current.copyWith(
+              tracks: current.tracks.addAll(value.tracks.lock),
+              automationPool: current.automationPool.addAll(
+                value.automationLanes.lock,
+              ),
+              timeline: value.timeline,
+            ),
+          );
+        }
+        return Result.ok(null);
+      case AsyncError(:final error):
+        return Result.error(Exception(error.toString()));
+      default:
+        return Result.error(Exception('The time rift returned nothing'));
+    }
+  }
+
   void updateTimeline(UiTimelineState timeline) {
     if (!state.hasValue) return;
     state = AsyncValue.data(state.requireValue.copyWith(timeline: timeline));

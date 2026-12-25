@@ -267,6 +267,8 @@ sealed class UiTransportFeedback with _$UiTransportFeedback {
     required bool isPlaying,
     required bool isLooping,
     required bool isRecording,
+    required int countInBeats,
+    required bool isPunching,
     required bool isPatternPlaying,
     required bool isPatternMode,
     required int patternSamples,

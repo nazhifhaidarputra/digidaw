@@ -2,15 +2,52 @@ part of 'track_list_screen.dart';
 
 const double _rulerHeight = 30;
 const double _markerFlagHeight = 14;
-const double _loopEdgeHitWidth = 8;
+const double _regionEdgeHitWidth = 8;
+
+/// Where the punch region starts on the ruler, below the bar of the loop region.
+const double _punchBandTop = 6;
 
 /// Four beats, the length a loop gets when only one of its ends is picked.
 const int _defaultLoopTicks = 960 * 4;
 
-/// The timeline ruler with the song loop region and cue markers on it.
+/// The loop region, moved by the time rift being dragged open.
+final _shownLoopRegionProvider = Provider.autoDispose<UiLoopRegion?>((ref) {
+  final region = ref.watch(loopRegionProvider);
+  final rift = ref.watch(timeRiftProvider);
+  if (region == null || rift == null) return region;
+  return UiLoopRegion(
+    startTick: rift.shift(region.startTick),
+    endTick: rift.shiftEnd(region.endTick),
+  );
+});
+
+/// The punch region, moved by the time rift being dragged open.
+final _shownPunchRegionProvider = Provider.autoDispose<UiPunchRegion?>((ref) {
+  final region = ref.watch(punchRegionProvider);
+  final rift = ref.watch(timeRiftProvider);
+  if (region == null || rift == null) return region;
+  return UiPunchRegion(
+    inTick: rift.shift(region.inTick),
+    outTick: rift.shiftEnd(region.outTick),
+  );
+});
+
+/// The cue markers, moved by the time rift being dragged open.
+final _shownCueMarkersProvider = Provider.autoDispose<List<UiCueMarker>>((ref) {
+  final markers = ref.watch(cueMarkersProvider);
+  final rift = ref.watch(timeRiftProvider);
+  if (rift == null) return markers;
+  return [
+    for (final marker in markers)
+      marker.copyWith(tick: rift.shift(marker.tick)),
+  ];
+});
+
+/// The timeline ruler with the song loop region, the punch region, and cue
+/// markers on it.
 ///
-/// Tapping or dragging seeks. Shift-dragging draws a loop region, and its edges
-/// drag to resize it. Markers seek when tapped, move when dragged, and have a
+/// Tapping or dragging seeks. Shift-dragging draws a loop region, and the edges
+/// of both regions drag to resize them. Markers seek when tapped, move when dragged, and have a
 /// menu on right click. Right clicking anywhere else opens the ruler menu.
 class _TimelineRulerBar extends ConsumerStatefulWidget {
   final ScrollController scrollController;
@@ -29,11 +66,17 @@ class _TimelineRulerBar extends ConsumerStatefulWidget {
   ConsumerState<_TimelineRulerBar> createState() => _TimelineRulerBarState();
 }
 
-enum _LoopEdge { start, end }
+enum _RegionEdge { start, end }
+
+/// The regions of the ruler with edges to drag.
+enum _RulerRegion { loop, punch }
 
 class _TimelineRulerBarState extends ConsumerState<_TimelineRulerBar> {
   /// Loop region shown while drawing or resizing it, before it is committed.
   (int, int)? _draftRegion;
+
+  /// Punch region shown while resizing it, before it is committed.
+  (int, int)? _draftPunch;
   int? _drawAnchorTick;
   double _edgeDragTicks = 0;
 
@@ -139,37 +182,96 @@ class _TimelineRulerBarState extends ConsumerState<_TimelineRulerBar> {
   }
 
   // --------------------------------------------------------------------------
-  // Loop edges
+  // Region edges
   // --------------------------------------------------------------------------
 
-  void _onEdgeDragStart(UiLoopRegion region, _LoopEdge edge) {
+  (int, int)? _draftOf(_RulerRegion kind) => switch (kind) {
+    _RulerRegion.loop => _draftRegion,
+    _RulerRegion.punch => _draftPunch,
+  };
+
+  void _setDraft(_RulerRegion kind, (int, int)? draft) {
     setState(() {
-      _edgeDragTicks = switch (edge) {
-        _LoopEdge.start => region.startTick.toDouble(),
-        _LoopEdge.end => region.endTick.toDouble(),
-      };
-      _draftRegion = (region.startTick, region.endTick);
+      switch (kind) {
+        case _RulerRegion.loop:
+          _draftRegion = draft;
+        case _RulerRegion.punch:
+          _draftPunch = draft;
+      }
     });
   }
 
-  void _onEdgeDragUpdate(_LoopEdge edge, DragUpdateDetails details) {
-    final draft = _draftRegion;
+  void _onEdgeDragStart(
+    _RulerRegion kind,
+    (int, int) region,
+    _RegionEdge edge,
+  ) {
+    _edgeDragTicks = switch (edge) {
+      _RegionEdge.start => region.$1.toDouble(),
+      _RegionEdge.end => region.$2.toDouble(),
+    };
+    _setDraft(kind, region);
+  }
+
+  void _onEdgeDragUpdate(
+    _RulerRegion kind,
+    _RegionEdge edge,
+    DragUpdateDetails details,
+  ) {
+    final draft = _draftOf(kind);
     if (draft == null) return;
     _edgeDragTicks = math.max(0, _edgeDragTicks + details.delta.dx * _zoom);
     final tick = _snap(_edgeDragTicks.round());
-    setState(() {
-      _draftRegion = switch (edge) {
-        _LoopEdge.start => (math.min(tick, draft.$2 - 1), draft.$2),
-        _LoopEdge.end => (draft.$1, math.max(tick, draft.$1 + 1)),
-      };
+    _setDraft(kind, switch (edge) {
+      _RegionEdge.start => (math.min(tick, draft.$2 - 1), draft.$2),
+      _RegionEdge.end => (draft.$1, math.max(tick, draft.$1 + 1)),
     });
   }
 
-  void _onEdgeDragEnd() {
-    final draft = _draftRegion;
-    setState(() => _draftRegion = null);
-    if (draft != null) _timeline.setLoopRegion(draft.$1, draft.$2);
+  void _onEdgeDragEnd(_RulerRegion kind) {
+    final draft = _draftOf(kind);
+    _setDraft(kind, null);
+    if (draft == null) return;
+    switch (kind) {
+      case _RulerRegion.loop:
+        _timeline.setLoopRegion(draft.$1, draft.$2);
+      case _RulerRegion.punch:
+        _timeline.setPunchRegion(draft.$1, draft.$2);
+    }
   }
+
+  /// Drag handles on both edges of [region], from [top] down.
+  List<Widget> _edgeHandles(
+    _RulerRegion kind,
+    (int, int) region,
+    double Function(int tick) xOf, {
+    double top = 0,
+  }) => [
+    for (final edge in _RegionEdge.values)
+      Positioned(
+        key: ValueKey((kind, edge)),
+        left:
+            xOf(switch (edge) {
+              _RegionEdge.start => region.$1,
+              _RegionEdge.end => region.$2,
+            }) -
+            _regionEdgeHitWidth / 2,
+        width: _regionEdgeHitWidth,
+        top: top,
+        bottom: 0,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.resizeLeftRight,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (_) => _onEdgeDragStart(kind, region, edge),
+            onHorizontalDragUpdate: (details) =>
+                _onEdgeDragUpdate(kind, edge, details),
+            onHorizontalDragEnd: (_) => _onEdgeDragEnd(kind),
+            onHorizontalDragCancel: () => _setDraft(kind, null),
+          ),
+        ),
+      ),
+  ];
 
   // --------------------------------------------------------------------------
   // Markers
@@ -241,6 +343,7 @@ class _TimelineRulerBarState extends ConsumerState<_TimelineRulerBar> {
   Future<void> _showRulerMenu(double x) {
     final tick = _tickAt(x);
     final region = ref.read(loopRegionProvider);
+    final punch = ref.read(punchRegionProvider);
     // The kept time range, when the menu opens on it.
     final timeRange = ref.read(rangeSelectProvider).timeRange;
     final clickedRange = timeRange != null && timeRange.contains(x * _zoom)
@@ -297,6 +400,46 @@ class _TimelineRulerBarState extends ConsumerState<_TimelineRulerBar> {
             onTap: () =>
                 _timeline.setLoopRegion(selectionSpan.start, selectionSpan.end),
           ),
+        DawContextAction(
+          title: tr('track-punch-in-here'),
+          icon: MdiIcons.recordRec,
+          onTap: () => _timeline.setPunchRegion(
+            tick,
+            punch != null && punch.outTick > tick
+                ? punch.outTick
+                : tick + _defaultLoopTicks,
+          ),
+        ),
+        DawContextAction(
+          title: tr('track-punch-out-here'),
+          icon: Icons.stop_circle_outlined,
+          onTap: () => _timeline.setPunchRegion(
+            punch != null && punch.inTick < tick
+                ? punch.inTick
+                : math.max(0, tick - _defaultLoopTicks),
+            math.max(tick, 1),
+          ),
+        ),
+        if (clickedRange != null)
+          DawContextAction(
+            title: tr('track-punch-range'),
+            icon: MdiIcons.recordRec,
+            onTap: () =>
+                _timeline.setPunchRegion(clickedRange.start, clickedRange.end),
+          ),
+        if (region != null)
+          DawContextAction(
+            title: tr('track-punch-loop-region'),
+            icon: MdiIcons.recordRec,
+            onTap: () =>
+                _timeline.setPunchRegion(region.startTick, region.endTick),
+          ),
+        if (punch != null)
+          DawContextAction(
+            title: tr('track-clear-punch-region'),
+            icon: Icons.clear,
+            onTap: _timeline.clearPunchRegion,
+          ),
         if (region != null) ...[
           DawContextAction(
             title: tr('track-clear-loop-region'),
@@ -336,8 +479,16 @@ class _TimelineRulerBarState extends ConsumerState<_TimelineRulerBar> {
     final isLooping = ref.watch(
       transportProvider.select((s) => s.value?.isLooping ?? false),
     );
-    final savedRegion = ref.watch(loopRegionProvider);
-    final markers = ref.watch(cueMarkersProvider);
+    final isPunching = ref.watch(
+      transportProvider.select((s) => s.value?.isPunching ?? false),
+    );
+    // Shown where an open time rift moves them.
+    final savedRegion = ref.watch(_shownLoopRegionProvider);
+    final savedPunch = ref.watch(_shownPunchRegionProvider);
+    final punch =
+        _draftPunch ??
+        (savedPunch == null ? null : (savedPunch.inTick, savedPunch.outTick));
+    final markers = ref.watch(_shownCueMarkersProvider);
     final timeRange = ref.watch(rangeSelectProvider.select((s) => s.timeRange));
     final region =
         _draftRegion ??
@@ -415,38 +566,35 @@ class _TimelineRulerBarState extends ConsumerState<_TimelineRulerBar> {
                     top: 0,
                     bottom: 0,
                     child: IgnorePointer(
-                      child: _LoopRegionBand(
+                      child: _RegionBand(
                         color: colors.primary,
                         isActive: isLooping,
                       ),
                     ),
                   ),
                   if (_drawAnchorTick == null && savedRegion != null)
-                    for (final edge in _LoopEdge.values)
-                      Positioned(
-                        left:
-                            xOf(switch (edge) {
-                              _LoopEdge.start => region.$1,
-                              _LoopEdge.end => region.$2,
-                            }) -
-                            _loopEdgeHitWidth / 2,
-                        width: _loopEdgeHitWidth,
-                        top: 0,
-                        bottom: 0,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.resizeLeftRight,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onHorizontalDragStart: (_) =>
-                                _onEdgeDragStart(savedRegion, edge),
-                            onHorizontalDragUpdate: (details) =>
-                                _onEdgeDragUpdate(edge, details),
-                            onHorizontalDragEnd: (_) => _onEdgeDragEnd(),
-                            onHorizontalDragCancel: () =>
-                                setState(() => _draftRegion = null),
-                          ),
-                        ),
+                    ..._edgeHandles(_RulerRegion.loop, region, xOf),
+                ],
+                if (punch != null) ...[
+                  Positioned(
+                    left: xOf(punch.$1),
+                    width: xOf(punch.$2) - xOf(punch.$1),
+                    top: _punchBandTop,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: _RegionBand(
+                        color: colors.error,
+                        isActive: isPunching,
                       ),
+                    ),
+                  ),
+                  // Below the loop bar, so equal regions keep their own edges.
+                  ..._edgeHandles(
+                    _RulerRegion.punch,
+                    punch,
+                    xOf,
+                    top: _punchBandTop + 4,
+                  ),
                 ],
                 for (final marker in markers)
                   Positioned(
@@ -497,13 +645,13 @@ class _TimeRangeBand extends StatelessWidget {
   }
 }
 
-/// Loop region on the ruler: a tinted band with a bar along its top, dimmed
-/// while looping is off.
-class _LoopRegionBand extends StatelessWidget {
+/// Loop or punch region on the ruler: a tinted band with a bar along its top,
+/// dimmed while looping or punching is off.
+class _RegionBand extends StatelessWidget {
   final Color color;
   final bool isActive;
 
-  const _LoopRegionBand({required this.color, required this.isActive});
+  const _RegionBand({required this.color, required this.isActive});
 
   @override
   Widget build(BuildContext context) {
@@ -582,7 +730,7 @@ class _CueMarkerFlag extends StatelessWidget {
   }
 }
 
-/// Loop edges and cue marker lines drawn through the track area.
+/// Loop edges, punch edges, and cue marker lines drawn through the track area.
 class _TimelineAnnotationLines extends ConsumerWidget {
   final ScrollController scrollController;
 
@@ -597,10 +745,17 @@ class _TimelineAnnotationLines extends ConsumerWidget {
     final isLooping = ref.watch(
       transportProvider.select((s) => s.value?.isLooping ?? false),
     );
-    final region = ref.watch(loopRegionProvider);
-    final markers = ref.watch(cueMarkersProvider);
+    final isPunching = ref.watch(
+      transportProvider.select((s) => s.value?.isPunching ?? false),
+    );
+    final region = ref.watch(_shownLoopRegionProvider);
+    final punch = ref.watch(_shownPunchRegionProvider);
+    final markers = ref.watch(_shownCueMarkersProvider);
     final timeRange = ref.watch(rangeSelectProvider.select((s) => s.timeRange));
-    if (region == null && markers.isEmpty && timeRange == null) {
+    if (region == null &&
+        punch == null &&
+        markers.isEmpty &&
+        timeRange == null) {
       return const SizedBox.shrink();
     }
 
@@ -615,6 +770,8 @@ class _TimelineAnnotationLines extends ConsumerWidget {
             timeRange: timeRange,
             timeRangeColor: colors.secondary,
             loopColor: colors.primary.withValues(alpha: isLooping ? 1 : 0.4),
+            punch: punch,
+            punchColor: colors.error.withValues(alpha: isPunching ? 1 : 0.4),
             markers: [
               for (final marker in markers)
                 (marker.tick, marker.color.fromRGBorRGBAtoColor()),
@@ -633,6 +790,8 @@ class _TimelineAnnotationPainter extends CustomPainter {
   final TickSpan? timeRange;
   final Color timeRangeColor;
   final Color loopColor;
+  final UiPunchRegion? punch;
+  final Color punchColor;
   final List<(int, Color)> markers;
 
   _TimelineAnnotationPainter({
@@ -642,6 +801,8 @@ class _TimelineAnnotationPainter extends CustomPainter {
     required this.timeRange,
     required this.timeRangeColor,
     required this.loopColor,
+    required this.punch,
+    required this.punchColor,
     required this.markers,
   }) : super(repaint: scrollController);
 
@@ -659,19 +820,25 @@ class _TimelineAnnotationPainter extends CustomPainter {
       );
     }
 
-    final region = this.region;
-    if (region != null) {
-      final start = xOf(region.startTick);
-      final end = xOf(region.endTick);
+    void drawRegion(double start, double end, Color color) {
       canvas.drawRect(
         Rect.fromLTRB(start, 0, end, size.height),
-        Paint()..color = loopColor.withValues(alpha: loopColor.a * 0.06),
+        Paint()..color = color.withValues(alpha: color.a * 0.06),
       );
       final edge = Paint()
-        ..color = loopColor.withValues(alpha: loopColor.a * 0.7)
+        ..color = color.withValues(alpha: color.a * 0.7)
         ..strokeWidth = 1;
       canvas.drawLine(Offset(start, 0), Offset(start, size.height), edge);
       canvas.drawLine(Offset(end, 0), Offset(end, size.height), edge);
+    }
+
+    final region = this.region;
+    if (region != null) {
+      drawRegion(xOf(region.startTick), xOf(region.endTick), loopColor);
+    }
+    final punch = this.punch;
+    if (punch != null) {
+      drawRegion(xOf(punch.inTick), xOf(punch.outTick), punchColor);
     }
 
     for (final (tick, color) in markers) {
@@ -694,6 +861,8 @@ class _TimelineAnnotationPainter extends CustomPainter {
         oldDelegate.timeRange != timeRange ||
         oldDelegate.timeRangeColor != timeRangeColor ||
         oldDelegate.loopColor != loopColor ||
+        oldDelegate.punch != punch ||
+        oldDelegate.punchColor != punchColor ||
         !listEquals(oldDelegate.markers, markers) ||
         oldDelegate.scrollController != scrollController;
   }

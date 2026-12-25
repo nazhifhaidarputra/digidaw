@@ -11,7 +11,7 @@ use crate::engine::test_support::{
 };
 use crate::engine::voices::VoiceState;
 use crate::engine::{AudioBuffer, AudioEngine, AudioEngineTelemetry};
-use crate::event::{PluginTarget, TransportFeedback};
+use crate::event::{FeedbackTiming, PluginTarget, TransportFeedback};
 use crate::render_state::{AudioGraphState, retiring_plugin};
 #[cfg(test)]
 use crate::{commands::MixerChannelTarget, engine::GeneratorVoice};
@@ -70,7 +70,7 @@ use karbeat_plugins::{
 use karbeat_utils::color::Color;
 use karbeat_utils::hash::hash_str;
 use karbeat_utils::types::{NormalizedF32, NormalizedF64};
-use rtrb::RingBuffer;
+use rtrb::{Consumer, RingBuffer};
 use serde_json::json;
 #[cfg(test)]
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -2017,10 +2017,9 @@ fn song_loop_region_lets_a_playhead_past_its_end_play_on() {
     assert_eq!(engine.transport.song.playhead_samples, 24_412);
 }
 
-#[test]
-fn a_take_waits_for_the_song_and_holds_the_loop_while_it_records() {
-    let mut engine = song_engine_with_ramp_clip();
-    let (producer, consumer) = RingBuffer::<f32>::new(48_000);
+/// Arms a stereo take on `engine`.
+fn arm_take(engine: &mut AudioEngine) -> (Consumer<f32>, Arc<TakeShared>) {
+    let (producer, consumer) = RingBuffer::<f32>::new(480_000);
     let shared = Arc::new(TakeShared::default());
     engine.process_command(AudioCommand::StartRecordingTake(retiring(RecordTake::new(
         TrackId::from(1),
@@ -2031,6 +2030,138 @@ fn a_take_waits_for_the_song_and_holds_the_loop_while_it_records() {
         producer,
         Arc::clone(&shared),
     ))));
+    (consumer, shared)
+}
+
+fn process_blocks(engine: &mut AudioEngine, blocks: usize) -> Vec<f32> {
+    let mut output = vec![0.0_f32; blocks * 512 * 2];
+    for block in output.chunks_mut(512 * 2) {
+        engine.process(block);
+    }
+    output
+}
+
+#[test]
+fn a_count_in_clicks_before_the_song_starts_on_the_exact_sample() {
+    let mut engine = song_engine_with_ramp_clip();
+    let (_consumer, shared) = arm_take(&mut engine);
+    engine.process_command(AudioCommand::SetCountIn(1));
+    engine.process_command(AudioCommand::SetPlayhead(12_000));
+    engine.process_command(AudioCommand::SetPlaying(true));
+
+    // One bar at 120 BPM is 96,000 samples: 187 whole blocks and half of the next.
+    let output = process_blocks(&mut engine, 187);
+    assert_eq!(engine.transport.song.playhead_samples, 12_000);
+    assert!(shared.start().is_none());
+    for beat in 0..4 {
+        let click = &output[beat * 24_000 * 2..][..2_000];
+        assert!(
+            click.iter().any(|sample| sample.abs() > 0.01),
+            "beat {beat} clicks although the metronome is off"
+        );
+        let silence = &output[(beat * 24_000 + 20_000) * 2..][..2_000];
+        assert!(silence.iter().all(|sample| *sample == 0.0));
+    }
+
+    let output = process_blocks(&mut engine, 1);
+    assert_eq!(engine.transport.song.playhead_samples, 12_256);
+    let start = shared.start().expect("the take starts with the song");
+    assert_eq!(start.playhead_samples, 12_000);
+    assert_eq!(start.render_frame, 96_000);
+    assert_eq!(shared.frames(), 256);
+
+    let mut reference_engine = song_engine_with_ramp_clip();
+    let reference = play_song_from(&mut reference_engine, 12_000, 256);
+    for (counted, straight) in output[256 * 2..].iter().zip(&reference) {
+        assert!((counted - straight).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn a_count_in_plays_only_for_takes_and_ends_with_the_playback() {
+    let mut engine = song_engine_with_ramp_clip();
+    engine.process_command(AudioCommand::SetCountIn(2));
+    play_song_from(&mut engine, 0, 512);
+    assert_eq!(
+        engine.transport.song.playhead_samples, 512,
+        "nothing records"
+    );
+
+    engine.process_command(AudioCommand::SetPlaying(false));
+    let (_consumer, shared) = arm_take(&mut engine);
+    let song = PlaybackMode::Song;
+    engine.process_command(AudioCommand::TogglePlayingWithPlaybackMode(song));
+    process_blocks(&mut engine, 2);
+    let beats_left = |engine: &AudioEngine| {
+        engine
+            .transport
+            .position_feedback(48_000, None, FeedbackTiming::Audible)
+            .count_in_beats
+    };
+    assert_eq!(beats_left(&engine), 8);
+
+    // Pausing drops the count-in and keeps the take armed; playing again counts from the top.
+    engine.process_command(AudioCommand::TogglePlayingWithPlaybackMode(song));
+    process_blocks(&mut engine, 60);
+    assert_eq!(beats_left(&engine), 0);
+    assert!(!shared.ended());
+    engine.process_command(AudioCommand::TogglePlayingWithPlaybackMode(song));
+    assert_eq!(beats_left(&engine), 8);
+    process_blocks(&mut engine, 60);
+    assert_eq!(beats_left(&engine), 7);
+    assert_eq!(engine.transport.song.playhead_samples, 512);
+}
+
+#[test]
+fn a_punched_take_records_its_region_while_the_song_plays_on() {
+    let mut engine = song_engine_with_ramp_clip();
+    let (_consumer, shared) = arm_take(&mut engine);
+    engine.process_command(AudioCommand::SetPunching(true));
+    // 12,100 to 24,200 samples would sit between blocks as ticks 484 and 968.
+    engine.process_command(AudioCommand::SetPunchRegion(Some((484, 968))));
+    engine.process_command(AudioCommand::SetPlaying(true));
+    process_blocks(&mut engine, 23);
+    assert!(
+        shared.start().is_none(),
+        "11,776 samples are before the punch-in"
+    );
+
+    process_blocks(&mut engine, 1);
+    let start = shared.start().expect("the take punched in");
+    assert_eq!(start.playhead_samples, 12_100);
+    assert_eq!(shared.length_limit(), Some(12_100));
+    assert_eq!(shared.frames(), 12_288 - 12_100);
+
+    process_blocks(&mut engine, 24);
+    assert!(
+        !engine.record.is_capturing(),
+        "24,576 is past the punch-out"
+    );
+    assert!(!shared.ended(), "the tail covers the input latency");
+    shared.complete();
+    process_blocks(&mut engine, 1);
+    assert!(shared.ended());
+    assert!(engine.transport.song.is_playing);
+    assert_eq!(engine.transport.song.playhead_samples, 49 * 512);
+}
+
+#[test]
+fn the_song_plays_past_its_end_to_reach_the_punch_in() {
+    // The clip ends at 96,000 samples, tick 3,840.
+    let mut engine = song_engine_with_ramp_clip();
+    let (_consumer, shared) = arm_take(&mut engine);
+    engine.process_command(AudioCommand::SetPunching(true));
+    engine.process_command(AudioCommand::SetPunchRegion(Some((3_900, 3_960))));
+    play_song_from(&mut engine, 95_900, 512);
+    process_blocks(&mut engine, 10);
+    assert!(shared.start().is_some());
+    assert!(!engine.transport.song.is_playing, "then it stops as usual");
+}
+
+#[test]
+fn a_take_waits_for_the_song_and_holds_the_loop_while_it_records() {
+    let mut engine = song_engine_with_ramp_clip();
+    let (consumer, shared) = arm_take(&mut engine);
     let mut block = vec![0.0_f32; 512 * 2];
     engine.process(&mut block);
     assert!(engine.transport.song.is_recording);

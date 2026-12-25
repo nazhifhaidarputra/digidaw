@@ -21,6 +21,8 @@ UiTransportFeedback _feedback(double tempo, {int sampleRate = 48000}) =>
       isPlaying: true,
       isLooping: false,
       isRecording: false,
+      countInBeats: 0,
+      isPunching: false,
       isPatternPlaying: false,
       isPatternMode: false,
       patternSamples: 0,
@@ -44,6 +46,15 @@ void main() {
       applyTransportFeedback(_state, _feedback(120.005), tempoAutomated: true),
       isNull,
     );
+  });
+
+  test('punching follows the engine and keeps the count-in length', () {
+    final updated = applyTransportFeedback(
+      _state.copyWith(countInBars: 2),
+      _feedback(120).copyWith(isPunching: true),
+      tempoAutomated: false,
+    );
+    expect(updated, _state.copyWith(countInBars: 2, isPunching: true));
   });
 
   test('automated tempo moves the playing tempo and keeps the project one', () {

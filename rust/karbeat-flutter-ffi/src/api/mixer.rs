@@ -31,7 +31,8 @@ use karbeat_core_api::{
         commit_removal, descriptor, effect_removal_result, execute_install, execute_removal,
     },
     jobs::{JobClass, JobKind, JobSpec},
-    mixer_api, project_api,
+    mixer_api::{self, LoudnessReading},
+    project_api,
 };
 
 // ======================================
@@ -140,6 +141,37 @@ impl From<MasterScopeView> for MasterScopeDto {
         Self {
             waveform: view.waveform,
             spectrum: view.spectrum,
+        }
+    }
+}
+
+/// Loudness and peak of the master mix. Silence reads minus infinity.
+#[derive(Clone, Copy, Debug)]
+pub struct MasterLoudnessDto {
+    /// Loudness of the last 400 ms, in LUFS.
+    pub momentary: f32,
+    /// Loudness of the last 3 seconds, in LUFS.
+    pub short_term: f32,
+    /// Gated loudness since the last reset, in LUFS.
+    pub integrated: f32,
+    /// Left peak as linear gain, falling after it is reached.
+    pub peak_left: f32,
+    /// Right peak as linear gain, falling after it is reached.
+    pub peak_right: f32,
+    /// Highest peak since the last reset, as linear gain.
+    pub max_peak: f32,
+}
+
+impl From<LoudnessReading> for MasterLoudnessDto {
+    fn from(reading: LoudnessReading) -> Self {
+        let [peak_left, peak_right] = reading.peak;
+        Self {
+            momentary: reading.momentary,
+            short_term: reading.short_term,
+            integrated: reading.integrated,
+            peak_left,
+            peak_right,
+            max_peak: reading.max_peak,
         }
     }
 }
@@ -1105,6 +1137,27 @@ pub fn get_master_scope_sync(
         usize::try_from(bands).unwrap_or(usize::MAX),
     )
     .map(Into::into)
+}
+
+/// Get the latest loudness and peak of the master mix. `None` until the engine publishes a
+/// reading, which it does only while subscribed.
+///
+/// Reads the telemetry hub without the core lock, so it is safe to call every frame.
+#[frb(sync)]
+pub fn get_master_loudness_sync(ctx: &DawContext) -> Option<MasterLoudnessDto> {
+    mixer_api::get_master_loudness_sync(ctx.telemetry()).map(Into::into)
+}
+
+/// Starts or stops metering of the master mix. Starting begins a new measurement.
+pub fn set_master_loudness_subs(ctx: &DawContext, active: bool) -> Result<(), String> {
+    runtime_ctx!(ctx);
+    mixer_api::set_master_loudness_subs(ctx, active).map_err(|e| e.to_string())
+}
+
+/// Starts the integrated loudness and highest peak of the master mix over.
+pub fn reset_master_loudness(ctx: &DawContext) -> Result<(), String> {
+    runtime_ctx!(ctx);
+    mixer_api::reset_master_loudness(ctx).map_err(|e| e.to_string())
 }
 
 /// Starts or stops master scope snapshots on the audio thread.

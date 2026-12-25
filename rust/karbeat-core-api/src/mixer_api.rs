@@ -37,6 +37,7 @@ use karbeat_core::{
     },
     shared::id::*,
 };
+pub use karbeat_dsp::loudness::LoudnessReading;
 use karbeat_plugin_types::ParameterSpec;
 use karbeat_utils::{color::Color, types::NormalizedF32};
 use std::{mem::take, path::Path};
@@ -778,6 +779,22 @@ pub fn get_master_scope_sync(
     bands: usize,
 ) -> Option<MasterScopeView> {
     telemetry.master_scope(waveform_frames, bands)
+}
+
+/// Reads the latest loudness and peak of the master mix without the core lock. `None` until the
+/// engine publishes a reading, which it does only while subscribed.
+pub fn get_master_loudness_sync(telemetry: &TelemetryHub) -> Option<LoudnessReading> {
+    telemetry.master_loudness()
+}
+
+/// Enables or disables metering of the master mix. Enabling starts a new measurement.
+pub fn set_master_loudness_subs(ctx: &mut DawContext, active: bool) -> anyhow::Result<()> {
+    ctx.send_audio_command(AudioCommand::SetLoudnessSubscription { active })
+}
+
+/// Starts the integrated loudness and highest peak of the master mix over.
+pub fn reset_master_loudness(ctx: &mut DawContext) -> anyhow::Result<()> {
+    ctx.send_audio_command(AudioCommand::ResetLoudness)
 }
 
 /// Enables or disables master scope production on the audio thread.

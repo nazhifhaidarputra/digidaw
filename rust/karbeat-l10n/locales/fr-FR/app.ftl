@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = Impossible de supprimer les rapports de planta
 
 app-timeline-loop-set-failed = Impossible de définir la boucle
 app-timeline-loop-clear-failed = Impossible d’effacer la boucle
+app-timeline-punch-set-failed = Impossible de définir la région de punch
+app-timeline-punch-clear-failed = Impossible d’effacer la région de punch
+app-timeline-rift-failed = Impossible d'ouvrir la faille temporelle
 app-timeline-cue-add-failed = Impossible d’ajouter le repère
 app-timeline-cue-remove-failed = Impossible de supprimer le repère
 app-timeline-cue-edit-failed = Impossible de modifier le repère
@@ -40,6 +43,9 @@ app-recording-input-on-title = Entrée audio activée
 app-recording-input-on-message = L’entrée audio était désactivée, elle a donc été activée. Changez le périphérique d’entrée dans les Paramètres.
 app-recording-nothing-title = Rien à enregistrer
 app-recording-nothing-message = Sélectionnez une piste audio sur laquelle enregistrer.
+app-recording-past-punch-message = La lecture a commencé après le punch out. Placez la tête de lecture avant ce point ou désactivez le punch in/out.
+app-punch-no-region-title = Aucune région de punch
+app-punch-no-region-message = Faites un clic droit sur la règle de la timeline pour définir où l’enregistrement commence et s’arrête.
 app-recording-save-failed = Impossible d’enregistrer la prise
 app-recordings-save-failed = Impossible d’enregistrer les prises
 

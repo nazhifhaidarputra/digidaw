@@ -93,7 +93,24 @@ impl MetronomeState {
     /// still play out the audio from before the jump for `latency` frames, and so do the
     /// clicks.
     pub(super) fn render(&mut self, output: &mut [f32], channels: usize, timing: ClickTiming) {
-        if !self.is_active || channels == 0 {
+        if channels == 0 {
+            return;
+        }
+        if self.is_active {
+            self.schedule(output.len() / channels, timing);
+        }
+        self.play(output, channels, timing.render_frame, timing.sample_rate);
+    }
+
+    /// Clicks through a count-in, whether or not the metronome is on. `timing` counts from the
+    /// start of the count-in.
+    pub(super) fn render_count_in(
+        &mut self,
+        output: &mut [f32],
+        channels: usize,
+        timing: ClickTiming,
+    ) {
+        if channels == 0 {
             return;
         }
         self.schedule(output.len() / channels, timing);
@@ -110,7 +127,7 @@ impl MetronomeState {
         render_frame: u64,
         sample_rate: u32,
     ) {
-        if !self.is_active || channels == 0 {
+        if channels == 0 {
             return;
         }
         self.play(output, channels, render_frame, sample_rate);
@@ -180,7 +197,12 @@ impl MetronomeState {
         due
     }
 
+    /// Plays the clicks that are due. Turning the metronome off drops them, so without a
+    /// count-in an inactive metronome has none.
     fn play(&mut self, output: &mut [f32], channels: usize, render_frame: u64, sample_rate: u32) {
+        if !self.is_playing && self.pending_len == 0 {
+            return;
+        }
         for (frame_index, output_frame) in output.chunks_mut(channels).enumerate() {
             if let Some(click) = self.pop_due(render_frame + frame_index as u64) {
                 // Restarting here cuts off whatever is left of the previous click.

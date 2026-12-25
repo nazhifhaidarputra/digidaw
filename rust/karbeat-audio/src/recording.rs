@@ -39,7 +39,7 @@ const WRITER_INTERVAL: Duration = Duration::from_millis(20);
 /// Frames summarized by one preview peak.
 pub const PEAK_FRAMES: usize = 256;
 /// Longest round-trip latency a take is corrected for.
-const MAX_LATENCY: Duration = Duration::from_secs(1);
+pub(crate) const MAX_LATENCY: Duration = Duration::from_secs(1);
 
 /// What a new take records and where it goes.
 #[derive(Clone, Debug)]
@@ -351,6 +351,16 @@ impl TakeWriter {
             *skip -= dropped;
             kept = &kept[dropped as usize * self.channels..];
         }
+        // A punched take is as long as its region; the engine records on until the audio the
+        // latency holds back has arrived.
+        if let Some(limit) = self.shared.length_limit() {
+            let left = usize::try_from(limit.saturating_sub(self.frames)).unwrap_or(usize::MAX);
+            let frames = kept.len() / self.channels;
+            if left <= frames {
+                self.shared.complete();
+            }
+            kept = &kept[..frames.min(left) * self.channels];
+        }
         if kept.is_empty() {
             return Ok(());
         }
@@ -479,6 +489,28 @@ mod tests {
         assert_eq!(reader.spec().sample_rate, 48_000);
         let samples: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
         assert_eq!(samples, written);
+    }
+
+    #[test]
+    fn a_punched_take_is_cut_to_its_region() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut registry = RecordingRegistry::default();
+        let mut take = registry.begin(request(&dir, 1), clocks()).unwrap();
+        take.limit_for_test(300);
+        let written = record_frames(&mut take, 1_024, 1);
+        take.start_for_test(TakeStart {
+            playhead_samples: 0,
+            render_frame: 0,
+            input_frame: 0,
+        });
+        take.end();
+
+        let finisher = registry.finish(TrackId::from(3)).unwrap();
+        let recorded = finisher.wait().unwrap().unwrap();
+        assert_eq!(recorded.frames, 300);
+        let mut reader = hound::WavReader::open(&recorded.path).unwrap();
+        let samples: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
+        assert_eq!(samples, written[..300]);
     }
 
     #[test]

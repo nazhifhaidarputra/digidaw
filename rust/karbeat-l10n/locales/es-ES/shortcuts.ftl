@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = Herramienta Cortar
 shortcuts-track-list-tool-move = Herramienta Mover
 shortcuts-track-list-tool-range-select = Herramienta Seleccionar rango
 shortcuts-track-list-tool-delete = Herramienta Borrar
+shortcuts-track-list-tool-time-rift = Herramienta Grieta temporal
 shortcuts-track-list-nudge-left = Mover clips un paso a la izquierda
 shortcuts-track-list-nudge-right = Mover clips un paso a la derecha
 shortcuts-track-list-copy-clips = Copiar clips

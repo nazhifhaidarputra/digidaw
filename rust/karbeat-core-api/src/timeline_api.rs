@@ -1,6 +1,8 @@
 use karbeat_audio::context::DawContext;
-use karbeat_core::core::history::actions::{CueMarkersChanged, LoopRegionChanged};
-use karbeat_core::core::project::{CueMarker, LoopRegion};
+use karbeat_core::core::history::actions::{
+    CueMarkersChanged, LoopRegionChanged, PunchRegionChanged,
+};
+use karbeat_core::core::project::{CueMarker, LoopRegion, PunchRegion};
 use karbeat_core::shared::id::CueMarkerId;
 use karbeat_utils::color::Color;
 use std::mem::replace;
@@ -18,6 +20,23 @@ pub fn set_loop_region(ctx: &mut DawContext, region: Option<(u64, u64)>) -> anyh
     let previous = replace(&mut ctx.app_state.timeline.loop_region, region);
     ctx.push_history(LoopRegionChanged::new(previous));
     ctx.broadcast_loop_region();
+    Ok(())
+}
+
+/// Sets the part of the song that takes record while punching, or clears it with `None`, and
+/// queues it to the audio thread.
+///
+/// Setting the region it already has records nothing.
+pub fn set_punch_region(ctx: &mut DawContext, region: Option<(u64, u64)>) -> anyhow::Result<()> {
+    let region = region
+        .map(|(punch_in, punch_out)| PunchRegion::new(punch_in, punch_out))
+        .transpose()?;
+    if ctx.app_state.timeline.punch_region == region {
+        return Ok(());
+    }
+    let previous = replace(&mut ctx.app_state.timeline.punch_region, region);
+    ctx.push_history(PunchRegionChanged::new(previous));
+    ctx.broadcast_punch_region();
     Ok(())
 }
 

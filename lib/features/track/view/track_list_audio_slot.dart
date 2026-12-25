@@ -542,9 +542,11 @@ class _AudioTrackSlotState extends ConsumerState<AudioTrackSlot>
               // Grid Painter (Layer paling bawah)
               Positioned.fill(
                 child: MouseRegion(
-                  cursor: selectedTool == ToolSelection.draw
-                      ? SystemMouseCursors.precise
-                      : SystemMouseCursors.basic,
+                  cursor: switch (selectedTool) {
+                    ToolSelection.draw => SystemMouseCursors.precise,
+                    ToolSelection.timeRift => SystemMouseCursors.resizeColumn,
+                    _ => SystemMouseCursors.basic,
+                  },
                   onHover: (event) {
                     if (!isPlacing) return;
                     double ticks = event.localPosition.dx * zoomLevel;

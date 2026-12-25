@@ -16,7 +16,26 @@ enum ExportRangeMode {
   };
 }
 
-enum SupportedAudioFormat { wav, mp3, ogg, flac }
+/// File format of a project export: rendered audio, or the notes of the MIDI
+/// tracks.
+enum ExportFormat {
+  wav,
+  mp3,
+  ogg,
+  flac,
+  midi;
+
+  /// Extension of its files, without the dot.
+  String get extension => switch (this) {
+    ExportFormat.midi => 'mid',
+    _ => name,
+  };
+
+  String get label => switch (this) {
+    ExportFormat.midi => 'MIDI (.mid)',
+    _ => name.toUpperCase(),
+  };
+}
 
 enum SampleRate {
   hz44100(44100),

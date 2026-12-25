@@ -104,6 +104,14 @@ pub enum AudioCommand {
     SetLooping(bool),
     /// Loops song playback between two ticks, or at the song end when `None`.
     SetSongLoopRegion(Option<(u64, u64)>),
+    /// Bars counted in before song playback starts while a take waits to record; 0 starts at
+    /// once.
+    SetCountIn(u8),
+    /// Limits takes to the punch region, or lets them record from where playback starts.
+    SetPunching(bool),
+    /// Part of the song takes record while punching, as ticks. Without one, punching has no
+    /// effect.
+    SetPunchRegion(Option<(u64, u64)>),
     /// Stop playback and reset playhead to 0
     StopAndReset,
     /// Moves the transport playhead to an absolute sample index.
@@ -510,6 +518,13 @@ pub enum AudioCommand {
         /// New master scope subscription state.
         active: bool,
     },
+    /// Enables or disables metering of the master mix. Enabling starts a new measurement.
+    SetLoudnessSubscription {
+        /// New loudness subscription state.
+        active: bool,
+    },
+    /// Starts the integrated loudness and highest peak of the master mix over.
+    ResetLoudness,
     /// Releases an automation target from a suspended manual edit.
     ResumeAutomation {
         /// Target returned to automatic evaluation.

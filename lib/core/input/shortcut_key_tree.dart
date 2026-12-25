@@ -89,6 +89,7 @@ const shortcutModules = <ShortcutModule>[
           'move',
           'rangeSelect',
           'delete',
+          'timeRift',
         ],
       ),
     ],

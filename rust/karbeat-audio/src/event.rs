@@ -21,6 +21,11 @@ pub struct TransportFeedback {
     pub is_looping: bool,
     /// Whether song recording is armed and active.
     pub is_recording: bool,
+    /// Beats left in the count-in before the song starts, the sounding one included; 0 when
+    /// none plays.
+    pub count_in_beats: u32,
+    /// Whether takes record only inside the punch region.
+    pub is_punching: bool,
     /// Whether independent pattern playback is running.
     pub is_pattern_playing: bool,
 

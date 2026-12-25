@@ -18,6 +18,8 @@ const _position = UiTransportFeedback(
   isPlaying: false,
   isLooping: false,
   isRecording: false,
+  countInBeats: 0,
+  isPunching: false,
   isPatternPlaying: false,
   isPatternMode: false,
   patternSamples: 0,

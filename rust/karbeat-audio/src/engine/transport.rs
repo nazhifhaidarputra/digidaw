@@ -3,7 +3,7 @@ use std::ops::Range;
 use crate::event::{FeedbackTiming, TransportFeedback};
 use karbeat_core::{
     core::project::TickScale,
-    shared::{GeneratorId, PatternId},
+    shared::{GeneratorId, PatternId, constants::f64::PPQ},
 };
 
 /// The first tick whose sample at `scale` is `sample` or later: where a block starting on
@@ -85,6 +85,46 @@ pub enum PlaybackMode {
     },
 }
 
+/// Clicks played before the song starts, so a player can join on the first beat. The playhead
+/// waits meanwhile.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CountIn {
+    /// Tempo it counts at.
+    pub bpm: f32,
+    /// Quarter notes it counts.
+    pub beats: u32,
+    /// Frames played so far.
+    pub position: u32,
+    /// Frames until the song starts, from the start of the count-in.
+    pub length: u32,
+}
+
+impl CountIn {
+    /// A count-in of `bars` bars, or `None` when that takes no time.
+    pub fn new(bars: u8, beats_per_bar: u8, bpm: f32, sample_rate: u32) -> Option<Self> {
+        let beats = u32::from(bars).saturating_mul(u32::from(beats_per_bar.max(1)));
+        let ticks = u64::from(beats).saturating_mul(PPQ as u64);
+        let length = u32::try_from(TickScale::new(bpm, sample_rate).to_samples(ticks)).ok()?;
+        (length > 0).then_some(Self {
+            bpm,
+            beats,
+            position: 0,
+            length,
+        })
+    }
+
+    /// Frames left until the song starts.
+    pub fn remaining(&self) -> u32 {
+        self.length.saturating_sub(self.position)
+    }
+
+    /// Beats left, the one sounding included: 4, 3, 2, 1 through a bar of four.
+    pub fn beats_left(&self) -> u32 {
+        let left = u64::from(self.remaining()).saturating_mul(u64::from(self.beats));
+        u32::try_from(left.div_ceil(u64::from(self.length.max(1)))).unwrap_or(u32::MAX)
+    }
+}
+
 #[derive(Debug, Clone)]
 /// Mutable audio-thread transport state for arranged song playback.
 pub struct SongPlaybackState {
@@ -106,6 +146,14 @@ pub struct SongPlaybackState {
     pub loop_region: Option<(u64, u64)>,
     /// Where the song's MIDI scheduling stopped.
     pub sequencer: Option<SequencerCursor>,
+    /// Bars counted in before playback that records; 0 starts at once.
+    pub count_in_bars: u8,
+    /// The count-in playing now.
+    pub count_in: Option<CountIn>,
+    /// Whether takes record only inside `punch_region`.
+    pub is_punching: bool,
+    /// Punch region as `(start_tick, end_tick)`.
+    pub punch_region: Option<(u64, u64)>,
 }
 
 impl Default for SongPlaybackState {
@@ -120,6 +168,10 @@ impl Default for SongPlaybackState {
             last_emitted_samples: 0,
             loop_region: None,
             sequencer: None,
+            count_in_bars: 0,
+            count_in: None,
+            is_punching: false,
+            punch_region: None,
         }
     }
 }
@@ -276,6 +328,11 @@ impl TransportState {
             is_playing,
             is_looping: self.song.is_looping,
             is_recording: self.song.is_recording,
+            count_in_beats: self
+                .song
+                .count_in
+                .map_or(0, |count_in| count_in.beats_left()),
+            is_punching: self.song.is_punching,
             is_pattern_playing: self.pattern.is_playing,
             is_pattern_mode,
             pattern_samples: self.pattern.playhead_samples,
@@ -311,10 +368,21 @@ impl TransportState {
     reason = "fixtures fail immediately"
 )]
 mod tests {
-    use super::{SequencerCursor, TransportState, first_tick_at};
+    use super::{CountIn, SequencerCursor, TransportState, first_tick_at};
     use karbeat_core::core::project::TickScale;
 
     const TEMPOS: [f32; 7] = [120.0, 121.7, 89.3, 160.2, 133.3, 75.1, 240.0];
+
+    #[test]
+    fn a_count_in_counts_its_beats_down() {
+        assert_eq!(CountIn::new(0, 4, 120.0, 48_000), None);
+        let mut count_in = CountIn::new(2, 3, 120.0, 48_000).expect("two bars take time");
+        assert_eq!(count_in.length, 6 * 24_000);
+        for (position, left) in [(0, 6), (23_999, 6), (24_000, 5), (143_999, 1), (144_000, 0)] {
+            count_in.position = position;
+            assert_eq!(count_in.beats_left(), left, "at {position}");
+        }
+    }
 
     #[test]
     fn the_first_tick_at_a_sample_is_the_first_that_does_not_play_before_it() {

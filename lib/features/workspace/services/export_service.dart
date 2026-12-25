@@ -5,7 +5,7 @@ Stream<double> exportProject({
     required DawContext ctx,
     required String path,
     required String soundfileName,
-    required SupportedAudioFormat format,
+    required ExportFormat format,
     required SampleRate sampleRate,
     BitDepthDTO? bitDepth,
     numberOfChannels = 2,
@@ -14,8 +14,7 @@ Stream<double> exportProject({
     ExportRangeDTO range = const ExportRangeDTO.song(),
   }) async* {
     // Construct final file path based on selected format
-    final ext = format.name.toLowerCase();
-    final fullPath = "$path/$soundfileName.$ext";
+    final fullPath = "$path/$soundfileName.${format.extension}";
 
     final bitDepthProper = bitDepth ?? BitDepthDTO_BitPerSample(8);
 
@@ -27,7 +26,11 @@ Stream<double> exportProject({
 
     final AudioExportConfigDTO config;
     switch (format) {
-      case SupportedAudioFormat.wav:
+      case ExportFormat.midi:
+        await exportProjectMidi(ctx: ctx, outputPath: fullPath, range: range);
+        yield 1;
+        return;
+      case ExportFormat.wav:
         config = AudioExportConfigDTO.wav(
           WavExportConfigDTO(
             sampleRate: sampleRate.value,
@@ -36,7 +39,7 @@ Stream<double> exportProject({
           ),
         );
         break;
-      case SupportedAudioFormat.mp3:
+      case ExportFormat.mp3:
         config = AudioExportConfigDTO.mp3(
           Mp3ExportConfigDTO(
             sampleRate: sampleRate.value,
@@ -45,7 +48,7 @@ Stream<double> exportProject({
           ),
         );
         break;
-      case SupportedAudioFormat.ogg:
+      case ExportFormat.ogg:
         // Opus always renders at 48 kHz, so the sample rate is not forwarded
         config = AudioExportConfigDTO.ogg(
           OggExportConfigDTO(
@@ -54,7 +57,7 @@ Stream<double> exportProject({
           ),
         );
         break;
-      case SupportedAudioFormat.flac:
+      case ExportFormat.flac:
         config = AudioExportConfigDTO.flac(
           FlacExportConfigDTO(
             sampleRate: sampleRate.value,

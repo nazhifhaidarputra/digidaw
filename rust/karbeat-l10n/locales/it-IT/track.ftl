@@ -97,6 +97,11 @@ track-set-loop-start-here = Imposta qui l’inizio del loop
 track-set-loop-end-here = Imposta qui la fine del loop
 track-loop-selected-clips = Ripeti le clip selezionate in loop
 track-clear-loop-region = Cancella la regione di loop
+track-punch-in-here = Imposta qui il punch in
+track-punch-out-here = Imposta qui il punch out
+track-punch-range = Imposta questo intervallo come regione di punch
+track-punch-loop-region = Imposta la regione di punch sul loop
+track-clear-punch-region = Cancella la regione di punch
 track-export-loop-region = Esporta la regione di loop…
 track-bounce-loop-region-to-new = Bounce della regione di loop in una nuova sorgente
 track-marker-tooltip = Trascina per spostare, clic destro per le opzioni
@@ -221,3 +226,7 @@ track-duplicate = Duplica
 track-quantize-clips = Quantizza
 track-quantize-clip-starts = Quantizza gli inizi delle clip
 track-legato-clips = Legato
+track-time-rift-length = { $bars ->
+    [one] { $bars } battuta
+   *[other] { $bars } battute
+}

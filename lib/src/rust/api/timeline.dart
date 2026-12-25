@@ -4,14 +4,15 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'automation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'project.dart';
 part 'timeline.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `from`, `from`, `from`, `from`
 
-/// Current loop region and cue markers.
+/// Current loop region, punch region, and cue markers.
 Future<UiTimelineState> getTimelineState({required DawContext ctx}) =>
     RustLib.instance.api.crateApiTimelineGetTimelineState(ctx: ctx);
 
@@ -20,6 +21,15 @@ Future<UiTimelineState> setLoopRegion({
   required DawContext ctx,
   UiLoopRegion? region,
 }) => RustLib.instance.api.crateApiTimelineSetLoopRegion(
+  ctx: ctx,
+  region: region,
+);
+
+/// Sets the part of the song that takes record while punching, or clears it with `None`.
+Future<UiTimelineState> setPunchRegion({
+  required DawContext ctx,
+  UiPunchRegion? region,
+}) => RustLib.instance.api.crateApiTimelineSetPunchRegion(
   ctx: ctx,
   region: region,
 );
@@ -56,6 +66,44 @@ Future<UiTimelineState> removeCueMarker({
   required int id,
 }) => RustLib.instance.api.crateApiTimelineRemoveCueMarker(ctx: ctx, id: id);
 
+/// Opens `length_ticks` of empty room at `at_tick` on every track and automation lane, as one
+/// undo step. What spans the tick is cut there, and everything after it moves later.
+Future<UiArrangement> openTimeRift({
+  required DawContext ctx,
+  required int atTick,
+  required int lengthTicks,
+}) => RustLib.instance.api.crateApiTimelineOpenTimeRift(
+  ctx: ctx,
+  atTick: atTick,
+  lengthTicks: lengthTicks,
+);
+
+/// Everything placed on the timeline, as it is after a time rift.
+class UiArrangement {
+  final Map<int, UiTrack> tracks;
+  final Map<int, AutomationLaneDto> automationLanes;
+  final UiTimelineState timeline;
+
+  const UiArrangement({
+    required this.tracks,
+    required this.automationLanes,
+    required this.timeline,
+  });
+
+  @override
+  int get hashCode =>
+      tracks.hashCode ^ automationLanes.hashCode ^ timeline.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiArrangement &&
+          runtimeType == other.runtimeType &&
+          tracks == other.tracks &&
+          automationLanes == other.automationLanes &&
+          timeline == other.timeline;
+}
+
 @freezed
 sealed class UiCueMarker with _$UiCueMarker {
   const factory UiCueMarker({
@@ -72,11 +120,19 @@ sealed class UiLoopRegion with _$UiLoopRegion {
       _UiLoopRegion;
 }
 
+/// Part of the song that takes record while punching is on.
+@freezed
+sealed class UiPunchRegion with _$UiPunchRegion {
+  const factory UiPunchRegion({required int inTick, required int outTick}) =
+      _UiPunchRegion;
+}
+
 @freezed
 sealed class UiTimelineState with _$UiTimelineState {
   const UiTimelineState._();
   const factory UiTimelineState({
     UiLoopRegion? loopRegion,
+    UiPunchRegion? punchRegion,
     required List<UiCueMarker> markers,
   }) = _UiTimelineState;
   static Future<UiTimelineState> default_() =>

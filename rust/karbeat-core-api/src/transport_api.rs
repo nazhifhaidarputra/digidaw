@@ -25,6 +25,17 @@ pub fn set_looping(ctx: &mut DawContext, val: bool) {
     let _ = ctx.send_audio_command(AudioCommand::SetLooping(val));
 }
 
+/// Sets how many bars are counted in before playback that records; 0 starts at once.
+pub fn set_count_in(ctx: &mut DawContext, bars: u8) -> anyhow::Result<()> {
+    ctx.send_audio_command(AudioCommand::SetCountIn(bars))
+}
+
+/// Limits recording to the project's punch region, or lets takes record from where playback
+/// starts.
+pub fn set_punching(ctx: &mut DawContext, active: bool) -> anyhow::Result<()> {
+    ctx.send_audio_command(AudioCommand::SetPunching(active))
+}
+
 /// Updates tempo, rebuilds timing-dependent graph state, and queues the tempo change.
 ///
 /// Clips of sources that follow the tempo count their content in subticks, so they keep ending

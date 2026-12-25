@@ -10,8 +10,8 @@ part 'export_project_state.freezed.dart';
 abstract class ExportProjectStateData with _$ExportProjectStateData {
   const factory ExportProjectStateData({
     String? exportDirectory,
-    @Default(SupportedAudioFormat.wav)
-    SupportedAudioFormat selectedFormat,
+    @Default(ExportFormat.wav)
+    ExportFormat selectedFormat,
     @Default(BitDepthDTO.bitPerSample(16))
     BitDepthDTO selectedBitDepth,
     @Default(SampleRate.hz44100)
@@ -36,23 +36,25 @@ class ExportProjectNotifier extends Notifier<ExportProjectStateData> {
     state = state.copyWith(exportDirectory: directory);
   }
 
-  void updateFormat(SupportedAudioFormat format) {
+  void updateFormat(ExportFormat format) {
     // Automatically switch the associated bit depth/bitrate setting 
     // to a safe default whenever the format changes.
     final BitDepthDTO newBitDepth = switch (format) {
-      SupportedAudioFormat.wav ||
-      SupportedAudioFormat.flac =>
+      ExportFormat.wav ||
+      ExportFormat.flac =>
         const BitDepthDTO.bitPerSample(16),
-      SupportedAudioFormat.mp3 ||
-      SupportedAudioFormat.ogg =>
+      ExportFormat.mp3 ||
+      ExportFormat.ogg =>
         const BitDepthDTO.bitPerSecond(192),
+      // A MIDI file has no audio, so the setting keeps its value.
+      ExportFormat.midi => state.selectedBitDepth,
     };
 
     state = state.copyWith(
       selectedFormat: format,
       selectedBitDepth: newBitDepth,
       // Opus only encodes at 48 kHz
-      selectedSampleRate: format == SupportedAudioFormat.ogg
+      selectedSampleRate: format == ExportFormat.ogg
           ? SampleRate.hz48000
           : state.selectedSampleRate,
     );

@@ -7,6 +7,7 @@ import 'package:karbeat/app/providers/workspace_state.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/workspace/view/control_panel.dart';
 import 'package:karbeat/shared/enums/global.dart';
+import 'package:karbeat/src/rust/api/audio.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 
 class _TransportNotifier extends TransportNotifier {
@@ -26,7 +27,11 @@ void main() {
   late ProviderContainer container;
 
   /// Pumps the dock at [width] logical pixels, as wide as the workspace.
-  Future<void> pumpDock(WidgetTester tester, double width) async {
+  Future<void> pumpDock(
+    WidgetTester tester,
+    double width, {
+    UiTransportFeedback? position,
+  }) async {
     tester.view.physicalSize = Size(width, 390);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -34,7 +39,7 @@ void main() {
       overrides: [
         transportProvider.overrideWith(_TransportNotifier.new),
         transportPositionStreamProvider.overrideWith(
-          (ref) => const Stream.empty(),
+          (ref) => Stream.fromIterable([?position]),
         ),
         backgroundJobsProvider.overrideWith(_BackgroundJobsNotifier.new),
       ],
@@ -101,6 +106,38 @@ void main() {
 
     expect(iconColor(tr('workspace-tool-draw')), colors.primary);
     expect(iconColor(tr('workspace-snap-to-grid')), colors.primary);
+  });
+
+  testWidgets('the beats left replace the time during a count-in', (
+    tester,
+  ) async {
+    const position = UiTransportFeedback(
+      samples: 0,
+      ticks: 0,
+      beat: 1,
+      bar: 1,
+      tempo: 120,
+      sampleRate: 48000,
+      isPlaying: true,
+      isLooping: false,
+      isRecording: true,
+      countInBeats: 3,
+      isPunching: false,
+      isPatternPlaying: false,
+      isPatternMode: false,
+      patternSamples: 0,
+      patternTicks: 0,
+      patternBeat: 1,
+      patternBar: 1,
+    );
+    await pumpDock(tester, 1400, position: position);
+    expect(find.text(tr('workspace-readout-count-in')), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text(tr('workspace-readout-time')), findsNothing);
+
+    await pumpDock(tester, 1400, position: position.copyWith(countInBeats: 0));
+    expect(find.text(tr('workspace-readout-count-in')), findsNothing);
+    expect(find.text(tr('workspace-readout-time')), findsOneWidget);
   });
 
   testWidgets('a phone keeps one-tap segments and moves toggles behind more', (

@@ -97,6 +97,11 @@ track-set-loop-start-here = Set Loop Start Here
 track-set-loop-end-here = Set Loop End Here
 track-loop-selected-clips = Loop Selected Clips
 track-clear-loop-region = Clear Loop Region
+track-punch-in-here = Punch In Here
+track-punch-out-here = Punch Out Here
+track-punch-range = Make this range the punch region
+track-punch-loop-region = Set Punch Region to Loop Region
+track-clear-punch-region = Clear Punch Region
 track-export-loop-region = Export Loop Region…
 track-bounce-loop-region-to-new = Bounce Loop Region to New Source
 track-marker-tooltip = Drag to move, right click for options
@@ -223,3 +228,7 @@ track-duplicate = Duplicate
 track-quantize-clips = Quantize
 track-quantize-clip-starts = Quantize start times
 track-legato-clips = Legato
+track-time-rift-length = { $bars ->
+    [one] { $bars } bar
+   *[other] { $bars } bars
+}

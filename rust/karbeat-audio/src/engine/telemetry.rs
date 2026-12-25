@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use hashbrown::{HashMap, HashSet};
+use karbeat_dsp::loudness::{LoudnessMeter, LoudnessReading};
 use karbeat_host::retire::Retiree;
 use karbeat_plugin_api::types::SharedBuffer;
 use triple_buffer::{Input, Output, triple_buffer};
@@ -71,6 +72,8 @@ pub struct TelemetryConsumers {
     pub mixer: Output<MixerTelemetrySnapshot>,
     /// Consumer for the master scope.
     pub scope: Output<MasterScopeSnapshot>,
+    /// Consumer for the loudness and peak of the master mix; `None` before the first reading.
+    pub loudness: Output<Option<LoudnessReading>>,
 }
 
 /// Master output history written by the audio thread. Preallocated, so capturing never
@@ -124,6 +127,12 @@ pub struct AudioEngineTelemetry {
     scope_ring: ScopeRing,
     /// Whether master scope snapshots currently have a consumer.
     pub scope_active: bool,
+    /// Producer for the master loudness.
+    loudness_producer: Input<Option<LoudnessReading>>,
+    /// Meter of the master mix.
+    loudness_meter: LoudnessMeter,
+    /// Whether the loudness readings currently have a consumer.
+    loudness_active: bool,
     /// Producers created for individual plugin subscriptions; retire when removed.
     pub param_telemetry_producers: HashMap<PluginTarget, Retiree<Input<PluginTelemetrySnapshot>>>,
     /// Whether mixer snapshots currently have a consumer.
@@ -138,11 +147,15 @@ impl AudioEngineTelemetry {
     pub fn new() -> (Self, TelemetryConsumers) {
         let (mixer_input, mixer_output) = triple_buffer(&MixerTelemetrySnapshot::default());
         let (scope_input, scope_output) = triple_buffer(&MasterScopeSnapshot::default());
+        let (loudness_input, loudness_output) = triple_buffer(&None);
         let telemetry = Self {
             mixer_telemetry_producer: mixer_input,
             scope_producer: scope_input,
             scope_ring: ScopeRing::new(),
             scope_active: false,
+            loudness_producer: loudness_input,
+            loudness_meter: LoudnessMeter::default(),
+            loudness_active: false,
             param_telemetry_producers: HashMap::new(),
             mixer_snapshot_active: false,
             active_telemetry_subscriptions: HashMap::new(),
@@ -153,6 +166,7 @@ impl AudioEngineTelemetry {
             TelemetryConsumers {
                 mixer: mixer_output,
                 scope: scope_output,
+                loudness: loudness_output,
             },
         )
     }
@@ -161,11 +175,15 @@ impl AudioEngineTelemetry {
     pub fn new_for_export() -> Self {
         let (mixer_input, _) = triple_buffer(&MixerTelemetrySnapshot::default());
         let (scope_input, _) = triple_buffer(&MasterScopeSnapshot::default());
+        let (loudness_input, _) = triple_buffer(&None);
         Self {
             mixer_telemetry_producer: mixer_input,
             scope_producer: scope_input,
             scope_ring: ScopeRing::new(),
             scope_active: false,
+            loudness_producer: loudness_input,
+            loudness_meter: LoudnessMeter::default(),
+            loudness_active: false,
             param_telemetry_producers: HashMap::new(),
             mixer_snapshot_active: false,
             active_telemetry_subscriptions: HashMap::new(),
@@ -211,6 +229,40 @@ impl AudioEngineTelemetry {
     pub(crate) fn capture_scope(&mut self, interleaved: &[f32], channels: usize) {
         if self.scope_active {
             self.scope_ring.capture(interleaved, channels);
+        }
+    }
+
+    /// Turns metering of the master mix on or off. Turning it on starts a new measurement.
+    pub(crate) fn set_loudness_active(&mut self, active: bool) {
+        if active && !self.loudness_active {
+            self.loudness_meter.reset();
+        }
+        self.loudness_active = active;
+    }
+
+    /// Starts the integrated loudness and highest peak over.
+    pub(crate) fn reset_loudness(&mut self) {
+        self.loudness_meter.reset();
+    }
+
+    /// Meters a block of the master mix while the readings have a consumer. Real-time safe.
+    pub(crate) fn measure_loudness(
+        &mut self,
+        interleaved: &[f32],
+        channels: usize,
+        sample_rate: u32,
+    ) {
+        if self.loudness_active {
+            self.loudness_meter
+                .process(interleaved, channels, sample_rate);
+        }
+    }
+
+    /// Publishes the loudness readings while they have a consumer. Real-time safe.
+    pub(crate) fn emit_loudness(&mut self) {
+        if self.loudness_active {
+            self.loudness_producer
+                .write(Some(self.loudness_meter.reading()));
         }
     }
 

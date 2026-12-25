@@ -39,6 +39,10 @@ pub struct UiTransportFeedback {
     pub is_playing: bool,
     pub is_looping: bool,
     pub is_recording: bool,
+    /// Beats left in the count-in before the song starts; 0 when none plays.
+    pub count_in_beats: u32,
+    /// Whether takes record only inside the punch region.
+    pub is_punching: bool,
     pub is_pattern_playing: bool,
     pub is_pattern_mode: bool,
     pub pattern_samples: u32,
@@ -59,6 +63,8 @@ impl From<TransportFeedback> for UiTransportFeedback {
             is_playing: f.is_playing,
             is_looping: f.is_looping,
             is_recording: f.is_recording,
+            count_in_beats: f.count_in_beats,
+            is_punching: f.is_punching,
             is_pattern_playing: f.is_pattern_playing,
             is_pattern_mode: f.is_pattern_mode,
             pattern_samples: f.pattern_samples,

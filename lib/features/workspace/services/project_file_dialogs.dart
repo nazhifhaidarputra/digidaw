@@ -1,5 +1,6 @@
 import 'package:karbeat/core/file_picker/file_picker.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/shared/models/export_audio.dart';
 
 export 'package:karbeat/core/file_picker/file_type_filter.dart'
     show withFileExtension;
@@ -66,14 +67,16 @@ Future<String?> pickProjectFileToSave({String? initialDirectory}) {
   );
 }
 
-/// File dialog filter for an audio export format.
+/// File dialog filter for an export format.
 FileTypeFilter audioExportTypeGroup(String extension) {
   final normalizedExtension = extension.toLowerCase();
   return FileTypeFilter(
-    label: tr('workspace-file-type-audio', {
-      'format': normalizedExtension.toUpperCase(),
-      'extension': normalizedExtension,
-    }),
+    label: normalizedExtension == ExportFormat.midi.extension
+        ? ExportFormat.midi.label
+        : tr('workspace-file-type-audio', {
+            'format': normalizedExtension.toUpperCase(),
+            'extension': normalizedExtension,
+          }),
     extensions: [normalizedExtension],
   );
 }
@@ -89,7 +92,7 @@ Future<String?> pickAudioExportFileToSave({
 }) {
   return pickSaveFile(
     purpose: FilePickerPurpose.audioExport,
-    title: tr('workspace-file-export-audio'),
+    title: tr('workspace-export-title'),
     filter: audioExportTypeGroup(extension),
     suggestedName: withFileExtension(fileName, extension),
     confirmLabel: tr('workspace-file-export'),

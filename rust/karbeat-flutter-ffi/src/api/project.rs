@@ -9,6 +9,7 @@ use karbeat_audio::writer::{
     wav::WavAudioWriterConfig,
 };
 use karbeat_core::core::file_manager::audio_loader::AudioLoader;
+use karbeat_core::core::file_manager::midi_export::save_mid_file;
 use karbeat_core::core::project::{
     ApplicationState, ClipLoop, ClipModulation, CoverArt, CoverImage, CurvePoint, EnvelopeCursor,
     EnvelopePoint, Fade, GainEnvelope, PluginInstance, TickScale, audio_waveform::AudioSampleMode,
@@ -1196,6 +1197,30 @@ pub async fn export_project_flutter(
                 &progress_sink,
                 job,
             )
+        },
+    )
+    .await
+}
+
+/// Writes the MIDI tracks of the project, or of `range`, to a MIDI file at `output_path`.
+pub async fn export_project_midi(
+    ctx: &DawContext,
+    output_path: String,
+    range: ExportRangeDTO,
+) -> Result<(), String> {
+    let ctx = ctx.clone();
+    run_job(
+        JobSpec::new(JobKind::ProjectExport, JobClass::Heavy).with_target(JobTarget::Project),
+        move |_| {
+            let range = match range {
+                ExportRangeDTO::Song => None,
+                ExportRangeDTO::Ticks {
+                    start_tick,
+                    end_tick,
+                } => Some(start_tick..end_tick),
+            };
+            save_mid_file(&ctx.read().app_state, range, &output_path)
+                .map_err(|error| error.to_string())
         },
     )
     .await

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:karbeat/app/providers/time_rift_state.dart';
+import 'package:karbeat/features/track/services/curve_sampler.dart';
 import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/track.dart' show UiResizeEdge;
 
@@ -163,3 +165,76 @@ AutomationLaneDto previewRegionResize(
       .toList();
   return lane.copyWith(points: points, regions: regions);
 }
+
+/// [lane] while [rift] is dragged open: the points and regions after it are
+/// shown later, the region it opens in is cut, and the opened room holds the
+/// value the curve had there.
+AutomationLaneDto previewTimeRift(
+  AutomationLaneDto lane,
+  TimeRift rift,
+  CurveSampler sampler,
+) {
+  if (rift.length == 0) return lane;
+  final before = lane.points.where((p) => p.timeTicks < rift.at).lastOrNull;
+  final after = lane.points.where((p) => p.timeTicks >= rift.at).firstOrNull;
+  final held = <AutomationPointDto>[];
+  if (before != null &&
+      after != null &&
+      before.curveType != AutomationCurveTypeDto.step) {
+    final value = after.timeTicks == rift.at
+        ? after.value
+        : sampler
+              .sampleLane(
+                [before, after],
+                startTick: rift.at.toDouble(),
+                endTick: rift.at.toDouble(),
+                count: 1,
+              )
+              .first;
+    held.add(
+      before.copyWith(
+        id: _heldPointId,
+        timeTicks: rift.at,
+        value: value,
+        curveType: AutomationCurveTypeDto.linear,
+        tension: 0,
+        handles: null,
+      ),
+    );
+    if (after.timeTicks > rift.at) {
+      held.add(
+        before.copyWith(
+          id: _heldPointId - 1,
+          timeTicks: rift.end,
+          value: value,
+          handles: null,
+        ),
+      );
+    }
+  }
+  return lane.copyWith(
+    points: [
+      ...lane.points.where((point) => point.timeTicks < rift.at),
+      ...held,
+      for (final point in lane.points)
+        if (point.timeTicks >= rift.at)
+          point.copyWith(timeTicks: point.timeTicks + rift.length),
+    ],
+    regions: [
+      for (final region in lane.regions)
+        if (rift.cuts(region.startTicks, region.endTicks)) ...[
+          region.copyWith(lengthTicks: rift.at - region.startTicks),
+          region.copyWith(
+            id: _heldPointId,
+            startTicks: rift.end,
+            lengthTicks: region.endTicks - rift.at,
+            contentOffset: region.contentOffset + rift.at - region.startTicks,
+          ),
+        ] else
+          region.copyWith(startTicks: rift.shift(region.startTicks)),
+    ],
+  );
+}
+
+/// ID of preview points and regions the engine has not created yet.
+const int _heldPointId = -1;

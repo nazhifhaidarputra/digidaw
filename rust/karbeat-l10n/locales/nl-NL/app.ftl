@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = Kan crashrapporten niet verwijderen
 
 app-timeline-loop-set-failed = Kan het lusgebied niet instellen
 app-timeline-loop-clear-failed = Kan het lusgebied niet wissen
+app-timeline-punch-set-failed = Kan het punchgebied niet instellen
+app-timeline-punch-clear-failed = Kan het punchgebied niet wissen
+app-timeline-rift-failed = Kan de tijdkloof niet openen
 app-timeline-cue-add-failed = Kan de markering niet toevoegen
 app-timeline-cue-remove-failed = Kan de markering niet verwijderen
 app-timeline-cue-edit-failed = Kan de markering niet bewerken
@@ -40,6 +43,9 @@ app-recording-input-on-title = Audio-invoer aan
 app-recording-input-on-message = De audio-invoer stond uit en is ingeschakeld. Wijzig het invoerapparaat in Instellingen.
 app-recording-nothing-title = Niets om op te nemen
 app-recording-nothing-message = Selecteer een audiotrack om op op te nemen.
+app-recording-past-punch-message = Het afspelen begon na de punch-out. Zet de afspeelkop ervoor of schakel punch-in/out uit.
+app-punch-no-region-title = Geen punchgebied
+app-punch-no-region-message = Klik met de rechtermuisknop op de tijdlijnliniaal om in te stellen waar de opname begint en stopt.
 app-recording-save-failed = Kan de opname niet opslaan
 app-recordings-save-failed = Kan de opnamen niet opslaan
 

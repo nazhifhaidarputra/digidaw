@@ -51,6 +51,8 @@ workspace-export-tail-leave = Biarkan Sisa
 workspace-export-tail-wrap = Lipat Sisa
 workspace-export-range = Rentang
 workspace-export-range-help = Ekspor wilayah loop dimulai di tengah lagu: not yang dimulai sebelumnya tetap diam.
+workspace-export-range-help-midi = Ekspor wilayah loop dimulai di awal loop. Not yang melewati batasnya dipotong di sana.
+workspace-export-midi-help = Menyimpan not, pedal, pitch bend, CC, dan tempo trek MIDI. Trek audio tidak disertakan.
 workspace-export-open-folder = Buka folder setelah ekspor
 workspace-export-rendering = Me-render: { $percent }%
 workspace-export-cancel = Batalkan Ekspor
@@ -65,7 +67,6 @@ workspace-file-type-audio = Audio { $format } (.{ $extension })
 workspace-file-export = Ekspor
 workspace-file-open-project = Buka proyek
 workspace-file-save-project = Simpan proyek
-workspace-file-export-audio = Ekspor audio
 workspace-file-save-template = Simpan templat kanal
 workspace-file-open-template = Muat templat kanal
 workspace-saving-project = Menyimpan proyek...
@@ -77,6 +78,9 @@ workspace-mixer-telemetry-unavailable = Telemetri mixer tidak tersedia
 workspace-master-scope-unavailable = Tampilan keluaran master tidak tersedia
 workspace-master-scope-waveform = Bentuk gelombang keluaran master. Klik untuk menampilkan spektrum.
 workspace-master-scope-spectrum = Spektrum keluaran master. Klik untuk menampilkan bentuk gelombang.
+workspace-loudness-unavailable = Meter kenyaringan tidak tersedia
+workspace-loudness-tooltip = Kenyaringan dan puncak hasil mix akhir. M: 400 ms terakhir, S: 3 detik terakhir, I: sejak pengaturan ulang terakhir. Klik untuk mengatur ulang I dan puncak.
+workspace-loudness-peak = Puncak
 
 ## Control panel
 
@@ -91,6 +95,11 @@ workspace-transport-loop = Loop
 workspace-snap-to-grid = Tempel ke Grid
 workspace-follow-playhead = Ikuti Playhead
 workspace-metronome = Metronom
+workspace-count-in = { $bars ->
+    [0] Hitungan masuk sebelum merekam: mati
+   *[other] Hitungan masuk sebelum merekam: { $bars } bar
+}
+workspace-punch = Punch in/out: rekam hanya di dalam wilayah punch
 workspace-midi-keyboard = KB MIDI
 workspace-tool-pan-select = Geser/Pilih
 workspace-tool-slice = Iris
@@ -101,13 +110,15 @@ workspace-tool-delete = Hapus
 workspace-tool-range-select = Pilih Rentang
 workspace-tool-select = Pilih
 workspace-tool-resize = Ubah Ukuran
+workspace-tool-time-rift = Celah Waktu
 workspace-readout-signature = SIG
 workspace-readout-bar = BAR
 workspace-readout-beat = KETUK
 workspace-readout-time = WAKTU
+workspace-readout-count-in = HITUNGAN
 workspace-dock-switch-view = Ganti tampilan
 workspace-dock-pick-tool = Pilih alat
-workspace-dock-more = Snap, ikuti, metronom, dan keyboard
+workspace-dock-more = Kontrol lainnya
 
 ## Tempo
 

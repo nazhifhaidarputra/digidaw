@@ -113,6 +113,9 @@ impl AudioEngine {
                         self.transport.pattern.is_playing = val;
                     }
                 }
+                if val != was_playing {
+                    self.prepare_count_in();
+                }
 
                 self.release_manual_parameter_overrides();
                 self.emit_current_playback_position(FeedbackTiming::Immediate);
@@ -899,6 +902,7 @@ impl AudioEngine {
                         }
                     }
                 }
+                self.prepare_count_in();
                 self.release_manual_parameter_overrides();
                 self.emit_current_playback_position(FeedbackTiming::Immediate);
             }
@@ -963,6 +967,14 @@ impl AudioEngine {
             }
             AudioCommand::SetSongLoopRegion(region) => {
                 self.transport.song.loop_region = region.filter(|(start, end)| end > start);
+            }
+            AudioCommand::SetCountIn(bars) => self.transport.song.count_in_bars = bars,
+            AudioCommand::SetPunching(active) => {
+                self.transport.song.is_punching = active;
+                self.emit_current_playback_position(FeedbackTiming::Audible);
+            }
+            AudioCommand::SetPunchRegion(region) => {
+                self.transport.song.punch_region = region.filter(|(start, end)| end > start);
             }
             AudioCommand::SwitchPatternGenerator(new_gen_id) => {
                 if let PlaybackMode::Pattern { generator_id, .. } = &mut self.transport.mode {
@@ -1378,6 +1390,10 @@ impl AudioEngine {
             AudioCommand::SetMasterScopeSubscription { active } => {
                 self.telemetry.scope_active = active
             }
+            AudioCommand::SetLoudnessSubscription { active } => {
+                self.telemetry.set_loudness_active(active);
+            }
+            AudioCommand::ResetLoudness => self.telemetry.reset_loudness(),
             AudioCommand::MarkParameterManual { target } => {
                 self.modulation.suspended_targets.insert(target);
             }

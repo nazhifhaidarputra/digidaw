@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = Tidak dapat menghapus laporan crash
 
 app-timeline-loop-set-failed = Tidak dapat mengatur wilayah loop
 app-timeline-loop-clear-failed = Tidak dapat menghapus wilayah loop
+app-timeline-punch-set-failed = Tidak dapat mengatur wilayah punch
+app-timeline-punch-clear-failed = Tidak dapat menghapus wilayah punch
+app-timeline-rift-failed = Tidak dapat membuka celah waktu
 app-timeline-cue-add-failed = Tidak dapat menambah penanda cue
 app-timeline-cue-remove-failed = Tidak dapat menghapus penanda cue
 app-timeline-cue-edit-failed = Tidak dapat menyunting penanda cue
@@ -40,6 +43,9 @@ app-recording-input-on-title = Masukan audio menyala
 app-recording-input-on-message = Masukan audio tadinya mati, jadi dinyalakan. Ubah perangkat masukan di Pengaturan.
 app-recording-nothing-title = Tidak ada yang direkam
 app-recording-nothing-message = Pilih trek audio untuk merekam.
+app-recording-past-punch-message = Pemutaran dimulai setelah punch out. Pindahkan playhead ke sebelumnya, atau matikan punch in/out.
+app-punch-no-region-title = Tidak ada wilayah punch
+app-punch-no-region-message = Klik kanan penggaris linimasa untuk mengatur tempat rekaman mulai dan berhenti.
 app-recording-save-failed = Tidak dapat menyimpan rekaman
 app-recordings-save-failed = Tidak dapat menyimpan rekaman-rekaman
 

@@ -1,12 +1,14 @@
 //! api/timeline.rs
-//! Song loop region and cue markers. Every edit returns the whole timeline, which is small.
+//! Song loop region, punch region, and cue markers. Every edit returns the whole timeline, which is small.
+
+use std::collections::HashMap;
 
 use flutter_rust_bridge::frb;
-use karbeat_core::core::project::{LoopRegion, TimelineState};
+use karbeat_core::core::project::{ApplicationState, LoopRegion, PunchRegion, TimelineState};
 use karbeat_core::shared::id::CueMarkerId;
-use karbeat_core_api::timeline_api;
+use karbeat_core_api::{time_rift_api, timeline_api};
 
-use crate::api::context::DawContext;
+use crate::api::{automation::AutomationLaneDto, context::DawContext, project::UiTrack};
 
 #[derive(Clone, Copy)]
 #[frb(dart_metadata=("freezed"))]
@@ -20,6 +22,23 @@ impl From<LoopRegion> for UiLoopRegion {
         Self {
             start_tick: region.start_tick,
             end_tick: region.end_tick,
+        }
+    }
+}
+
+/// Part of the song that takes record while punching is on.
+#[derive(Clone, Copy)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiPunchRegion {
+    pub in_tick: u64,
+    pub out_tick: u64,
+}
+
+impl From<PunchRegion> for UiPunchRegion {
+    fn from(region: PunchRegion) -> Self {
+        Self {
+            in_tick: region.in_tick,
+            out_tick: region.out_tick,
         }
     }
 }
@@ -38,6 +57,7 @@ pub struct UiCueMarker {
 #[frb(dart_metadata=("freezed"))]
 pub struct UiTimelineState {
     pub loop_region: Option<UiLoopRegion>,
+    pub punch_region: Option<UiPunchRegion>,
     /// Markers ordered by position.
     pub markers: Vec<UiCueMarker>,
 }
@@ -46,6 +66,7 @@ impl From<&TimelineState> for UiTimelineState {
     fn from(timeline: &TimelineState) -> Self {
         Self {
             loop_region: timeline.loop_region.map(UiLoopRegion::from),
+            punch_region: timeline.punch_region.map(UiPunchRegion::from),
             markers: timeline
                 .markers_by_tick()
                 .into_iter()
@@ -60,7 +81,7 @@ impl From<&TimelineState> for UiTimelineState {
     }
 }
 
-/// Current loop region and cue markers.
+/// Current loop region, punch region, and cue markers.
 pub fn get_timeline_state(ctx: &DawContext) -> UiTimelineState {
     UiTimelineState::from(&ctx.read().app_state.timeline)
 }
@@ -74,6 +95,20 @@ pub fn set_loop_region(
     timeline_api::set_loop_region(
         &mut ctx,
         region.map(|region| (region.start_tick, region.end_tick)),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(UiTimelineState::from(&ctx.app_state.timeline))
+}
+
+/// Sets the part of the song that takes record while punching, or clears it with `None`.
+pub fn set_punch_region(
+    ctx: &DawContext,
+    region: Option<UiPunchRegion>,
+) -> Result<UiTimelineState, String> {
+    let mut ctx = ctx.project_write();
+    timeline_api::set_punch_region(
+        &mut ctx,
+        region.map(|region| (region.in_tick, region.out_tick)),
     )
     .map_err(|e| e.to_string())?;
     Ok(UiTimelineState::from(&ctx.app_state.timeline))
@@ -110,4 +145,41 @@ pub fn remove_cue_marker(ctx: &DawContext, id: u64) -> Result<UiTimelineState, S
     timeline_api::remove_cue_marker(&mut ctx, CueMarkerId::from_u64(id))
         .map_err(|e| e.to_string())?;
     Ok(UiTimelineState::from(&ctx.app_state.timeline))
+}
+
+/// Everything placed on the timeline, as it is after a time rift.
+pub struct UiArrangement {
+    pub tracks: HashMap<u64, UiTrack>,
+    pub automation_lanes: HashMap<u64, AutomationLaneDto>,
+    pub timeline: UiTimelineState,
+}
+
+impl From<&ApplicationState> for UiArrangement {
+    fn from(app: &ApplicationState) -> Self {
+        Self {
+            tracks: app
+                .tracks
+                .iter()
+                .map(|(id, track)| (id.to_u64(), UiTrack::from_track(track, app)))
+                .collect(),
+            automation_lanes: app
+                .automation_pool
+                .iter()
+                .map(|(id, lane)| (id.to_u64(), AutomationLaneDto::from(lane)))
+                .collect(),
+            timeline: UiTimelineState::from(&app.timeline),
+        }
+    }
+}
+
+/// Opens `length_ticks` of empty room at `at_tick` on every track and automation lane, as one
+/// undo step. What spans the tick is cut there, and everything after it moves later.
+pub fn open_time_rift(
+    ctx: &DawContext,
+    at_tick: u64,
+    length_ticks: u64,
+) -> Result<UiArrangement, String> {
+    let mut ctx = ctx.project_write();
+    time_rift_api::open_time_rift(&mut ctx, at_tick, length_ticks).map_err(|e| e.to_string())?;
+    Ok(UiArrangement::from(&ctx.app_state))
 }

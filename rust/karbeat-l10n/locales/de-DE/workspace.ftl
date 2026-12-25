@@ -51,6 +51,8 @@ workspace-export-tail-leave = Rest behalten
 workspace-export-tail-wrap = Rest an den Anfang legen
 workspace-export-range = Bereich
 workspace-export-range-help = Ein Export des Loop-Bereichs beginnt mitten im Song: Noten, die vorher begonnen haben, bleiben stumm.
+workspace-export-range-help-midi = Ein Export des Loop-Bereichs beginnt am Loop-Start. Noten, die über seine Grenzen reichen, werden dort abgeschnitten.
+workspace-export-midi-help = Speichert Noten, Pedal, Pitchbend, CC und Tempo der MIDI-Spuren. Audiospuren werden ausgelassen.
 workspace-export-open-folder = Ordner nach dem Export öffnen
 workspace-export-rendering = Rendern: { $percent } %
 workspace-export-cancel = Export abbrechen
@@ -65,7 +67,6 @@ workspace-file-type-audio = { $format }-Audio (.{ $extension })
 workspace-file-export = Exportieren
 workspace-file-open-project = Projekt öffnen
 workspace-file-save-project = Projekt speichern
-workspace-file-export-audio = Audio exportieren
 workspace-file-save-template = Kanalvorlage speichern
 workspace-file-open-template = Kanalvorlage laden
 workspace-saving-project = Projekt wird gespeichert...
@@ -77,6 +78,9 @@ workspace-mixer-telemetry-unavailable = Mixer-Messdaten nicht verfügbar
 workspace-master-scope-unavailable = Master-Ausgangs-Scope nicht verfügbar
 workspace-master-scope-waveform = Master-Ausgangs-Wellenform. Klicken, um das Spektrum anzuzeigen.
 workspace-master-scope-spectrum = Master-Ausgangs-Spektrum. Klicken, um die Wellenform anzuzeigen.
+workspace-loudness-unavailable = Lautheitsanzeige nicht verfügbar
+workspace-loudness-tooltip = Lautheit und Spitzenpegel des finalen Mixes. M: die letzten 400 ms, S: die letzten 3 Sekunden, I: seit dem letzten Zurücksetzen. Klicken, um I und den Spitzenpegel zurückzusetzen.
+workspace-loudness-peak = Peak
 
 ## Control panel
 
@@ -91,6 +95,12 @@ workspace-transport-loop = Loop
 workspace-snap-to-grid = Am Raster ausrichten
 workspace-follow-playhead = Abspielposition folgen
 workspace-metronome = Metronom
+workspace-count-in = { $bars ->
+    [0] Einzähler vor der Aufnahme: aus
+    [one] Einzähler vor der Aufnahme: { $bars } Takt
+   *[other] Einzähler vor der Aufnahme: { $bars } Takte
+}
+workspace-punch = Punch-in/out: nur im Punch-Bereich aufnehmen
 workspace-midi-keyboard = MIDI-Tastatur
 workspace-tool-pan-select = Hand/Auswahl
 workspace-tool-slice = Schneiden
@@ -101,13 +111,15 @@ workspace-tool-delete = Löschen
 workspace-tool-range-select = Bereichsauswahl
 workspace-tool-select = Auswahl
 workspace-tool-resize = Größe ändern
+workspace-tool-time-rift = Zeitriss
 workspace-readout-signature = TAKTART
 workspace-readout-bar = TAKT
 workspace-readout-beat = SCHLAG
 workspace-readout-time = ZEIT
+workspace-readout-count-in = EINZÄHLER
 workspace-dock-switch-view = Ansicht wechseln
 workspace-dock-pick-tool = Werkzeug wählen
-workspace-dock-more = Raster, Folgen, Metronom und Tastatur
+workspace-dock-more = Weitere Bedienelemente
 
 ## Tempo
 

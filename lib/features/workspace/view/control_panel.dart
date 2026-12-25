@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/providers/timeline_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
 import 'package:karbeat/app/theme/app_depth.dart';
@@ -102,6 +103,11 @@ List<_DockChoice<ToolSelection>> _toolChoices(ColorScheme colors) => [
     ToolSelection.resize,
     MdiIcons.arrowLeftRight,
     tr('workspace-tool-resize'),
+  ),
+  _DockChoice(
+    ToolSelection.timeRift,
+    MdiIcons.arrowExpandHorizontal,
+    tr('workspace-tool-time-rift'),
   ),
 ];
 
@@ -507,7 +513,8 @@ class _RoundToggle extends StatelessWidget {
   }
 }
 
-/// Snap, follow, metronome and keyboard state, and their toggles.
+/// Snap, follow, metronome, count-in, punch and keyboard state, and their
+/// toggles.
 typedef _ToggleSpec = ({
   String label,
   IconData icon,
@@ -525,9 +532,19 @@ List<_ToggleSpec> _workspaceToggles(WidgetRef ref) {
       ),
     ),
   );
-  final metronome = ref.watch(
-    transportProvider.select((s) => s.value?.isMetronomeActive ?? false),
+  final transport = ref.watch(
+    transportProvider.select(
+      (s) => (
+        metronome: s.value?.isMetronomeActive ?? false,
+        countInBars: s.value?.countInBars ?? 0,
+        isPunching: s.value?.isPunching ?? false,
+      ),
+    ),
   );
+  final hasPunchRegion = ref.watch(
+    punchRegionProvider.select((region) => region != null),
+  );
+  final transportNotifier = ref.read(transportProvider.notifier);
   final workspaceNotifier = ref.read(workspaceStateProvider.notifier);
   return [
     (
@@ -545,9 +562,25 @@ List<_ToggleSpec> _workspaceToggles(WidgetRef ref) {
     (
       label: tr('workspace-metronome'),
       icon: MdiIcons.metronome,
-      isActive: metronome,
-      onToggle: () =>
-          ref.read(transportProvider.notifier).toggleMetronomeActive(),
+      isActive: transport.metronome,
+      onToggle: transportNotifier.toggleMetronomeActive,
+    ),
+    (
+      label: tr('workspace-count-in', {'bars': transport.countInBars}),
+      icon: switch (transport.countInBars) {
+        1 => Icons.looks_one_outlined,
+        2 => Icons.looks_two_outlined,
+        4 => Icons.looks_4_outlined,
+        _ => Icons.timer_outlined,
+      },
+      isActive: transport.countInBars > 0,
+      onToggle: transportNotifier.cycleCountIn,
+    ),
+    (
+      label: tr('workspace-punch'),
+      icon: MdiIcons.recordRec,
+      isActive: transport.isPunching && hasPunchRegion,
+      onToggle: transportNotifier.togglePunching,
     ),
     (
       label: tr('workspace-midi-keyboard'),
@@ -732,11 +765,20 @@ class _TransportReadout extends ConsumerWidget {
     final samples = pos?.samples ?? 0;
     final sampleRate = pos?.sampleRate ?? 44100;
 
-    final time = _ReadoutField(
-      label: tr('workspace-readout-time'),
-      value: formatTimeFromSamples(samples, sampleRate),
-      width: 72,
-    );
+    final countIn = pos?.countInBeats ?? 0;
+
+    // The time stands still during a count-in, so the beats left show instead.
+    final time = countIn > 0
+        ? _ReadoutField(
+            label: tr('workspace-readout-count-in'),
+            value: countIn.toString(),
+            width: 72,
+          )
+        : _ReadoutField(
+            label: tr('workspace-readout-time'),
+            value: formatTimeFromSamples(samples, sampleRate),
+            width: 72,
+          );
     if (!full) return time;
     return Row(
       mainAxisSize: MainAxisSize.min,

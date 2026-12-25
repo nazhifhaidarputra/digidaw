@@ -6,6 +6,7 @@ import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/core/widgets/background_jobs_indicator.dart';
 import 'package:karbeat/features/track/view/performance_monitor.dart';
 import 'package:karbeat/features/update/view/update_button.dart';
+import 'package:karbeat/features/workspace/view/master_loudness_meter.dart';
 import 'package:karbeat/features/workspace/view/master_scope.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 
@@ -17,8 +18,8 @@ const double kWorkspaceInfoBarHeight = 30;
 const double kWorkspaceInfoBarMaxHeight = 160;
 
 /// A thin bar along the top of the workspace that only shows information:
-/// a newer release, the master output scope, running background jobs, and
-/// the engine performance monitor. Controls live in the dock at the bottom.
+/// a newer release, the master output scope, running background jobs, the
+/// loudness and peak of the final mix, and the engine performance monitor. Controls live in the dock at the bottom.
 ///
 /// It fills the height it is given, which the user can drag. Shown on large
 /// screens only; on phones the space goes to the editor.
@@ -34,6 +35,8 @@ class WorkspaceInfoBar extends StatelessWidget {
         Expanded(child: MasterScope()),
         SizedBox(width: 8),
         _OnBar(child: BackgroundJobsIndicator()),
+        SizedBox(width: 8),
+        MasterLoudnessMeter(),
         SizedBox(width: 8),
         // The bar's height decides how many label rows fit per column.
         DawPerformanceMonitor(),

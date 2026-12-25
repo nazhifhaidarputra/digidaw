@@ -51,6 +51,8 @@ workspace-export-tail-leave = 残りを残す
 workspace-export-tail-wrap = 残りを先頭へ回す
 workspace-export-range = 範囲
 workspace-export-range-help = ループ範囲の書き出しは曲の途中から始まります。範囲より前に始まったノートは鳴りません。
+workspace-export-range-help-midi = ループ範囲の書き出しはループの先頭から始まります。範囲の端を越えるノートはそこで切られます。
+workspace-export-midi-help = MIDIトラックのノート、ペダル、ピッチベンド、CC、テンポを保存します。オーディオトラックは含まれません。
 workspace-export-open-folder = 書き出し後にフォルダーを開く
 workspace-export-rendering = レンダリング中：{ $percent }%
 workspace-export-cancel = 書き出しをキャンセル
@@ -65,7 +67,6 @@ workspace-file-type-audio = { $format } オーディオ (.{ $extension })
 workspace-file-export = 書き出し
 workspace-file-open-project = プロジェクトを開く
 workspace-file-save-project = プロジェクトを保存
-workspace-file-export-audio = オーディオを書き出す
 workspace-file-save-template = チャンネルテンプレートを保存
 workspace-file-open-template = チャンネルテンプレートを読み込む
 workspace-saving-project = プロジェクトを保存中...
@@ -77,6 +78,9 @@ workspace-mixer-telemetry-unavailable = ミキサーの計測データを取得�
 workspace-master-scope-unavailable = マスター出力スコープを利用できません
 workspace-master-scope-waveform = マスター出力の波形。クリックでスペクトルを表示します。
 workspace-master-scope-spectrum = マスター出力のスペクトル。クリックで波形を表示します。
+workspace-loudness-unavailable = ラウドネスメーターを利用できません
+workspace-loudness-tooltip = 最終ミックスのラウドネスとピーク。M：直近400 ms、S：直近3秒、I：前回のリセット以降。クリックでIとピークをリセットします。
+workspace-loudness-peak = ピーク
 
 ## Control panel
 
@@ -91,6 +95,11 @@ workspace-transport-loop = ループ
 workspace-snap-to-grid = グリッドにスナップ
 workspace-follow-playhead = 再生位置に追従
 workspace-metronome = メトロノーム
+workspace-count-in = { $bars ->
+    [0] 録音前のカウントイン：オフ
+   *[other] 録音前のカウントイン：{ $bars } 小節
+}
+workspace-punch = パンチイン／アウト：パンチ範囲内だけを録音
 workspace-midi-keyboard = MIDI 鍵盤
 workspace-tool-pan-select = 移動/選択
 workspace-tool-slice = 分割
@@ -101,13 +110,15 @@ workspace-tool-delete = 削除
 workspace-tool-range-select = 範囲選択
 workspace-tool-select = 選択
 workspace-tool-resize = サイズ変更
+workspace-tool-time-rift = タイムリフト
 workspace-readout-signature = 拍子
 workspace-readout-bar = 小節
 workspace-readout-beat = 拍
 workspace-readout-time = 時間
+workspace-readout-count-in = カウント
 workspace-dock-switch-view = 表示を切り替え
 workspace-dock-pick-tool = ツールを選択
-workspace-dock-more = スナップ、追従、メトロノーム、鍵盤
+workspace-dock-more = その他のコントロール
 
 ## Tempo
 

@@ -10,6 +10,7 @@ pub mod flanger;
 pub mod helper;
 pub mod interpolation;
 pub mod lfo;
+pub mod loudness;
 pub mod metronome;
 pub mod noise;
 pub mod oscillator;

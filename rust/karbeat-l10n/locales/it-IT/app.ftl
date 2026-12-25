@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = Impossibile eliminare i rapporti di arresto an
 
 app-timeline-loop-set-failed = Impossibile impostare la regione di loop
 app-timeline-loop-clear-failed = Impossibile cancellare la regione di loop
+app-timeline-punch-set-failed = Impossibile impostare la regione di punch
+app-timeline-punch-clear-failed = Impossibile cancellare la regione di punch
+app-timeline-rift-failed = Impossibile aprire la frattura temporale
 app-timeline-cue-add-failed = Impossibile aggiungere il marcatore
 app-timeline-cue-remove-failed = Impossibile rimuovere il marcatore
 app-timeline-cue-edit-failed = Impossibile modificare il marcatore
@@ -40,6 +43,9 @@ app-recording-input-on-title = Ingresso audio attivato
 app-recording-input-on-message = L’ingresso audio era disattivato, quindi è stato attivato. Cambia il dispositivo di ingresso nelle Impostazioni.
 app-recording-nothing-title = Niente da registrare
 app-recording-nothing-message = Seleziona una traccia audio su cui registrare.
+app-recording-past-punch-message = La riproduzione è iniziata dopo il punch out. Sposta la testina prima di quel punto o disattiva il punch in/out.
+app-punch-no-region-title = Nessuna regione di punch
+app-punch-no-region-message = Fai clic con il tasto destro sul righello della timeline per impostare dove la registrazione inizia e finisce.
 app-recording-save-failed = Impossibile salvare la registrazione
 app-recordings-save-failed = Impossibile salvare le registrazioni
 

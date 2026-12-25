@@ -15,7 +15,7 @@ use karbeat_audio::{
 };
 use karbeat_core::{
     core::project::{
-        ApplicationState, GeneratorInstanceType, LoopRegion, mixer::MixerChannel,
+        ApplicationState, GeneratorInstanceType, LoopRegion, PunchRegion, mixer::MixerChannel,
         plugin::PluginInstance,
     },
     heap::schedule_release_to_os,
@@ -486,6 +486,13 @@ pub(super) fn execute_replace(
             .timeline
             .loop_region
             .map(LoopRegion::as_ticks),
+    ));
+    commands.push(AudioCommand::SetPunchRegion(
+        pending
+            .staged
+            .timeline
+            .punch_region
+            .map(PunchRegion::as_ticks),
     ));
     let (project, mut receipt) = HostedProjectInstall::new(commands, pending.sample_rate);
     let (command, mut project_retirement) = karbeat_host::ControlTransfer::new(project);

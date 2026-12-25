@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = 충돌 보고서를 삭제할 수 없습니다
 
 app-timeline-loop-set-failed = 루프 구간을 설정할 수 없습니다
 app-timeline-loop-clear-failed = 루프 구간을 지울 수 없습니다
+app-timeline-punch-set-failed = 펀치 구간을 설정할 수 없습니다
+app-timeline-punch-clear-failed = 펀치 구간을 지울 수 없습니다
+app-timeline-rift-failed = 타임 리프트를 열 수 없습니다
 app-timeline-cue-add-failed = 큐 마커를 추가할 수 없습니다
 app-timeline-cue-remove-failed = 큐 마커를 제거할 수 없습니다
 app-timeline-cue-edit-failed = 큐 마커를 편집할 수 없습니다
@@ -40,6 +43,9 @@ app-recording-input-on-title = 오디오 입력 켜짐
 app-recording-input-on-message = 오디오 입력이 꺼져 있어서 켰습니다. 입력 장치는 설정에서 바꿀 수 있습니다.
 app-recording-nothing-title = 녹음할 대상 없음
 app-recording-nothing-message = 녹음할 오디오 트랙을 선택하세요.
+app-recording-past-punch-message = 펀치 아웃 이후에서 재생이 시작되었습니다. 재생 헤드를 그 앞으로 옮기거나 펀치 인/아웃을 끄세요.
+app-punch-no-region-title = 펀치 구간 없음
+app-punch-no-region-message = 타임라인 눈금자를 마우스 오른쪽 버튼으로 클릭해 녹음이 시작되고 끝나는 위치를 설정하세요.
 app-recording-save-failed = 녹음을 저장할 수 없습니다
 app-recordings-save-failed = 녹음들을 저장할 수 없습니다
 

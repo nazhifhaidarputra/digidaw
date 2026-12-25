@@ -369,6 +369,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterLoudnessDto dco_decode_box_autoadd_master_loudness_dto(dynamic raw);
+
+  @protected
   MasterScopeDto dco_decode_box_autoadd_master_scope_dto(dynamic raw);
 
   @protected
@@ -478,6 +481,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiProjectMetadata dco_decode_box_autoadd_ui_project_metadata(dynamic raw);
+
+  @protected
+  UiPunchRegion dco_decode_box_autoadd_ui_punch_region(dynamic raw);
 
   @protected
   UiRecoveryInfo dco_decode_box_autoadd_ui_recovery_info(dynamic raw);
@@ -791,6 +797,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterLoudnessDto dco_decode_master_loudness_dto(dynamic raw);
+
+  @protected
   MasterScopeDto dco_decode_master_scope_dto(dynamic raw);
 
   @protected
@@ -871,6 +880,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
   @protected
+  MasterLoudnessDto? dco_decode_opt_box_autoadd_master_loudness_dto(
+    dynamic raw,
+  );
+
+  @protected
   MasterScopeDto? dco_decode_opt_box_autoadd_master_scope_dto(dynamic raw);
 
   @protected
@@ -921,6 +935,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiMixerChannelSnapshot? dco_decode_opt_box_autoadd_ui_mixer_channel_snapshot(
     dynamic raw,
   );
+
+  @protected
+  UiPunchRegion? dco_decode_opt_box_autoadd_ui_punch_region(dynamic raw);
 
   @protected
   UiRecoveryInfo? dco_decode_opt_box_autoadd_ui_recovery_info(dynamic raw);
@@ -1103,6 +1120,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiApplicationState dco_decode_ui_application_state(dynamic raw);
+
+  @protected
+  UiArrangement dco_decode_ui_arrangement(dynamic raw);
 
   @protected
   UiAudioFeedback dco_decode_ui_audio_feedback(dynamic raw);
@@ -1350,6 +1370,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiProjectMetadata dco_decode_ui_project_metadata(dynamic raw);
+
+  @protected
+  UiPunchRegion dco_decode_ui_punch_region(dynamic raw);
 
   @protected
   UiRecentProject dco_decode_ui_recent_project(dynamic raw);
@@ -1805,6 +1828,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterLoudnessDto sse_decode_box_autoadd_master_loudness_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   MasterScopeDto sse_decode_box_autoadd_master_scope_dto(
     SseDeserializer deserializer,
   );
@@ -1956,6 +1984,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiProjectMetadata sse_decode_box_autoadd_ui_project_metadata(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPunchRegion sse_decode_box_autoadd_ui_punch_region(
     SseDeserializer deserializer,
   );
 
@@ -2351,6 +2384,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MasterLoudnessDto sse_decode_master_loudness_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   MasterScopeDto sse_decode_master_scope_dto(SseDeserializer deserializer);
 
   @protected
@@ -2441,6 +2479,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
+  MasterLoudnessDto? sse_decode_opt_box_autoadd_master_loudness_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   MasterScopeDto? sse_decode_opt_box_autoadd_master_scope_dto(
     SseDeserializer deserializer,
   );
@@ -2507,6 +2550,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiMixerChannelSnapshot? sse_decode_opt_box_autoadd_ui_mixer_channel_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiPunchRegion? sse_decode_opt_box_autoadd_ui_punch_region(
     SseDeserializer deserializer,
   );
 
@@ -2737,6 +2785,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiApplicationState sse_decode_ui_application_state(
     SseDeserializer deserializer,
   );
+
+  @protected
+  UiArrangement sse_decode_ui_arrangement(SseDeserializer deserializer);
 
   @protected
   UiAudioFeedback sse_decode_ui_audio_feedback(SseDeserializer deserializer);
@@ -3046,6 +3097,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiProjectMetadata sse_decode_ui_project_metadata(
     SseDeserializer deserializer,
   );
+
+  @protected
+  UiPunchRegion sse_decode_ui_punch_region(SseDeserializer deserializer);
 
   @protected
   UiRecentProject sse_decode_ui_recent_project(SseDeserializer deserializer);
@@ -3583,6 +3637,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_master_loudness_dto(
+    MasterLoudnessDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_master_scope_dto(
     MasterScopeDto self,
     SseSerializer serializer,
@@ -3762,6 +3822,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_ui_project_metadata(
     UiProjectMetadata self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_punch_region(
+    UiPunchRegion self,
     SseSerializer serializer,
   );
 
@@ -4248,6 +4314,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_master_loudness_dto(
+    MasterLoudnessDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_master_scope_dto(
     MasterScopeDto self,
     SseSerializer serializer,
@@ -4354,6 +4426,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_master_loudness_dto(
+    MasterLoudnessDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_master_scope_dto(
     MasterScopeDto? self,
     SseSerializer serializer,
@@ -4428,6 +4506,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_ui_mixer_channel_snapshot(
     UiMixerChannelSnapshot? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_ui_punch_region(
+    UiPunchRegion? self,
     SseSerializer serializer,
   );
 
@@ -4699,6 +4783,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     UiApplicationState self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_ui_arrangement(UiArrangement self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_audio_feedback(
@@ -5092,6 +5179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     UiProjectMetadata self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_ui_punch_region(UiPunchRegion self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_recent_project(

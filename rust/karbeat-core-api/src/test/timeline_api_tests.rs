@@ -4,7 +4,8 @@
 mod tests {
     use crate::test::helpers::make_ctx;
     use crate::{redo, timeline_api, undo};
-    use karbeat_core::core::project::LoopRegion;
+    use karbeat_audio::context::DawContext;
+    use karbeat_core::core::project::{LoopRegion, PunchRegion};
 
     #[test]
     fn loop_region_is_validated_and_undoable() {
@@ -26,6 +27,28 @@ mod tests {
             ctx.app_state.timeline.loop_region.map(LoopRegion::as_ticks),
             Some((960, 3_840))
         );
+    }
+
+    #[test]
+    fn the_punch_region_is_validated_and_undoes_a_drag_in_one_step() {
+        let mut ctx = make_ctx();
+        assert!(timeline_api::set_punch_region(&mut ctx, Some((960, 960))).is_err());
+        for punch_out in [1_920, 2_880, 3_840] {
+            timeline_api::set_punch_region(&mut ctx, Some((960, punch_out))).unwrap();
+        }
+        let region = |ctx: &DawContext| {
+            ctx.app_state
+                .timeline
+                .punch_region
+                .map(PunchRegion::as_ticks)
+        };
+        assert_eq!(region(&ctx), Some((960, 3_840)));
+        assert!(ctx.app_state.timeline.loop_region.is_none());
+
+        undo(&mut ctx).unwrap();
+        assert_eq!(region(&ctx), None);
+        redo(&mut ctx).unwrap();
+        assert_eq!(region(&ctx), Some((960, 3_840)));
     }
 
     #[test]

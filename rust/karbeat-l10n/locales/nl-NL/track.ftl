@@ -97,6 +97,11 @@ track-set-loop-start-here = Lusbegin hier instellen
 track-set-loop-end-here = Luseinde hier instellen
 track-loop-selected-clips = Geselecteerde clips herhalen
 track-clear-loop-region = Lusgebied wissen
+track-punch-in-here = Punch-in hier instellen
+track-punch-out-here = Punch-out hier instellen
+track-punch-range = Dit bereik als punchgebied instellen
+track-punch-loop-region = Punchgebied gelijk maken aan lusgebied
+track-clear-punch-region = Punchgebied wissen
 track-export-loop-region = Lusgebied exporteren…
 track-bounce-loop-region-to-new = Lusgebied bouncen naar nieuwe bron
 track-marker-tooltip = Sleep om te verplaatsen, rechtsklik voor opties
@@ -221,3 +226,7 @@ track-duplicate = Dupliceren
 track-quantize-clips = Kwantiseren
 track-quantize-clip-starts = Begintijden van clips kwantiseren
 track-legato-clips = Legato
+track-time-rift-length = { $bars ->
+    [one] { $bars } maat
+   *[other] { $bars } maten
+}

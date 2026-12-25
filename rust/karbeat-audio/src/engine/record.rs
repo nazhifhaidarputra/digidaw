@@ -4,6 +4,10 @@
 //! song block the engine copies the take's input channels from the captured device block into
 //! that ring; a writer thread drains it into a file. The take's [`TakeShared`] tells the writer
 //! where on the timeline the take starts and when it has ended.
+//!
+//! A punch region limits takes to a part of the song: they start on its first sample and are as
+//! long as the region. What is played at the punch-out arrives later, by the latency the writer
+//! corrects, so the engine records a tail past it until the writer has the whole region.
 
 use std::sync::{
     Arc,
@@ -19,8 +23,8 @@ use super::input::{InputSource, extract_source};
 /// Takes the engine records at once.
 pub const MAX_RECORD_TAKES: usize = 16;
 
-/// Marks a start field the engine has not written yet.
-const NOT_STARTED: u64 = u64::MAX;
+/// Marks a field the engine has not written yet.
+const NOT_SET: u64 = u64::MAX;
 
 /// State of one take shared between the engine and its writer. Written by the engine with
 /// atomics only.
@@ -38,17 +42,23 @@ pub struct TakeShared {
     dropped_frames: AtomicU64,
     /// Whether the engine has stopped recording the take.
     ended: AtomicBool,
+    /// Frames the take is cut to by its punch-out.
+    length_limit: AtomicU64,
+    /// Whether the writer has every frame up to the punch-out. Written by the writer.
+    complete: AtomicBool,
 }
 
 impl Default for TakeShared {
     fn default() -> Self {
         Self {
-            start_playhead: AtomicU64::new(NOT_STARTED),
-            start_render_frame: AtomicU64::new(NOT_STARTED),
-            start_input_frame: AtomicU64::new(NOT_STARTED),
+            start_playhead: AtomicU64::new(NOT_SET),
+            start_render_frame: AtomicU64::new(NOT_SET),
+            start_input_frame: AtomicU64::new(NOT_SET),
             frames: AtomicU64::new(0),
             dropped_frames: AtomicU64::new(0),
             ended: AtomicBool::new(false),
+            length_limit: AtomicU64::new(NOT_SET),
+            complete: AtomicBool::new(false),
         }
     }
 }
@@ -69,7 +79,7 @@ impl TakeShared {
     pub fn start(&self) -> Option<TakeStart> {
         // The playhead is stored last, so the other fields are visible once it is.
         let playhead_samples = self.start_playhead.load(Ordering::Acquire);
-        (playhead_samples != NOT_STARTED).then(|| TakeStart {
+        (playhead_samples != NOT_SET).then(|| TakeStart {
             playhead_samples,
             render_frame: self.start_render_frame.load(Ordering::Relaxed),
             input_frame: self.start_input_frame.load(Ordering::Relaxed),
@@ -91,9 +101,45 @@ impl TakeShared {
         self.ended.load(Ordering::Acquire)
     }
 
+    /// Frames the take is cut to, or `None` when it runs until it is ended. Known once
+    /// [`Self::start`] is.
+    pub fn length_limit(&self) -> Option<u64> {
+        let limit = self.length_limit.load(Ordering::Relaxed);
+        (limit != NOT_SET).then_some(limit)
+    }
+
+    /// Tells the engine that the take needs no more audio.
+    pub(crate) fn complete(&self) {
+        self.complete.store(true, Ordering::Release);
+    }
+
+    fn is_complete(&self) -> bool {
+        self.complete.load(Ordering::Acquire)
+    }
+
     fn end(&self) {
         self.ended.store(true, Ordering::Release);
     }
+}
+
+/// How far a take has got.
+#[derive(Clone, Copy, Debug)]
+enum TakePhase {
+    /// Armed; the song has not reached where the take starts.
+    Waiting,
+    /// Recording the song.
+    Recording {
+        /// Song playhead the next block must start at; any other playhead is a seek and ends
+        /// the take.
+        next_playhead: u64,
+        /// Frames left until the punch-out, for a punched take.
+        until_punch_out: Option<u64>,
+    },
+    /// Past the punch-out, recording what the input still delays, wherever the song goes.
+    Tail {
+        /// Frames recorded at most.
+        remaining: u64,
+    },
 }
 
 /// A take handed to the engine to record.
@@ -102,9 +148,7 @@ pub struct RecordTake {
     source: InputSource,
     producer: Producer<f32>,
     shared: Arc<TakeShared>,
-    /// Song playhead the next block must start at; any other playhead is a seek and ends the
-    /// take.
-    next_playhead: Option<u64>,
+    phase: TakePhase,
 }
 
 impl RecordTake {
@@ -121,7 +165,7 @@ impl RecordTake {
             source,
             producer,
             shared,
-            next_playhead: None,
+            phase: TakePhase::Waiting,
         }
     }
 
@@ -136,6 +180,124 @@ impl RecordTake {
 
     fn channels(&self) -> usize {
         usize::from(self.source.channels.clamp(1, 2))
+    }
+
+    /// Records the part of `block` that belongs to the take, copied through `scratch`. Returns
+    /// whether the take goes on. Real-time safe.
+    fn record(&mut self, block: &RecordBlock<'_>, scratch: &mut [f32]) -> bool {
+        match (self.phase, block.song) {
+            (TakePhase::Waiting, None) => {}
+            (TakePhase::Waiting, Some(song)) => {
+                let played = block.frames.saturating_sub(song.offset) as u64;
+                let block_end = song.playhead_samples + played;
+                let (from, until) = block.punch.unwrap_or((0, u64::MAX));
+                let start = song.playhead_samples.max(from);
+                if start >= block_end || start >= until {
+                    return true;
+                }
+                let skipped = song.offset + (start - song.playhead_samples) as usize;
+                self.publish_start(block, skipped, start, block.punch.map(|_| until - start));
+                self.push_part(block, skipped, scratch);
+                self.advance(
+                    (block.frames - skipped) as u64,
+                    block_end,
+                    block.punch.map(|_| until - start),
+                    block.maximum_tail,
+                );
+            }
+            (TakePhase::Recording { .. }, None) => return false,
+            (
+                TakePhase::Recording {
+                    next_playhead,
+                    until_punch_out,
+                },
+                Some(song),
+            ) => {
+                if next_playhead != song.playhead_samples {
+                    return false;
+                }
+                self.push_part(block, song.offset, scratch);
+                let frames = block.frames.saturating_sub(song.offset) as u64;
+                self.advance(
+                    frames,
+                    next_playhead + frames,
+                    until_punch_out,
+                    block.maximum_tail,
+                );
+            }
+            (TakePhase::Tail { remaining }, _) => {
+                if remaining == 0 || self.shared.is_complete() {
+                    return false;
+                }
+                self.push_part(block, 0, scratch);
+                self.phase = TakePhase::Tail {
+                    remaining: remaining.saturating_sub(block.frames as u64),
+                };
+            }
+        }
+        true
+    }
+
+    /// Moves on after `frames` recorded frames that end at song playhead `next_playhead`.
+    fn advance(
+        &mut self,
+        frames: u64,
+        next_playhead: u64,
+        until_punch_out: Option<u64>,
+        maximum_tail: u64,
+    ) {
+        self.phase = match until_punch_out {
+            Some(left) if left <= frames => TakePhase::Tail {
+                remaining: maximum_tail.saturating_sub(frames - left),
+            },
+            left => TakePhase::Recording {
+                next_playhead,
+                until_punch_out: left.map(|left| left - frames),
+            },
+        };
+    }
+
+    /// Publishes that the take starts at frame `skipped` of `block`, on `playhead_samples`.
+    fn publish_start(
+        &self,
+        block: &RecordBlock<'_>,
+        skipped: usize,
+        playhead_samples: u64,
+        length_limit: Option<u64>,
+    ) {
+        let input_skipped = (skipped as f64 * block.input_per_frame).round() as u64;
+        let shared = &self.shared;
+        shared
+            .length_limit
+            .store(length_limit.unwrap_or(NOT_SET), Ordering::Relaxed);
+        shared
+            .start_render_frame
+            .store(block.render_frame + skipped as u64, Ordering::Relaxed);
+        shared
+            .start_input_frame
+            .store(block.input_frame + input_skipped, Ordering::Relaxed);
+        shared
+            .start_playhead
+            .store(playhead_samples, Ordering::Release);
+    }
+
+    /// Pushes the take's channels of `block` from frame `skipped` on.
+    fn push_part(&mut self, block: &RecordBlock<'_>, skipped: usize, scratch: &mut [f32]) {
+        let frames = block.frames.saturating_sub(skipped);
+        let device = block
+            .device
+            .and_then(|device| device.get(skipped * block.device_channels..));
+        let stereo = match (device, scratch.get_mut(..frames * 2)) {
+            (Some(device), Some(scratch)) => {
+                extract_source(device, block.device_channels, self.source, scratch);
+                Some(&*scratch)
+            }
+            _ => None,
+        };
+        self.push(stereo, frames);
+        self.shared
+            .frames
+            .fetch_add(frames as u64, Ordering::Release);
     }
 
     /// Pushes one block of `stereo` frames, or silence for `frames` frames when the input was
@@ -177,6 +339,11 @@ impl RecordTake {
             .fetch_add(frames as u64, Ordering::Release);
     }
 
+    /// Cuts the take to `frames`, as a punch region does.
+    pub(crate) fn limit_for_test(&self, frames: u64) {
+        self.shared.length_limit.store(frames, Ordering::Relaxed);
+    }
+
     /// Publishes `start` as the engine does after the first block.
     pub(crate) fn start_for_test(&self, start: TakeStart) {
         self.shared
@@ -209,16 +376,32 @@ impl Default for RecordState {
     }
 }
 
-/// Where the block being recorded sits.
+/// The part of a block the song plays in.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SongSpan {
+    /// First frame of the block the song plays; a count-in fills the frames before it.
+    pub offset: usize,
+    /// Song playhead, in samples, at `offset`.
+    pub playhead_samples: u64,
+}
+
+/// The block being recorded.
 pub(super) struct RecordBlock<'a> {
     /// Every device channel of the block, interleaved, or `None` when input was not captured.
     pub device: Option<&'a [f32]>,
     pub device_channels: usize,
     pub frames: usize,
-    pub playhead_samples: u64,
+    /// Where the song plays in the block, or `None` when it does not.
+    pub song: Option<SongSpan>,
+    /// Punch region in song samples. Takes start and end at its edges.
+    pub punch: Option<(u64, u64)>,
     pub render_frame: u64,
     /// Device input frame of the block's first frame.
     pub input_frame: u64,
+    /// Device input frames per engine frame.
+    pub input_per_frame: f64,
+    /// Frames recorded past a punch-out at most.
+    pub maximum_tail: u64,
 }
 
 impl RecordState {
@@ -240,9 +423,18 @@ impl RecordState {
         !self.takes.is_empty()
     }
 
-    /// Whether a take has started recording audio.
+    /// Whether a take waits for playback to reach where it starts.
+    pub fn is_waiting(&self) -> bool {
+        self.takes
+            .iter()
+            .any(|take| matches!(take.phase, TakePhase::Waiting))
+    }
+
+    /// Whether a take is recording the song.
     pub fn is_capturing(&self) -> bool {
-        self.takes.iter().any(|take| take.next_playhead.is_some())
+        self.takes
+            .iter()
+            .any(|take| matches!(take.phase, TakePhase::Recording { .. }))
     }
 
     /// Adds `take`, returning it back when the engine already records that track or holds as
@@ -268,62 +460,19 @@ impl RecordState {
         Some(take)
     }
 
-    /// Ends every take that started recording, because the song stopped. Takes still waiting
-    /// for playback keep waiting.
-    pub fn end_started(&mut self, mut retire: impl FnMut(Retiree<RecordTake>)) {
-        let mut index = 0;
-        while index < self.takes.len() {
-            if self.takes[index].next_playhead.is_some() {
-                let mut take = self.takes.swap_remove(index);
-                take.end();
-                retire(take);
-            } else {
-                index += 1;
-            }
-        }
-    }
-
-    /// Records one song block into every take. A take whose playhead jumped since its last
-    /// block was seeked, so it ends and is handed to `retire`. Real-time safe.
+    /// Records one block into every take. A take that is done, because the song stopped or was
+    /// seeked or its punch-out has passed, ends and is handed to `retire`. Takes still waiting
+    /// keep waiting. Real-time safe.
     pub fn record(&mut self, block: &RecordBlock<'_>, mut retire: impl FnMut(Retiree<RecordTake>)) {
-        let samples = block.frames * 2;
         let mut index = 0;
         while index < self.takes.len() {
-            let take = &mut self.takes[index];
-            if take
-                .next_playhead
-                .is_some_and(|expected| expected != block.playhead_samples)
-            {
+            if self.takes[index].record(block, &mut self.scratch) {
+                index += 1;
+            } else {
                 let mut take = self.takes.swap_remove(index);
                 take.end();
                 retire(take);
-                continue;
             }
-            let stereo = match (block.device, self.scratch.get_mut(..samples)) {
-                (Some(device), Some(scratch)) => {
-                    extract_source(device, block.device_channels, take.source, scratch);
-                    Some(&*scratch)
-                }
-                _ => None,
-            };
-            take.push(stereo, block.frames);
-            if take.next_playhead.is_none() {
-                let shared = &take.shared;
-                shared
-                    .start_render_frame
-                    .store(block.render_frame, Ordering::Relaxed);
-                shared
-                    .start_input_frame
-                    .store(block.input_frame, Ordering::Relaxed);
-                shared
-                    .start_playhead
-                    .store(block.playhead_samples, Ordering::Release);
-            }
-            take.shared
-                .frames
-                .fetch_add(block.frames as u64, Ordering::Release);
-            take.next_playhead = Some(block.playhead_samples + block.frames as u64);
-            index += 1;
         }
     }
 }
@@ -362,10 +511,23 @@ mod tests {
             device: Some(device),
             device_channels: 3,
             frames: device.len() / 3,
-            playhead_samples: playhead,
+            song: Some(SongSpan {
+                offset: 0,
+                playhead_samples: playhead,
+            }),
+            punch: None,
             render_frame: 1_000 + playhead,
             input_frame: 500 + playhead,
+            input_per_frame: 1.0,
+            maximum_tail: 6,
         }
+    }
+
+    /// Four frames whose sample on every channel is their song position from `playhead` on.
+    fn ramp(playhead: u64) -> Vec<f32> {
+        (playhead..playhead + 4)
+            .flat_map(|position| [position as f32; 3])
+            .collect()
     }
 
     fn drain(consumer: &mut rtrb::Consumer<f32>) -> Vec<f32> {
@@ -429,15 +591,120 @@ mod tests {
         state.prepare(4);
         let (waiting, _, waiting_shared) = take(2);
         assert!(state.start(waiting).is_ok());
+        let stopped = RecordBlock {
+            song: None,
+            ..block(&[0.0; 6], 0)
+        };
         let mut retired = 0;
-        state.end_started(|_| retired += 1);
+        state.record(&stopped, |_| retired += 1);
         assert_eq!(retired, 0);
         assert!(!waiting_shared.ended());
 
         state.record(&block(&[0.0; 6], 0), |_| {});
-        state.end_started(|_| retired += 1);
+        state.record(&stopped, |_| retired += 1);
         assert_eq!(retired, 1);
         assert!(waiting_shared.ended());
+    }
+
+    #[test]
+    fn a_take_starts_where_the_count_in_ends_inside_a_block() {
+        let mut state = RecordState::with_block(4);
+        let (take, mut consumer, shared) = take(1);
+        assert!(state.start(take).is_ok());
+        let device = ramp(0);
+        let counting = RecordBlock {
+            song: Some(SongSpan {
+                offset: 3,
+                playhead_samples: 960,
+            }),
+            input_per_frame: 2.0,
+            ..block(&device, 0)
+        };
+        state.record(&counting, |_| {});
+        assert_eq!(drain(&mut consumer), [3.0]);
+        assert_eq!(
+            shared.start(),
+            Some(TakeStart {
+                playhead_samples: 960,
+                render_frame: 1_003,
+                input_frame: 506,
+            })
+        );
+        // The next block follows on from the one frame played.
+        state.record(&block(&device, 961), |_| panic!("the take must not end"));
+    }
+
+    #[test]
+    fn a_punched_take_starts_and_ends_on_the_region_and_records_a_tail() {
+        let mut state = RecordState::with_block(4);
+        let (take, mut consumer, shared) = take(1);
+        assert!(state.start(take).is_ok());
+        let mut retired = 0;
+        let mut play = |playhead: u64, retired: &mut i32| {
+            let device = ramp(playhead);
+            let punched = RecordBlock {
+                punch: Some((6, 10)),
+                ..block(&device, playhead)
+            };
+            state.record(&punched, |_| *retired += 1);
+            (state.is_waiting(), state.is_capturing())
+        };
+        assert_eq!(play(0, &mut retired), (true, false));
+        assert_eq!(play(4, &mut retired), (false, true));
+        assert_eq!(shared.start().unwrap().playhead_samples, 6);
+        assert_eq!(shared.start().unwrap().render_frame, 1_006);
+        assert_eq!(shared.length_limit(), Some(4));
+        // The punch-out passes inside this block; the tail goes on for 6 frames after it, and
+        // a loop or seek no longer matters.
+        assert_eq!(play(8, &mut retired), (false, false));
+        assert_eq!(play(0, &mut retired), (false, false));
+        assert_eq!(retired, 0);
+        play(4, &mut retired);
+        assert_eq!(retired, 1);
+        assert!(shared.ended());
+        assert_eq!(
+            drain(&mut consumer),
+            [6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 0.0, 1.0, 2.0, 3.0]
+        );
+    }
+
+    #[test]
+    fn a_punched_take_ends_once_its_writer_has_the_region() {
+        let mut state = RecordState::with_block(4);
+        let (take, _consumer, shared) = take(1);
+        assert!(state.start(take).is_ok());
+        let device = ramp(0);
+        let punched = RecordBlock {
+            punch: Some((0, 2)),
+            maximum_tail: 48_000,
+            ..block(&device, 0)
+        };
+        state.record(&punched, |_| panic!("the tail still records"));
+        shared.complete();
+        // The tail also ends while the song is stopped.
+        let mut retired = 0;
+        state.record(
+            &RecordBlock {
+                song: None,
+                ..punched
+            },
+            |_| retired += 1,
+        );
+        assert_eq!(retired, 1);
+    }
+
+    #[test]
+    fn a_take_waits_when_playback_starts_past_the_punch_region() {
+        let mut state = RecordState::with_block(4);
+        let (take, _consumer, _) = take(1);
+        assert!(state.start(take).is_ok());
+        let device = ramp(0);
+        let punched = RecordBlock {
+            punch: Some((0, 100)),
+            ..block(&device, 100)
+        };
+        state.record(&punched, |_| panic!("the take must not end"));
+        assert!(state.is_waiting());
     }
 
     #[test]
@@ -456,30 +723,16 @@ mod tests {
             Arc::clone(&shared),
         );
         assert!(state.start(crate::commands::retiring(take)).is_ok());
-        let silent = RecordBlock {
+        let silent = |playhead| RecordBlock {
             device: None,
             device_channels: 2,
             frames: 2,
-            playhead_samples: 0,
-            render_frame: 0,
-            input_frame: 0,
+            ..block(&[], playhead)
         };
-        state.record(&silent, |_| {});
+        state.record(&silent(0), |_| {});
         assert_eq!(drain(&mut consumer), [0.0; 4]);
-        state.record(
-            &RecordBlock {
-                playhead_samples: 2,
-                ..silent
-            },
-            |_| {},
-        );
-        state.record(
-            &RecordBlock {
-                playhead_samples: 4,
-                ..silent
-            },
-            |_| {},
-        );
+        state.record(&silent(2), |_| {});
+        state.record(&silent(4), |_| {});
         assert_eq!(shared.dropped_frames(), 2);
     }
 }

@@ -322,6 +322,7 @@ impl HostClient {
     /// Stops request admission and waits for accepted control work to finish.
     pub async fn shutdown(&self) {
         let mut available = self.available.clone();
+        #[allow(clippy::let_underscore_must_use, reason="We don't care about the failed result. just send the shutdown signal")]
         let _ = self.shutdown.send(true);
         while *available.borrow() && available.changed().await.is_ok() {}
     }

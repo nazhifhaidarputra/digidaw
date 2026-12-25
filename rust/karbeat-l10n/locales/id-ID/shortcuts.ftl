@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = Alat Iris
 shortcuts-track-list-tool-move = Alat Pindah
 shortcuts-track-list-tool-range-select = Alat Pilih Rentang
 shortcuts-track-list-tool-delete = Alat Hapus
+shortcuts-track-list-tool-time-rift = Alat Celah Waktu
 shortcuts-track-list-nudge-left = Geser Klip Kiri Satu Langkah
 shortcuts-track-list-nudge-right = Geser Klip Kanan Satu Langkah
 shortcuts-track-list-copy-clips = Salin Klip

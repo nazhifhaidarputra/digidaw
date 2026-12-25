@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/providers/timeline_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
+import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
@@ -63,6 +65,15 @@ class RecordingNotifier extends Notifier<RecordingState> {
     ref.listen(recordingProgressStreamProvider, (previous, next) {
       if (next case AsyncData(:final value)) _applyProgress(value);
     });
+    ref.listen(
+      transportPositionStreamProvider.select((position) {
+        final value = position.value;
+        return value != null && value.isPlaying && !value.isPatternMode;
+      }),
+      (wasPlaying, isPlaying) {
+        if (isPlaying) _warnPastPunchRegion();
+      },
+    );
     return const RecordingState();
   }
 
@@ -176,6 +187,23 @@ class RecordingNotifier extends Notifier<RecordingState> {
         ),
       );
     }
+  }
+
+  /// Explains why nothing records when playback starts after the punch-out.
+  void _warnPastPunchRegion() {
+    final region = ref.read(punchRegionProvider);
+    final position = ref.read(transportPositionStreamProvider).value;
+    if (region == null || position == null) return;
+    // A loop can bring the playhead back to the region.
+    if (!position.isPunching || position.isLooping) return;
+    final waiting = state.takes.values.any((take) => take.startSamples == null);
+    if (!waiting || position.ticks < region.outTick) return;
+    ref
+        .read(notificationProvider.notifier)
+        .warn(
+          tr('app-recording-past-punch-message'),
+          title: tr('app-recording-nothing-title'),
+        );
   }
 
   void _applyProgress(recording_api.UiRecordingProgress progress) {

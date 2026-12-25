@@ -97,6 +97,11 @@ track-set-loop-start-here = Placer le début de boucle ici
 track-set-loop-end-here = Placer la fin de boucle ici
 track-loop-selected-clips = Boucler les clips sélectionnés
 track-clear-loop-region = Effacer la boucle
+track-punch-in-here = Placer le punch in ici
+track-punch-out-here = Placer le punch out ici
+track-punch-range = Définir cette plage comme région de punch
+track-punch-loop-region = Caler la région de punch sur la boucle
+track-clear-punch-region = Effacer la région de punch
 track-export-loop-region = Exporter la boucle…
 track-bounce-loop-region-to-new = Bounce de la boucle vers une nouvelle source
 track-marker-tooltip = Faites glisser pour déplacer, clic droit pour les options
@@ -221,3 +226,7 @@ track-duplicate = Dupliquer
 track-quantize-clips = Quantifier
 track-quantize-clip-starts = Quantifier les débuts de clips
 track-legato-clips = Legato
+track-time-rift-length = { $bars ->
+    [one] { $bars } mesure
+   *[other] { $bars } mesures
+}

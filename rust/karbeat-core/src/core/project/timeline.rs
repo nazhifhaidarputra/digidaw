@@ -1,4 +1,4 @@
-//! Song timeline annotations: the loop region and cue markers.
+//! Song timeline annotations: the loop region, the punch region, and cue markers.
 
 use karbeat_utils::color::Color;
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,9 @@ pub enum TimelineError {
     /// The loop region would not span any time.
     #[error("Loop region must end after it starts")]
     EmptyLoopRegion,
+    /// The punch region would not span any time.
+    #[error("Punch-out must come after punch-in")]
+    EmptyPunchRegion,
     /// No cue marker has this ID.
     #[error("Cue marker not found")]
     MarkerNotFound,
@@ -54,6 +57,30 @@ impl LoopRegion {
     }
 }
 
+/// Song range that takes record while punching is on.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PunchRegion {
+    /// Tick recording starts at.
+    pub in_tick: u64,
+    /// First tick no longer recorded; always greater than `in_tick`.
+    pub out_tick: u64,
+}
+
+impl PunchRegion {
+    /// Creates a region recording `in_tick..out_tick`.
+    pub fn new(in_tick: u64, out_tick: u64) -> Result<Self, TimelineError> {
+        if out_tick <= in_tick {
+            return Err(TimelineError::EmptyPunchRegion);
+        }
+        Ok(Self { in_tick, out_tick })
+    }
+
+    /// Region as `(in_tick, out_tick)`, the shape engine commands use.
+    pub fn as_ticks(self) -> (u64, u64) {
+        (self.in_tick, self.out_tick)
+    }
+}
+
 /// Named position on the song timeline.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
@@ -84,6 +111,9 @@ pub struct TimelineState {
     pub loop_region: Option<LoopRegion>,
     /// Cue markers keyed by stable IDs, in no particular order.
     pub markers: SlotMap<CueMarkerId, CueMarker>,
+    /// Punch region, or `None` when none has been set. Last, because V1 projects store fields
+    /// by position.
+    pub punch_region: Option<PunchRegion>,
 }
 
 impl TimelineState {
@@ -154,6 +184,10 @@ mod tests {
         assert_eq!(LoopRegion::new(10, 10), Err(TimelineError::EmptyLoopRegion));
         assert_eq!(LoopRegion::new(10, 5), Err(TimelineError::EmptyLoopRegion));
         assert_eq!(LoopRegion::new(0, 960).unwrap().length_ticks(), 960);
+        assert_eq!(
+            PunchRegion::new(10, 10),
+            Err(TimelineError::EmptyPunchRegion)
+        );
     }
 
     #[test]
@@ -189,6 +223,7 @@ mod tests {
     fn timeline_round_trips_through_json_and_defaults_when_missing() {
         let mut timeline = TimelineState {
             loop_region: Some(LoopRegion::new(960, 7680).unwrap()),
+            punch_region: Some(PunchRegion::new(1_920, 3_840).unwrap()),
             ..TimelineState::default()
         };
         let id = timeline.add_marker(marker("Verse", 960)).unwrap();
@@ -196,9 +231,26 @@ mod tests {
         let json = serde_json::to_string(&timeline).unwrap();
         let restored: TimelineState = serde_json::from_str(&json).unwrap();
         assert_eq!(restored.loop_region, timeline.loop_region);
+        assert_eq!(restored.punch_region, timeline.punch_region);
         assert_eq!(restored.markers[id], timeline.markers[id]);
 
         let empty: TimelineState = serde_json::from_str("{}").unwrap();
         assert!(empty.loop_region.is_none() && empty.markers.is_empty());
+    }
+
+    #[test]
+    fn a_positional_timeline_without_a_punch_region_still_loads() {
+        // What versions before the punch region wrote.
+        #[derive(Serialize)]
+        struct Before(Option<LoopRegion>, SlotMap<CueMarkerId, CueMarker>);
+
+        let bytes = rmp_serde::to_vec(&Before(
+            Some(LoopRegion::new(0, 960).unwrap()),
+            SlotMap::with_key(),
+        ))
+        .unwrap();
+        let restored: TimelineState = rmp_serde::from_slice(&bytes).unwrap();
+        assert_eq!(restored.loop_region.unwrap().as_ticks(), (0, 960));
+        assert_eq!(restored.punch_region, None);
     }
 }

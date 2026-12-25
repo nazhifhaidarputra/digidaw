@@ -39,7 +39,7 @@ use super::test_support::{
 };
 use crate::{
     commands::{AudioCommand, AudioFeedback, EffectTarget, MixerChannelTarget, retiring},
-    engine::{AudioEngine, PlaybackMode, tests::IdleProbe},
+    engine::{AudioEngine, InputSource, PlaybackMode, RecordTake, TakeShared, tests::IdleProbe},
     event::{PluginTarget, TransportFeedback},
     hosted_plugin::HostedPluginInstall,
 };
@@ -709,11 +709,12 @@ fn playing_projects_render_without_allocating() {
     drop(probe);
     assert_eq!(ALLOCATIONS.load(Ordering::Relaxed), 1);
 
-    let scenarios: [(&str, fn() -> Scenario); 4] = [
+    let scenarios: [(&str, fn() -> Scenario); 5] = [
         ("clip_static", clip_static),
         ("clip_resampled_loop", clip_resampled_loop),
         ("fader_moves", fader_moves),
         ("channel_switches", channel_switches_without_effects),
+        ("counted_in_take", counted_in_take),
     ];
     for (name, build) in scenarios {
         for block in BLOCKS {
@@ -728,6 +729,42 @@ fn playing_projects_render_without_allocating() {
             );
         }
     }
+}
+
+/// A punched take behind a count-in, with the master loudness metered.
+fn counted_in_take() -> Scenario {
+    let mut scenario = clip_static();
+    let engine = &mut scenario.engine;
+    let (producer, consumer) = RingBuffer::<f32>::new(SAMPLE_RATE as usize * 2);
+    let source = InputSource {
+        first_channel: 0,
+        channels: 2,
+    };
+    let shared = Arc::new(TakeShared::default());
+    // The clip has played before, so the working buffers it needs are sized.
+    engine.process(&mut [0.0; 1_024]);
+    for command in [
+        AudioCommand::SetPlaying(false),
+        AudioCommand::SetPlayhead(0),
+        // Four beats of 960 BPM: 12,000 samples.
+        AudioCommand::SetBPM(960.0),
+        AudioCommand::SetCountIn(1),
+        AudioCommand::SetPunching(true),
+        AudioCommand::SetPunchRegion(Some((20, 60))),
+        AudioCommand::SetLoudnessSubscription { active: true },
+        AudioCommand::StartRecordingTake(retiring(RecordTake::new(
+            TrackId::from(1),
+            source,
+            producer,
+            shared,
+        ))),
+        AudioCommand::SetPlaying(true),
+    ] {
+        engine.process_command(command);
+    }
+    scenario._keep.push(Box::new(consumer));
+    scenario.frames = 16_384;
+    scenario
 }
 
 /// A sampler playing the chord pattern from a project source, under a pedal and a pitch bend:

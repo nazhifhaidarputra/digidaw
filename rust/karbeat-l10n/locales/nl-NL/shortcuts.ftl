@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = Snijgereedschap
 shortcuts-track-list-tool-move = Verplaatsgereedschap
 shortcuts-track-list-tool-range-select = Bereikselectie
 shortcuts-track-list-tool-delete = Gumgereedschap
+shortcuts-track-list-tool-time-rift = Tijdkloofgereedschap
 shortcuts-track-list-nudge-left = Clips één stap naar links
 shortcuts-track-list-nudge-right = Clips één stap naar rechts
 shortcuts-track-list-copy-clips = Clips kopiëren

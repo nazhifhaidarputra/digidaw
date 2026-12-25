@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/telemetry_polling_suppression.dart';
+import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/color.dart';
 import 'package:karbeat/core/utils/result_type.dart';
@@ -18,6 +19,13 @@ final loopRegionProvider = Provider<UiLoopRegion?>(
   ),
 );
 
+/// The part of the song takes record while punching, or null when none is set.
+final punchRegionProvider = Provider<UiPunchRegion?>(
+  (ref) => ref.watch(
+    projectProvider.select((project) => project.value?.timeline.punchRegion),
+  ),
+);
+
 /// Cue markers ordered by position.
 final cueMarkersProvider = Provider<List<UiCueMarker>>(
   (ref) => ref.watch(
@@ -27,7 +35,8 @@ final cueMarkersProvider = Provider<List<UiCueMarker>>(
   ),
 );
 
-/// Edits the song loop region and cue markers, and bounces the loop region.
+/// Edits the song loop region, punch region, and cue markers, and bounces the
+/// loop region.
 ///
 /// The timeline lives in [projectProvider]; every edit here calls the backend
 /// and publishes the timeline it returns, so undo, save, and the UI agree.
@@ -55,6 +64,36 @@ class TimelineNotifier extends Notifier<void> {
       () => timeline_api.setLoopRegion(ctx: _project.dawContext, region: null),
       title: tr('app-timeline-loop-clear-failed'),
     );
+  }
+
+  /// Sets where recording punches in and out, and turns punching on.
+  Future<Result<void>> setPunchRegion(int inTick, int outTick) async {
+    final (start, end) = inTick <= outTick
+        ? (inTick, outTick)
+        : (outTick, inTick);
+    final result = await _apply(
+      () => timeline_api.setPunchRegion(
+        ctx: _project.dawContext,
+        region: UiPunchRegion(inTick: start < 0 ? 0 : start, outTick: end),
+      ),
+      title: tr('app-timeline-punch-set-failed'),
+    );
+    if (result is Ok<void>) {
+      ref.read(transportProvider.notifier).setPunching(true);
+    }
+    return result;
+  }
+
+  /// Removes the punch region and turns punching off.
+  Future<Result<void>> clearPunchRegion() async {
+    final result = await _apply(
+      () => timeline_api.setPunchRegion(ctx: _project.dawContext, region: null),
+      title: tr('app-timeline-punch-clear-failed'),
+    );
+    if (result is Ok<void>) {
+      ref.read(transportProvider.notifier).setPunching(false);
+    }
+    return result;
   }
 
   Future<Result<void>> addCueMarker(int tick, {String? name}) {

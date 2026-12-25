@@ -263,6 +263,12 @@ abstract final class TrackListToolShortcutKeys {
     titleId: 'shortcuts-track-list-tool-delete',
     categoryId: 'shortcuts-category-track-list-tool',
   );
+
+  static const timeRift = ShortcutKey(
+    id: 'trackList.tool.timeRift',
+    titleId: 'shortcuts-track-list-tool-time-rift',
+    categoryId: 'shortcuts-category-track-list-tool',
+  );
 }
 
 /// Shortcuts of the `pianoRoll` module.
@@ -458,6 +464,7 @@ const allShortcutKeys = <ShortcutKey>[
   TrackListToolShortcutKeys.move,
   TrackListToolShortcutKeys.rangeSelect,
   TrackListToolShortcutKeys.delete,
+  TrackListToolShortcutKeys.timeRift,
   PianoRollShortcutKeys.quantize,
   PianoRollShortcutKeys.quantizeStart,
   PianoRollShortcutKeys.legato,

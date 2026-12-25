@@ -51,6 +51,8 @@ workspace-export-tail-leave = 保留余音
 workspace-export-tail-wrap = 余音回绕到开头
 workspace-export-range = 范围
 workspace-export-range-help = 导出循环区域会从歌曲中途开始：在此之前开始的音符不会发声。
+workspace-export-range-help-midi = 导出循环区域会从循环起点开始。超出边界的音符会在边界处截断。
+workspace-export-midi-help = 保存 MIDI 轨道的音符、踏板、弯音、CC 和速度。不包含音频轨道。
 workspace-export-open-folder = 导出后打开文件夹
 workspace-export-rendering = 正在渲染：{ $percent }%
 workspace-export-cancel = 取消导出
@@ -65,7 +67,6 @@ workspace-file-type-audio = { $format } 音频 (.{ $extension })
 workspace-file-export = 导出
 workspace-file-open-project = 打开项目
 workspace-file-save-project = 保存项目
-workspace-file-export-audio = 导出音频
 workspace-file-save-template = 保存通道模板
 workspace-file-open-template = 加载通道模板
 workspace-saving-project = 正在保存项目...
@@ -77,6 +78,9 @@ workspace-mixer-telemetry-unavailable = 混音器监测数据不可用
 workspace-master-scope-unavailable = 主输出示波器不可用
 workspace-master-scope-waveform = 主输出波形。点击显示频谱。
 workspace-master-scope-spectrum = 主输出频谱。点击显示波形。
+workspace-loudness-unavailable = 响度表不可用
+workspace-loudness-tooltip = 最终混音的响度和峰值。M：最近 400 毫秒，S：最近 3 秒，I：自上次重置以来。点击可重置 I 和峰值。
+workspace-loudness-peak = 峰值
 
 ## Control panel
 
@@ -91,6 +95,11 @@ workspace-transport-loop = 循环
 workspace-snap-to-grid = 吸附到网格
 workspace-follow-playhead = 跟随播放头
 workspace-metronome = 节拍器
+workspace-count-in = { $bars ->
+    [0] 录音前预备拍：关
+   *[other] 录音前预备拍：{ $bars } 小节
+}
+workspace-punch = 插入录音：仅在插入区域内录音
 workspace-midi-keyboard = MIDI 键盘
 workspace-tool-pan-select = 平移/选择
 workspace-tool-slice = 切割
@@ -101,13 +110,15 @@ workspace-tool-delete = 删除
 workspace-tool-range-select = 范围选择
 workspace-tool-select = 选择
 workspace-tool-resize = 调整大小
+workspace-tool-time-rift = 时间裂隙
 workspace-readout-signature = 拍号
 workspace-readout-bar = 小节
 workspace-readout-beat = 拍
 workspace-readout-time = 时间
+workspace-readout-count-in = 预备拍
 workspace-dock-switch-view = 切换视图
 workspace-dock-pick-tool = 选择工具
-workspace-dock-more = 吸附、跟随、节拍器和键盘
+workspace-dock-more = 更多控件
 
 ## Tempo
 

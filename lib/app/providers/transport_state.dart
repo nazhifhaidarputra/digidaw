@@ -5,7 +5,9 @@ import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/providers/timeline_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
+import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/src/rust/api/audio.dart' as audio_api;
@@ -23,6 +25,12 @@ abstract class TransportStateData with _$TransportStateData {
     @Default(false) bool isPatternPlaying,
     @Default(false) bool isPatternMode,
     @Default(false) bool isMetronomeActive,
+
+    /// Bars counted in before playback that records; 0 starts at once.
+    @Default(0) int countInBars,
+
+    /// Whether takes record only inside the punch region.
+    @Default(false) bool isPunching,
     int? sampleRate,
 
     /// Tempo the engine plays at now. It differs from the project tempo in
@@ -31,6 +39,9 @@ abstract class TransportStateData with _$TransportStateData {
     double? playingBpm,
   }) = _TransportStateData;
 }
+
+/// Count-in lengths in bars, in the order the count-in control steps through.
+const countInChoices = [0, 1, 2, 4];
 
 final transportPositionStreamProvider =
     StreamProvider<audio_api.UiTransportFeedback>((ref) async* {
@@ -57,6 +68,7 @@ TransportStateData? applyTransportFeedback(
 
   var newPatternPlaying = current.isPatternPlaying;
   var newLooping = current.isLooping;
+  var newPunching = current.isPunching;
   var newPatternMode = current.isPatternMode;
   var newTransportState = current.state;
   var newSampleRate = current.sampleRate;
@@ -69,6 +81,11 @@ TransportStateData? applyTransportFeedback(
 
   if (pos.isLooping != newLooping) {
     newLooping = pos.isLooping;
+    changed = true;
+  }
+
+  if (pos.isPunching != newPunching) {
+    newPunching = pos.isPunching;
     changed = true;
   }
 
@@ -102,6 +119,7 @@ TransportStateData? applyTransportFeedback(
   return current.copyWith(
     isPatternPlaying: newPatternPlaying,
     isLooping: newLooping,
+    isPunching: newPunching,
     isPatternMode: newPatternMode,
     state: newTransportState,
     sampleRate: newSampleRate,
@@ -196,6 +214,52 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
         audio_api.setMetronomeActive(ctx: _ctx, active: newActiveState);
       }),
     );
+  }
+
+  /// Steps the count-in to the next of [countInChoices].
+  void cycleCountIn() {
+    if (!state.hasValue) return;
+    final current = state.requireValue;
+    final next = countInChoices.indexOf(current.countInBars) + 1;
+    final bars = countInChoices[next % countInChoices.length];
+    final result = attempt(
+      () => transport_api.setCountIn(ctx: _ctx, bars: bars),
+    );
+    if (result case Error<void>(:final error)) {
+      ref.notifyErrorResult(error);
+      return;
+    }
+    state = AsyncData(current.copyWith(countInBars: bars));
+  }
+
+  /// Limits recording to the punch region, or lets takes record from where
+  /// playback starts.
+  void setPunching(bool active) {
+    if (!state.hasValue) return;
+    final result = attempt(
+      () => transport_api.setPunching(ctx: _ctx, active: active),
+    );
+    if (result case Error<void>(:final error)) {
+      ref.notifyErrorResult(error);
+      return;
+    }
+    state = AsyncData(state.requireValue.copyWith(isPunching: active));
+  }
+
+  /// Turns punching on or off. Without a punch region there is nothing to
+  /// record in, so it only explains how to set one.
+  void togglePunching() {
+    if (!state.hasValue) return;
+    if (ref.read(punchRegionProvider) == null) {
+      ref
+          .read(notificationProvider.notifier)
+          .warn(
+            tr('app-punch-no-region-message'),
+            title: tr('app-punch-no-region-title'),
+          );
+      return;
+    }
+    setPunching(!state.requireValue.isPunching);
   }
 
   Future<Result<void>> stop() async {

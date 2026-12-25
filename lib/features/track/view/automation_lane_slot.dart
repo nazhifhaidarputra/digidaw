@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/clip_placement_state.dart';
 import 'package:karbeat/app/providers/range_select_state.dart';
+import 'package:karbeat/app/providers/time_rift_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
@@ -538,6 +539,9 @@ class _AutomationLaneSlotState extends ConsumerState<AutomationLaneSlot>
     final tool = ref.read(workspaceStateProvider).selectedTool;
     final local = event.localPosition;
     final region = _regionAtX(local.dx);
+
+    // [TimeRiftArea] opens the rift, on every lane at once.
+    if (tool == ToolSelection.timeRift) return;
 
     // The Select tool paints a time range instead of editing points. The
     // range may go on over other tracks and lanes.
@@ -1094,6 +1098,7 @@ class _AutomationLaneSlotState extends ConsumerState<AutomationLaneSlot>
       ToolSelection.move => SystemMouseCursors.move,
       ToolSelection.slice => SystemMouseCursors.text,
       ToolSelection.delete => SystemMouseCursors.click,
+      ToolSelection.timeRift => SystemMouseCursors.resizeColumn,
       _ => MouseCursor.defer,
     };
 
@@ -1118,7 +1123,11 @@ class _AutomationLaneSlotState extends ConsumerState<AutomationLaneSlot>
                 right: 0,
                 top: 0,
                 height: _regionHeaderHeight,
-                child: const MouseRegion(cursor: SystemMouseCursors.move),
+                child: MouseRegion(
+                  cursor: tool == ToolSelection.timeRift
+                      ? MouseCursor.defer
+                      : SystemMouseCursors.move,
+                ),
               ),
               if (tool == ToolSelection.resize) ...[
                 Positioned(
@@ -1346,6 +1355,11 @@ class _AutomationLaneSlotState extends ConsumerState<AutomationLaneSlot>
         ),
         BatchDragAction.none => displayLane,
       };
+    }
+
+    final rift = ref.watch(timeRiftProvider);
+    if (rift != null) {
+      displayLane = previewTimeRift(displayLane, rift, sampler);
     }
 
     _pointHitboxes = _buildHitboxes(

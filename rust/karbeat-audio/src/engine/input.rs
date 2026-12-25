@@ -310,6 +310,13 @@ impl InputState {
         self.block_input_frame
     }
 
+    /// Device frames per engine frame at the nominal rates.
+    pub fn device_per_engine_frame(&self) -> f64 {
+        self.capture
+            .as_ref()
+            .map_or(1.0, InputCapture::device_per_engine_frame)
+    }
+
     /// How much faster the input clock runs than the engine's, in parts per million.
     pub fn drift_ppm(&self) -> f64 {
         self.capture

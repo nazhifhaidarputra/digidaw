@@ -526,9 +526,263 @@ as int,
 }
 
 /// @nodoc
+mixin _$UiPunchRegion {
+
+ int get inTick; int get outTick;
+/// Create a copy of UiPunchRegion
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiPunchRegionCopyWith<UiPunchRegion> get copyWith => _$UiPunchRegionCopyWithImpl<UiPunchRegion>(this as UiPunchRegion, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiPunchRegion&&(identical(other.inTick, inTick) || other.inTick == inTick)&&(identical(other.outTick, outTick) || other.outTick == outTick));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,inTick,outTick);
+
+@override
+String toString() {
+  return 'UiPunchRegion(inTick: $inTick, outTick: $outTick)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UiPunchRegionCopyWith<$Res>  {
+  factory $UiPunchRegionCopyWith(UiPunchRegion value, $Res Function(UiPunchRegion) _then) = _$UiPunchRegionCopyWithImpl;
+@useResult
+$Res call({
+ int inTick, int outTick
+});
+
+
+
+
+}
+/// @nodoc
+class _$UiPunchRegionCopyWithImpl<$Res>
+    implements $UiPunchRegionCopyWith<$Res> {
+  _$UiPunchRegionCopyWithImpl(this._self, this._then);
+
+  final UiPunchRegion _self;
+  final $Res Function(UiPunchRegion) _then;
+
+/// Create a copy of UiPunchRegion
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? inTick = null,Object? outTick = null,}) {
+  return _then(_self.copyWith(
+inTick: null == inTick ? _self.inTick : inTick // ignore: cast_nullable_to_non_nullable
+as int,outTick: null == outTick ? _self.outTick : outTick // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [UiPunchRegion].
+extension UiPunchRegionPatterns on UiPunchRegion {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _UiPunchRegion value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _UiPunchRegion() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _UiPunchRegion value)  $default,){
+final _that = this;
+switch (_that) {
+case _UiPunchRegion():
+return $default(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _UiPunchRegion value)?  $default,){
+final _that = this;
+switch (_that) {
+case _UiPunchRegion() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int inTick,  int outTick)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _UiPunchRegion() when $default != null:
+return $default(_that.inTick,_that.outTick);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int inTick,  int outTick)  $default,) {final _that = this;
+switch (_that) {
+case _UiPunchRegion():
+return $default(_that.inTick,_that.outTick);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int inTick,  int outTick)?  $default,) {final _that = this;
+switch (_that) {
+case _UiPunchRegion() when $default != null:
+return $default(_that.inTick,_that.outTick);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _UiPunchRegion implements UiPunchRegion {
+  const _UiPunchRegion({required this.inTick, required this.outTick});
+  
+
+@override final  int inTick;
+@override final  int outTick;
+
+/// Create a copy of UiPunchRegion
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$UiPunchRegionCopyWith<_UiPunchRegion> get copyWith => __$UiPunchRegionCopyWithImpl<_UiPunchRegion>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiPunchRegion&&(identical(other.inTick, inTick) || other.inTick == inTick)&&(identical(other.outTick, outTick) || other.outTick == outTick));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,inTick,outTick);
+
+@override
+String toString() {
+  return 'UiPunchRegion(inTick: $inTick, outTick: $outTick)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$UiPunchRegionCopyWith<$Res> implements $UiPunchRegionCopyWith<$Res> {
+  factory _$UiPunchRegionCopyWith(_UiPunchRegion value, $Res Function(_UiPunchRegion) _then) = __$UiPunchRegionCopyWithImpl;
+@override @useResult
+$Res call({
+ int inTick, int outTick
+});
+
+
+
+
+}
+/// @nodoc
+class __$UiPunchRegionCopyWithImpl<$Res>
+    implements _$UiPunchRegionCopyWith<$Res> {
+  __$UiPunchRegionCopyWithImpl(this._self, this._then);
+
+  final _UiPunchRegion _self;
+  final $Res Function(_UiPunchRegion) _then;
+
+/// Create a copy of UiPunchRegion
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? inTick = null,Object? outTick = null,}) {
+  return _then(_UiPunchRegion(
+inTick: null == inTick ? _self.inTick : inTick // ignore: cast_nullable_to_non_nullable
+as int,outTick: null == outTick ? _self.outTick : outTick // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$UiTimelineState {
 
- UiLoopRegion? get loopRegion; List<UiCueMarker> get markers;
+ UiLoopRegion? get loopRegion; UiPunchRegion? get punchRegion; List<UiCueMarker> get markers;
 /// Create a copy of UiTimelineState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -539,16 +793,16 @@ $UiTimelineStateCopyWith<UiTimelineState> get copyWith => _$UiTimelineStateCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiTimelineState&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&const DeepCollectionEquality().equals(other.markers, markers));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiTimelineState&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&(identical(other.punchRegion, punchRegion) || other.punchRegion == punchRegion)&&const DeepCollectionEquality().equals(other.markers, markers));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,loopRegion,const DeepCollectionEquality().hash(markers));
+int get hashCode => Object.hash(runtimeType,loopRegion,punchRegion,const DeepCollectionEquality().hash(markers));
 
 @override
 String toString() {
-  return 'UiTimelineState(loopRegion: $loopRegion, markers: $markers)';
+  return 'UiTimelineState(loopRegion: $loopRegion, punchRegion: $punchRegion, markers: $markers)';
 }
 
 
@@ -559,11 +813,11 @@ abstract mixin class $UiTimelineStateCopyWith<$Res>  {
   factory $UiTimelineStateCopyWith(UiTimelineState value, $Res Function(UiTimelineState) _then) = _$UiTimelineStateCopyWithImpl;
 @useResult
 $Res call({
- UiLoopRegion? loopRegion, List<UiCueMarker> markers
+ UiLoopRegion? loopRegion, UiPunchRegion? punchRegion, List<UiCueMarker> markers
 });
 
 
-$UiLoopRegionCopyWith<$Res>? get loopRegion;
+$UiLoopRegionCopyWith<$Res>? get loopRegion;$UiPunchRegionCopyWith<$Res>? get punchRegion;
 
 }
 /// @nodoc
@@ -576,10 +830,11 @@ class _$UiTimelineStateCopyWithImpl<$Res>
 
 /// Create a copy of UiTimelineState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? loopRegion = freezed,Object? markers = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? loopRegion = freezed,Object? punchRegion = freezed,Object? markers = null,}) {
   return _then(_self.copyWith(
 loopRegion: freezed == loopRegion ? _self.loopRegion : loopRegion // ignore: cast_nullable_to_non_nullable
-as UiLoopRegion?,markers: null == markers ? _self.markers : markers // ignore: cast_nullable_to_non_nullable
+as UiLoopRegion?,punchRegion: freezed == punchRegion ? _self.punchRegion : punchRegion // ignore: cast_nullable_to_non_nullable
+as UiPunchRegion?,markers: null == markers ? _self.markers : markers // ignore: cast_nullable_to_non_nullable
 as List<UiCueMarker>,
   ));
 }
@@ -594,6 +849,18 @@ $UiLoopRegionCopyWith<$Res>? get loopRegion {
 
   return $UiLoopRegionCopyWith<$Res>(_self.loopRegion!, (value) {
     return _then(_self.copyWith(loopRegion: value));
+  });
+}/// Create a copy of UiTimelineState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UiPunchRegionCopyWith<$Res>? get punchRegion {
+    if (_self.punchRegion == null) {
+    return null;
+  }
+
+  return $UiPunchRegionCopyWith<$Res>(_self.punchRegion!, (value) {
+    return _then(_self.copyWith(punchRegion: value));
   });
 }
 }
@@ -674,10 +941,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiLoopRegion? loopRegion,  List<UiCueMarker> markers)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiLoopRegion? loopRegion,  UiPunchRegion? punchRegion,  List<UiCueMarker> markers)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiTimelineState() when $default != null:
-return $default(_that.loopRegion,_that.markers);case _:
+return $default(_that.loopRegion,_that.punchRegion,_that.markers);case _:
   return orElse();
 
 }
@@ -695,10 +962,10 @@ return $default(_that.loopRegion,_that.markers);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiLoopRegion? loopRegion,  List<UiCueMarker> markers)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiLoopRegion? loopRegion,  UiPunchRegion? punchRegion,  List<UiCueMarker> markers)  $default,) {final _that = this;
 switch (_that) {
 case _UiTimelineState():
-return $default(_that.loopRegion,_that.markers);}
+return $default(_that.loopRegion,_that.punchRegion,_that.markers);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -712,10 +979,10 @@ return $default(_that.loopRegion,_that.markers);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiLoopRegion? loopRegion,  List<UiCueMarker> markers)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiLoopRegion? loopRegion,  UiPunchRegion? punchRegion,  List<UiCueMarker> markers)?  $default,) {final _that = this;
 switch (_that) {
 case _UiTimelineState() when $default != null:
-return $default(_that.loopRegion,_that.markers);case _:
+return $default(_that.loopRegion,_that.punchRegion,_that.markers);case _:
   return null;
 
 }
@@ -727,10 +994,11 @@ return $default(_that.loopRegion,_that.markers);case _:
 
 
 class _UiTimelineState extends UiTimelineState {
-  const _UiTimelineState({this.loopRegion, required final  List<UiCueMarker> markers}): _markers = markers,super._();
+  const _UiTimelineState({this.loopRegion, this.punchRegion, required final  List<UiCueMarker> markers}): _markers = markers,super._();
   
 
 @override final  UiLoopRegion? loopRegion;
+@override final  UiPunchRegion? punchRegion;
  final  List<UiCueMarker> _markers;
 @override List<UiCueMarker> get markers {
   if (_markers is EqualUnmodifiableListView) return _markers;
@@ -749,16 +1017,16 @@ _$UiTimelineStateCopyWith<_UiTimelineState> get copyWith => __$UiTimelineStateCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiTimelineState&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&const DeepCollectionEquality().equals(other._markers, _markers));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiTimelineState&&(identical(other.loopRegion, loopRegion) || other.loopRegion == loopRegion)&&(identical(other.punchRegion, punchRegion) || other.punchRegion == punchRegion)&&const DeepCollectionEquality().equals(other._markers, _markers));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,loopRegion,const DeepCollectionEquality().hash(_markers));
+int get hashCode => Object.hash(runtimeType,loopRegion,punchRegion,const DeepCollectionEquality().hash(_markers));
 
 @override
 String toString() {
-  return 'UiTimelineState(loopRegion: $loopRegion, markers: $markers)';
+  return 'UiTimelineState(loopRegion: $loopRegion, punchRegion: $punchRegion, markers: $markers)';
 }
 
 
@@ -769,11 +1037,11 @@ abstract mixin class _$UiTimelineStateCopyWith<$Res> implements $UiTimelineState
   factory _$UiTimelineStateCopyWith(_UiTimelineState value, $Res Function(_UiTimelineState) _then) = __$UiTimelineStateCopyWithImpl;
 @override @useResult
 $Res call({
- UiLoopRegion? loopRegion, List<UiCueMarker> markers
+ UiLoopRegion? loopRegion, UiPunchRegion? punchRegion, List<UiCueMarker> markers
 });
 
 
-@override $UiLoopRegionCopyWith<$Res>? get loopRegion;
+@override $UiLoopRegionCopyWith<$Res>? get loopRegion;@override $UiPunchRegionCopyWith<$Res>? get punchRegion;
 
 }
 /// @nodoc
@@ -786,10 +1054,11 @@ class __$UiTimelineStateCopyWithImpl<$Res>
 
 /// Create a copy of UiTimelineState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? loopRegion = freezed,Object? markers = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? loopRegion = freezed,Object? punchRegion = freezed,Object? markers = null,}) {
   return _then(_UiTimelineState(
 loopRegion: freezed == loopRegion ? _self.loopRegion : loopRegion // ignore: cast_nullable_to_non_nullable
-as UiLoopRegion?,markers: null == markers ? _self._markers : markers // ignore: cast_nullable_to_non_nullable
+as UiLoopRegion?,punchRegion: freezed == punchRegion ? _self.punchRegion : punchRegion // ignore: cast_nullable_to_non_nullable
+as UiPunchRegion?,markers: null == markers ? _self._markers : markers // ignore: cast_nullable_to_non_nullable
 as List<UiCueMarker>,
   ));
 }
@@ -805,6 +1074,18 @@ $UiLoopRegionCopyWith<$Res>? get loopRegion {
 
   return $UiLoopRegionCopyWith<$Res>(_self.loopRegion!, (value) {
     return _then(_self.copyWith(loopRegion: value));
+  });
+}/// Create a copy of UiTimelineState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UiPunchRegionCopyWith<$Res>? get punchRegion {
+    if (_self.punchRegion == null) {
+    return null;
+  }
+
+  return $UiPunchRegionCopyWith<$Res>(_self.punchRegion!, (value) {
+    return _then(_self.copyWith(punchRegion: value));
   });
 }
 }

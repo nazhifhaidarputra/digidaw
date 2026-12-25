@@ -169,6 +169,17 @@ Stream<double> exportProjectFlutter({
   range: range,
 );
 
+/// Writes the MIDI tracks of the project, or of `range`, to a MIDI file at `output_path`.
+Future<void> exportProjectMidi({
+  required DawContext ctx,
+  required String outputPath,
+  required ExportRangeDTO range,
+}) => RustLib.instance.api.crateApiProjectExportProjectMidi(
+  ctx: ctx,
+  outputPath: outputPath,
+  range: range,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AudioWaveformUiForAudioProperties>>
 abstract class AudioWaveformUiForAudioProperties
     implements RustOpaqueInterface {

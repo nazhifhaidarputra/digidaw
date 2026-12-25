@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = Absturzberichte konnten nicht gelöscht werden
 
 app-timeline-loop-set-failed = Loop-Bereich konnte nicht festgelegt werden
 app-timeline-loop-clear-failed = Loop-Bereich konnte nicht entfernt werden
+app-timeline-punch-set-failed = Punch-Bereich konnte nicht festgelegt werden
+app-timeline-punch-clear-failed = Punch-Bereich konnte nicht entfernt werden
+app-timeline-rift-failed = Zeitriss konnte nicht geöffnet werden
 app-timeline-cue-add-failed = Marker konnte nicht hinzugefügt werden
 app-timeline-cue-remove-failed = Marker konnte nicht entfernt werden
 app-timeline-cue-edit-failed = Marker konnte nicht bearbeitet werden
@@ -40,6 +43,9 @@ app-recording-input-on-title = Audioeingang eingeschaltet
 app-recording-input-on-message = Der Audioeingang war aus und wurde eingeschaltet. Das Eingabegerät kannst du in den Einstellungen ändern.
 app-recording-nothing-title = Nichts aufzunehmen
 app-recording-nothing-message = Wähle eine Audiospur für die Aufnahme.
+app-recording-past-punch-message = Die Wiedergabe begann nach dem Punch-out. Verschiebe den Abspielkopf davor oder schalte Punch-in/out aus.
+app-punch-no-region-title = Kein Punch-Bereich
+app-punch-no-region-message = Klicke mit der rechten Maustaste auf das Zeitlineal, um Punch-in und Punch-out für die Aufnahme zu setzen.
 app-recording-save-failed = Aufnahme konnte nicht gespeichert werden
 app-recordings-save-failed = Aufnahmen konnten nicht gespeichert werden
 

@@ -12,7 +12,7 @@ import 'project.dart';
 part 'mixer.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `add_effect_to_bus_blocking`, `add_effect_to_master_bus_blocking`, `add_effect_to_mixer_channel_by_id_blocking`, `delete_bus_blocking`, `load_channel_template_blocking`, `remove_effect_from_master_bus_blocking`, `remove_effect_from_mixer_channel_blocking`, `remove_effect_from_target_mixer_channel_blocking`, `save_channel_template_blocking`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Set a single DSP parameter on a mixer channel.
 /// Routes through the audio thread ring buffer; AppState is only updated on save.
@@ -322,6 +322,26 @@ MasterScopeDto? getMasterScopeSync({
   bands: bands,
 );
 
+/// Get the latest loudness and peak of the master mix. `None` until the engine publishes a
+/// reading, which it does only while subscribed.
+///
+/// Reads the telemetry hub without the core lock, so it is safe to call every frame.
+MasterLoudnessDto? getMasterLoudnessSync({required DawContext ctx}) =>
+    RustLib.instance.api.crateApiMixerGetMasterLoudnessSync(ctx: ctx);
+
+/// Starts or stops metering of the master mix. Starting begins a new measurement.
+Future<void> setMasterLoudnessSubs({
+  required DawContext ctx,
+  required bool active,
+}) => RustLib.instance.api.crateApiMixerSetMasterLoudnessSubs(
+  ctx: ctx,
+  active: active,
+);
+
+/// Starts the integrated loudness and highest peak of the master mix over.
+Future<void> resetMasterLoudness({required DawContext ctx}) =>
+    RustLib.instance.api.crateApiMixerResetMasterLoudness(ctx: ctx);
+
 /// Starts or stops master scope snapshots on the audio thread.
 Future<void> setMasterScopeSubs({
   required DawContext ctx,
@@ -356,6 +376,57 @@ Future<void> setSidechainSource({
   sendLevel: sendLevel,
   tap: tap,
 );
+
+/// Loudness and peak of the master mix. Silence reads minus infinity.
+class MasterLoudnessDto {
+  /// Loudness of the last 400 ms, in LUFS.
+  final double momentary;
+
+  /// Loudness of the last 3 seconds, in LUFS.
+  final double shortTerm;
+
+  /// Gated loudness since the last reset, in LUFS.
+  final double integrated;
+
+  /// Left peak as linear gain, falling after it is reached.
+  final double peakLeft;
+
+  /// Right peak as linear gain, falling after it is reached.
+  final double peakRight;
+
+  /// Highest peak since the last reset, as linear gain.
+  final double maxPeak;
+
+  const MasterLoudnessDto({
+    required this.momentary,
+    required this.shortTerm,
+    required this.integrated,
+    required this.peakLeft,
+    required this.peakRight,
+    required this.maxPeak,
+  });
+
+  @override
+  int get hashCode =>
+      momentary.hashCode ^
+      shortTerm.hashCode ^
+      integrated.hashCode ^
+      peakLeft.hashCode ^
+      peakRight.hashCode ^
+      maxPeak.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MasterLoudnessDto &&
+          runtimeType == other.runtimeType &&
+          momentary == other.momentary &&
+          shortTerm == other.shortTerm &&
+          integrated == other.integrated &&
+          peakLeft == other.peakLeft &&
+          peakRight == other.peakRight &&
+          maxPeak == other.maxPeak;
+}
 
 /// The master output for the workspace scope.
 class MasterScopeDto {

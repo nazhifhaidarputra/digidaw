@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = 分割ツール
 shortcuts-track-list-tool-move = 移動ツール
 shortcuts-track-list-tool-range-select = 範囲選択ツール
 shortcuts-track-list-tool-delete = 削除ツール
+shortcuts-track-list-tool-time-rift = タイムリフトツール
 shortcuts-track-list-nudge-left = クリップを 1 ステップ左へ移動
 shortcuts-track-list-nudge-right = クリップを 1 ステップ右へ移動
 shortcuts-track-list-copy-clips = クリップをコピー

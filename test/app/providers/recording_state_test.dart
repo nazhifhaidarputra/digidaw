@@ -7,11 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/recording_state.dart';
+import 'package:karbeat/app/providers/transport_state.dart';
+import 'package:karbeat/src/rust/api/audio.dart';
 import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/api/recording.dart';
+import 'package:karbeat/src/rust/api/timeline.dart';
 import 'package:karbeat/src/rust/frb_generated.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -94,9 +97,30 @@ UiRecordingProgress _progress({
   ended: ended,
 );
 
+const _position = UiTransportFeedback(
+  samples: 0,
+  ticks: 0,
+  beat: 1,
+  bar: 1,
+  tempo: 120,
+  sampleRate: 48000,
+  isPlaying: false,
+  isLooping: false,
+  isRecording: true,
+  countInBeats: 0,
+  isPunching: true,
+  isPatternPlaying: false,
+  isPatternMode: false,
+  patternSamples: 0,
+  patternTicks: 0,
+  patternBeat: 1,
+  patternBar: 1,
+);
+
 void main() {
   final api = _MockRustLibApi();
   late StreamController<UiRecordingProgress> progress;
+  late StreamController<UiTransportFeedback> positions;
 
   setUpAll(() {
     registerFallbackValue(_MockDawContext());
@@ -106,6 +130,7 @@ void main() {
   setUp(() {
     reset(api);
     progress = StreamController<UiRecordingProgress>.broadcast();
+    positions = StreamController<UiTransportFeedback>.broadcast();
     when(
       () => api.crateApiRecordingStartTrackRecording(
         ctx: any(named: 'ctx'),
@@ -119,10 +144,12 @@ void main() {
       overrides: [
         projectProvider.overrideWith(_ProjectNotifier.new),
         recordingProgressStreamProvider.overrideWith((ref) => progress.stream),
+        transportPositionStreamProvider.overrideWith((ref) => positions.stream),
       ],
     );
     addTearDown(container.dispose);
     addTearDown(progress.close);
+    addTearDown(positions.close);
     await container.read(projectProvider.future);
     // Track headers keep the notifier listened to, which keeps its progress
     // listener running.
@@ -180,6 +207,38 @@ void main() {
       container.read(projectProvider).value!.tracks[1]!.clips.single,
       recorded,
     );
+  });
+
+  test('playback that starts past the punch-out warns that nothing '
+      'records', () async {
+    final container = await makeContainer();
+    container
+        .read(projectProvider.notifier)
+        .updateTimeline(
+          const UiTimelineState(
+            punchRegion: UiPunchRegion(inTick: 960, outTick: 1920),
+            markers: [],
+          ),
+        );
+    await container.read(recordingProvider.notifier).startTrack(1);
+    Future<void> play({required int ticks, bool isPunching = true}) async {
+      for (final isPlaying in [false, true]) {
+        positions.add(
+          _position.copyWith(
+            ticks: ticks,
+            isPlaying: isPlaying,
+            isPunching: isPunching,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    await play(ticks: 0);
+    await play(ticks: 1920, isPunching: false);
+    expect(container.read(notificationProvider).current, isNull);
+    await play(ticks: 1920);
+    expect(container.read(notificationProvider).current, isNotNull);
   });
 
   test(

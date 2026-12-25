@@ -51,6 +51,8 @@ workspace-export-tail-leave = Mantieni il resto
 workspace-export-tail-wrap = Riporta il resto all’inizio
 workspace-export-range = Intervallo
 workspace-export-range-help = L’esportazione della regione di loop parte a metà brano: le note iniziate prima restano mute.
+workspace-export-range-help-midi = L’esportazione della regione di loop parte dall’inizio del loop. Le note che ne superano i limiti vengono tagliate lì.
+workspace-export-midi-help = Salva note, pedale, pitch bend, CC e tempo delle tracce MIDI. Le tracce audio vengono escluse.
 workspace-export-open-folder = Apri la cartella dopo l’esportazione
 workspace-export-rendering = Rendering: { $percent }%
 workspace-export-cancel = Annulla esportazione
@@ -65,7 +67,6 @@ workspace-file-type-audio = Audio { $format } (.{ $extension })
 workspace-file-export = Esporta
 workspace-file-open-project = Apri progetto
 workspace-file-save-project = Salva progetto
-workspace-file-export-audio = Esporta audio
 workspace-file-save-template = Salva modello di canale
 workspace-file-open-template = Carica modello di canale
 workspace-saving-project = Salvataggio del progetto...
@@ -77,6 +78,9 @@ workspace-mixer-telemetry-unavailable = Telemetria del mixer non disponibile
 workspace-master-scope-unavailable = Visualizzatore dell’uscita master non disponibile
 workspace-master-scope-waveform = Forma d’onda dell’uscita master. Fai clic per mostrare lo spettro.
 workspace-master-scope-spectrum = Spettro dell’uscita master. Fai clic per mostrare la forma d’onda.
+workspace-loudness-unavailable = Misuratore di loudness non disponibile
+workspace-loudness-tooltip = Loudness e picco del mix finale. M: ultimi 400 ms, S: ultimi 3 secondi, I: dall’ultimo azzeramento. Fai clic per azzerare I e il picco.
+workspace-loudness-peak = Picco
 
 ## Control panel
 
@@ -91,6 +95,12 @@ workspace-transport-loop = Loop
 workspace-snap-to-grid = Aggancia alla griglia
 workspace-follow-playhead = Segui la testina
 workspace-metronome = Metronomo
+workspace-count-in = { $bars ->
+    [0] Conteggio prima della registrazione: disattivato
+    [one] Conteggio prima della registrazione: { $bars } battuta
+   *[other] Conteggio prima della registrazione: { $bars } battute
+}
+workspace-punch = Punch in/out: registra solo nella regione di punch
 workspace-midi-keyboard = Tastiera MIDI
 workspace-tool-pan-select = Mano/Selezione
 workspace-tool-slice = Taglio
@@ -101,13 +111,15 @@ workspace-tool-delete = Elimina
 workspace-tool-range-select = Selezione intervallo
 workspace-tool-select = Selezione
 workspace-tool-resize = Ridimensiona
+workspace-tool-time-rift = Frattura temporale
 workspace-readout-signature = TEMPO
 workspace-readout-bar = BATT
 workspace-readout-beat = MOV
 workspace-readout-time = DURATA
+workspace-readout-count-in = CONTEGGIO
 workspace-dock-switch-view = Cambia vista
 workspace-dock-pick-tool = Scegli strumento
-workspace-dock-more = Aggancio, inseguimento, metronomo e tastiera
+workspace-dock-more = Altri controlli
 
 ## Tempo
 

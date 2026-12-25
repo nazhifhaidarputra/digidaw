@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = 无法删除崩溃报告
 
 app-timeline-loop-set-failed = 无法设置循环区域
 app-timeline-loop-clear-failed = 无法清除循环区域
+app-timeline-punch-set-failed = 无法设置插入区域
+app-timeline-punch-clear-failed = 无法清除插入区域
+app-timeline-rift-failed = 无法打开时间裂隙
 app-timeline-cue-add-failed = 无法添加提示标记
 app-timeline-cue-remove-failed = 无法移除提示标记
 app-timeline-cue-edit-failed = 无法编辑提示标记
@@ -40,6 +43,9 @@ app-recording-input-on-title = 音频输入已开启
 app-recording-input-on-message = 音频输入原本是关闭的，现已开启。可在设置中更改输入设备。
 app-recording-nothing-title = 没有可录制的轨道
 app-recording-nothing-message = 请选择一条音频轨道进行录音。
+app-recording-past-punch-message = 播放从录音退出点之后开始。请将播放头移到该点之前，或关闭插入录音。
+app-punch-no-region-title = 没有插入区域
+app-punch-no-region-message = 右键点击时间线标尺，设置录音开始和结束的位置。
 app-recording-save-failed = 无法保存录音
 app-recordings-save-failed = 无法保存这些录音
 

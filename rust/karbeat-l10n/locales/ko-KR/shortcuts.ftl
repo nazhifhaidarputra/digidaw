@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = 자르기 도구
 shortcuts-track-list-tool-move = 옮기기 도구
 shortcuts-track-list-tool-range-select = 범위 선택 도구
 shortcuts-track-list-tool-delete = 지우기 도구
+shortcuts-track-list-tool-time-rift = 타임 리프트 도구
 shortcuts-track-list-nudge-left = 클립을 왼쪽으로 한 스텝 이동
 shortcuts-track-list-nudge-right = 클립을 오른쪽으로 한 스텝 이동
 shortcuts-track-list-copy-clips = 클립 복사

@@ -20,6 +20,20 @@ pub struct AutomationChanged {
 }
 
 impl AutomationChanged {
+    /// Records an edit of existing lanes from their values before it.
+    pub fn of_lanes(label: &'static str, before: Vec<(AutomationId, AutomationLane)>) -> Self {
+        let lanes = before
+            .into_iter()
+            .map(|(id, lane)| (id, Some(lane)))
+            .collect();
+        Self {
+            label,
+            lanes: PoolSwap::from_entries(lanes),
+            sources: PoolSwap::from_entries(Vec::new()),
+            links: PoolSwap::from_entries(Vec::new()),
+        }
+    }
+
     /// Whether the edit changed nothing.
     pub fn is_empty(&self) -> bool {
         self.lanes.is_empty() && self.sources.is_empty() && self.links.is_empty()

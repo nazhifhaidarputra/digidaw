@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = 切割工具
 shortcuts-track-list-tool-move = 移动工具
 shortcuts-track-list-tool-range-select = 范围选择工具
 shortcuts-track-list-tool-delete = 删除工具
+shortcuts-track-list-tool-time-rift = 时间裂隙工具
 shortcuts-track-list-nudge-left = 将片段左移一步
 shortcuts-track-list-nudge-right = 将片段右移一步
 shortcuts-track-list-copy-clips = 复制片段

@@ -109,6 +109,12 @@ const trackListShortcuts = IListConst<DawShortcut>([
     defaultKey: SingleActivator(LogicalKeyboardKey.keyX),
   ),
   DawShortcut(
+    key: TrackListToolShortcutKeys.timeRift,
+    scope: ShortcutScope.trackList,
+    intent: SelectTrackListToolIntent(ToolSelection.timeRift),
+    defaultKey: SingleActivator(LogicalKeyboardKey.keyT),
+  ),
+  DawShortcut(
     key: TrackListShortcutKeys.nudgeLeft,
     scope: ShortcutScope.trackList,
     intent: NudgeClipsIntent(-1),

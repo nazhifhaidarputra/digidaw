@@ -182,6 +182,51 @@ impl ClipTimeUnit {
         }
     }
 
+    /// Timeline start in ticks, or `None` for legacy clips placed in samples.
+    pub fn start_tick(&self) -> Option<u64> {
+        match self {
+            ClipTimeUnit::Samples { .. } => None,
+            ClipTimeUnit::Ticks { .. }
+            | ClipTimeUnit::Audio { .. }
+            | ClipTimeUnit::TempoAudio { .. } => Some(self.start_time_raw()),
+        }
+    }
+
+    /// Moves the clip to `tick`. Legacy clips placed in samples stay where they are.
+    pub fn set_start_tick(&mut self, tick: u32) {
+        match self {
+            ClipTimeUnit::Samples { .. } => {}
+            ClipTimeUnit::Ticks { start_time, .. } => *start_time = tick,
+            ClipTimeUnit::Audio { start_tick, .. }
+            | ClipTimeUnit::TempoAudio { start_tick, .. } => *start_tick = u64::from(tick),
+        }
+    }
+
+    /// First tick after the clip at `scale`, rounded up, or `None` for legacy clips placed in
+    /// samples.
+    pub fn end_tick(&self, scale: TickScale) -> Option<u64> {
+        let length = match self {
+            ClipTimeUnit::Samples { .. } => return None,
+            ClipTimeUnit::Ticks { loop_length, .. } => u64::from(*loop_length),
+            ClipTimeUnit::Audio { loop_length, .. } => scale.to_ticks(*loop_length),
+            ClipTimeUnit::TempoAudio { loop_length, .. } => loop_length.div_ceil(SUBTICKS_PER_TICK),
+        };
+        Some(self.start_time_raw().saturating_add(length))
+    }
+
+    /// Whether [`ApplicationState::slice_clip`] can cut the clip at `tick`: both halves keep
+    /// some content. Always false for legacy clips placed in samples.
+    pub fn is_cut_by(&self, tick: u64, scale: TickScale) -> bool {
+        let before = tick.saturating_sub(self.start_time_raw());
+        let first_length = match self {
+            ClipTimeUnit::Samples { .. } => 0,
+            ClipTimeUnit::Ticks { .. } => before,
+            ClipTimeUnit::Audio { .. } => scale.to_samples(before),
+            ClipTimeUnit::TempoAudio { .. } => before.saturating_mul(SUBTICKS_PER_TICK),
+        };
+        first_length > 0 && first_length < self.loop_length_raw()
+    }
+
     /// Whether content length and offset are not tick counts: legacy and audio clips, whose
     /// content is measured in samples or subticks.
     pub fn is_samples(&self) -> bool {

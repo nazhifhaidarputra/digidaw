@@ -307,7 +307,8 @@ fn advance_to_heard(
     heard: u64,
     next: Option<&TransportFeedback>,
 ) {
-    if !feedback.is_playing || feedback.sample_rate == 0 {
+    // The playhead waits during a count-in.
+    if !feedback.is_playing || feedback.count_in_beats > 0 || feedback.sample_rate == 0 {
         return;
     }
     let position = |feedback: &TransportFeedback| {
@@ -369,6 +370,8 @@ mod tests {
             is_playing: true,
             is_looping: false,
             is_recording: false,
+            count_in_beats: 0,
+            is_punching: false,
             is_pattern_playing: false,
             is_pattern_mode: false,
             pattern_samples: 0,
@@ -508,6 +511,13 @@ mod tests {
         };
         advance_to_heard(&mut stopped, 10_500, None);
         assert_eq!(stopped.samples, 10_000);
+
+        let mut counting_in = TransportFeedback {
+            count_in_beats: 3,
+            ..feedback(10_000, 10_000, FeedbackTiming::Audible)
+        };
+        advance_to_heard(&mut counting_in, 10_500, None);
+        assert_eq!(counting_in.samples, 10_000);
     }
 
     #[test]

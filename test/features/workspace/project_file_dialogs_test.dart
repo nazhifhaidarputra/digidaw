@@ -52,5 +52,9 @@ void main() {
     final flac = audioExportTypeGroup('flac');
     expect(flac.label, 'FLAC Audio (.flac)');
     expect(flac.extensions, ['flac']);
+
+    final midi = audioExportTypeGroup('mid');
+    expect(midi.label, 'MIDI (.mid)');
+    expect(midi.extensions, ['mid']);
   });
 }

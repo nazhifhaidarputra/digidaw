@@ -36,6 +36,20 @@ class _InteractiveClip extends ConsumerStatefulWidget {
   ConsumerState<_InteractiveClip> createState() => _InteractiveClipState();
 }
 
+/// Shows only the horizontal span from [from] to [to].
+class _SpanClipper extends CustomClipper<Rect> {
+  const _SpanClipper(this.from, this.to);
+
+  final double from;
+  final double to;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(from, 0, to, size.height);
+
+  @override
+  bool shouldReclip(_SpanClipper old) => old.from != from || old.to != to;
+}
+
 enum _DragAction { none, resizeLeft, resizeRight, move }
 
 class _InteractiveClipState extends ConsumerState<_InteractiveClip>
@@ -256,7 +270,8 @@ class _InteractiveClipState extends ConsumerState<_InteractiveClip>
   /// first click still acts as a normal click, so single clicks stay instant.
   bool _completesDoubleClick() {
     if (widget.selectedTool == ToolSelection.delete ||
-        widget.selectedTool == ToolSelection.slice) {
+        widget.selectedTool == ToolSelection.slice ||
+        widget.selectedTool == ToolSelection.timeRift) {
       return false;
     }
     final window = _doubleClickWindow;
@@ -275,7 +290,21 @@ class _InteractiveClipState extends ConsumerState<_InteractiveClip>
     // Every drag start and end rebuilds; this takes or releases the row.
     updateKeepAlive();
     // Coordinate Mapping (Pixels)
-    final double left = _visualStartTime / widget.zoomLevel;
+    // Only the shift is watched, so clips before a rift don't rebuild.
+    final visualEnd = _visualStartTime + _visualLoopLength;
+    final rift = ref.watch(
+      timeRiftProvider.select(
+        (rift) => (
+          shift: rift == null
+              ? 0
+              : rift.shift(_visualStartTime) - _visualStartTime,
+          cut: rift != null && rift.cuts(_visualStartTime, visualEnd)
+              ? rift
+              : null,
+        ),
+      ),
+    );
+    final double left = (_visualStartTime + rift.shift) / widget.zoomLevel;
     final double width = _visualLoopLength / widget.zoomLevel;
     final double safeWidth = width < 1 ? 1 : width;
     const resizeEdgeSize = 25.0;
@@ -299,6 +328,8 @@ class _InteractiveClipState extends ConsumerState<_InteractiveClip>
       cursor = SystemMouseCursors.move;
     } else if (widget.selectedTool == ToolSelection.resize) {
       cursor = SystemMouseCursors.basic; // Overridden on hover at edges
+    } else if (widget.selectedTool == ToolSelection.timeRift) {
+      cursor = SystemMouseCursors.resizeColumn;
     }
     // Apply Override
     if (_cursorOverride != null) {
@@ -312,6 +343,15 @@ class _InteractiveClipState extends ConsumerState<_InteractiveClip>
       clipPlacementProvider.select((s) => s.isDraggingExisting),
     );
     final isPartOfBatchDrag = widget.isSelected && isDraggingExisting;
+
+    if (rift.cut case final cut?) {
+      return _buildTornClip(
+        cut,
+        left: left,
+        width: safeWidth,
+        sampleRate: sampleRate,
+      );
+    }
 
     return Positioned(
       left: left,
@@ -373,6 +413,69 @@ class _InteractiveClipState extends ConsumerState<_InteractiveClip>
     );
   }
 
+  Widget _buildRenderer({required double left, required int sampleRate}) =>
+      _ClipRenderer(
+        clip: widget.clip,
+        trackType: widget.trackType,
+        color: widget.color,
+        zoomLevel: widget.zoomLevel,
+        projectSampleRate: sampleRate,
+        overrideOffset: _visualOffset.toDouble(),
+        isSelected: widget.isSelected,
+        scrollController: widget.horizontalScrollController,
+        clipLeftOffset: left,
+        waveformMap: widget.waveformMap,
+        compact: widget.compact,
+        trackId: widget.trackId,
+        envelopeInteractive: switch (widget.selectedTool) {
+          ToolSelection.panSelect ||
+          ToolSelection.draw ||
+          ToolSelection.select => true,
+          _ => false,
+        },
+      );
+
+  /// The clip while a time rift opens inside it: the part before the rift
+  /// stays, and the rest drifts away.
+  Widget _buildTornClip(
+    TimeRift rift, {
+    required double left,
+    required double width,
+    required int sampleRate,
+  }) {
+    final cut = (rift.at - _visualStartTime) / widget.zoomLevel;
+    final gap = rift.length / widget.zoomLevel;
+    return Positioned(
+      left: left,
+      top: 2,
+      height: widget.height - 4,
+      width: width + gap,
+      child: IgnorePointer(
+        child: Stack(
+          children: [
+            for (final (offset, from, to) in [
+              (0.0, 0.0, cut),
+              (gap, cut, width),
+            ])
+              Positioned(
+                left: offset,
+                top: 0,
+                bottom: 0,
+                width: width,
+                child: ClipRect(
+                  clipper: _SpanClipper(from, to),
+                  child: _buildRenderer(
+                    left: left + offset,
+                    sampleRate: sampleRate,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildInteractiveClipContent({
     required double left,
     required double safeWidth,
@@ -380,26 +483,7 @@ class _InteractiveClipState extends ConsumerState<_InteractiveClip>
     required double tempo,
     required int sampleRate,
   }) {
-    final clipRenderer = _ClipRenderer(
-      clip: widget.clip,
-      trackType: widget.trackType,
-      color: widget.color,
-      zoomLevel: widget.zoomLevel,
-      projectSampleRate: sampleRate,
-      overrideOffset: _visualOffset.toDouble(),
-      isSelected: widget.isSelected,
-      scrollController: widget.horizontalScrollController,
-      clipLeftOffset: left,
-      waveformMap: widget.waveformMap,
-      compact: widget.compact,
-      trackId: widget.trackId,
-      envelopeInteractive: switch (widget.selectedTool) {
-        ToolSelection.panSelect ||
-        ToolSelection.draw ||
-        ToolSelection.select => true,
-        _ => false,
-      },
-    );
+    final clipRenderer = _buildRenderer(left: left, sampleRate: sampleRate);
 
     final gestureDetector = GestureDetector(
       behavior: HitTestBehavior.opaque,

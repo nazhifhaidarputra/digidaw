@@ -3,7 +3,7 @@ use std::{collections::HashSet, mem::swap, sync::Arc};
 use super::{pools::PoolSwap, swap_slot};
 use crate::core::{
     history::{EngineSync, HistoryAction, HistoryError},
-    project::{ApplicationState, AudioWaveform, Clip, MadeUnique, Pattern},
+    project::{ApplicationState, AudioWaveform, Clip, MadeUnique, Pattern, TimeRift},
 };
 use crate::shared::id::{AudioSourceId, ClipId, PatternId, TrackId};
 
@@ -179,6 +179,38 @@ impl PatternsAdded {
 }
 
 swap_action!(PatternsAdded, field label);
+
+/// Every clip after a time rift moved later to open it.
+///
+/// Holds only the rift: no clip starts inside an open one, so moving the clips behind it back
+/// restores each start exactly.
+#[derive(Debug)]
+pub struct ClipsRifted {
+    rift: TimeRift,
+}
+
+impl ClipsRifted {
+    /// Records that the clips after `rift` moved.
+    pub fn new(rift: TimeRift) -> Self {
+        Self { rift }
+    }
+}
+
+impl HistoryAction for ClipsRifted {
+    fn undo(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        app.close_rift_in_clips(self.rift);
+        Ok(EngineSync::track_graph())
+    }
+
+    fn redo(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        app.open_rift_in_clips(self.rift);
+        Ok(EngineSync::track_graph())
+    }
+
+    fn label(&self) -> &'static str {
+        "Time Rift"
+    }
+}
 
 /// Captures the tracks and clips a clip edit is about to touch, then builds the
 /// [`ClipsChanged`] record once the edit has run.

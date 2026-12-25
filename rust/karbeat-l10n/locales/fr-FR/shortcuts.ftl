@@ -46,6 +46,7 @@ shortcuts-track-list-tool-slice = Outil Découpe
 shortcuts-track-list-tool-move = Outil Déplacer
 shortcuts-track-list-tool-range-select = Outil Sélection de plage
 shortcuts-track-list-tool-delete = Outil Gomme
+shortcuts-track-list-tool-time-rift = Outil Faille temporelle
 shortcuts-track-list-nudge-left = Décaler les clips d’un pas vers la gauche
 shortcuts-track-list-nudge-right = Décaler les clips d’un pas vers la droite
 shortcuts-track-list-copy-clips = Copier les clips

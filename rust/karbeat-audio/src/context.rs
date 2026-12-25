@@ -36,7 +36,7 @@ use karbeat_core::{
         mitigation::{MitigationState, SessionSettings},
         project::{
             ApplicationState, AudioTrack, AutomationLane, Clip, GeneratorInstanceType, LoopRegion,
-            Pattern, PluginInstance,
+            Pattern, PluginInstance, PunchRegion,
         },
     },
     shared::{AudioSourceId, AutomationId, ClipId, PatternId},
@@ -375,6 +375,16 @@ impl DawContext {
         let _ = self.send_audio_command(AudioCommand::SetSongLoopRegion(region));
     }
 
+    /// Best-effort publishes the project's punch region to the audio thread.
+    pub fn broadcast_punch_region(&mut self) {
+        let region = self
+            .app_state
+            .timeline
+            .punch_region
+            .map(PunchRegion::as_ticks);
+        let _ = self.send_audio_command(AudioCommand::SetPunchRegion(region));
+    }
+
     /// Builds a complete render graph snapshot and best-effort replaces audio-thread graph state.
     pub fn broadcast_full_graph(&mut self) {
         let graph = AudioGraphState::from(&self.app_state);
@@ -446,6 +456,9 @@ impl DawContext {
         }
         if sync.loop_region {
             self.broadcast_loop_region();
+        }
+        if sync.punch_region {
+            self.broadcast_punch_region();
         }
     }
 

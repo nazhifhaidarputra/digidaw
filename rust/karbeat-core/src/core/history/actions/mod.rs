@@ -60,8 +60,8 @@ mod transport;
 pub use automation::{AutomationChanged, AutomationRecorder};
 pub use batch::Batch;
 pub use clips::{
-    AudioSourceRemoved, ClipEditRecorder, ClipsChanged, ClipsMadeUnique, PatternRemoved,
-    PatternsAdded,
+    AudioSourceRemoved, ClipEditRecorder, ClipsChanged, ClipsMadeUnique, ClipsRifted,
+    PatternRemoved, PatternsAdded,
 };
 pub use controllers::ControllerLaneChanged;
 pub use names::{
@@ -77,7 +77,9 @@ pub use structure::{
     EffectBypassed, EffectMoved, EffectToggled, RoutingChanged, RoutingRecorder, StructureChanged,
     StructureRecorder,
 };
-pub use transport::{CueMarkersChanged, LoopRegionChanged, MetadataChanged, TempoChanged};
+pub use transport::{
+    CueMarkersChanged, LoopRegionChanged, MetadataChanged, PunchRegionChanged, TempoChanged,
+};
 
 /// Swaps one pool slot with the value history holds for the other side of an edit.
 ///

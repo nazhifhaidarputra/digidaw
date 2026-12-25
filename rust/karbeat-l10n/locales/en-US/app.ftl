@@ -17,6 +17,9 @@ app-crash-reports-delete-failed = Could not delete crash reports
 
 app-timeline-loop-set-failed = Could not set the loop region
 app-timeline-loop-clear-failed = Could not clear the loop region
+app-timeline-punch-set-failed = Could not set the punch region
+app-timeline-punch-clear-failed = Could not clear the punch region
+app-timeline-rift-failed = Could not open the time rift
 app-timeline-cue-add-failed = Could not add the cue marker
 app-timeline-cue-remove-failed = Could not remove the cue marker
 app-timeline-cue-edit-failed = Could not edit the cue marker
@@ -40,6 +43,9 @@ app-recording-input-on-title = Audio input on
 app-recording-input-on-message = Audio input was off, so it was turned on. Change the input device in Settings.
 app-recording-nothing-title = Nothing to record
 app-recording-nothing-message = Select an audio track to record on.
+app-recording-past-punch-message = Playback started after the punch-out. Move the playhead before it, or turn off punch in/out.
+app-punch-no-region-title = No punch region
+app-punch-no-region-message = Right-click the timeline ruler to set where recording punches in and out.
 app-recording-save-failed = Could not save the recording
 app-recordings-save-failed = Could not save the recordings
 

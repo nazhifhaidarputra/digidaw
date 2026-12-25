@@ -12,6 +12,9 @@ enum ToolSelection {
   zoom,
   select,
   resize,
+
+  /// Drags empty room open across every track.
+  timeRift,
 }
 
 /// Piano roll specific tool selection (independent from main toolbar)

@@ -2,7 +2,7 @@ use std::sync::{Arc, mpsc::Receiver};
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 use hashbrown::HashMap;
-use karbeat_dsp::spectrum::SpectrumAnalyzer;
+use karbeat_dsp::{loudness::LoudnessReading, spectrum::SpectrumAnalyzer};
 use parking_lot::Mutex;
 use triple_buffer::Output;
 
@@ -72,6 +72,8 @@ struct TelemetryChannels {
     mixer: Mutex<Output<MixerTelemetrySnapshot>>,
     /// Consumer for the master scope.
     scope: Mutex<ScopeReader>,
+    /// Consumer for the master loudness.
+    loudness: Mutex<Output<Option<LoudnessReading>>>,
     /// Per-plugin parameter telemetry consumers, copied on write.
     plugins: ArcSwap<PluginConsumers>,
     /// Consumers the audio thread hands over as plugins are added or removed.
@@ -146,6 +148,7 @@ impl TelemetryHub {
                 output: consumers.scope,
                 analyzer: SpectrumAnalyzer::new(SCOPE_FRAMES),
             }),
+            loudness: Mutex::new(consumers.loudness),
             plugins: ArcSwap::from_pointee(PluginConsumers::new()),
             registrations: Mutex::new(registrations),
         })));
@@ -188,6 +191,14 @@ impl TelemetryHub {
             waveform: samples.get(start..).unwrap_or_default().to_vec(),
             spectrum,
         })
+    }
+
+    /// Latest loudness and peak of the master mix. `None` when no engine is attached or it has
+    /// not published a reading yet, which it does only while subscribed.
+    pub fn master_loudness(&self) -> Option<LoudnessReading> {
+        let channels = self.channels.load_full()?;
+        let mut loudness = channels.loudness.lock();
+        *loudness.read()
     }
 
     /// Latest snapshot of one plugin, or `None` when it has no consumer yet.
@@ -335,6 +346,30 @@ mod tests {
         hub.remove_plugin_consumers(&[built_in, hosted]);
         assert_eq!(parameter(&hub, built_in), None);
         assert_eq!(parameter(&hub, hosted), None);
+    }
+
+    #[test]
+    fn master_loudness_reads_the_mix_while_subscribed() {
+        let hub = TelemetryHub::new();
+        assert_eq!(hub.master_loudness(), None);
+        let (_sender, receiver) = sync_channel(8);
+        let (mut telemetry, consumers) = AudioEngineTelemetry::new();
+        hub.attach(consumers, receiver);
+
+        let mix = |telemetry: &mut AudioEngineTelemetry, level: f32| {
+            for _ in 0..50 {
+                telemetry.measure_loudness(&[level, -level, -level, level], 2, 48_000);
+            }
+            telemetry.emit_loudness();
+            hub.master_loudness()
+        };
+        assert_eq!(mix(&mut telemetry, 0.5), None);
+        telemetry.set_loudness_active(true);
+        let reading = mix(&mut telemetry, 0.5).unwrap();
+        assert!((reading.max_peak - 0.5).abs() < f32::EPSILON);
+        telemetry.reset_loudness();
+        let reading = mix(&mut telemetry, 0.25).unwrap();
+        assert!((reading.max_peak - 0.25).abs() < f32::EPSILON);
     }
 
     #[test]

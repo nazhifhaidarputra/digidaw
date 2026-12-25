@@ -97,6 +97,11 @@ track-set-loop-start-here = Poner inicio del bucle aquí
 track-set-loop-end-here = Poner final del bucle aquí
 track-loop-selected-clips = Repetir clips seleccionados en bucle
 track-clear-loop-region = Borrar región de bucle
+track-punch-in-here = Poner punch in aquí
+track-punch-out-here = Poner punch out aquí
+track-punch-range = Usar este rango como región de punch
+track-punch-loop-region = Ajustar la región de punch a la de bucle
+track-clear-punch-region = Borrar región de punch
 track-export-loop-region = Exportar región de bucle…
 track-bounce-loop-region-to-new = Renderizar región de bucle en una nueva fuente
 track-marker-tooltip = Arrastra para mover, clic derecho para opciones
@@ -221,3 +226,7 @@ track-duplicate = Duplicar
 track-quantize-clips = Cuantizar
 track-quantize-clip-starts = Cuantizar inicios de clips
 track-legato-clips = Legato
+track-time-rift-length = { $bars ->
+    [one] { $bars } compás
+   *[other] { $bars } compases
+}

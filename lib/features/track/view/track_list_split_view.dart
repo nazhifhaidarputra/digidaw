@@ -1,5 +1,7 @@
 part of 'track_list_screen.dart';
 
+const IconData _timeRiftIcon = MdiIcons.arrowExpandHorizontal;
+
 /// Height of the automation rows under a track: the expand bar, and the lanes
 /// while it is open.
 final _trackAutomationExtentProvider = Provider.family<double, int>((
@@ -347,7 +349,8 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
     }
   }
 
-  /// Helper method to build the cut helper line
+  /// The line under the pointer where the Cut tool cuts and the Time Rift
+  /// tool tears.
   Widget _buildCutHelperLine(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
     final state = ref.watch(
@@ -360,9 +363,16 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
         ),
       ),
     );
-    if (_mousePos == null || state.selectedTool != ToolSelection.slice) {
+    final isRift = state.selectedTool == ToolSelection.timeRift;
+    if (_mousePos == null ||
+        (state.selectedTool != ToolSelection.slice && !isRift)) {
       return const SizedBox();
     }
+    // A rift being dragged draws its own edges.
+    if (isRift && ref.watch(timeRiftProvider.select((rift) => rift != null))) {
+      return const SizedBox();
+    }
+    final color = isRift ? colors.primary : colors.error;
 
     double scrollX = 0;
     if (_trackContentController.hasClients) {
@@ -395,12 +405,13 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
         child: Column(
           children: [
             const SizedBox(height: 10), // Padding above ruler
-            Icon(Icons.content_cut, color: colors.error, size: 16),
+            Icon(
+              isRift ? _timeRiftIcon : Icons.content_cut,
+              color: color,
+              size: 16,
+            ),
             Expanded(
-              child: Container(
-                width: 1.5,
-                color: colors.error.withValues(alpha: 0.8),
-              ),
+              child: Container(width: 1.5, color: color.withValues(alpha: 0.8)),
             ),
           ],
         ),
@@ -1057,6 +1068,9 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
         return SystemMouseCursors.precise;
       }
       if (selectedTool == ToolSelection.slice) return SystemMouseCursors.text;
+      if (selectedTool == ToolSelection.timeRift) {
+        return SystemMouseCursors.resizeColumn;
+      }
       return SystemMouseCursors.basic;
     }
 
@@ -1081,6 +1095,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
                 cursor: handleCursor(),
                 onHover: (event) {
                   if (selectedTool == ToolSelection.slice ||
+                      selectedTool == ToolSelection.timeRift ||
                       selectedTool == ToolSelection.draw) {
                     setState(() => _mousePos = event.localPosition);
                   }
@@ -1148,7 +1163,9 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
                             ? DragScrollBehavior()
                             : ScrollConfiguration.of(context).copyWith(
                                 dragDevices: {
-                                  PointerDeviceKind.touch,
+                                  // A finger opens the rift instead.
+                                  if (selectedTool != ToolSelection.timeRift)
+                                    PointerDeviceKind.touch,
                                   PointerDeviceKind.trackpad,
                                 },
                               ),
@@ -1192,22 +1209,24 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
                                 ],
                                 child: TimelineRangeSelectArea(
                                   rowNear: _timelineRowNear,
-                                  child: CustomScrollView(
-                                    controller: _timelineController,
-                                    physics: isZooming
-                                        ? const UnclampedNeverScrollableScrollPhysics()
-                                        : const ClampingScrollPhysics(),
-                                    slivers: [
-                                      SliverToBoxAdapter(
-                                        child:
-                                            _buildMasterTimelineAutomationLanes(),
-                                      ),
-                                      _buildBusAutomationTimelineSection(),
-                                      _buildTimelineTrackWidget(),
-                                      const SliverToBoxAdapter(
-                                        child: SizedBox(height: 60),
-                                      ),
-                                    ],
+                                  child: TimeRiftArea(
+                                    child: CustomScrollView(
+                                      controller: _timelineController,
+                                      physics: isZooming
+                                          ? const UnclampedNeverScrollableScrollPhysics()
+                                          : const ClampingScrollPhysics(),
+                                      slivers: [
+                                        SliverToBoxAdapter(
+                                          child:
+                                              _buildMasterTimelineAutomationLanes(),
+                                        ),
+                                        _buildBusAutomationTimelineSection(),
+                                        _buildTimelineTrackWidget(),
+                                        const SliverToBoxAdapter(
+                                          child: SizedBox(height: 60),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1230,6 +1249,10 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
           child: _TimelineAnnotationLines(
             scrollController: _trackContentController,
           ),
+        ),
+        Positioned.fill(
+          top: _rulerHeight,
+          child: TimeRiftOverlay(scrollController: _trackContentController),
         ),
         // Zoom-dependent overlays watch zoom themselves, so a zoom step
         // rebuilds them and not the whole split view.

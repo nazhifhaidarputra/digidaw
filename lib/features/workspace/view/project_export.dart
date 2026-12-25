@@ -72,7 +72,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
   Future<void> _pickSavePath() async {
     final exportState = ref.read(exportProjectProvider);
     final format = exportState.selectedFormat;
-    final extension = format.name.toLowerCase();
+    final extension = format.extension;
 
     final outputFile = await pickAudioExportFileToSave(
       fileName: _nameController.text,
@@ -203,6 +203,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
     final exportDirectory = ref.watch(exportDirectoryProvider);
     final exportNotifier = ref.read(exportProjectProvider.notifier);
     final hasLoopRegion = ref.watch(loopRegionProvider) != null;
+    final isMidi = exportState.selectedFormat == ExportFormat.midi;
 
     return KeyboardFocusRegion(
       focusNode: _panelFocus,
@@ -313,7 +314,7 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                           controller: TextEditingController(
                             text: exportDirectory == null
                                 ? ""
-                                : "$exportDirectory${Platform.pathSeparator}${_nameController.text}.${exportState.selectedFormat.name.toLowerCase()}",
+                                : "$exportDirectory${Platform.pathSeparator}${_nameController.text}.${exportState.selectedFormat.extension}",
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -331,114 +332,136 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                                   _buildSectionTitle(
                                     tr('workspace-export-format'),
                                   ),
-                                  _buildDropdown<SupportedAudioFormat>(
+                                  _buildDropdown<ExportFormat>(
                                     value: exportState.selectedFormat,
-                                    items: SupportedAudioFormat.values,
-                                    itemLabel: (f) => f.name.toUpperCase(),
+                                    items: ExportFormat.values,
+                                    itemLabel: (f) => f.label,
                                     onChanged: exportNotifier.updateFormat,
                                   ),
                                 ],
                               ),
                             ),
                             const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildSectionTitle(
-                                    tr('workspace-export-sample-rate'),
+                            if (isMidi)
+                              // The audio settings do not apply to notes.
+                              Expanded(
+                                child: Text(
+                                  tr('workspace-export-midi-help'),
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
+                                    fontSize: 12,
                                   ),
-                                  _buildDropdown<SampleRate>(
-                                    value: exportState.selectedSampleRate,
-                                    items:
-                                        exportState.selectedFormat ==
-                                            SupportedAudioFormat.ogg
-                                        ? oggSampleRateOptions
-                                        : SampleRate.values,
-                                    itemLabel: (s) => s.label,
-                                    onChanged: exportNotifier.updateSampleRate,
-                                  ),
-                                ],
+                                ),
+                              )
+                            else
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildSectionTitle(
+                                      tr('workspace-export-sample-rate'),
+                                    ),
+                                    _buildDropdown<SampleRate>(
+                                      value: exportState.selectedSampleRate,
+                                      items:
+                                          exportState.selectedFormat ==
+                                              ExportFormat.ogg
+                                          ? oggSampleRateOptions
+                                          : SampleRate.values,
+                                      itemLabel: (s) => s.label,
+                                      onChanged:
+                                          exportNotifier.updateSampleRate,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 16),
 
                         // Format Settings - Row 2 (Bit Depth/Rate & Tail Handling)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildSectionTitle(
-                                    tr('workspace-export-bit-depth'),
-                                  ),
-                                  _buildDropdown<BitDepthDTO>(
-                                    value: exportState.selectedBitDepth,
-                                    items: switch (exportState.selectedFormat) {
-                                      SupportedAudioFormat.wav =>
-                                        bitPerSampleOptions,
-                                      SupportedAudioFormat.flac =>
-                                        flacBitPerSampleOptions,
-                                      SupportedAudioFormat.mp3 ||
-                                      SupportedAudioFormat.ogg =>
-                                        bitPerSecondOptions,
-                                    },
-                                    itemLabel: (b) => switch (b) {
-                                      BitDepthDTO_BitPerSample(:final field0) =>
-                                        field0.toString(),
-                                      BitDepthDTO_BitPerSecond(:final field0) =>
-                                        field0.toString(),
-                                    },
-                                    suffix:
-                                        exportState.selectedFormat ==
-                                                SupportedAudioFormat.wav ||
-                                            exportState.selectedFormat ==
-                                                SupportedAudioFormat.flac
-                                        ? "-bit"
-                                        : " kbps",
-                                    onChanged: exportNotifier.updateBitDepth,
-                                  ),
-                                ],
+                        if (!isMidi) ...[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildSectionTitle(
+                                      tr('workspace-export-bit-depth'),
+                                    ),
+                                    _buildDropdown<BitDepthDTO>(
+                                      value: exportState.selectedBitDepth,
+                                      items: switch (exportState
+                                          .selectedFormat) {
+                                        ExportFormat.wav => bitPerSampleOptions,
+                                        ExportFormat.flac =>
+                                          flacBitPerSampleOptions,
+                                        ExportFormat.mp3 ||
+                                        ExportFormat.ogg => bitPerSecondOptions,
+                                        // Its panel has no bit depth.
+                                        ExportFormat.midi => const [],
+                                      },
+                                      itemLabel: (b) => switch (b) {
+                                        BitDepthDTO_BitPerSample(
+                                          :final field0,
+                                        ) =>
+                                          field0.toString(),
+                                        BitDepthDTO_BitPerSecond(
+                                          :final field0,
+                                        ) =>
+                                          field0.toString(),
+                                      },
+                                      suffix:
+                                          exportState.selectedFormat ==
+                                                  ExportFormat.wav ||
+                                              exportState.selectedFormat ==
+                                                  ExportFormat.flac
+                                          ? "-bit"
+                                          : " kbps",
+                                      onChanged: exportNotifier.updateBitDepth,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildSectionTitle(
-                                    tr('workspace-export-tail'),
-                                  ),
-                                  _buildDropdown<TailHandling>(
-                                    value: exportState.tailHandling,
-                                    items: TailHandling.values,
-                                    itemLabel: (tail) => switch (tail) {
-                                      TailHandling.cutRemainder => tr(
-                                        'workspace-export-tail-cut',
-                                      ),
-                                      TailHandling.leaveRemainder => tr(
-                                        'workspace-export-tail-leave',
-                                      ),
-                                      TailHandling.wrapRemainder => tr(
-                                        'workspace-export-tail-wrap',
-                                      ),
-                                    },
-                                    onChanged:
-                                        exportNotifier.updateTailHandling,
-                                  ),
-                                ],
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildSectionTitle(
+                                      tr('workspace-export-tail'),
+                                    ),
+                                    _buildDropdown<TailHandling>(
+                                      value: exportState.tailHandling,
+                                      items: TailHandling.values,
+                                      itemLabel: (tail) => switch (tail) {
+                                        TailHandling.cutRemainder => tr(
+                                          'workspace-export-tail-cut',
+                                        ),
+                                        TailHandling.leaveRemainder => tr(
+                                          'workspace-export-tail-leave',
+                                        ),
+                                        TailHandling.wrapRemainder => tr(
+                                          'workspace-export-tail-wrap',
+                                        ),
+                                      },
+                                      onChanged:
+                                          exportNotifier.updateTailHandling,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         _buildSectionTitle(tr('workspace-export-range')),
                         Tooltip(
-                          message: tr('workspace-export-range-help'),
+                          message: isMidi
+                              ? tr('workspace-export-range-help-midi')
+                              : tr('workspace-export-range-help'),
                           child: _buildDropdown<ExportRangeMode>(
                             value: hasLoopRegion
                                 ? exportState.rangeMode
@@ -543,7 +566,11 @@ class _ProjectExportPanelState extends ConsumerState<ProjectExportPanel> {
                                   color: colors.onPrimary,
                                 ),
                               )
-                            : Text(tr('workspace-export-start')),
+                            : Text(
+                                isMidi
+                                    ? tr('workspace-file-export')
+                                    : tr('workspace-export-start'),
+                              ),
                       ),
                     ],
                   ),

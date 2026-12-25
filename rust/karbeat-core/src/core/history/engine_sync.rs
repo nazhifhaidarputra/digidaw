@@ -20,6 +20,8 @@ pub struct EngineSync {
     pub tempo: bool,
     /// Republish the song loop region.
     pub loop_region: bool,
+    /// Republish the punch region.
+    pub punch_region: bool,
     /// Republish the routing matrix.
     pub routing: bool,
     /// Republish these automation lanes.
@@ -121,6 +123,14 @@ impl EngineSync {
         }
     }
 
+    /// Republish the punch region.
+    pub fn punch_region() -> Self {
+        Self {
+            punch_region: true,
+            ..Self::default()
+        }
+    }
+
     /// Republish the routing matrix.
     pub fn routing() -> Self {
         Self {
@@ -159,6 +169,7 @@ impl EngineSync {
         self.full_graph |= other.full_graph;
         self.tempo |= other.tempo;
         self.loop_region |= other.loop_region;
+        self.punch_region |= other.punch_region;
         self.routing |= other.routing;
         for lane in other.lanes {
             if !self.lanes.contains(&lane) {

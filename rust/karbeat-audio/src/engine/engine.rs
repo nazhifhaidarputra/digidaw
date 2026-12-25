@@ -12,7 +12,7 @@ use crate::{
         input::{InputCapture, InputSource, InputState},
         metronome::{ClickTiming, MetronomeState},
         modulation::{LiveModulationSource, ModulationState, is_tempo_target},
-        record::{RecordBlock, RecordState, RecordTake},
+        record::{RecordBlock, RecordState, RecordTake, SongSpan},
         render_plan::{
             BlockCtx, GatherSources, PlanGraph, PlanNodeKind, RenderJob, RenderPlan, SendPtr,
             group_voices_by_track, voice_range,
@@ -21,12 +21,13 @@ use crate::{
         runtime::*,
         schedule::{ClipSchedule, clip_span_samples},
         telemetry::AudioEngineTelemetry,
-        transport::{PlaybackMode, SequencerCursor, TransportState},
+        transport::{CountIn, PlaybackMode, SequencerCursor, TransportState},
         types::*,
         voices::{ClipSpan, ContentClock, GeneratorVoice, NeighbourCrossfade, VoiceState},
         workspace::RenderWorkspace,
     },
     event::{FeedbackTiming, PluginTarget, TransportFeedback},
+    recording::MAX_LATENCY,
     render_state::{
         AudioEffectInstance, AudioPluginSnapshotState, AudioPluginState, AudioRenderState,
         retiring_plugin,
@@ -607,7 +608,14 @@ impl AudioEngine {
         if is_currently_playing {
             match self.transport.mode {
                 PlaybackMode::Song => {
-                    self.process_song_mode(frame_count, output_buffer, channels);
+                    let counted = self.count_in_frames(frame_count);
+                    let (count_in, song) = output_buffer.split_at_mut(counted * channels);
+                    if counted > 0 {
+                        self.process_count_in(counted, count_in, channels);
+                    }
+                    if counted < frame_count {
+                        self.process_song_mode(frame_count - counted, song, channels);
+                    }
                 }
                 PlaybackMode::Pattern {
                     pattern_id,
@@ -644,13 +652,71 @@ impl AudioEngine {
             self.emit_all_mixer_snapshots();
             self.emit_plugin_telemetry();
             self.telemetry.emit_scope_snapshot(self.config.sample_rate);
+            self.telemetry.emit_loudness();
         }
 
         self.transport.render_frame = block_start_frame + frame_count as u64;
     }
 
+    /// Starts the count-in when song playback just started with a take waiting to record, and
+    /// drops a running one otherwise. Real-time safe.
+    pub(super) fn prepare_count_in(&mut self) {
+        let starts = matches!(self.transport.mode, PlaybackMode::Song)
+            && self.transport.song.is_playing
+            && self.record.is_waiting();
+        if starts {
+            // Count at the tempo the song starts with, also when automation drives it.
+            self.refresh_automated_tempo();
+        }
+        self.transport.song.count_in = starts
+            .then(|| {
+                CountIn::new(
+                    self.transport.song.count_in_bars,
+                    self.transport.time_sig_numerator,
+                    self.transport.bpm,
+                    self.config.sample_rate,
+                )
+            })
+            .flatten();
+    }
+
+    /// Frames of the next `frames` that the count-in fills.
+    fn count_in_frames(&self, frames: usize) -> usize {
+        self.transport
+            .song
+            .count_in
+            .map_or(0, |count_in| frames.min(count_in.remaining() as usize))
+    }
+
+    /// Renders `frames` of the count-in: its clicks over what a stopped song plays, such as
+    /// monitored input and ringing tails. The song starts on the frame after its last one.
+    fn process_count_in(&mut self, frames: usize, output: &mut [f32], channels: usize) {
+        let Some(mut count_in) = self.transport.song.count_in else {
+            return;
+        };
+        self.release_controllers();
+        self.render_voices_to_buffer(output, channels, false);
+        self.metronome_state.render_count_in(
+            output,
+            channels,
+            ClickTiming {
+                bpm: count_in.bpm,
+                ..self.click_timing(count_in.position)
+            },
+        );
+        self.cleanup_finished_voices(frames);
+        self.transport.render_frame += frames as u64;
+
+        let beats_left = count_in.beats_left();
+        count_in.position = count_in.position.saturating_add(frames as u32);
+        self.transport.song.count_in = (count_in.remaining() > 0).then_some(count_in);
+        if count_in.beats_left() != beats_left {
+            self.emit_current_playback_position(FeedbackTiming::Audible);
+        }
+    }
+
     /// Copies the captured input block into the armed takes while the song plays, and ends
-    /// the takes that started once it stops. Real-time safe.
+    /// the takes that are done. Real-time safe.
     fn record_block(&mut self, frames: usize) {
         if !self.record.is_armed() {
             return;
@@ -659,19 +725,30 @@ impl AudioEngine {
         let mut retire = |mut take: Retiree<RecordTake>| take.end();
         let song_playing =
             matches!(self.transport.mode, PlaybackMode::Song) && self.transport.song.is_playing;
-        if song_playing {
-            let block = RecordBlock {
-                device: self.input.block(frames),
-                device_channels: self.input.device_channels(),
-                frames,
-                playhead_samples: u64::from(self.transport.song.playhead_samples),
-                render_frame: self.transport.render_frame,
-                input_frame: self.input.block_input_frame(),
-            };
-            self.record.record(&block, &mut retire);
-        } else {
-            self.record.end_started(&mut retire);
+        if !song_playing {
+            self.transport.song.count_in = None;
         }
+        let counted = self.count_in_frames(frames);
+        let punch = if self.transport.song.is_punching {
+            self.region_samples(self.transport.song.punch_region)
+        } else {
+            None
+        };
+        let block = RecordBlock {
+            device: self.input.block(frames),
+            device_channels: self.input.device_channels(),
+            frames,
+            song: (song_playing && counted < frames).then(|| SongSpan {
+                offset: counted,
+                playhead_samples: u64::from(self.transport.song.playhead_samples),
+            }),
+            punch: punch.map(|(start, end)| (u64::from(start), u64::from(end))),
+            render_frame: self.transport.render_frame,
+            input_frame: self.input.block_input_frame(),
+            input_per_frame: self.input.device_per_engine_frame(),
+            maximum_tail: u64::from(self.config.sample_rate) * MAX_LATENCY.as_secs(),
+        };
+        self.record.record(&block, &mut retire);
         self.transport.song.is_recording = self.record.is_armed();
     }
 
@@ -757,7 +834,11 @@ impl AudioEngine {
         let song_end = self.current_state.graph.max_sample_index;
 
         // Only enforce the auto-stop/loop boundary if the project actually has content (song_end > 0)
-        if song_end > 0 && self.transport.song.playhead_samples > song_end && !capturing {
+        if song_end > 0
+            && self.transport.song.playhead_samples > song_end
+            && !capturing
+            && !self.awaits_punch_in()
+        {
             if self.transport.song.is_looping {
                 self.transport.song.playhead_samples = 0;
                 self.recalculate_beat_bar();
@@ -781,12 +862,27 @@ impl AudioEngine {
         }
     }
 
+    /// Whether a take waits for a punch region the playhead has not passed, which may lie after
+    /// the last clip.
+    fn awaits_punch_in(&self) -> bool {
+        self.transport.song.is_punching
+            && self.record.is_waiting()
+            && self
+                .region_samples(self.transport.song.punch_region)
+                .is_some_and(|(_, end)| self.transport.song.playhead_samples < end)
+    }
+
     /// Song loop region in samples at the current tempo, when one is set.
     ///
     /// Converted every block like the pattern loop, so tempo changes and automation move the
     /// loop points with the music.
     pub(super) fn song_loop_samples(&self) -> Option<(u32, u32)> {
-        let (start_tick, end_tick) = self.transport.song.loop_region?;
+        self.region_samples(self.transport.song.loop_region)
+    }
+
+    /// A tick region of the song in samples at the current tempo.
+    fn region_samples(&self, region: Option<(u64, u64)>) -> Option<(u32, u32)> {
+        let (start_tick, end_tick) = region?;
         let bpm = self.transport.bpm;
         let sample_rate = self.config.sample_rate;
         let to_samples = |ticks: u64| {
@@ -980,6 +1076,7 @@ impl AudioEngine {
     /// Stop and reset the playhead to 0
     pub(super) fn stop_playback(&mut self, timing: FeedbackTiming) {
         self.transport.song.is_playing = false;
+        self.transport.song.count_in = None;
         self.transport.pattern.is_playing = false;
         self.stop_all_active_generators();
         self.release_manual_parameter_overrides();
@@ -1479,6 +1576,10 @@ impl AudioEngine {
                 }
             }
         }
+
+        // Metered before clicks and previews join the output, so the reading is the mix alone.
+        self.telemetry
+            .measure_loudness(output, channels, self.config.sample_rate);
 
         self.voices.return_stretchers();
         let blocks_per_second = (self.config.sample_rate as usize / frames.max(1)).max(1);

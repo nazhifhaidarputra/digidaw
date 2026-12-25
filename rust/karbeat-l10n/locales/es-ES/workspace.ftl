@@ -51,6 +51,8 @@ workspace-export-tail-leave = Conservar el resto
 workspace-export-tail-wrap = Envolver el resto al inicio
 workspace-export-range = Rango
 workspace-export-range-help = Una exportación de la región de bucle empieza a mitad de la canción: las notas que empezaron antes quedan en silencio.
+workspace-export-range-help-midi = La exportación de la región de bucle empieza en el inicio del bucle. Las notas que sobrepasan sus límites se cortan ahí.
+workspace-export-midi-help = Guarda las notas, el pedal, el pitch bend, los CC y el tempo de las pistas MIDI. Las pistas de audio no se incluyen.
 workspace-export-open-folder = Abrir la carpeta tras exportar
 workspace-export-rendering = Renderizando: { $percent } %
 workspace-export-cancel = Cancelar exportación
@@ -65,7 +67,6 @@ workspace-file-type-audio = Audio { $format } (.{ $extension })
 workspace-file-export = Exportar
 workspace-file-open-project = Abrir proyecto
 workspace-file-save-project = Guardar proyecto
-workspace-file-export-audio = Exportar audio
 workspace-file-save-template = Guardar plantilla de canal
 workspace-file-open-template = Cargar plantilla de canal
 workspace-saving-project = Guardando el proyecto...
@@ -77,6 +78,9 @@ workspace-mixer-telemetry-unavailable = La telemetría del mezclador no está di
 workspace-master-scope-unavailable = Visor de salida del máster no disponible
 workspace-master-scope-waveform = Forma de onda de salida del máster. Haz clic para mostrar el espectro.
 workspace-master-scope-spectrum = Espectro de salida del máster. Haz clic para mostrar la forma de onda.
+workspace-loudness-unavailable = Medidor de sonoridad no disponible
+workspace-loudness-tooltip = Sonoridad y pico de la mezcla final. M: los últimos 400 ms, S: los últimos 3 segundos, I: desde el último reinicio. Haz clic para reiniciar I y el pico.
+workspace-loudness-peak = Pico
 
 ## Control panel
 
@@ -91,6 +95,12 @@ workspace-transport-loop = Bucle
 workspace-snap-to-grid = Ajustar a la cuadrícula
 workspace-follow-playhead = Seguir el cabezal
 workspace-metronome = Metrónomo
+workspace-count-in = { $bars ->
+    [0] Cuenta previa a la grabación: desactivada
+    [one] Cuenta previa a la grabación: { $bars } compás
+   *[other] Cuenta previa a la grabación: { $bars } compases
+}
+workspace-punch = Punch in/out: grabar solo dentro de la región de punch
 workspace-midi-keyboard = Teclado MIDI
 workspace-tool-pan-select = Mano/Seleccionar
 workspace-tool-slice = Cortar
@@ -101,13 +111,15 @@ workspace-tool-delete = Borrar
 workspace-tool-range-select = Seleccionar rango
 workspace-tool-select = Seleccionar
 workspace-tool-resize = Redimensionar
+workspace-tool-time-rift = Grieta temporal
 workspace-readout-signature = SIG
 workspace-readout-bar = COMP
 workspace-readout-beat = TPO
 workspace-readout-time = TIEMPO
+workspace-readout-count-in = CUENTA
 workspace-dock-switch-view = Cambiar de vista
 workspace-dock-pick-tool = Elegir herramienta
-workspace-dock-more = Ajuste, seguimiento, metrónomo y teclado
+workspace-dock-more = Más controles
 
 ## Tempo
 

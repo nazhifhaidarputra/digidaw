@@ -63,6 +63,8 @@ pub mod tempo_edit;
 )]
 /// Test fixtures shared by this crate's unit and integration-style tests.
 pub mod test;
+/// Opening empty room in the arrangement by moving everything after a tick later.
+pub mod time_rift_api;
 /// Song loop region and cue marker APIs.
 pub mod timeline_api;
 /// Edits of a selection spanning several tracks and automation lanes, as one undo step.

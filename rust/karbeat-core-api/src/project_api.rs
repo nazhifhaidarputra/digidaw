@@ -161,6 +161,7 @@ where
         if ctx.command_sender.lock().is_some() {
             ctx.send_audio_command(AudioCommand::SetBPM(ctx.app_state.transport.bpm))?;
             ctx.broadcast_loop_region();
+            ctx.broadcast_punch_region();
             hydrate_live_audio_engine(ctx)?;
         }
     }
@@ -216,6 +217,7 @@ pub fn new_blank_project(ctx: &mut DawContext) -> anyhow::Result<ApplicationStat
         if ctx.command_sender.lock().is_some() {
             ctx.send_audio_command(AudioCommand::SetBPM(ctx.app_state.transport.bpm))?;
             ctx.broadcast_loop_region();
+            ctx.broadcast_punch_region();
             hydrate_live_audio_engine(ctx)?;
         }
     }

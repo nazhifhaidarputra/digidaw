@@ -23,6 +23,14 @@ Future<void> setPlayhead({required DawContext ctx, required int val}) =>
 Future<void> setLooping({required DawContext ctx, required bool val}) =>
     RustLib.instance.api.crateApiTransportSetLooping(ctx: ctx, val: val);
 
+/// Sets how many bars are counted in before playback that records; 0 starts at once.
+void setCountIn({required DawContext ctx, required int bars}) =>
+    RustLib.instance.api.crateApiTransportSetCountIn(ctx: ctx, bars: bars);
+
+/// Limits recording to the punch region, or lets takes record from where playback starts.
+void setPunching({required DawContext ctx, required bool active}) =>
+    RustLib.instance.api.crateApiTransportSetPunching(ctx: ctx, active: active);
+
 /// set the BPM of the transport.
 /// writes to both ApplicationState (for serialization) and AudioCommand (for audio thread)
 ///

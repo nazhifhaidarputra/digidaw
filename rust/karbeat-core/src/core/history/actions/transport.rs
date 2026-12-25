@@ -5,7 +5,9 @@ use slotmap::SlotMap;
 use crate::{
     core::{
         history::{EngineSync, HistoryAction, HistoryError},
-        project::{ApplicationState, ClipTiming, CueMarker, LoopRegion, ProjectMetadata},
+        project::{
+            ApplicationState, ClipTiming, CueMarker, LoopRegion, ProjectMetadata, PunchRegion,
+        },
     },
     shared::id::CueMarkerId,
 };
@@ -129,6 +131,46 @@ impl HistoryAction for LoopRegionChanged {
 
     fn label(&self) -> &'static str {
         "Change Loop Region"
+    }
+
+    fn merge(&mut self, next: &mut dyn Any) -> bool {
+        // Keep this entry's original region; the project already holds the newest one.
+        next.downcast_mut::<Self>().is_some()
+    }
+}
+
+/// The punch region changed; holds the region on the other side of the edit.
+///
+/// Changes recorded within the history merge window fold into one entry, like
+/// [`LoopRegionChanged`].
+#[derive(Debug)]
+pub struct PunchRegionChanged {
+    region: Option<PunchRegion>,
+}
+
+impl PunchRegionChanged {
+    /// Records a change from the previous region.
+    pub fn new(previous: Option<PunchRegion>) -> Self {
+        Self { region: previous }
+    }
+
+    fn swap(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        swap(&mut app.timeline.punch_region, &mut self.region);
+        Ok(EngineSync::punch_region())
+    }
+}
+
+impl HistoryAction for PunchRegionChanged {
+    fn undo(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        self.swap(app)
+    }
+
+    fn redo(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        self.swap(app)
+    }
+
+    fn label(&self) -> &'static str {
+        "Change Punch Region"
     }
 
     fn merge(&mut self, next: &mut dyn Any) -> bool {

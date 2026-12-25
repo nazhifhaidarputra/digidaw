@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ExportProjectStateData {
 
- String? get exportDirectory; SupportedAudioFormat get selectedFormat; BitDepthDTO get selectedBitDepth; SampleRate get selectedSampleRate; TailHandling get tailHandling; bool get openFolderAfterExport; ExportRangeMode get rangeMode;
+ String? get exportDirectory; ExportFormat get selectedFormat; BitDepthDTO get selectedBitDepth; SampleRate get selectedSampleRate; TailHandling get tailHandling; bool get openFolderAfterExport; ExportRangeMode get rangeMode;
 /// Create a copy of ExportProjectStateData
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -45,7 +45,7 @@ abstract mixin class $ExportProjectStateDataCopyWith<$Res>  {
   factory $ExportProjectStateDataCopyWith(ExportProjectStateData value, $Res Function(ExportProjectStateData) _then) = _$ExportProjectStateDataCopyWithImpl;
 @useResult
 $Res call({
- String? exportDirectory, SupportedAudioFormat selectedFormat, BitDepthDTO selectedBitDepth, SampleRate selectedSampleRate, TailHandling tailHandling, bool openFolderAfterExport, ExportRangeMode rangeMode
+ String? exportDirectory, ExportFormat selectedFormat, BitDepthDTO selectedBitDepth, SampleRate selectedSampleRate, TailHandling tailHandling, bool openFolderAfterExport, ExportRangeMode rangeMode
 });
 
 
@@ -66,7 +66,7 @@ class _$ExportProjectStateDataCopyWithImpl<$Res>
   return _then(_self.copyWith(
 exportDirectory: freezed == exportDirectory ? _self.exportDirectory : exportDirectory // ignore: cast_nullable_to_non_nullable
 as String?,selectedFormat: null == selectedFormat ? _self.selectedFormat : selectedFormat // ignore: cast_nullable_to_non_nullable
-as SupportedAudioFormat,selectedBitDepth: null == selectedBitDepth ? _self.selectedBitDepth : selectedBitDepth // ignore: cast_nullable_to_non_nullable
+as ExportFormat,selectedBitDepth: null == selectedBitDepth ? _self.selectedBitDepth : selectedBitDepth // ignore: cast_nullable_to_non_nullable
 as BitDepthDTO,selectedSampleRate: null == selectedSampleRate ? _self.selectedSampleRate : selectedSampleRate // ignore: cast_nullable_to_non_nullable
 as SampleRate,tailHandling: null == tailHandling ? _self.tailHandling : tailHandling // ignore: cast_nullable_to_non_nullable
 as TailHandling,openFolderAfterExport: null == openFolderAfterExport ? _self.openFolderAfterExport : openFolderAfterExport // ignore: cast_nullable_to_non_nullable
@@ -165,7 +165,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? exportDirectory,  SupportedAudioFormat selectedFormat,  BitDepthDTO selectedBitDepth,  SampleRate selectedSampleRate,  TailHandling tailHandling,  bool openFolderAfterExport,  ExportRangeMode rangeMode)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? exportDirectory,  ExportFormat selectedFormat,  BitDepthDTO selectedBitDepth,  SampleRate selectedSampleRate,  TailHandling tailHandling,  bool openFolderAfterExport,  ExportRangeMode rangeMode)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ExportProjectStateData() when $default != null:
 return $default(_that.exportDirectory,_that.selectedFormat,_that.selectedBitDepth,_that.selectedSampleRate,_that.tailHandling,_that.openFolderAfterExport,_that.rangeMode);case _:
@@ -186,7 +186,7 @@ return $default(_that.exportDirectory,_that.selectedFormat,_that.selectedBitDept
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? exportDirectory,  SupportedAudioFormat selectedFormat,  BitDepthDTO selectedBitDepth,  SampleRate selectedSampleRate,  TailHandling tailHandling,  bool openFolderAfterExport,  ExportRangeMode rangeMode)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? exportDirectory,  ExportFormat selectedFormat,  BitDepthDTO selectedBitDepth,  SampleRate selectedSampleRate,  TailHandling tailHandling,  bool openFolderAfterExport,  ExportRangeMode rangeMode)  $default,) {final _that = this;
 switch (_that) {
 case _ExportProjectStateData():
 return $default(_that.exportDirectory,_that.selectedFormat,_that.selectedBitDepth,_that.selectedSampleRate,_that.tailHandling,_that.openFolderAfterExport,_that.rangeMode);case _:
@@ -206,7 +206,7 @@ return $default(_that.exportDirectory,_that.selectedFormat,_that.selectedBitDept
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? exportDirectory,  SupportedAudioFormat selectedFormat,  BitDepthDTO selectedBitDepth,  SampleRate selectedSampleRate,  TailHandling tailHandling,  bool openFolderAfterExport,  ExportRangeMode rangeMode)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? exportDirectory,  ExportFormat selectedFormat,  BitDepthDTO selectedBitDepth,  SampleRate selectedSampleRate,  TailHandling tailHandling,  bool openFolderAfterExport,  ExportRangeMode rangeMode)?  $default,) {final _that = this;
 switch (_that) {
 case _ExportProjectStateData() when $default != null:
 return $default(_that.exportDirectory,_that.selectedFormat,_that.selectedBitDepth,_that.selectedSampleRate,_that.tailHandling,_that.openFolderAfterExport,_that.rangeMode);case _:
@@ -221,11 +221,11 @@ return $default(_that.exportDirectory,_that.selectedFormat,_that.selectedBitDept
 
 
 class _ExportProjectStateData implements ExportProjectStateData {
-  const _ExportProjectStateData({this.exportDirectory, this.selectedFormat = SupportedAudioFormat.wav, this.selectedBitDepth = const BitDepthDTO.bitPerSample(16), this.selectedSampleRate = SampleRate.hz44100, this.tailHandling = TailHandling.leaveRemainder, this.openFolderAfterExport = false, this.rangeMode = ExportRangeMode.wholeSong});
+  const _ExportProjectStateData({this.exportDirectory, this.selectedFormat = ExportFormat.wav, this.selectedBitDepth = const BitDepthDTO.bitPerSample(16), this.selectedSampleRate = SampleRate.hz44100, this.tailHandling = TailHandling.leaveRemainder, this.openFolderAfterExport = false, this.rangeMode = ExportRangeMode.wholeSong});
   
 
 @override final  String? exportDirectory;
-@override@JsonKey() final  SupportedAudioFormat selectedFormat;
+@override@JsonKey() final  ExportFormat selectedFormat;
 @override@JsonKey() final  BitDepthDTO selectedBitDepth;
 @override@JsonKey() final  SampleRate selectedSampleRate;
 @override@JsonKey() final  TailHandling tailHandling;
@@ -262,7 +262,7 @@ abstract mixin class _$ExportProjectStateDataCopyWith<$Res> implements $ExportPr
   factory _$ExportProjectStateDataCopyWith(_ExportProjectStateData value, $Res Function(_ExportProjectStateData) _then) = __$ExportProjectStateDataCopyWithImpl;
 @override @useResult
 $Res call({
- String? exportDirectory, SupportedAudioFormat selectedFormat, BitDepthDTO selectedBitDepth, SampleRate selectedSampleRate, TailHandling tailHandling, bool openFolderAfterExport, ExportRangeMode rangeMode
+ String? exportDirectory, ExportFormat selectedFormat, BitDepthDTO selectedBitDepth, SampleRate selectedSampleRate, TailHandling tailHandling, bool openFolderAfterExport, ExportRangeMode rangeMode
 });
 
 
@@ -283,7 +283,7 @@ class __$ExportProjectStateDataCopyWithImpl<$Res>
   return _then(_ExportProjectStateData(
 exportDirectory: freezed == exportDirectory ? _self.exportDirectory : exportDirectory // ignore: cast_nullable_to_non_nullable
 as String?,selectedFormat: null == selectedFormat ? _self.selectedFormat : selectedFormat // ignore: cast_nullable_to_non_nullable
-as SupportedAudioFormat,selectedBitDepth: null == selectedBitDepth ? _self.selectedBitDepth : selectedBitDepth // ignore: cast_nullable_to_non_nullable
+as ExportFormat,selectedBitDepth: null == selectedBitDepth ? _self.selectedBitDepth : selectedBitDepth // ignore: cast_nullable_to_non_nullable
 as BitDepthDTO,selectedSampleRate: null == selectedSampleRate ? _self.selectedSampleRate : selectedSampleRate // ignore: cast_nullable_to_non_nullable
 as SampleRate,tailHandling: null == tailHandling ? _self.tailHandling : tailHandling // ignore: cast_nullable_to_non_nullable
 as TailHandling,openFolderAfterExport: null == openFolderAfterExport ? _self.openFolderAfterExport : openFolderAfterExport // ignore: cast_nullable_to_non_nullable
