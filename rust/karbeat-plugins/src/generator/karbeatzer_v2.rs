@@ -7,6 +7,7 @@
 
 use std::f32::consts::PI;
 
+use karbeat_dsp::envelope::EnvelopeState;
 use karbeat_dsp::prelude::*;
 use karbeat_macros::karbeat_plugin;
 use karbeat_plugin_api::prelude::*;
@@ -135,9 +136,12 @@ impl KarbeatzerV2 {
         for frame in 0..block_size {
             let env_level = voice.adsr.process(amp_envelope);
 
-            if !voice.is_active {
-                buffer[frame] = 0.0;
-                continue;
+            // A voice whose release has ended must be retired here, or it stays in
+            // `active_voices` and is rendered in silence forever.
+            if voice.adsr.state() == EnvelopeState::Idle {
+                voice.is_active = false;
+                buffer[frame..].fill(0.0);
+                break;
             }
 
             let current_gain = voice.gain(channel) * env_level;
@@ -519,6 +523,88 @@ mod rich_midi_tests {
 
         assert_eq!(synth.midi_channels[3].pitch_bend_semitones, 2.0);
         assert_eq!(synth.active_voices[0].expressions.pan, 1.0);
+    }
+}
+
+#[cfg(test)]
+mod voice_lifetime_tests {
+    use super::KarbeatzerV2;
+    use karbeat_plugin_api::prelude::*;
+
+    const BLOCK: usize = 512;
+
+    fn render_block(synth: &mut KarbeatzerV2, midi_events: &[MidiEvent]) {
+        let mut left = [0.0; BLOCK];
+        let mut right = [0.0; BLOCK];
+        let mut channels: [&mut [f32]; 2] = [&mut left, &mut right];
+        let mut outputs = [AudioBusBuffer {
+            channel_data: &mut channels,
+            is_silent: false,
+        }];
+
+        let mut buffers = AudioBuffers {
+            main_inputs: &mut [],
+            main_outputs: &mut outputs,
+            aux_inputs: &mut [],
+            aux_outputs: &mut [],
+        };
+        let context = ProcessContext {
+            bpm: 120.0,
+            time_sig_numerator: 4,
+            time_sig_denominator: 4,
+            is_playing: false,
+            is_recording: false,
+            mode: ProcessingMode::Realtime,
+            project_time_seconds: 0.0,
+            project_time_samples: 0,
+            beat_position: 0.0,
+            bar_position: 0.0,
+            loop_start_beat: None,
+            loop_end_beat: None,
+            midi_events,
+            param_changes: &[],
+            audio_source: None,
+        };
+
+        synth.process(&mut buffers, &context);
+    }
+
+    #[test]
+    fn a_voice_is_dropped_once_its_release_ends() {
+        let mut synth = KarbeatzerV2::default();
+        synth.prepare(48_000.0, BLOCK);
+
+        let note_on = MidiEvent {
+            sample_offset: 0,
+            data: MidiMessage::NoteOn {
+                note_id: None,
+                channel: 0,
+                key: 60,
+                velocity: 100,
+            },
+        };
+        render_block(&mut synth, &[note_on]);
+        for _ in 0..100 {
+            render_block(&mut synth, &[]);
+        }
+        assert_eq!(synth.active_voices.len(), 1, "a held note keeps sounding");
+
+        let note_off = MidiEvent {
+            sample_offset: 0,
+            data: MidiMessage::NoteOff {
+                note_id: None,
+                channel: 0,
+                key: 60,
+            },
+        };
+        render_block(&mut synth, &[note_off]);
+        assert_eq!(synth.active_voices.len(), 1, "the release still sounds");
+
+        // The engine stops processing the synth after its reported tail.
+        for _ in 0..(synth.tail_samples() as usize).div_ceil(BLOCK) {
+            render_block(&mut synth, &[]);
+        }
+        assert!(synth.active_voices.is_empty());
     }
 }
 

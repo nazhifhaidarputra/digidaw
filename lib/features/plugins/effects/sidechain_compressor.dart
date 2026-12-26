@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:karbeat/app/theme/app_depth.dart';
-import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
-import 'package:karbeat/core/widgets/plugin_parameter_widget.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
+import 'package:karbeat/features/plugins/effects/sidechain_curves.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_controls.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_section.dart';
 import 'package:karbeat/features/plugins/widgets/sidechain_source_panel.dart';
 import 'package:karbeat/generated/plugins/digidaw_sidechain_comp.dart';
-import 'package:karbeat/src/rust/api/plugin.dart' as plugin_api;
 
+/// Sidechain compressor: how far the signal ducks for each sidechain level,
+/// and how that plays out over time, beside the sidechain sources.
 class DigidawSidechainCompressor extends AbstractPluginScreen {
   const DigidawSidechainCompressor({super.key, required super.target});
 
@@ -19,145 +22,173 @@ class DigidawSidechainCompressor extends AbstractPluginScreen {
 }
 
 class DigidawSidechainCompressorState
-    extends AbstractPluginScreenState<DigidawSidechainCompressor> {
+    extends AbstractPluginScreenState<DigidawSidechainCompressor>
+    with PluginControls<DigidawSidechainCompressor> {
+  static const double _wideLayout = 960;
+  static const double _sourcesWidth = 300;
+
   @override
   String get pluginName => DigidawSidechainCompressorSpecs.name;
 
-  plugin_api.UiPluginParameter _live(plugin_api.UiPluginParameter generated) {
-    return parameters.firstWhere(
-      (parameter) => parameter.id == generated.id,
-      orElse: () => generated,
+  CompressorSettings get _settings => (
+    threshold: valueOf(DigidawSidechainCompressorSpecs.compressorThreshold),
+    ratio: valueOf(DigidawSidechainCompressorSpecs.compressorRatio),
+    knee: valueOf(DigidawSidechainCompressorSpecs.compressorKnee),
+    attackMs: valueOf(DigidawSidechainCompressorSpecs.compressorAttack),
+    releaseMs: valueOf(DigidawSidechainCompressorSpecs.compressorRelease),
+    lookaheadMs: valueOf(DigidawSidechainCompressorSpecs.compressorDelay),
+    makeupDb: valueOf(DigidawSidechainCompressorSpecs.compressorMakeupGain),
+    wet: valueOf(DigidawSidechainCompressorSpecs.compressorWetMix),
+    dry: valueOf(DigidawSidechainCompressorSpecs.compressorDryMix),
+  );
+
+  @override
+  Widget buildInterface(BuildContext context) {
+    final settings = _settings;
+    final ink = graphInkOf(context);
+    final sources = SidechainSourcePanel(
+      key: const ValueKey('sidechain-sources'),
+      target: widget.target,
+    );
+    final controls = Column(
+      key: const ValueKey('sidechain-controls'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 28,
+      children: [
+        PluginColumns(
+          minWidth: 280,
+          children: [_buildCurve(settings, ink), _buildTiming(settings, ink)],
+        ),
+        _buildOutput(),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => pluginPage([
+        if (constraints.maxWidth >= _wideLayout)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 28,
+            children: [
+              SizedBox(width: _sourcesWidth, child: sources),
+              Expanded(child: controls),
+            ],
+          )
+        else ...[
+          sources,
+          controls,
+        ],
+      ]),
     );
   }
 
-  Widget _knob(plugin_api.UiPluginParameter generated, {String suffix = ''}) {
-    final parameter = _live(generated);
-    return SizedBox(
-      width: 132,
-      child: DawFloatParam(
-        paramId: parameter.id,
-        name: parameter.name,
-        value: parameter.value,
-        min: parameter.min,
-        max: parameter.max,
-        defaultValue: parameter.defaultValue,
-        step: parameter.step,
-        suffix: suffix,
-        controlStyle: DawControlStyle.knob,
-        knobDiameter: 58,
-        onChanged: (value) => setParameter(parameter.id, value),
-        onChangeStart: (_) => beginParameterEdit(parameter.id),
-        onChangeEnd: (_) => endParameterEdit(parameter.id),
-        target: resolveAutomationTarget(parameter.id),
-      ),
-    );
-  }
+  Widget _buildCurve(CompressorSettings settings, GraphInk ink) {
+    const threshold = DigidawSidechainCompressorSpecs.compressorThreshold;
 
-  Widget _section(BuildContext context, String title, List<Widget> children) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: AppRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.border),
-      ),
+    return PluginSection(
+      title: tr('plugins-section-level'),
+      hint: tr('plugins-comp-curve-hint'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: colors.primary,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.1,
+          PluginGraph(
+            height: 220,
+            semanticLabel: tr('plugins-comp-curve-hint'),
+            painter: DuckingCurvePainter(settings: settings, ink: ink),
+            drag: GraphDrag(
+              onStart: (_) => beginParameterEdit(threshold.id),
+              onMove: (position, _) => moveTo(
+                threshold,
+                DuckingCurvePainter.minKeyDb * (1 - position.dx),
+              ),
+              onEnd: () => endParameterEdit(threshold.id),
             ),
           ),
-          const SizedBox(height: 18),
-          Wrap(spacing: 18, runSpacing: 20, children: children),
+          Wrap(
+            alignment: WrapAlignment.center,
+            runSpacing: 16,
+            children: [
+              knob(threshold, format: formatDb),
+              knob(
+                DigidawSidechainCompressorSpecs.compressorRatio,
+                format: formatRatio,
+                taper: KnobTaper.logarithmic,
+              ),
+              knob(
+                DigidawSidechainCompressorSpecs.compressorKnee,
+                format: formatDbSpan,
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  @override
-  Widget buildPluginBody(BuildContext context) {
-    if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (errorMessage != null) {
-      return Center(
-        child: Text(
-          errorMessage!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-      );
-    }
+  Widget _buildTiming(CompressorSettings settings, GraphInk ink) {
+    final hint = tr('plugins-comp-timing-hint', {
+      'ms': DuckingTimePainter.keyMs.round(),
+    });
 
-    final channelMode = _live(DigidawSidechainCompressorSpecs.channelMode);
+    return PluginSection(
+      title: tr('plugins-section-timing'),
+      hint: hint,
+      child: Column(
+        spacing: 16,
+        children: [
+          PluginGraph(
+            height: 220,
+            semanticLabel: hint,
+            painter: DuckingTimePainter(settings: settings, ink: ink),
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            runSpacing: 16,
+            children: [
+              knob(
+                DigidawSidechainCompressorSpecs.compressorAttack,
+                format: formatMs,
+                taper: KnobTaper.logarithmic,
+              ),
+              knob(
+                DigidawSidechainCompressorSpecs.compressorRelease,
+                format: formatMs,
+                taper: KnobTaper.logarithmic,
+              ),
+              knob(
+                DigidawSidechainCompressorSpecs.compressorDelay,
+                format: formatMs,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 760;
-        final routingPanel = SidechainSourcePanel(target: widget.target);
-        final dynamics = _section(context, tr('plugins-section-dynamics'), [
-          _knob(
-            DigidawSidechainCompressorSpecs.compressorThreshold,
-            suffix: ' dB',
-          ),
-          _knob(DigidawSidechainCompressorSpecs.compressorRatio, suffix: ':1'),
-          _knob(
-            DigidawSidechainCompressorSpecs.compressorAttack,
-            suffix: ' ms',
-          ),
-          _knob(
-            DigidawSidechainCompressorSpecs.compressorRelease,
-            suffix: ' ms',
-          ),
-          _knob(DigidawSidechainCompressorSpecs.compressorKnee, suffix: ' dB'),
-        ]);
-        final output = _section(context, tr('plugins-section-output-timing'), [
-          _knob(
+  Widget _buildOutput() {
+    return PluginSection(
+      title: tr('plugins-section-output'),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 16,
+        children: [
+          knob(
             DigidawSidechainCompressorSpecs.compressorMakeupGain,
-            suffix: ' dB',
+            format: formatDb,
           ),
-          _knob(DigidawSidechainCompressorSpecs.compressorDelay, suffix: ' ms'),
-          _knob(DigidawSidechainCompressorSpecs.compressorWetMix),
-          _knob(DigidawSidechainCompressorSpecs.compressorDryMix),
-          SizedBox(width: 230, child: buildDynamicParameterWidget(channelMode)),
-        ]);
-
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: wide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(width: 310, child: routingPanel),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          dynamics,
-                          const SizedBox(height: 16),
-                          output,
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  children: [
-                    routingPanel,
-                    const SizedBox(height: 16),
-                    dynamics,
-                    const SizedBox(height: 16),
-                    output,
-                  ],
-                ),
-        );
-      },
+          knob(
+            DigidawSidechainCompressorSpecs.compressorWetMix,
+            format: formatPercent,
+          ),
+          knob(
+            DigidawSidechainCompressorSpecs.compressorDryMix,
+            format: formatPercent,
+          ),
+          const SizedBox(width: 16),
+          choice(DigidawSidechainCompressorSpecs.channelMode),
+        ],
+      ),
     );
   }
 }

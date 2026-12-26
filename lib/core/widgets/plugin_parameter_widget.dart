@@ -30,6 +30,10 @@ class DawFloatParam extends ConsumerWidget {
   final DawControlStyle controlStyle;
   final double knobDiameter;
 
+  /// Formats the value and names the control. A styled knob shows its name
+  /// above and its value below, and can be turned from the keyboard.
+  final DawParamStyle? style;
+
   const DawFloatParam({
     super.key,
     required this.paramId,
@@ -48,12 +52,14 @@ class DawFloatParam extends ConsumerWidget {
     this.target,
     this.controlStyle = DawControlStyle.slider,
     this.knobDiameter = 52.0,
+    this.style,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final displayValue = value.toStringAsFixed(2);
+    final displayValue =
+        style?.format(value) ?? '${value.toStringAsFixed(2)}$suffix';
 
     int? divisions;
     if (step > 0) {
@@ -101,6 +107,7 @@ class DawFloatParam extends ConsumerWidget {
                 defaultValue: defaultValue,
                 step: step,
                 diameter: knobDiameter,
+                style: style,
                 onChanged: onChanged,
                 onChangeStart: onChangeStart,
                 onChangeEnd: onChangeEnd,
@@ -138,6 +145,37 @@ class DawFloatParam extends ConsumerWidget {
       return wrapped;
     }
 
+    const tabular = [FontFeature.tabularFigures()];
+
+    if (controlStyle == DawControlStyle.knob && style != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          buildControl(),
+          const SizedBox(height: 6),
+          ExcludeSemantics(
+            child: Text(
+              displayValue,
+              maxLines: 1,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                fontFeatures: tabular,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: controlStyle == DawControlStyle.knob
           ? CrossAxisAlignment.center
@@ -151,8 +189,12 @@ class DawFloatParam extends ConsumerWidget {
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
             Text(
-              '$displayValue$suffix',
-              style: TextStyle(color: colors.onSurface, fontSize: 12),
+              displayValue,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 12,
+                fontFeatures: tabular,
+              ),
             ),
           ],
         ),
@@ -294,9 +336,11 @@ class DawBoolParam extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            name,
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 14),
+          Expanded(
+            child: Text(
+              name,
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 14),
+            ),
           ),
           Switch(
             value: isOn,

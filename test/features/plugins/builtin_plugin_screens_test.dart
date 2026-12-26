@@ -1,0 +1,567 @@
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:karbeat/app/app_theme.dart';
+import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
+import 'package:karbeat/features/plugins/effects/delay_echo_graph.dart';
+import 'package:karbeat/features/plugins/effects/pitch_ruler.dart';
+import 'package:karbeat/features/plugins/effects/sidechain_curves.dart';
+import 'package:karbeat/features/plugins/effects/stereo_field.dart';
+import 'package:karbeat/features/plugins/generators/filter_response.dart';
+import 'package:karbeat/features/plugins/plugin_registry.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/envelope_graph.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_section.dart';
+import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
+import 'package:karbeat/generated/plugins/plugins.dart';
+import 'package:karbeat/src/rust/api/automation.dart';
+import 'package:karbeat/src/rust/api/mixer.dart';
+import 'package:karbeat/src/rust/api/pattern.dart';
+import 'package:karbeat/src/rust/api/plugin.dart';
+import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/src/rust/frb_generated.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockDawContext extends Mock implements DawContext {}
+
+class _MockRustLibApi extends Mock implements RustLibApi {}
+
+const _generator = UiPluginTarget.generator(3);
+const _effect = UiPluginTarget.trackEffect(trackId: 1, effectId: 2);
+
+class _ProjectNotifier extends ProjectNotifier {
+  final DawContext context = _MockDawContext();
+
+  @override
+  DawContext get dawContext => context;
+
+  @override
+  Future<ApplicationDataStore> build() async => ApplicationDataStore(
+    metadata: const UiProjectMetadata(
+      name: '',
+      author: '',
+      description: '',
+      genre: '',
+      version: '',
+      createdAt: '',
+    ),
+    transport: const UiTransportState(bpm: 120, timeSignature: (4, 4)),
+    hardwareConfig: const UiAudioHardwareConfig(
+      selectedInputDevice: '',
+      selectedOutputDevice: '',
+      sampleRate: 48000,
+      bufferSize: 1024,
+      cpuLoad: 0,
+    ),
+    tracks: const IMapConst({}),
+    generators: const IMapConst({}),
+    patterns: const IMapConst<int, UiPattern>({}),
+    mixer: const UiMixerState.raw(
+      channels: {},
+      masterBus: UiMixerChannel(
+        volume: 0,
+        pan: 0,
+        mute: false,
+        solo: false,
+        invertedPhase: false,
+        effects: [],
+      ),
+      buses: {},
+      routing: [],
+    ),
+    modulationLinks: const IMapConst<int, ModulationLinkDto>({}),
+    automationPool: const IMapConst<int, AutomationLaneDto>({}),
+    modulationSources: const IMapConst<int, ModulationSourceDto>({}),
+  );
+}
+
+/// Built-in plugins whose screen shows [specs], apart from the parameters
+/// [without] an effect on the sound.
+typedef _Plugin = ({
+  String name,
+  int id,
+  UiPluginTarget target,
+  List<UiPluginParameter> specs,
+  List<UiPluginParameter> without,
+});
+
+final List<_Plugin> _plugins = [
+  (
+    name: 'delay',
+    id: DigidawDelaySpecs.id,
+    target: _effect,
+    specs: DigidawDelaySpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'pitch shifter',
+    id: PitchShifterSpecs.id,
+    target: _effect,
+    specs: PitchShifterSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'sidechain compressor',
+    id: DigidawSidechainCompressorSpecs.id,
+    target: _effect,
+    specs: DigidawSidechainCompressorSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'stereo shaper',
+    id: DigidawStereoShaperSpecs.id,
+    target: _effect,
+    specs: DigidawStereoShaperSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'karbeatzer',
+    id: KarbeatzerV2Specs.id,
+    target: _generator,
+    specs: KarbeatzerV2Specs.allParameters,
+    without: const [
+      KarbeatzerV2Specs.osc0PhaseOffset,
+      KarbeatzerV2Specs.osc1PhaseOffset,
+      KarbeatzerV2Specs.osc2PhaseOffset,
+      KarbeatzerV2Specs.filterGain,
+    ],
+  ),
+  (
+    name: 'my retro',
+    id: MyRetroSpecs.id,
+    target: _generator,
+    specs: MyRetroSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'sampler',
+    id: SamplerSpecs.id,
+    target: _generator,
+    specs: SamplerSpecs.allParameters,
+    without: const [],
+  ),
+];
+
+void main() {
+  final api = _MockRustLibApi();
+
+  Future<void> pump(
+    WidgetTester tester,
+    _Plugin plugin, {
+    Size size = const Size(1280, 1500),
+    Brightness brightness = Brightness.dark,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    when(
+      () => api.crateApiPluginGetPluginParameterSpecs(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+      ),
+    ).thenAnswer((_) async => plugin.specs.toList());
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [projectProvider.overrideWith(_ProjectNotifier.new)],
+        child: MaterialApp(
+          theme: brightness == Brightness.dark
+              ? AppTheme.dark(AppColorPalette.teal)
+              : AppTheme.light(AppColorPalette.teal),
+          home: PluginRegistryFlutter.getScreen(
+            registryId: plugin.id,
+            instanceId: 3,
+            target: plugin.target,
+          ),
+        ),
+      ),
+    );
+    // The screen polls telemetry every frame, so it never settles.
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  List<double> sentTo(UiPluginParameter spec) => verify(
+    () => api.crateApiPluginSetPluginParameter(
+      ctx: any(named: 'ctx'),
+      target: any(named: 'target'),
+      paramId: UiParamId.id(spec.id),
+      value: captureAny(named: 'value'),
+    ),
+  ).captured.cast<double>();
+
+  Finder graphOf<P extends CustomPainter>() => find.byWidgetPredicate(
+    (widget) => widget is CustomPaint && widget.painter is P,
+  );
+
+  /// Drags in steps with a frame between them, as a real pointer does.
+  Future<void> dragOn(WidgetTester tester, Finder finder, Offset by) async {
+    final gesture = await tester.startGesture(
+      tester.getCenter(finder),
+      kind: PointerDeviceKind.mouse,
+    );
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(by / 10);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+
+  setUpAll(() {
+    registerFallbackValue(_MockDawContext());
+    registerFallbackValue(_effect);
+    registerFallbackValue(const UiParamId.id(0));
+    RustLib.initMock(api: api);
+  });
+
+  setUp(() {
+    reset(api);
+    when(
+      () => api.crateApiPluginSetPluginTelemetrySubs(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        buffers: any(named: 'buffers'),
+        active: any(named: 'active'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => api.crateApiPluginGetPluginSnapshotTelemetrySync(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+      ),
+    ).thenReturn(null);
+    when(
+      () => api.crateApiPluginGetSamplerSource(
+        ctx: any(named: 'ctx'),
+        generatorId: any(named: 'generatorId'),
+      ),
+    ).thenAnswer((_) async => null);
+    when(
+      () => api.crateApiProjectGetAudioSourceList(ctx: any(named: 'ctx')),
+    ).thenAnswer((_) async => {});
+    when(
+      () => api.crateApiMixerGetSidechainSources(
+        ctx: any(named: 'ctx'),
+        sidechainPlugin: any(named: 'sidechainPlugin'),
+      ),
+    ).thenAnswer(
+      (_) async => const [
+        UiSidechainSource(
+          source: UiRoutingNode.track(1),
+          name: 'Kick',
+          enabled: true,
+          sendLevel: 1,
+          tap: UiRoutingTap.postFader,
+        ),
+      ],
+    );
+    when(
+      () => api.crateApiPluginSetPluginParameter(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        paramId: any(named: 'paramId'),
+        value: any(named: 'value'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => api.crateApiPluginBeginPluginParameterEdit(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        paramId: any(named: 'paramId'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => api.crateApiPluginEndPluginParameterEdit(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        paramId: any(named: 'paramId'),
+      ),
+    ).thenAnswer((_) async {});
+  });
+
+  group('every built-in plugin', () {
+    for (final plugin in _plugins) {
+      testWidgets('${plugin.name} shows each of its parameters', (
+        tester,
+      ) async {
+        await pump(tester, plugin);
+
+        final shown = <String, int>{};
+        for (final text in tester.widgetList<Text>(find.byType(Text))) {
+          final data = text.data;
+          if (data != null) shown[data] = (shown[data] ?? 0) + 1;
+        }
+        final choices = tester
+            .widgetList<Semantics>(find.byType(Semantics))
+            .map((semantics) => semantics.properties.label)
+            .toSet();
+        final expected = <String, int>{};
+        for (final spec in plugin.specs) {
+          if (plugin.without.contains(spec)) continue;
+          expected[spec.name] = (expected[spec.name] ?? 0) + 1;
+        }
+
+        for (final MapEntry(key: name, value: count) in expected.entries) {
+          expect(
+            (shown[name] ?? 0) >= count || choices.contains(name),
+            isTrue,
+            reason: '$name is missing',
+          );
+        }
+      });
+
+      testWidgets('${plugin.name} fits narrow and short windows', (
+        tester,
+      ) async {
+        await pump(tester, plugin, size: const Size(400, 700));
+        expect(tester.takeException(), isNull);
+
+        await pump(tester, plugin, size: const Size(844, 390));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('a note length sets the delay time from the tempo', (
+    tester,
+  ) async {
+    await pump(tester, _plugins[0]);
+    expect(find.text('Note length at 120 BPM'), findsOneWidget);
+
+    await tester.tap(find.text('1/8.'));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(sentTo(DigidawDelaySpecs.delayDelayMs), [375]);
+  });
+
+  testWidgets('dragging the echo graph sets the delay time once per edit', (
+    tester,
+  ) async {
+    await pump(tester, _plugins[0]);
+
+    await dragOn(tester, graphOf<EchoPainter>(), const Offset(100, 0));
+
+    // The center of a 2 s timeline is 1 s, and the drag goes on from there.
+    expect(sentTo(DigidawDelaySpecs.delayDelayMs).last, greaterThan(1000));
+    verify(
+      () => api.crateApiPluginEndPluginParameterEdit(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        paramId: UiParamId.id(DigidawDelaySpecs.delayDelayMs.id),
+      ),
+    ).called(1);
+  });
+
+  testWidgets('the tap controls only work in the MultiTap type', (
+    tester,
+  ) async {
+    await pump(tester, _plugins[0]);
+    PluginInactive taps() => tester.widget(find.byType(PluginInactive));
+    expect(taps().inactive, isTrue);
+
+    await tester.tap(find.text('MultiTap'));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(taps().inactive, isFalse);
+  });
+
+  testWidgets('the pitch ruler snaps to semitones unless Shift is held', (
+    tester,
+  ) async {
+    await pump(tester, _plugins[1]);
+
+    await dragOn(tester, graphOf<PitchRulerPainter>(), const Offset(57, 0));
+    final snapped = sentTo(PitchShifterSpecs.enginePitchCents);
+    expect(snapped.every((cents) => cents % 100 == 0), isTrue);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await dragOn(tester, graphOf<PitchRulerPainter>(), const Offset(57, 0));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    final fine = sentTo(PitchShifterSpecs.enginePitchCents);
+    expect(fine.any((cents) => cents % 100 != 0), isTrue);
+  });
+
+  testWidgets('dragging the stereo field turns and widens the image', (
+    tester,
+  ) async {
+    await pump(tester, _plugins[3]);
+
+    await dragOn(tester, graphOf<StereoFieldPainter>(), const Offset(60, -60));
+
+    expect(sentTo(DigidawStereoShaperSpecs.rotation).last, greaterThan(0));
+    expect(sentTo(DigidawStereoShaperSpecs.width).last, greaterThan(1));
+  });
+
+  testWidgets('dragging the filter curve sets its frequency', (tester) async {
+    await pump(tester, _plugins[4]);
+
+    await dragOn(
+      tester,
+      graphOf<FilterResponsePainter>(),
+      const Offset(120, 0),
+    );
+
+    // The middle of the scale from 20 Hz to 20 kHz is about 632 Hz.
+    expect(sentTo(KarbeatzerV2Specs.filterFreq).last, greaterThan(632));
+  });
+
+  testWidgets('a knob turns with the arrow keys', (tester) async {
+    await pump(tester, _plugins[1]);
+    final knob = find.descendant(
+      of: find.byType(DigidawParameterKnob),
+      matching: find.byType(GestureDetector),
+    );
+    Focus.of(tester.element(knob)).requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+
+    expect(sentTo(PitchShifterSpecs.enginePitchCents), [1]);
+  });
+
+  group('knob taper', () {
+    test('a logarithmic knob gives each octave the same turn', () {
+      const taper = KnobTaper.logarithmic;
+      final low =
+          taper.toPosition(200, 20, 20000) - taper.toPosition(100, 20, 20000);
+      final high =
+          taper.toPosition(8000, 20, 20000) - taper.toPosition(4000, 20, 20000);
+      expect(low, closeTo(high, 1e-9));
+    });
+
+    test('positions convert back to their value', () {
+      for (final taper in KnobTaper.values) {
+        final position = taper.toPosition(440, 20, 20000);
+        expect(taper.toValue(position, 20, 20000), closeTo(440, 1e-6));
+      }
+    });
+  });
+
+  group('delay echoes', () {
+    const base = (
+      type: DelayType.feedback,
+      delayMs: 100.0,
+      feedback: 0.5,
+      dry: 1.0,
+      wet: 1.0,
+      gain: 1.0,
+      tapCount: 2,
+      tapDecay: 0.5,
+    );
+    EchoSettings of(DelayType type) => (
+      type: type,
+      delayMs: base.delayMs,
+      feedback: base.feedback,
+      dry: base.dry,
+      wet: base.wet,
+      gain: base.gain,
+      tapCount: base.tapCount,
+      tapDecay: base.tapDecay,
+    );
+
+    test('get quieter by the feedback', () {
+      final echoes = echoesOf(base, 300);
+      expect(echoes.map((echo) => echo.ms), [100, 200, 300]);
+      expect(echoes.map((echo) => echo.level), [1, 0.5, 0.25]);
+    });
+
+    test('change sides in ping-pong', () {
+      final echoes = echoesOf(of(DelayType.pingPong), 300);
+      expect(echoes.map((echo) => echo.isRight), [false, true, false]);
+    });
+
+    test('split the delay time between the taps', () {
+      final echoes = echoesOf(of(DelayType.multiTap), 200);
+      expect(echoes.map((echo) => echo.ms), [50, 100, 150, 200]);
+      expect(echoes[0].level, closeTo(2 / 3, 1e-9));
+      expect(echoes[1].level, closeTo(1 / 3, 1e-9));
+      expect(echoes[2].level, closeTo(1 / 3, 1e-9));
+    });
+
+    test('are gone when the delay is off', () {
+      expect(echoesOf(of(DelayType.off), 300), isEmpty);
+    });
+  });
+
+  test('ducking follows the ratio above the knee and the mix levels', () {
+    const settings = (
+      threshold: -20.0,
+      ratio: 4.0,
+      knee: 6.0,
+      attackMs: 5.0,
+      releaseMs: 50.0,
+      lookaheadMs: 0.0,
+      makeupDb: 0.0,
+      wet: 1.0,
+      dry: 0.0,
+    );
+    expect(reductionFor(settings, -40), 0);
+    expect(reductionFor(settings, 0), closeTo(15, 1e-9));
+    // At the threshold the soft knee is at an eighth of its width.
+    expect(reductionFor(settings, -20), closeTo(6 / 8 * 0.75, 1e-9));
+    expect(outputGainDb(settings, 15), closeTo(-15, 1e-9));
+  });
+
+  test('the stereo image matches the plugin at its limits', () {
+    const neutral = (
+      source: StereoSource.stereo,
+      invertLeft: false,
+      invertRight: false,
+      width: 1.0,
+      midDb: 0.0,
+      sideDb: 0.0,
+      rotation: 0.0,
+      balance: 0.0,
+      outputDb: 0.0,
+    );
+    final same = stereoImageOf(neutral, 1, 0);
+    expect(same.left, closeTo(1, 1e-9));
+    expect(same.right, closeTo(0, 1e-9));
+
+    const turned = (
+      source: StereoSource.stereo,
+      invertLeft: false,
+      invertRight: false,
+      width: 0.0,
+      midDb: 0.0,
+      sideDb: 0.0,
+      rotation: 45.0,
+      balance: 0.0,
+      outputDb: 0.0,
+    );
+    final right = stereoImageOf(turned, 0.5, 0.5);
+    expect(right.left, closeTo(0, 1e-9));
+    expect(right.right, greaterThan(0.5));
+  });
+
+  test('the filter curve is 3 dB down at the cutoff for each stage', () {
+    SynthFilterSettings lowPass(int order) => (
+      type: SynthFilterType.lowPass,
+      freq: 1000,
+      q: 0.70710678,
+      order: order,
+      sampleRate: 48000,
+    );
+    expect(filterGainDb(lowPass(1), 1000), closeTo(-3.01, 0.01));
+    expect(filterGainDb(lowPass(2), 1000), closeTo(-6.02, 0.01));
+    expect(filterGainDb(lowPass(1), 20), closeTo(0, 0.01));
+  });
+
+  test('envelope points read back the time they were drawn at', () {
+    const values = (attack: 10.0, decay: 200.0, sustain: 0.7, release: 500.0);
+    const layout = EnvelopeLayout(values);
+    final moved = layout.moved(
+      EnvelopeHandle.release,
+      Offset(layout.releaseEnd, 0.5),
+    );
+    expect(moved.release, closeTo(500, 1e-6));
+    expect(layout.nearest(0), EnvelopeHandle.attack);
+    expect(layout.nearest(1), EnvelopeHandle.release);
+  });
+}

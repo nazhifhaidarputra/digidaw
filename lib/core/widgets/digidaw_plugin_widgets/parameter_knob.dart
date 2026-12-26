@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:karbeat/core/utils/oklch.dart';
 
+import 'param_style.dart';
+
 /// A rotary knob for continuous or discrete Digidaw DAW parameters.
 /// Mirrors the fader's visual language (metallic dome, cyan value indicator)
 /// so knobs and sliders read as the same instrument family.
@@ -25,6 +27,10 @@ class DigidawParameterKnob extends StatefulWidget {
   final Color? activeColor;
   final Color? inactiveColor;
 
+  /// Taper, value text and name of the knob. A styled knob also takes
+  /// keyboard focus: the arrow keys step it.
+  final DawParamStyle? style;
+
   const DigidawParameterKnob({
     super.key,
     required this.value,
@@ -39,6 +45,7 @@ class DigidawParameterKnob extends StatefulWidget {
     this.sensitivity = 150.0,
     this.activeColor,
     this.inactiveColor,
+    this.style,
   });
 
   @override
@@ -47,11 +54,18 @@ class DigidawParameterKnob extends StatefulWidget {
 
 class _DigidawParameterKnobState extends State<DigidawParameterKnob> {
   bool _dragging = false;
+  bool _focused = false;
 
-  /// Unquantized drag position, so small moves accumulate across steps.
-  double _dragValue = 0;
+  /// Unquantized drag position from 0 to 1, so small moves accumulate across
+  /// steps.
+  double _dragPosition = 0;
 
   double get _range => widget.max - widget.min;
+
+  KnobTaper get _taper => widget.style?.taper ?? KnobTaper.linear;
+
+  double get _position =>
+      _taper.toPosition(widget.value, widget.min, widget.max);
 
   double _quantize(double v) {
     if (widget.step <= 0) return v.clamp(widget.min, widget.max);
@@ -62,38 +76,89 @@ class _DigidawParameterKnobState extends State<DigidawParameterKnob> {
   void _applyDelta(double dyDelta) {
     // Hold Shift for fine control — standard DAW knob behavior.
     final fine = HardwareKeyboard.instance.isShiftPressed ? 0.2 : 1.0;
-    final deltaValue = -(dyDelta / widget.sensitivity) * _range * fine;
-    _dragValue = (_dragValue + deltaValue).clamp(widget.min, widget.max);
-    final next = _quantize(_dragValue);
+    final delta = -(dyDelta / widget.sensitivity) * fine;
+    _dragPosition = (_dragPosition + delta).clamp(0.0, 1.0);
+    final next = _quantize(
+      _taper.toValue(_dragPosition, widget.min, widget.max),
+    );
     if (next != widget.value) widget.onChanged(next);
   }
 
-  void _nudge(int direction) {
+  /// The value one notch up or down: a step, or a hundredth of a turn where
+  /// a logarithmic knob moves further than a step.
+  double _nudged(int direction) {
     final increment = widget.step > 0 ? widget.step : _range * 0.01;
-    final next = _quantize(
+    final stepped = _quantize(
       (widget.value + increment * direction).clamp(widget.min, widget.max),
     );
+    if (_taper == KnobTaper.linear) return stepped;
+
+    final turned = _quantize(
+      _taper.toValue(_position + 0.01 * direction, widget.min, widget.max),
+    );
+    return direction > 0
+        ? math.max(stepped, turned)
+        : math.min(stepped, turned);
+  }
+
+  void _nudge(int direction) {
+    final next = _nudged(direction);
     widget.onChangeStart?.call(widget.value);
     widget.onChanged(next);
     widget.onChangeEnd?.call(next);
   }
 
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final direction = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowRight => 1,
+      LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowLeft => -1,
+      _ => 0,
+    };
+    if (direction == 0) return KeyEventResult.ignored;
+    _nudge(direction);
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final knob = _buildKnob(context);
+    final style = widget.style;
+    if (style == null) return knob;
+
+    return Semantics(
+      slider: true,
+      label: style.label,
+      value: style.format(widget.value),
+      increasedValue: style.format(_nudged(1)),
+      decreasedValue: style.format(_nudged(-1)),
+      onIncrease: () => _nudge(1),
+      onDecrease: () => _nudge(-1),
+      child: Focus(
+        onKeyEvent: _handleKey,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: knob,
+      ),
+    );
+  }
+
+  Widget _buildKnob(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final t = _range == 0 ? 0.0 : (widget.value - widget.min) / _range;
 
     return Listener(
       onPointerSignal: (event) {
-        if (event is PointerScrollEvent) {
-          _nudge(event.scrollDelta.dy > 0 ? -1 : 1);
-        }
+        if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+        // Claims the wheel, so a scrollable page does not move as well.
+        GestureBinding.instance.pointerSignalResolver.register(
+          event,
+          (_) => _nudge(event.scrollDelta.dy > 0 ? -1 : 1),
+        );
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onVerticalDragStart: (_) {
           _dragging = true;
-          _dragValue = widget.value;
+          _dragPosition = _position;
           widget.onChangeStart?.call(widget.value);
           setState(() {});
         },
@@ -113,8 +178,9 @@ class _DigidawParameterKnobState extends State<DigidawParameterKnob> {
           height: widget.diameter,
           child: CustomPaint(
             painter: _StudioKnobPainter(
-              t: t,
+              t: _position,
               pressed: _dragging,
+              focusColor: _focused ? colors.onSurface : null,
               activeColor: widget.activeColor ?? colors.primary,
               inactiveColor:
                   widget.inactiveColor ?? colors.surfaceContainerHighest,
@@ -132,6 +198,9 @@ class _StudioKnobPainter extends CustomPainter {
   final Color activeColor;
   final Color inactiveColor;
 
+  /// Ring drawn while the knob has keyboard focus.
+  final Color? focusColor;
+
   // 270° sweep, leaving a 90° gap at the bottom — standard hardware-knob geometry.
   static const double _startAngle = 0.75 * math.pi; // 135°
   static const double _sweepAngle = 1.5 * math.pi; // 270°
@@ -141,6 +210,7 @@ class _StudioKnobPainter extends CustomPainter {
     required this.pressed,
     required this.activeColor,
     required this.inactiveColor,
+    this.focusColor,
   });
 
   @override
@@ -245,10 +315,26 @@ class _StudioKnobPainter extends CustomPainter {
         ..strokeWidth = 3.0
         ..strokeCap = StrokeCap.round,
     );
+
+    final focusColor = this.focusColor;
+    if (focusColor != null) {
+      canvas.drawCircle(
+        center,
+        outerRadius + 3,
+        Paint()
+          ..color = focusColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(covariant _StudioKnobPainter oldDelegate) {
-    return oldDelegate.t != t || oldDelegate.pressed != pressed;
+    return oldDelegate.t != t ||
+        oldDelegate.pressed != pressed ||
+        oldDelegate.activeColor != activeColor ||
+        oldDelegate.inactiveColor != inactiveColor ||
+        oldDelegate.focusColor != focusColor;
   }
 }

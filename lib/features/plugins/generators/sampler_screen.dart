@@ -8,6 +8,9 @@ import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_controls.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_section.dart';
 import 'package:karbeat/features/source/services/audio_source_import.dart';
 import 'package:karbeat/features/source/services/audio_waveform_services.dart';
 import 'package:karbeat/features/track/view/waveform_painter.dart';
@@ -28,14 +31,11 @@ class SamplerScreen extends AbstractPluginScreen {
   SamplerScreenState createState() => SamplerScreenState();
 }
 
-class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen> {
+class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen>
+    with PluginControls<SamplerScreen> {
   static const double _waveformHeight = 220;
   static const double _gripWidth = 14;
   static const double _gripHeight = 44;
-
-  /// Width of each parameter control; a label and a switch fit beside each
-  /// other.
-  static const double _parameterWidth = 320;
 
   /// Audio source the sampler plays; `null` while it plays its built-in tone.
   int? _sourceId;
@@ -98,25 +98,16 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen> {
     if (sourceId != null && mounted) await _setSource(sourceId);
   }
 
-  double _value(plugin_api.UiPluginParameter spec) {
-    for (final parameter in parameters) {
-      if (parameter.id == spec.id) return parameter.value;
-    }
-    return spec.defaultValue;
-  }
-
-  bool _flag(plugin_api.UiPluginParameter spec) => _value(spec) >= 0.5;
-
   _SamplerShape get _shape => _SamplerShape(
-    start: math.min(_value(SamplerSpecs.start), _value(SamplerSpecs.end)),
-    end: math.max(_value(SamplerSpecs.start), _value(SamplerSpecs.end)),
-    reverse: _flag(SamplerSpecs.reverse),
-    looping: _flag(SamplerSpecs.loop),
-    gain: _value(SamplerSpecs.gain),
-    attackMs: _value(SamplerSpecs.ampEnvAttack),
-    decayMs: _value(SamplerSpecs.ampEnvDecay),
-    sustain: _value(SamplerSpecs.ampEnvSustain),
-    releaseMs: _value(SamplerSpecs.ampEnvRelease),
+    start: math.min(valueOf(SamplerSpecs.start), valueOf(SamplerSpecs.end)),
+    end: math.max(valueOf(SamplerSpecs.start), valueOf(SamplerSpecs.end)),
+    reverse: flagOf(SamplerSpecs.reverse),
+    looping: flagOf(SamplerSpecs.loop),
+    gain: valueOf(SamplerSpecs.gain),
+    attackMs: valueOf(SamplerSpecs.ampEnvAttack),
+    decayMs: valueOf(SamplerSpecs.ampEnvDecay),
+    sustain: valueOf(SamplerSpecs.ampEnvSustain),
+    releaseMs: valueOf(SamplerSpecs.ampEnvRelease),
   );
 
   /// Moves the start or end point by [dx] of a waveform [width] wide,
@@ -139,10 +130,7 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen> {
   }
 
   @override
-  Widget buildPluginBody(BuildContext context) {
-    if (isLoading || errorMessage != null) {
-      return buildDynamicPluginBody(context);
-    }
+  Widget buildInterface(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final sourceId = _sourceId;
     final handle = sourceId == null
@@ -155,9 +143,8 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen> {
         ? (sourceId == null ? _SampleView.tone : null)
         : _SampleView.of(handle);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    return pluginPage([
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildSourceBar(context, sources, sample),
@@ -185,33 +172,88 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen> {
           ),
           const SizedBox(height: 8),
           if (sample != null) _buildReadout(context, sample),
-          const SizedBox(height: 16),
-          for (final MapEntry(key: group, value: groupParameters)
-              in groupedParameters.entries) ...[
-            Text(
-              group,
-              style: TextStyle(
-                color: colors.primary,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+        ],
+      ),
+      PluginColumns(minWidth: 340, children: [_buildPitch(), _buildSample()]),
+      PluginColumns(
+        flex: const [3, 1],
+        minWidth: 240,
+        children: [_buildEnvelope(context), _buildMaster()],
+      ),
+    ]);
+  }
+
+  Widget _buildPitch() {
+    return PluginSection(
+      title: SamplerSpecs.rootNote.group,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          Wrap(
+            runSpacing: 16,
+            children: [
+              knob(
+                SamplerSpecs.rootNote,
+                format: (note) => _noteName(note.round()),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 16,
-              runSpacing: 12,
+              knob(SamplerSpecs.fineTune, format: formatCents),
+            ],
+          ),
+          choice(SamplerSpecs.pitchMode),
+          SizedBox(width: 260, child: toggle(SamplerSpecs.preserveFormants)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSample() {
+    return PluginSection(
+      title: SamplerSpecs.start.group,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          Wrap(
+            runSpacing: 16,
+            children: [
+              knob(SamplerSpecs.start, format: formatFinePercent),
+              knob(SamplerSpecs.end, format: formatFinePercent),
+            ],
+          ),
+          SizedBox(
+            width: 260,
+            child: Column(
               children: [
-                for (final parameter in groupParameters)
-                  SizedBox(
-                    width: _parameterWidth,
-                    child: buildDynamicParameterWidget(parameter),
-                  ),
+                toggle(SamplerSpecs.loop),
+                toggle(SamplerSpecs.reverse),
               ],
             ),
-            const SizedBox(height: 16),
-          ],
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEnvelope(BuildContext context) {
+    return PluginSection(
+      title: SamplerSpecs.ampEnvAttack.group,
+      hint: tr('plugins-synth-envelope-hint'),
+      child: envelopeEditor(context, (
+        attack: SamplerSpecs.ampEnvAttack,
+        decay: SamplerSpecs.ampEnvDecay,
+        sustain: SamplerSpecs.ampEnvSustain,
+        release: SamplerSpecs.ampEnvRelease,
+      ), semanticLabel: SamplerSpecs.ampEnvAttack.group),
+    );
+  }
+
+  Widget _buildMaster() {
+    return PluginSection(
+      title: SamplerSpecs.gain.group,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: knob(SamplerSpecs.gain, format: formatPercent, diameter: 68),
       ),
     );
   }
@@ -400,7 +442,7 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen> {
         ),
         Text(
           tr('plugins-sampler-root', {
-            'note': _noteName(_value(SamplerSpecs.rootNote).round()),
+            'note': _noteName(valueOf(SamplerSpecs.rootNote).round()),
           }),
           style: style,
         ),
