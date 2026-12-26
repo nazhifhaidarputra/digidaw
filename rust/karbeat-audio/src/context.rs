@@ -24,6 +24,7 @@ use crate::{
     commands::{AudioCommand, AudioFeedback, PreparedPluginTelemetry, retiring},
     event::{PluginTarget, TransportFeedback},
     message::TelemetryHub,
+    midi::MidiInputManager,
     playback_sync::{InputClock, OutputClock},
     plugin_catalog::PluginCatalog,
     project_state::ProjectStateFeedback,
@@ -82,6 +83,8 @@ pub struct DawContext {
     pub input_clock: Arc<InputClock>,
     /// Takes being recorded and their file writers.
     pub recordings: Arc<Mutex<RecordingRegistry>>,
+    /// Live MIDI inputs and their queue to the engine. Created here and never replaced.
+    pub midi_input: Arc<MidiInputManager>,
 
     /// Plugin factory registry
     pub plugin_registry: PluginRegistry,
@@ -199,6 +202,7 @@ impl DawContext {
     pub fn with_external_plugins(external_plugins: HostClient) -> Self {
         let plugin_registry = PluginRegistry::new_with_defaults();
         let plugin_catalog = PluginCatalog::new(&plugin_registry);
+        let output_clock = Arc::new(OutputClock::new());
         static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
         Self {
             instance_id: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
@@ -211,7 +215,8 @@ impl DawContext {
             project_state_feedback: Arc::new(Mutex::new(Default::default())),
             stream_guard: None,
             position_consumer: Arc::new(Mutex::new(None)),
-            output_clock: Arc::new(OutputClock::new()),
+            midi_input: Arc::new(MidiInputManager::new(Arc::clone(&output_clock))),
+            output_clock,
             input_clock: Arc::new(InputClock::new()),
             recordings: Arc::default(),
             plugin_registry,

@@ -12,7 +12,9 @@ import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/src/rust/api/audio.dart' as audio_api;
 import 'package:karbeat/src/rust/api/audio_analysis.dart' as analysis_api;
+import 'package:karbeat/features/setting/services/workspace_settings_provider.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/src/rust/api/settings.dart' show UiTransportToggles;
 import 'package:karbeat/src/rust/api/transport.dart' as transport_api;
 
 part 'transport_state.freezed.dart';
@@ -199,6 +201,28 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
     }
   }
 
+  /// Sets the toggles in the engine as they were last left.
+  Future<void> restoreToggles(UiTransportToggles toggles) async {
+    final result = await ref.guardApi(() async {
+      final current = await future;
+      await transport_api.setLooping(ctx: _ctx, val: toggles.looping);
+      audio_api.setMetronomeActive(ctx: _ctx, active: toggles.metronome);
+      transport_api.setCountIn(ctx: _ctx, bars: toggles.countInBars);
+      transport_api.setPunching(ctx: _ctx, active: toggles.punching);
+      state = AsyncData(
+        (state.value ?? current).copyWith(
+          isLooping: toggles.looping,
+          isMetronomeActive: toggles.metronome,
+          countInBars: toggles.countInBars,
+          isPunching: toggles.punching,
+        ),
+      );
+    });
+    if (result.hasError) {
+      AppLogger.warn('Could not restore the transport: ${result.error}');
+    }
+  }
+
   void toggleMetronomeActive() {
     if (!state.hasValue) return;
     final current = state.requireValue;
@@ -207,6 +231,9 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
 
     // Optimistic UI update
     state = AsyncData(current.copyWith(isMetronomeActive: newActiveState));
+    ref
+        .read(workspaceSettingsProvider.notifier)
+        .rememberTransport(metronome: newActiveState);
 
     // Backend call
     unawaited(
@@ -230,6 +257,9 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
       return;
     }
     state = AsyncData(current.copyWith(countInBars: bars));
+    ref
+        .read(workspaceSettingsProvider.notifier)
+        .rememberTransport(countInBars: bars);
   }
 
   /// Limits recording to the punch region, or lets takes record from where
@@ -244,13 +274,17 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
       return;
     }
     state = AsyncData(state.requireValue.copyWith(isPunching: active));
+    ref
+        .read(workspaceSettingsProvider.notifier)
+        .rememberTransport(punching: active);
   }
 
   /// Turns punching on or off. Without a punch region there is nothing to
-  /// record in, so it only explains how to set one.
+  /// record in, so turning it on only explains how to set one.
   void togglePunching() {
     if (!state.hasValue) return;
-    if (ref.read(punchRegionProvider) == null) {
+    final isPunching = state.requireValue.isPunching;
+    if (!isPunching && ref.read(punchRegionProvider) == null) {
       ref
           .read(notificationProvider.notifier)
           .warn(
@@ -259,7 +293,7 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
           );
       return;
     }
-    setPunching(!state.requireValue.isPunching);
+    setPunching(!isPunching);
   }
 
   Future<Result<void>> stop() async {
@@ -288,6 +322,9 @@ class TransportNotifier extends AsyncNotifier<TransportStateData> {
       AppLogger.error("Failed to toggle loop: ${result.error}");
       return ref.notifyErrorResult(Exception(result.error.toString()));
     }
+    ref
+        .read(workspaceSettingsProvider.notifier)
+        .rememberTransport(looping: newLooping);
     return Result.ok(null);
   }
 

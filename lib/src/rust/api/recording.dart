@@ -11,9 +11,9 @@ import 'project.dart';
 part 'recording.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `finish_take`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
-/// Arms an audio track: its input records once the song plays.
+/// Arms a track: its audio input, or the live MIDI played on it, records once the song plays.
 Future<UiStartedTake> startTrackRecording({
   required DawContext ctx,
   required int trackId,
@@ -27,7 +27,7 @@ Future<List<int>> getRecordingTracks({required DawContext ctx}) =>
     RustLib.instance.api.crateApiRecordingGetRecordingTracks(ctx: ctx);
 
 /// Ends a track's take and places what it recorded as a clip. Returns the updated track, or
-/// `None` when the take recorded no audio.
+/// `None` when the take recorded nothing.
 Future<UiTrack?> stopTrackRecording({
   required DawContext ctx,
   required int trackId,
@@ -45,6 +45,16 @@ Future<List<UiTrack>> stopAllRecordings({required DawContext ctx}) =>
 Stream<UiRecordingProgress> createRecordingStream({required DawContext ctx}) =>
     RustLib.instance.api.crateApiRecordingCreateRecordingStream(ctx: ctx);
 
+/// A note of a MIDI take. Ticks count from the start of the take.
+@freezed
+sealed class UiRecordedNote with _$UiRecordedNote {
+  const factory UiRecordedNote({
+    required int key,
+    required int startTick,
+    required int duration,
+  }) = _UiRecordedNote;
+}
+
 /// What a take recorded since its last report.
 @freezed
 sealed class UiRecordingProgress with _$UiRecordingProgress {
@@ -55,6 +65,9 @@ sealed class UiRecordingProgress with _$UiRecordingProgress {
     required int sampleRate,
     required int peakOffset,
     required Float32List peaks,
+    required int noteOffset,
+    required List<UiRecordedNote> notes,
+    required List<UiRecordedNote> heldNotes,
     required bool ended,
   }) = _UiRecordingProgress;
 }

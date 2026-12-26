@@ -17,6 +17,7 @@ pub mod pattern;
 pub mod plugin;
 pub mod plugins;
 pub mod project;
+pub mod midi_input;
 pub mod recording;
 pub mod sample_browser;
 pub mod serialization;

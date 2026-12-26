@@ -21,7 +21,8 @@ use karbeat_settings::{
     AppearanceSettings, AudioPreferences, AutomationTemplate, AutomationTemplates, BackgroundCrop,
     BackgroundFit, ColorPalette, ColorThemeChoice, CurveType, FontChoice, GeneralSettings,
     LogLevel, LogSettings, PluginFavorites, PluginScanSettings, RecentProjects, Recovered,
-    SettingsError, SettingsStore, ShortcutChord, TemplatePoint, ThemeMode,
+    SettingsError, SettingsStore, ShortcutChord, TemplatePoint, ThemeMode, TransportToggles,
+    WorkspaceSettings,
 };
 use parking_lot::RwLock;
 
@@ -226,6 +227,75 @@ pub fn save_show_recent_projects(visible: bool) -> anyhow::Result<UiGeneralSetti
 }
 
 // =======================================
+// Workspace
+// =======================================
+
+/// The workspace as it was last left.
+#[derive(Clone, Debug)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiWorkspaceSettings {
+    /// Height of the top bar in logical pixels.
+    pub top_bar_height: f64,
+    pub snap_to_grid: bool,
+    pub follow_playhead: bool,
+    pub transport: UiTransportToggles,
+}
+
+/// Toggles of the control panel the engine plays and records by.
+#[derive(Clone, Debug)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiTransportToggles {
+    pub looping: bool,
+    pub metronome: bool,
+    pub punching: bool,
+    /// Bars counted in before playback that records; 0 starts at once.
+    pub count_in_bars: u8,
+}
+
+impl From<&WorkspaceSettings> for UiWorkspaceSettings {
+    fn from(workspace: &WorkspaceSettings) -> Self {
+        Self {
+            top_bar_height: workspace.top_bar_height,
+            snap_to_grid: workspace.snap_to_grid,
+            follow_playhead: workspace.follow_playhead,
+            transport: UiTransportToggles {
+                looping: workspace.transport.looping,
+                metronome: workspace.transport.metronome,
+                punching: workspace.transport.punching,
+                count_in_bars: workspace.transport.count_in_bars,
+            },
+        }
+    }
+}
+
+impl From<UiWorkspaceSettings> for WorkspaceSettings {
+    fn from(workspace: UiWorkspaceSettings) -> Self {
+        Self {
+            top_bar_height: workspace.top_bar_height,
+            snap_to_grid: workspace.snap_to_grid,
+            follow_playhead: workspace.follow_playhead,
+            transport: TransportToggles {
+                looping: workspace.transport.looping,
+                metronome: workspace.transport.metronome,
+                punching: workspace.transport.punching,
+                count_in_bars: workspace.transport.count_in_bars,
+            },
+        }
+    }
+}
+
+pub fn load_workspace_settings() -> anyhow::Result<UiWorkspaceSettings> {
+    read(|store| (&store.preferences().workspace).into())
+}
+
+pub fn save_workspace_settings(settings: UiWorkspaceSettings) -> anyhow::Result<()> {
+    write(|store| {
+        store.update_preferences(|preferences| preferences.workspace = settings.into())?;
+        Ok(())
+    })
+}
+
+// =======================================
 // Audio
 // =======================================
 
@@ -240,6 +310,8 @@ pub struct UiAudioPreferences {
     pub input_enabled: bool,
     /// `None` uses the system default input.
     pub input_device: Option<String>,
+    /// Names of the MIDI controllers turned off.
+    pub disabled_midi_controllers: Vec<String>,
     pub sample_rate: u32,
     pub block_size: u32,
     /// `None` uses the built-in click.
@@ -261,6 +333,7 @@ impl From<&AudioPreferences> for UiAudioPreferences {
             output_device: audio.output_device.clone(),
             input_enabled: audio.input_enabled,
             input_device: audio.input_device.clone(),
+            disabled_midi_controllers: audio.disabled_midi_controllers.clone(),
             sample_rate,
             block_size,
             metronome_sound: optional_path_string(audio.metronome_sound.as_ref()),
@@ -301,6 +374,10 @@ pub fn save_audio_input(
         audio.input_enabled = enabled;
         audio.input_device = device_id;
     })
+}
+
+pub fn save_disabled_midi_controllers(names: Vec<String>) -> anyhow::Result<UiAudioPreferences> {
+    update_audio(|audio| audio.disabled_midi_controllers = names)
 }
 
 pub fn save_audio_dsp(sample_rate: u32, block_size: u32) -> anyhow::Result<UiAudioPreferences> {

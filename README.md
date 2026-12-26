@@ -12,13 +12,13 @@ The project is desktop-first today: **Linux x64 and Windows x64 are released**. 
 
 - **Audio engine**: A real-time Rust engine built on [CPAL](https://github.com/RustAudio/cpal), with pre-allocated buffers, lock-free telemetry, and a dedicated DSP path.
 - **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. The Time Rift tool drags empty room open at any point, moving everything after it on every track. Automation regions can be named, copied, saved as templates, and dissolved, and a Clips panel lists every clip and region in the project. Undo and redo are backed by the engine's action history.
-- **Piano roll**: MIDI note drawing and editing, note copy/paste, sustain pedal, pitch bend and CC lanes, and an on-screen MIDI keyboard.
+- **Piano roll**: MIDI note drawing and editing, note copy/paste, sustain pedal, pitch bend and CC lanes, and an on-screen MIDI keyboard with velocity, sustain, pitch and mod wheels, and a knob for any controller.
 - **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters. Every effect slot has an automatable wet/dry Mix, a master scope shows the output as a waveform or a spectrum, and a meter shows its loudness (LUFS) and peak.
 - **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Delay, Pitch Shifter, Sidechain Compressor, and Stereo Shaper effects.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.
 - **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and Rubber Band for offline renders.
 - **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, a manual tempo for sources the detector gets wrong, and fit-to-tempo for audio sources.
-- **Recording and input**: Audio input recording and monitoring, with count-in, punch in/out, and auxiliary input handling.
+- **Recording and input**: Audio input recording and monitoring, and MIDI recording from the on-screen keyboard and, on Linux and Windows, hardware controllers, both with count-in and punch in/out. Auxiliary input handling.
 - **Projects and export**: `.dgdaw` project files, MIDI file import and export, and WAV, MP3, FLAC, and OGG export with metadata.
 - **Audio and device setup**: Host and device selection through CPAL, including ASIO, WASAPI, JACK, ALSA, and CoreAudio where available.
 - **Reliability**: Auto-save, crash recovery, local crash reports, diagnostic logging, and a startup recovery prompt.
@@ -129,6 +129,7 @@ To keep a limit for every command in a shell session, export it once: `export CA
 - [x] MIDI file (`.mid`) import onto sampler tracks
 - [x] MIDI file (`.mid`) export of the MIDI tracks
 - [x] Count-in and punch in/out for recording
+- [x] MIDI recording from the on-screen keyboard and hardware controllers
 - [x] Automation regions and a Clips panel
 - [x] Time Rift tool for opening empty room across the whole arrangement
 - [x] Stereo Shaper effect and a wet/dry Mix on every effect slot

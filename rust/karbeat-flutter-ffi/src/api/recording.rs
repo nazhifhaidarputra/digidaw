@@ -1,4 +1,4 @@
-//! Recording device input to audio clips on audio tracks.
+//! Recording device input to audio clips and live MIDI to MIDI clips.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -8,7 +8,10 @@ use std::{
 };
 
 use flutter_rust_bridge::frb;
-use karbeat_audio::recording::{TakeFinisher, TakeProgress};
+use karbeat_audio::{
+    midi::RecordedMidiNote,
+    recording::{FinishedTake, TakeFinisher, TakeProgress},
+};
 use karbeat_core::shared::id::*;
 use karbeat_core_api::{
     audio_waveform_api,
@@ -32,6 +35,25 @@ pub struct UiStartedTake {
     pub enabled_input: bool,
 }
 
+/// A note of a MIDI take. Ticks count from the start of the take.
+#[derive(Clone, Copy, Debug)]
+#[frb(dart_metadata=("freezed"))]
+pub struct UiRecordedNote {
+    pub key: u8,
+    pub start_tick: u64,
+    pub duration: u64,
+}
+
+impl From<RecordedMidiNote> for UiRecordedNote {
+    fn from(note: RecordedMidiNote) -> Self {
+        Self {
+            key: note.key,
+            start_tick: note.start_tick,
+            duration: note.duration,
+        }
+    }
+}
+
 /// What a take recorded since its last report.
 #[derive(Clone, Debug)]
 #[frb(dart_metadata=("freezed"))]
@@ -46,6 +68,12 @@ pub struct UiRecordingProgress {
     pub peak_offset: usize,
     /// New lowest/highest sample pairs, one pair per 256 frames.
     pub peaks: Vec<f32>,
+    /// Index of the first of `notes` within a MIDI take.
+    pub note_offset: usize,
+    /// Notes of a MIDI take that ended since the last report.
+    pub notes: Vec<UiRecordedNote>,
+    /// Notes of a MIDI take still held, as long as they are so far.
+    pub held_notes: Vec<UiRecordedNote>,
     /// Whether the engine stopped recording the take, because the song stopped or was
     /// seeked; finish it with [`stop_track_recording`].
     pub ended: bool,
@@ -60,12 +88,15 @@ impl From<TakeProgress> for UiRecordingProgress {
             sample_rate: value.sample_rate,
             peak_offset: value.peak_offset,
             peaks: value.peaks,
+            note_offset: value.midi.note_offset,
+            notes: value.midi.notes.into_iter().map(Into::into).collect(),
+            held_notes: value.midi.held.into_iter().map(Into::into).collect(),
             ended: value.ended,
         }
     }
 }
 
-/// Arms an audio track: its input records once the song plays.
+/// Arms a track: its audio input, or the live MIDI played on it, records once the song plays.
 pub fn start_track_recording(ctx: &DawContext, track_id: u64) -> Result<UiStartedTake, String> {
     project_ctx!(ctx);
     recording_api::start_track_recording(ctx, TrackId::from_u64(track_id))
@@ -85,7 +116,7 @@ pub fn get_recording_tracks(ctx: &DawContext) -> Vec<u64> {
 }
 
 /// Ends a track's take and places what it recorded as a clip. Returns the updated track, or
-/// `None` when the take recorded no audio.
+/// `None` when the take recorded nothing.
 pub async fn stop_track_recording(
     ctx: &DawContext,
     track_id: u64,
@@ -144,6 +175,15 @@ fn finish_take(ctx: &DawContext, finisher: TakeFinisher) -> Result<Option<UiTrac
     let Some(take) = finisher.wait().map_err(|error| format!("{error:#}"))? else {
         return Ok(None);
     };
+    let take = match take {
+        FinishedTake::Audio(take) => take,
+        FinishedTake::Midi(take) => {
+            let mut core = ctx.project_write();
+            let track = recording_api::commit_midi_take(&mut core, take)
+                .map_err(|error| format!("{error:#}"))?;
+            return Ok(Some(UiTrack::from_track(&track, &core.app_state)));
+        }
+    };
     let pending = recording_api::begin_take_import(&ctx.read(), &take)
         .map_err(|error| format!("{error:#}"))?;
     let completed =
@@ -174,7 +214,10 @@ pub fn create_recording_stream(
                         take.ended,
                         take.start_playhead_samples.is_some(),
                     );
-                    if sent.get(&take.track_id) == Some(&state) && take.peaks.is_empty() {
+                    if sent.get(&take.track_id) == Some(&state)
+                        && take.peaks.is_empty()
+                        && take.midi.notes.is_empty()
+                    {
                         continue;
                     }
                     sent.insert(take.track_id, state);

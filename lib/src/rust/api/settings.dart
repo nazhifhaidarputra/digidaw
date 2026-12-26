@@ -11,7 +11,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'settings.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `audio_preferences`, `auto_save_settings`, `automation_templates`, `curve_type_dto`, `curve_type`, `display_path`, `general_settings`, `history_limit_is_valid`, `metronome_folder`, `non_empty_path`, `not_open`, `optional_path_string`, `path_string`, `read`, `record_recent_project`, `remember_sample_folder`, `sample_folders`, `store_language`, `store_plugin_scan`, `stored_language`, `stored_plugin_scan`, `update_audio`, `write`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Loads the settings from `<support_dir>/settings`. Call once at startup, before any other
 /// settings function; later calls change nothing and report no recovered files.
@@ -49,6 +49,14 @@ Future<UiGeneralSettings> saveShowRecentProjects({required bool visible}) =>
       visible: visible,
     );
 
+Future<UiWorkspaceSettings> loadWorkspaceSettings() =>
+    RustLib.instance.api.crateApiSettingsLoadWorkspaceSettings();
+
+Future<void> saveWorkspaceSettings({required UiWorkspaceSettings settings}) =>
+    RustLib.instance.api.crateApiSettingsSaveWorkspaceSettings(
+      settings: settings,
+    );
+
 Future<UiAudioPreferences> loadAudioPreferences() =>
     RustLib.instance.api.crateApiSettingsLoadAudioPreferences();
 
@@ -66,6 +74,12 @@ Future<UiAudioPreferences> saveAudioInput({
 }) => RustLib.instance.api.crateApiSettingsSaveAudioInput(
   enabled: enabled,
   deviceId: deviceId,
+);
+
+Future<UiAudioPreferences> saveDisabledMidiControllers({
+  required List<String> names,
+}) => RustLib.instance.api.crateApiSettingsSaveDisabledMidiControllers(
+  names: names,
 );
 
 Future<UiAudioPreferences> saveAudioDsp({
@@ -175,6 +189,7 @@ sealed class UiAudioPreferences with _$UiAudioPreferences {
     String? outputDevice,
     required bool inputEnabled,
     String? inputDevice,
+    required List<String> disabledMidiControllers,
     required int sampleRate,
     required int blockSize,
     String? metronomeSound,
@@ -394,3 +409,25 @@ class UiShortcutChord {
 }
 
 enum UiThemeMode { system, light, dark }
+
+/// Toggles of the control panel the engine plays and records by.
+@freezed
+sealed class UiTransportToggles with _$UiTransportToggles {
+  const factory UiTransportToggles({
+    required bool looping,
+    required bool metronome,
+    required bool punching,
+    required int countInBars,
+  }) = _UiTransportToggles;
+}
+
+/// The workspace as it was last left.
+@freezed
+sealed class UiWorkspaceSettings with _$UiWorkspaceSettings {
+  const factory UiWorkspaceSettings({
+    required double topBarHeight,
+    required bool snapToGrid,
+    required bool followPlayhead,
+    required UiTransportToggles transport,
+  }) = _UiWorkspaceSettings;
+}

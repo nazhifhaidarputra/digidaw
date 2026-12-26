@@ -485,3 +485,43 @@ fn a_hand_edited_recent_list_is_deduplicated() {
         [PathBuf::from("/p/a.dgdaw"), PathBuf::from("/p/b.dgdaw")]
     );
 }
+
+#[test]
+fn the_workspace_loads_back_as_it_was_left() {
+    let dir = tempdir().unwrap();
+    let (mut store, _) = open(&dir);
+    let left = WorkspaceSettings {
+        top_bar_height: 92.5,
+        snap_to_grid: true,
+        follow_playhead: true,
+        transport: TransportToggles {
+            looping: true,
+            metronome: true,
+            punching: true,
+            count_in_bars: 2,
+        },
+    };
+    store
+        .update_preferences(|preferences| preferences.workspace = left.clone())
+        .unwrap();
+    assert_eq!(open(&dir).0.preferences().workspace, left);
+}
+
+#[test]
+fn workspace_values_out_of_range_take_their_defaults() {
+    let dir = tempdir().unwrap();
+    write(
+        settings_file(&dir),
+        "[workspace]\ntop_bar_height = 5000.0\nsnap_to_grid = true\n\
+         [workspace.transport]\ncount_in_bars = 9\nlooping = \"yes\"\nmetronome = true\n",
+    )
+    .unwrap();
+
+    let (store, _) = open(&dir);
+    let workspace = &store.preferences().workspace;
+    assert_eq!(workspace.top_bar_height, 30.0);
+    assert!(workspace.snap_to_grid);
+    assert_eq!(workspace.transport.count_in_bars, 0);
+    assert!(!workspace.transport.looping);
+    assert!(workspace.transport.metronome);
+}

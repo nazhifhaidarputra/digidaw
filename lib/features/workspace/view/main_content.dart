@@ -15,12 +15,14 @@ import 'package:karbeat/features/mixer/view/mixer_screen.dart';
 import 'package:karbeat/features/piano_roll/view/piano_roll_screen.dart';
 import 'package:karbeat/features/source/view/source_list_screen.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
+import 'package:karbeat/features/setting/services/workspace_settings_provider.dart';
 import 'package:karbeat/features/track/view/track_list_screen.dart';
 import 'package:karbeat/features/workspace/view/workspace_info_bar.dart';
 import 'package:karbeat/shared/enums/global.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/core/utils/logger.dart';
+import 'package:multi_split_view/multi_split_view.dart';
 
 class MainContent extends ConsumerStatefulWidget {
   const MainContent({super.key});
@@ -37,8 +39,8 @@ class _MainContentState extends ConsumerState<MainContent>
   late final ProviderSubscription<int?> _patternSubscription;
 
   /// Kept here so the information bar keeps its height when the window gets
-  /// narrow for a while.
-  final _infoBarSplitController = WorkspaceInfoBarSplit.createController();
+  /// narrow for a while. Starts at the height the bar was last left at.
+  late final MultiSplitViewController _infoBarSplitController;
   bool _telemetryActive = false;
   static const _telemetryInterval = Duration(microseconds: 33333);
   Duration _lastTelemetryPoll = -_telemetryInterval;
@@ -46,6 +48,9 @@ class _MainContentState extends ConsumerState<MainContent>
   @override
   void initState() {
     super.initState();
+    _infoBarSplitController = WorkspaceInfoBarSplit.createController(
+      height: ref.read(workspaceSettingsProvider).topBarHeight,
+    );
     _dawContext = ref.read(projectProvider.notifier).dawContext;
     _mixerTelemetryTicker = createTicker((elapsed) {
       // The engine publishes telemetry at ~30 Hz; polling at display refresh
@@ -150,6 +155,9 @@ class _MainContentState extends ConsumerState<MainContent>
                         right: false,
                         child: WorkspaceInfoBarSplit(
                           controller: _infoBarSplitController,
+                          onResized: ref
+                              .read(workspaceSettingsProvider.notifier)
+                              .rememberTopBarHeight,
                           child: _buildMainContentNavigator(currentView),
                         ),
                       )

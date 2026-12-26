@@ -4,11 +4,17 @@
 mod tests {
     use crate as api;
     use crate::{audio_waveform_api, recording_api, test::helpers::make_seeded_ctx, track_api};
+    use karbeat_audio::midi::{RecordedMidi, RecordedMidiNote};
+    use karbeat_audio::recording::RecordedMidiTake;
     use karbeat_audio::recording::RecordedTake;
+    use karbeat_core::core::project::track::controller_lane::{
+        ControllerLane, ControllerPoint, ControllerShape, ControllerTarget,
+    };
     use karbeat_core::{
         core::project::{DawSource, TrackInputSettings},
         shared::TrackId,
     };
+    use karbeat_utils::types::NormalizedF32;
 
     use crate::test::helpers::make_ctx;
     use karbeat_audio::commands::AudioCommand;
@@ -43,6 +49,7 @@ mod tests {
             path,
             name: "Recording_2026-10-30T14:05:33+07:00".into(),
             start_playhead_samples: 48_000,
+            start_tick: 1_920,
             frames,
             sample_rate: 48_000,
         }
@@ -104,7 +111,7 @@ mod tests {
     }
 
     #[test]
-    fn arming_turns_the_input_on_and_midi_tracks_cannot_record() {
+    fn arming_an_audio_track_turns_the_input_on() {
         let (mut ctx, _engine) = ctx_with_engine_queue();
         let track = track_api::add_new_audio_track(&mut ctx);
         let started = recording_api::start_track_recording(&mut ctx, track.id).expect("arms");
@@ -113,17 +120,94 @@ mod tests {
         let again = track_api::add_new_audio_track(&mut ctx);
         let second = recording_api::start_track_recording(&mut ctx, again.id).expect("arms");
         assert!(!second.enabled_input);
+    }
 
-        let (seeded, ..) = make_seeded_ctx();
-        let midi = seeded
-            .app_state
-            .tracks
+    /// A MIDI take on `track_id` with a held chord under the pedal, starting on bar 2.
+    fn midi_take(track_id: TrackId) -> RecordedMidiTake {
+        let note = |key, start_tick, duration| RecordedMidiNote {
+            key,
+            velocity: 90,
+            start_tick,
+            duration,
+        };
+        RecordedMidiTake {
+            track_id,
+            name: "Recording".into(),
+            midi: RecordedMidi {
+                start_tick: 3_840,
+                length_ticks: 5_000,
+                notes: vec![note(64, 480, 240), note(60, 0, 960)],
+                controller_lanes: vec![ControllerLane::new(
+                    ControllerTarget::SUSTAIN,
+                    vec![ControllerPoint {
+                        tick: 0,
+                        value: NormalizedF32::new(1.0),
+                        shape: ControllerShape::Hold,
+                    }],
+                )],
+            },
+        }
+    }
+
+    #[test]
+    fn a_midi_take_becomes_a_new_clip_and_pattern_in_one_undo_step() {
+        let (mut ctx, _, midi, _) = make_seeded_ctx();
+        let clips = ctx.app_state.tracks[midi].clips.len();
+        let patterns = ctx.app_state.pattern_pool.len();
+        let steps = ctx.history.undo_stack.len();
+
+        let track = recording_api::commit_midi_take(&mut ctx, midi_take(midi)).expect("commits");
+        assert_eq!(track.clips.len(), clips + 1);
+        assert_eq!(ctx.history.undo_stack.len(), steps + 1);
+        let clip = track
+            .clips
             .iter()
-            .find(|(_, track)| track.generator.is_some())
-            .map(|(id, _)| id)
-            .expect("the seeded project has a MIDI track");
-        let mut seeded = seeded;
-        assert!(recording_api::start_track_recording(&mut seeded, midi).is_err());
+            .map(|id| &ctx.app_state.clips_pool[*id])
+            .find(|clip| clip.name == "Recording")
+            .expect("the clip is named after the take");
+        assert_eq!(clip.time.start_time_raw(), 3_840);
+        assert_eq!(clip.time.loop_length_raw(), 5_000);
+        let Some(DawSource::Midi(pattern_id)) = clip.source else {
+            panic!("a MIDI take is a pattern clip");
+        };
+        let pattern = &ctx.app_state.pattern_pool[pattern_id];
+        let notes: Vec<_> = pattern
+            .notes
+            .iter()
+            .map(|note| (note.key, note.start_tick, note.duration, note.velocity))
+            .collect();
+        assert_eq!(notes, [(60, 0, 960, 90), (64, 480, 240, 90)]);
+        assert!(pattern.controller_lane(ControllerTarget::SUSTAIN).is_some());
+
+        api::undo(&mut ctx).expect("undo");
+        assert_eq!(ctx.app_state.tracks[midi].clips.len(), clips);
+        assert_eq!(ctx.app_state.pattern_pool.len(), patterns);
+        api::redo(&mut ctx).expect("redo");
+        assert_eq!(ctx.app_state.tracks[midi].clips.len(), clips + 1);
+        assert_eq!(ctx.app_state.pattern_pool[pattern_id].notes.len(), 2);
+    }
+
+    #[test]
+    fn a_midi_take_whose_track_is_gone_leaves_nothing_behind() {
+        let mut ctx = make_ctx();
+        let patterns = ctx.app_state.pattern_pool.len();
+        assert!(recording_api::commit_midi_take(&mut ctx, midi_take(TrackId::from(99))).is_err());
+        assert_eq!(ctx.app_state.pattern_pool.len(), patterns);
+    }
+
+    #[test]
+    fn arming_a_midi_track_leaves_the_audio_input_off() {
+        let (mut ctx, _, midi, _) = make_seeded_ctx();
+        let (producer, mut engine) = rtrb::RingBuffer::new(64);
+        *ctx.command_sender.lock() = Some(producer);
+        let started = recording_api::start_track_recording(&mut ctx, midi).expect("arms");
+        assert!(!started.enabled_input);
+        assert!(!ctx.audio_runtime_settings.read().requested_input.enabled);
+        assert_eq!(recording_api::recording_tracks(&ctx), vec![midi]);
+
+        let finisher = recording_api::end_track_recording(&mut ctx, midi).expect("ends");
+        drop(from_fn(|| engine.pop().ok()).collect::<Vec<_>>());
+        assert_eq!(finisher.wait().expect("ends"), None, "nothing was played");
     }
 
     #[test]

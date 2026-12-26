@@ -46,6 +46,8 @@ pub mod hosted_plugin;
 pub mod init;
 /// Cross-thread response and telemetry registry types.
 pub mod message;
+/// Live MIDI from the on-screen keyboard and hardware controllers.
+pub mod midi;
 /// Placeholder endpoint used when a hosted plugin cannot be restored.
 pub mod missing_plugin;
 /// Output clock and relay that show transport feedback when its audio is heard.

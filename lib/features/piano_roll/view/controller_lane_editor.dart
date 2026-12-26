@@ -21,8 +21,8 @@ const maxControllerNumber = 119;
 /// The sustain pedal, the lane the editor opens with.
 const sustainPedal = UiControllerTarget.control(number: 64);
 
-/// Controllers the lane menu always offers.
-const _commonControllers = [
+/// Controllers a controller menu always offers.
+const commonControllers = [
   sustainPedal,
   UiControllerTarget.pitchBend(),
   UiControllerTarget.control(number: 1),
@@ -250,7 +250,7 @@ class _ControllerLanePanelState extends ConsumerState<ControllerLanePanel> {
       .setControllerLane(widget.target, points);
 
   Future<void> _pickTarget(UiControllerTarget? target) async {
-    final picked = target ?? await _askControllerNumber(context);
+    final picked = target ?? await askControllerNumber(context);
     if (picked != null && mounted) widget.onTargetChanged(picked);
   }
 
@@ -380,7 +380,7 @@ class _LaneHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final used = {for (final lane in lanes) lane.target};
-    final targets = {..._commonControllers, ...used, target};
+    final targets = {...commonControllers, ...used, target};
     final value = readout;
 
     return Container(
@@ -446,7 +446,7 @@ class _LaneHeader extends StatelessWidget {
 }
 
 /// Asks for a control change number; null when cancelled.
-Future<UiControllerTarget?> _askControllerNumber(BuildContext context) async {
+Future<UiControllerTarget?> askControllerNumber(BuildContext context) async {
   final number = await showDialog<int>(
     context: context,
     builder: (_) => const _ControllerNumberDialog(),

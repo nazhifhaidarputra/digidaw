@@ -32,7 +32,9 @@ import 'package:karbeat/features/setting/services/host_devices_settings_provider
 import 'package:karbeat/features/setting/services/language_provider.dart';
 import 'package:karbeat/features/setting/services/log_provider.dart';
 import 'package:karbeat/features/setting/services/metronome_sound_provider.dart';
+import 'package:karbeat/features/setting/services/midi_controllers_provider.dart';
 import 'package:karbeat/features/setting/services/plugin_settings_provider.dart';
+import 'package:karbeat/features/setting/services/workspace_settings_provider.dart';
 import 'package:karbeat/features/workspace/view/main_screen.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/api/settings.dart';
@@ -170,9 +172,13 @@ class _KarbeatAppState extends ConsumerState<KarbeatApp> {
           .read(hostDevicesSettingsProvider.notifier)
           .initialize(dawContext);
       if (!mounted) return;
+      await ref.read(midiControllersProvider.notifier).initialize(dawContext);
+      if (!mounted) return;
       await ref.read(audioSettingsProvider.notifier).initialize(dawContext);
       if (!mounted) return;
       await ref.read(metronomeSoundProvider.notifier).initialize(dawContext);
+      if (!mounted) return;
+      await ref.read(workspaceSettingsProvider.notifier).initialize();
       if (!mounted) return;
       await ref.read(logProvider.notifier).initialize();
       if (!mounted) return;

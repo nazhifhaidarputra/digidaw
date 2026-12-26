@@ -5,13 +5,16 @@ import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/core/utils/formatter.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
+import 'package:karbeat/features/setting/services/workspace_settings_provider.dart';
 import 'package:karbeat/features/workspace/models/browser_panel_state.dart';
 import 'package:karbeat/features/workspace/services/sample_browser_service.dart';
 import 'package:karbeat/shared/enums/global.dart';
 import 'package:karbeat/shared/models/grid.dart';
 import 'package:karbeat/shared/models/interaction_target.dart';
 import 'package:karbeat/shared/models/menu_group.dart';
+import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart' show DawContext;
+import 'package:karbeat/src/rust/api/settings.dart' show UiWorkspaceSettings;
 import 'package:karbeat/src/rust/api/sample_browser.dart'
     show
         UiSampleFolderEvent,
@@ -29,11 +32,30 @@ abstract class FloatingMidiKeyboardFieldState
     with _$FloatingMidiKeyboardFieldState {
   const FloatingMidiKeyboardFieldState._(); // enables custom methods
 
+  /// Fewest and most keys the keyboard shows.
+  static const minKeyRange = 12;
+  static const maxKeyRange = 36;
+
+  static const minScale = 0.6;
+  static const maxScale = 1.8;
+
   const factory FloatingMidiKeyboardFieldState({
+    /// Synth the keyboard plays; null plays the armed MIDI tracks, or else the
+    /// selected one.
     int? selectedGeneratorId,
     @Default(48) int baseKey,
     @Default(24) int keyRange,
     @Default(false) bool showed,
+
+    /// Size of the panel, 1 at its normal size.
+    @Default(1.0) double scale,
+
+    /// Velocity of the keys, 1 to 127.
+    @Default(100) int velocity,
+
+    /// Controller the keyboard's assignable knob moves; expression at first.
+    @Default(UiControllerTarget.control(number: 11))
+    UiControllerTarget knobTarget,
   }) = _FloatingMidiKeyboardFieldState;
 
   /// Scientific pitch octave of [baseKey], where C4 is note 60.
@@ -55,7 +77,7 @@ abstract class FloatingMidiKeyboardFieldState
     return FloatingMidiKeyboardFieldState(
       selectedGeneratorId: selectedGeneratorId,
       baseKey: baseKey.clamp(21, 120),
-      keyRange: keyRange.clamp(12, 24),
+      keyRange: keyRange.clamp(minKeyRange, maxKeyRange),
       showed: showed,
     );
   }
@@ -240,11 +262,25 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
   /// Toggle snap-to-grid on or off.
   void toggleSnapToGrid() {
     state = state.copyWith(snapToGrid: !state.snapToGrid);
+    ref
+        .read(workspaceSettingsProvider.notifier)
+        .rememberSnapToGrid(state.snapToGrid);
   }
 
   /// Toggle whether the views scroll to follow the playhead.
   void toggleFollowPlayhead() {
     state = state.copyWith(followPlayhead: !state.followPlayhead);
+    ref
+        .read(workspaceSettingsProvider.notifier)
+        .rememberFollowPlayhead(state.followPlayhead);
+  }
+
+  /// Sets the toggles as they were last left.
+  void restoreToggles(UiWorkspaceSettings settings) {
+    state = state.copyWith(
+      snapToGrid: settings.snapToGrid,
+      followPlayhead: settings.followPlayhead,
+    );
   }
 
   /// Toggle whether resizing audio clips stretches their audio.
@@ -483,7 +519,10 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
   void setMidiKeyboardRange(int range) {
     state = state.copyWith(
       floatingMidiKeyboardState: state.floatingMidiKeyboardState.copyWith(
-        keyRange: range.clamp(12, 24),
+        keyRange: range.clamp(
+          FloatingMidiKeyboardFieldState.minKeyRange,
+          FloatingMidiKeyboardFieldState.maxKeyRange,
+        ),
       ),
     );
   }
@@ -492,6 +531,33 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     state = state.copyWith(
       floatingMidiKeyboardState: state.floatingMidiKeyboardState.copyWith(
         selectedGeneratorId: generatorId,
+      ),
+    );
+  }
+
+  void setMidiKeyboardScale(double scale) {
+    state = state.copyWith(
+      floatingMidiKeyboardState: state.floatingMidiKeyboardState.copyWith(
+        scale: scale.clamp(
+          FloatingMidiKeyboardFieldState.minScale,
+          FloatingMidiKeyboardFieldState.maxScale,
+        ),
+      ),
+    );
+  }
+
+  void setMidiKeyboardVelocity(int velocity) {
+    state = state.copyWith(
+      floatingMidiKeyboardState: state.floatingMidiKeyboardState.copyWith(
+        velocity: velocity.clamp(1, 127),
+      ),
+    );
+  }
+
+  void setMidiKeyboardKnob(UiControllerTarget target) {
+    state = state.copyWith(
+      floatingMidiKeyboardState: state.floatingMidiKeyboardState.copyWith(
+        knobTarget: target,
       ),
     );
   }

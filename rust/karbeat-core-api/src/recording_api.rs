@@ -1,8 +1,9 @@
-//! Recording device input to audio clips.
+//! Recording device input to audio clips and live MIDI to MIDI clips.
 //!
 //! A take starts armed: its file and writer exist, and the engine records into it once the
 //! song plays. Ending it waits for the writer, then the file is imported like any audio source
-//! and placed as a clip where the take started, as one undoable step.
+//! and placed as a clip where the take started, as one undoable step. A MIDI take has no file:
+//! its notes and controller lanes become a new pattern instead.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,14 +11,16 @@ use std::sync::Arc;
 use karbeat_audio::{
     commands::AudioCommand,
     context::DawContext,
-    engine::InputSource,
-    recording::{RecordedTake, TakeClocks, TakeFinisher, TakeRequest},
+    engine::{InputSource, RecordTake},
+    midi::RecordedMidiNote,
+    recording::{RecordedMidiTake, RecordedTake, TakeClocks, TakeFinisher, TakeRequest},
 };
 use karbeat_core::core::{
-    history::actions::ClipEditRecorder,
-    project::{AudioTrack, ClipSourceType, TickScale, TrackType},
+    history::actions::{Batch, ClipEditRecorder, PatternsAdded},
+    project::{AudioTrack, ClipSourceType, Note, Pattern, TrackType},
 };
 use karbeat_core::shared::id::*;
+use karbeat_host::retire::Retiree;
 
 use crate::{
     audio_settings_api::select_input,
@@ -42,7 +45,11 @@ pub struct StartedTake {
     pub enabled_input: bool,
 }
 
-/// Arms `track_id` to record its input once the song plays.
+/// Undo step of a MIDI take.
+const RECORD_MIDI: &str = "Record MIDI";
+
+/// Arms `track_id` to record once the song plays: its device input on an audio track, and live
+/// MIDI on a MIDI track.
 ///
 /// The take's WAV file goes in the project's session folder, so saving the project packs it.
 /// Turns the device input on when it is off.
@@ -55,9 +62,15 @@ pub fn start_track_recording(
         .tracks
         .get(track_id)
         .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
+    if track.track_type == TrackType::Midi {
+        start_midi_recording(ctx, track_id)?;
+        return Ok(StartedTake {
+            enabled_input: false,
+        });
+    }
     anyhow::ensure!(
         track.track_type == TrackType::Audio,
-        "Only audio tracks record device input"
+        "Only audio and MIDI tracks record"
     );
     let source = InputSource::from(&track.input);
     anyhow::ensure!(
@@ -85,6 +98,28 @@ pub fn start_track_recording(
         output: Arc::clone(&ctx.output_clock),
     };
     let take = ctx.recordings.lock().begin(request, clocks)?;
+    send_take(ctx, track_id, take)?;
+    Ok(StartedTake { enabled_input })
+}
+
+/// Arms `track_id` to record the live MIDI played on it.
+fn start_midi_recording(ctx: &mut DawContext, track_id: TrackId) -> anyhow::Result<()> {
+    let sample_rate = ctx.audio_runtime_settings.read().requested_dsp.sample_rate;
+    let take = ctx.recordings.lock().begin_midi(
+        track_id,
+        take_name(&jiff::Zoned::now()),
+        sample_rate,
+        Arc::clone(&ctx.output_clock),
+    )?;
+    send_take(ctx, track_id, take)
+}
+
+/// Hands `take` to the engine, and ends it when the engine cannot be reached.
+fn send_take(
+    ctx: &mut DawContext,
+    track_id: TrackId,
+    take: Retiree<RecordTake>,
+) -> anyhow::Result<()> {
     if let Err(error) = ctx.send_audio_command(AudioCommand::StartRecordingTake(take)) {
         // The dropped take abandons its ring, which ends the writer.
         if let Some(finisher) = ctx.recordings.lock().finish(track_id) {
@@ -92,7 +127,7 @@ pub fn start_track_recording(
         }
         return Err(error.context("The audio engine did not take the recording"));
     }
-    Ok(StartedTake { enabled_input })
+    Ok(())
 }
 
 /// A free path for a take file called `stem` in `directory`.
@@ -147,10 +182,7 @@ pub fn commit_take(
     if let Some(waveform) = ctx.app_state.asset_library.source_map.get_mut(source_id) {
         Arc::make_mut(waveform).name.clone_from(&take.name);
     }
-    let start_tick = TickScale::new(ctx.app_state.transport.bpm, take.sample_rate)
-        .to_ticks(take.start_playhead_samples);
-    let start_tick = u32::try_from(start_tick)
-        .map_err(|_| anyhow::anyhow!("The recording starts past the end of the timeline"))?;
+    let start_tick = timeline_tick(take.start_tick)?;
 
     let recorder = ClipEditRecorder::begin(&ctx.app_state, "Record Audio", &[take.track_id], &[]);
     ctx.app_state.create_new_clip(
@@ -162,9 +194,74 @@ pub fn commit_take(
     let action = recorder.finish(&mut ctx.app_state);
     ctx.push_history(action);
     ctx.broadcast_track_graph();
+    recorded_track(ctx, take.track_id)
+}
+
+/// Adds what a MIDI take recorded as a pattern named after it and places it as a clip on its
+/// track where it started, as one undoable step. Returns the updated track.
+pub fn commit_midi_take(
+    ctx: &mut DawContext,
+    take: RecordedMidiTake,
+) -> anyhow::Result<AudioTrack> {
+    let RecordedMidiTake {
+        track_id,
+        name,
+        midi,
+    } = take;
+    // Checked before the pattern is added, so a failed take leaves nothing behind.
+    recorded_track(ctx, track_id)?;
+    let start_tick = timeline_tick(midi.start_tick)?;
+    let mut notes: Vec<Note> = midi.notes.into_iter().map(note).collect();
+    notes.sort();
+
+    let clip_before = ClipEditRecorder::begin(&ctx.app_state, RECORD_MIDI, &[track_id], &[]);
+    let pattern_id = ctx.app_state.pattern_pool.insert_with_key(|id| Pattern {
+        controller_lanes: midi.controller_lanes,
+        ..Pattern::from_notes(id, name, notes, midi.length_ticks)
+    });
+    let placed = ctx.app_state.create_new_clip(
+        Some(pattern_id.to_u64()),
+        ClipSourceType::Midi,
+        track_id,
+        start_tick,
+    );
+    let clip = clip_before.finish(&mut ctx.app_state);
+    ctx.push_history(Batch::new(
+        RECORD_MIDI,
+        vec![
+            Box::new(PatternsAdded::new(RECORD_MIDI, [pattern_id])),
+            Box::new(clip),
+        ],
+    ));
+    placed?;
+    ctx.broadcast_track_graph();
+    recorded_track(ctx, track_id)
+}
+
+fn note(recorded: RecordedMidiNote) -> Note {
+    Note {
+        id: NoteId::default(),
+        start_tick: recorded.start_tick,
+        duration: recorded.duration,
+        key: recorded.key,
+        velocity: recorded.velocity,
+        probability: 1.0,
+        micro_offset: 0,
+        mute: false,
+        pan: 0.0,
+        pitch: 0.0,
+    }
+}
+
+fn timeline_tick(tick: u64) -> anyhow::Result<u32> {
+    u32::try_from(tick)
+        .map_err(|_| anyhow::anyhow!("The recording starts past the end of the timeline"))
+}
+
+fn recorded_track(ctx: &DawContext, track_id: TrackId) -> anyhow::Result<AudioTrack> {
     ctx.app_state
         .tracks
-        .get(take.track_id)
+        .get(track_id)
         .cloned()
         .ok_or_else(|| anyhow::anyhow!("The recorded track was deleted"))
 }

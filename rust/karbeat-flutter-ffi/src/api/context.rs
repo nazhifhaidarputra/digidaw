@@ -4,7 +4,9 @@ use std::{
 };
 
 use crate::sync::{Mutex, MutexGuard, RwLock, RwLockReadGuard, RwLockWriteGuard};
-use karbeat_audio::{context::DawContext as CoreDawContext, message::TelemetryHub};
+use karbeat_audio::{
+    context::DawContext as CoreDawContext, message::TelemetryHub, midi::MidiInputManager,
+};
 use karbeat_core_api::tempo_edit::TempoEdit;
 
 pub(crate) use crate::api::project::DawContext;
@@ -28,6 +30,9 @@ pub(crate) struct DawSessionInner {
     /// The core context's telemetry hub, held here so that the synchronous telemetry polls on
     /// the UI thread never wait for the core lock.
     telemetry: Arc<TelemetryHub>,
+    /// The core context's live MIDI inputs, held here so that playing the on-screen keyboard
+    /// never waits for the core lock.
+    midi_input: Arc<MidiInputManager>,
 }
 
 /// Receives whether the project has no unsaved changes. Returns `false` once it stops
@@ -123,6 +128,7 @@ impl DawContext {
     pub(crate) fn new(core: CoreDawContext) -> Self {
         // The core never replaces its hub, so this clone stays the one engines attach to.
         let telemetry = Arc::clone(&core.telemetry);
+        let midi_input = Arc::clone(&core.midi_input);
         Self {
             inner: Arc::new(DawSessionInner {
                 core: RwLock::new(core),
@@ -131,6 +137,7 @@ impl DawContext {
                 save_status_listener: parking_lot::Mutex::new(None),
                 tempo_edit: parking_lot::Mutex::new(TempoEdit::default()),
                 telemetry,
+                midi_input,
             }),
         }
     }
@@ -177,6 +184,11 @@ impl DawContext {
     /// Telemetry consumers, readable without the core lock.
     pub(crate) fn telemetry(&self) -> &TelemetryHub {
         &self.inner.telemetry
+    }
+
+    /// Live MIDI inputs, usable without the core lock.
+    pub(crate) fn midi_input(&self) -> &Arc<MidiInputManager> {
+        &self.inner.midi_input
     }
 
     /// The tempo edit. Never take the core lock while holding it.

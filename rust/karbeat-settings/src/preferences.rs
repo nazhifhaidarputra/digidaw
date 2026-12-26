@@ -23,6 +23,9 @@ pub struct Preferences {
     /// Theme, colors, background and font.
     #[serde(deserialize_with = "lenient::section")]
     pub appearance: AppearanceSettings,
+    /// The workspace as it was last left.
+    #[serde(deserialize_with = "lenient::section")]
+    pub workspace: WorkspaceSettings,
     /// What the log viewer keeps.
     #[serde(deserialize_with = "lenient::section")]
     pub logs: LogSettings,
@@ -42,6 +45,7 @@ impl SettingsFile for Preferences {
 
     fn normalize(&mut self) {
         self.appearance.normalize();
+        self.workspace.normalize();
         self.logs.normalize();
     }
 }
@@ -125,6 +129,8 @@ pub struct AudioPreferences {
     pub input_enabled: bool,
     /// Input device id; `None` uses the system default input.
     pub input_device: Option<String>,
+    /// Names of the MIDI controllers turned off; every other one plays.
+    pub disabled_midi_controllers: Vec<String>,
     /// Engine sample rate in Hz.
     pub sample_rate: u32,
     /// Frames rendered per engine block.
@@ -141,6 +147,7 @@ impl Default for AudioPreferences {
             output_device: None,
             input_enabled: false,
             input_device: None,
+            disabled_midi_controllers: Vec::new(),
             sample_rate: 48_000,
             block_size: 1024,
             metronome_sound: None,
@@ -317,6 +324,70 @@ impl Default for AppearanceSettings {
             font: FontChoice::default(),
             color_theme: ColorThemeChoice::default(),
             custom_color_theme_paths: Vec::new(),
+        }
+    }
+}
+
+/// The workspace as it was last left: the height of its top bar and the toggles of its control
+/// panel. The on-screen MIDI keyboard always starts hidden, so its toggle is not kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WorkspaceSettings {
+    /// Height of the top bar in logical pixels, within [`Self::TOP_BAR_RANGE`].
+    pub top_bar_height: f64,
+    /// Whether edits snap to the grid.
+    pub snap_to_grid: bool,
+    /// Whether the views scroll to follow the playhead.
+    pub follow_playhead: bool,
+    /// Toggles the engine plays and records by.
+    #[serde(deserialize_with = "lenient::section")]
+    pub transport: TransportToggles,
+}
+
+impl WorkspaceSettings {
+    /// Allowed heights of the top bar.
+    pub const TOP_BAR_RANGE: RangeInclusive<f64> = 30.0..=160.0;
+
+    fn normalize(&mut self) {
+        if !Self::TOP_BAR_RANGE.contains(&self.top_bar_height) {
+            self.top_bar_height = *Self::TOP_BAR_RANGE.start();
+        }
+        self.transport.normalize();
+    }
+}
+
+impl Default for WorkspaceSettings {
+    fn default() -> Self {
+        Self {
+            top_bar_height: *Self::TOP_BAR_RANGE.start(),
+            snap_to_grid: false,
+            follow_playhead: false,
+            transport: TransportToggles::default(),
+        }
+    }
+}
+
+/// Toggles of the control panel the engine plays and records by.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TransportToggles {
+    /// Whether the song loops.
+    pub looping: bool,
+    /// Whether the metronome clicks.
+    pub metronome: bool,
+    /// Whether takes record only inside the punch region.
+    pub punching: bool,
+    /// Bars counted in before playback that records, at most [`Self::MAX_COUNT_IN_BARS`].
+    pub count_in_bars: u8,
+}
+
+impl TransportToggles {
+    /// Longest count-in.
+    pub const MAX_COUNT_IN_BARS: u8 = 4;
+
+    fn normalize(&mut self) {
+        if self.count_in_bars > Self::MAX_COUNT_IN_BARS {
+            self.count_in_bars = 0;
         }
     }
 }

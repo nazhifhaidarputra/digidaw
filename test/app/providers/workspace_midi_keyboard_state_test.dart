@@ -67,13 +67,13 @@ void main() {
     expect(keyboard.baseNoteLabel, 'B8');
   });
 
-  test('clamps the range control to two octaves', () {
+  test('clamps the range control to between one and three octaves', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(workspaceStateProvider.notifier);
 
     notifier.setMidiKeyboardRange(100);
-    expect(_keyboard(container).keyRange, 24);
+    expect(_keyboard(container).keyRange, 36);
 
     notifier.setMidiKeyboardRange(0);
     expect(_keyboard(container).keyRange, 12);

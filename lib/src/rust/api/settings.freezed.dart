@@ -349,7 +349,7 @@ $UiColorThemeChoiceCopyWith<$Res> get colorTheme {
 /// @nodoc
 mixin _$UiAudioPreferences {
 
- String? get outputHost; String? get outputDevice; bool get inputEnabled; String? get inputDevice; int get sampleRate; int get blockSize; String? get metronomeSound;
+ String? get outputHost; String? get outputDevice; bool get inputEnabled; String? get inputDevice; List<String> get disabledMidiControllers; int get sampleRate; int get blockSize; String? get metronomeSound;
 /// Create a copy of UiAudioPreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -360,16 +360,16 @@ $UiAudioPreferencesCopyWith<UiAudioPreferences> get copyWith => _$UiAudioPrefere
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiAudioPreferences&&(identical(other.outputHost, outputHost) || other.outputHost == outputHost)&&(identical(other.outputDevice, outputDevice) || other.outputDevice == outputDevice)&&(identical(other.inputEnabled, inputEnabled) || other.inputEnabled == inputEnabled)&&(identical(other.inputDevice, inputDevice) || other.inputDevice == inputDevice)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&(identical(other.blockSize, blockSize) || other.blockSize == blockSize)&&(identical(other.metronomeSound, metronomeSound) || other.metronomeSound == metronomeSound));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiAudioPreferences&&(identical(other.outputHost, outputHost) || other.outputHost == outputHost)&&(identical(other.outputDevice, outputDevice) || other.outputDevice == outputDevice)&&(identical(other.inputEnabled, inputEnabled) || other.inputEnabled == inputEnabled)&&(identical(other.inputDevice, inputDevice) || other.inputDevice == inputDevice)&&const DeepCollectionEquality().equals(other.disabledMidiControllers, disabledMidiControllers)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&(identical(other.blockSize, blockSize) || other.blockSize == blockSize)&&(identical(other.metronomeSound, metronomeSound) || other.metronomeSound == metronomeSound));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,outputHost,outputDevice,inputEnabled,inputDevice,sampleRate,blockSize,metronomeSound);
+int get hashCode => Object.hash(runtimeType,outputHost,outputDevice,inputEnabled,inputDevice,const DeepCollectionEquality().hash(disabledMidiControllers),sampleRate,blockSize,metronomeSound);
 
 @override
 String toString() {
-  return 'UiAudioPreferences(outputHost: $outputHost, outputDevice: $outputDevice, inputEnabled: $inputEnabled, inputDevice: $inputDevice, sampleRate: $sampleRate, blockSize: $blockSize, metronomeSound: $metronomeSound)';
+  return 'UiAudioPreferences(outputHost: $outputHost, outputDevice: $outputDevice, inputEnabled: $inputEnabled, inputDevice: $inputDevice, disabledMidiControllers: $disabledMidiControllers, sampleRate: $sampleRate, blockSize: $blockSize, metronomeSound: $metronomeSound)';
 }
 
 
@@ -380,7 +380,7 @@ abstract mixin class $UiAudioPreferencesCopyWith<$Res>  {
   factory $UiAudioPreferencesCopyWith(UiAudioPreferences value, $Res Function(UiAudioPreferences) _then) = _$UiAudioPreferencesCopyWithImpl;
 @useResult
 $Res call({
- String? outputHost, String? outputDevice, bool inputEnabled, String? inputDevice, int sampleRate, int blockSize, String? metronomeSound
+ String? outputHost, String? outputDevice, bool inputEnabled, String? inputDevice, List<String> disabledMidiControllers, int sampleRate, int blockSize, String? metronomeSound
 });
 
 
@@ -397,13 +397,14 @@ class _$UiAudioPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of UiAudioPreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? outputHost = freezed,Object? outputDevice = freezed,Object? inputEnabled = null,Object? inputDevice = freezed,Object? sampleRate = null,Object? blockSize = null,Object? metronomeSound = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? outputHost = freezed,Object? outputDevice = freezed,Object? inputEnabled = null,Object? inputDevice = freezed,Object? disabledMidiControllers = null,Object? sampleRate = null,Object? blockSize = null,Object? metronomeSound = freezed,}) {
   return _then(_self.copyWith(
 outputHost: freezed == outputHost ? _self.outputHost : outputHost // ignore: cast_nullable_to_non_nullable
 as String?,outputDevice: freezed == outputDevice ? _self.outputDevice : outputDevice // ignore: cast_nullable_to_non_nullable
 as String?,inputEnabled: null == inputEnabled ? _self.inputEnabled : inputEnabled // ignore: cast_nullable_to_non_nullable
 as bool,inputDevice: freezed == inputDevice ? _self.inputDevice : inputDevice // ignore: cast_nullable_to_non_nullable
-as String?,sampleRate: null == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
+as String?,disabledMidiControllers: null == disabledMidiControllers ? _self.disabledMidiControllers : disabledMidiControllers // ignore: cast_nullable_to_non_nullable
+as List<String>,sampleRate: null == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
 as int,blockSize: null == blockSize ? _self.blockSize : blockSize // ignore: cast_nullable_to_non_nullable
 as int,metronomeSound: freezed == metronomeSound ? _self.metronomeSound : metronomeSound // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -488,10 +489,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? outputHost,  String? outputDevice,  bool inputEnabled,  String? inputDevice,  int sampleRate,  int blockSize,  String? metronomeSound)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? outputHost,  String? outputDevice,  bool inputEnabled,  String? inputDevice,  List<String> disabledMidiControllers,  int sampleRate,  int blockSize,  String? metronomeSound)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiAudioPreferences() when $default != null:
-return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inputDevice,_that.sampleRate,_that.blockSize,_that.metronomeSound);case _:
+return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inputDevice,_that.disabledMidiControllers,_that.sampleRate,_that.blockSize,_that.metronomeSound);case _:
   return orElse();
 
 }
@@ -509,10 +510,10 @@ return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inp
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? outputHost,  String? outputDevice,  bool inputEnabled,  String? inputDevice,  int sampleRate,  int blockSize,  String? metronomeSound)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? outputHost,  String? outputDevice,  bool inputEnabled,  String? inputDevice,  List<String> disabledMidiControllers,  int sampleRate,  int blockSize,  String? metronomeSound)  $default,) {final _that = this;
 switch (_that) {
 case _UiAudioPreferences():
-return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inputDevice,_that.sampleRate,_that.blockSize,_that.metronomeSound);}
+return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inputDevice,_that.disabledMidiControllers,_that.sampleRate,_that.blockSize,_that.metronomeSound);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -526,10 +527,10 @@ return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inp
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? outputHost,  String? outputDevice,  bool inputEnabled,  String? inputDevice,  int sampleRate,  int blockSize,  String? metronomeSound)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? outputHost,  String? outputDevice,  bool inputEnabled,  String? inputDevice,  List<String> disabledMidiControllers,  int sampleRate,  int blockSize,  String? metronomeSound)?  $default,) {final _that = this;
 switch (_that) {
 case _UiAudioPreferences() when $default != null:
-return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inputDevice,_that.sampleRate,_that.blockSize,_that.metronomeSound);case _:
+return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inputDevice,_that.disabledMidiControllers,_that.sampleRate,_that.blockSize,_that.metronomeSound);case _:
   return null;
 
 }
@@ -541,13 +542,20 @@ return $default(_that.outputHost,_that.outputDevice,_that.inputEnabled,_that.inp
 
 
 class _UiAudioPreferences implements UiAudioPreferences {
-  const _UiAudioPreferences({this.outputHost, this.outputDevice, required this.inputEnabled, this.inputDevice, required this.sampleRate, required this.blockSize, this.metronomeSound});
+  const _UiAudioPreferences({this.outputHost, this.outputDevice, required this.inputEnabled, this.inputDevice, required final  List<String> disabledMidiControllers, required this.sampleRate, required this.blockSize, this.metronomeSound}): _disabledMidiControllers = disabledMidiControllers;
   
 
 @override final  String? outputHost;
 @override final  String? outputDevice;
 @override final  bool inputEnabled;
 @override final  String? inputDevice;
+ final  List<String> _disabledMidiControllers;
+@override List<String> get disabledMidiControllers {
+  if (_disabledMidiControllers is EqualUnmodifiableListView) return _disabledMidiControllers;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_disabledMidiControllers);
+}
+
 @override final  int sampleRate;
 @override final  int blockSize;
 @override final  String? metronomeSound;
@@ -562,16 +570,16 @@ _$UiAudioPreferencesCopyWith<_UiAudioPreferences> get copyWith => __$UiAudioPref
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiAudioPreferences&&(identical(other.outputHost, outputHost) || other.outputHost == outputHost)&&(identical(other.outputDevice, outputDevice) || other.outputDevice == outputDevice)&&(identical(other.inputEnabled, inputEnabled) || other.inputEnabled == inputEnabled)&&(identical(other.inputDevice, inputDevice) || other.inputDevice == inputDevice)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&(identical(other.blockSize, blockSize) || other.blockSize == blockSize)&&(identical(other.metronomeSound, metronomeSound) || other.metronomeSound == metronomeSound));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiAudioPreferences&&(identical(other.outputHost, outputHost) || other.outputHost == outputHost)&&(identical(other.outputDevice, outputDevice) || other.outputDevice == outputDevice)&&(identical(other.inputEnabled, inputEnabled) || other.inputEnabled == inputEnabled)&&(identical(other.inputDevice, inputDevice) || other.inputDevice == inputDevice)&&const DeepCollectionEquality().equals(other._disabledMidiControllers, _disabledMidiControllers)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&(identical(other.blockSize, blockSize) || other.blockSize == blockSize)&&(identical(other.metronomeSound, metronomeSound) || other.metronomeSound == metronomeSound));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,outputHost,outputDevice,inputEnabled,inputDevice,sampleRate,blockSize,metronomeSound);
+int get hashCode => Object.hash(runtimeType,outputHost,outputDevice,inputEnabled,inputDevice,const DeepCollectionEquality().hash(_disabledMidiControllers),sampleRate,blockSize,metronomeSound);
 
 @override
 String toString() {
-  return 'UiAudioPreferences(outputHost: $outputHost, outputDevice: $outputDevice, inputEnabled: $inputEnabled, inputDevice: $inputDevice, sampleRate: $sampleRate, blockSize: $blockSize, metronomeSound: $metronomeSound)';
+  return 'UiAudioPreferences(outputHost: $outputHost, outputDevice: $outputDevice, inputEnabled: $inputEnabled, inputDevice: $inputDevice, disabledMidiControllers: $disabledMidiControllers, sampleRate: $sampleRate, blockSize: $blockSize, metronomeSound: $metronomeSound)';
 }
 
 
@@ -582,7 +590,7 @@ abstract mixin class _$UiAudioPreferencesCopyWith<$Res> implements $UiAudioPrefe
   factory _$UiAudioPreferencesCopyWith(_UiAudioPreferences value, $Res Function(_UiAudioPreferences) _then) = __$UiAudioPreferencesCopyWithImpl;
 @override @useResult
 $Res call({
- String? outputHost, String? outputDevice, bool inputEnabled, String? inputDevice, int sampleRate, int blockSize, String? metronomeSound
+ String? outputHost, String? outputDevice, bool inputEnabled, String? inputDevice, List<String> disabledMidiControllers, int sampleRate, int blockSize, String? metronomeSound
 });
 
 
@@ -599,13 +607,14 @@ class __$UiAudioPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of UiAudioPreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? outputHost = freezed,Object? outputDevice = freezed,Object? inputEnabled = null,Object? inputDevice = freezed,Object? sampleRate = null,Object? blockSize = null,Object? metronomeSound = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? outputHost = freezed,Object? outputDevice = freezed,Object? inputEnabled = null,Object? inputDevice = freezed,Object? disabledMidiControllers = null,Object? sampleRate = null,Object? blockSize = null,Object? metronomeSound = freezed,}) {
   return _then(_UiAudioPreferences(
 outputHost: freezed == outputHost ? _self.outputHost : outputHost // ignore: cast_nullable_to_non_nullable
 as String?,outputDevice: freezed == outputDevice ? _self.outputDevice : outputDevice // ignore: cast_nullable_to_non_nullable
 as String?,inputEnabled: null == inputEnabled ? _self.inputEnabled : inputEnabled // ignore: cast_nullable_to_non_nullable
 as bool,inputDevice: freezed == inputDevice ? _self.inputDevice : inputDevice // ignore: cast_nullable_to_non_nullable
-as String?,sampleRate: null == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
+as String?,disabledMidiControllers: null == disabledMidiControllers ? _self._disabledMidiControllers : disabledMidiControllers // ignore: cast_nullable_to_non_nullable
+as List<String>,sampleRate: null == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
 as int,blockSize: null == blockSize ? _self.blockSize : blockSize // ignore: cast_nullable_to_non_nullable
 as int,metronomeSound: freezed == metronomeSound ? _self.metronomeSound : metronomeSound // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -2072,6 +2081,544 @@ as int,
 }
 
 
+}
+
+/// @nodoc
+mixin _$UiTransportToggles {
+
+ bool get looping; bool get metronome; bool get punching; int get countInBars;
+/// Create a copy of UiTransportToggles
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiTransportTogglesCopyWith<UiTransportToggles> get copyWith => _$UiTransportTogglesCopyWithImpl<UiTransportToggles>(this as UiTransportToggles, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiTransportToggles&&(identical(other.looping, looping) || other.looping == looping)&&(identical(other.metronome, metronome) || other.metronome == metronome)&&(identical(other.punching, punching) || other.punching == punching)&&(identical(other.countInBars, countInBars) || other.countInBars == countInBars));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,looping,metronome,punching,countInBars);
+
+@override
+String toString() {
+  return 'UiTransportToggles(looping: $looping, metronome: $metronome, punching: $punching, countInBars: $countInBars)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UiTransportTogglesCopyWith<$Res>  {
+  factory $UiTransportTogglesCopyWith(UiTransportToggles value, $Res Function(UiTransportToggles) _then) = _$UiTransportTogglesCopyWithImpl;
+@useResult
+$Res call({
+ bool looping, bool metronome, bool punching, int countInBars
+});
+
+
+
+
+}
+/// @nodoc
+class _$UiTransportTogglesCopyWithImpl<$Res>
+    implements $UiTransportTogglesCopyWith<$Res> {
+  _$UiTransportTogglesCopyWithImpl(this._self, this._then);
+
+  final UiTransportToggles _self;
+  final $Res Function(UiTransportToggles) _then;
+
+/// Create a copy of UiTransportToggles
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? looping = null,Object? metronome = null,Object? punching = null,Object? countInBars = null,}) {
+  return _then(_self.copyWith(
+looping: null == looping ? _self.looping : looping // ignore: cast_nullable_to_non_nullable
+as bool,metronome: null == metronome ? _self.metronome : metronome // ignore: cast_nullable_to_non_nullable
+as bool,punching: null == punching ? _self.punching : punching // ignore: cast_nullable_to_non_nullable
+as bool,countInBars: null == countInBars ? _self.countInBars : countInBars // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [UiTransportToggles].
+extension UiTransportTogglesPatterns on UiTransportToggles {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _UiTransportToggles value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _UiTransportToggles() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _UiTransportToggles value)  $default,){
+final _that = this;
+switch (_that) {
+case _UiTransportToggles():
+return $default(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _UiTransportToggles value)?  $default,){
+final _that = this;
+switch (_that) {
+case _UiTransportToggles() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool looping,  bool metronome,  bool punching,  int countInBars)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _UiTransportToggles() when $default != null:
+return $default(_that.looping,_that.metronome,_that.punching,_that.countInBars);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool looping,  bool metronome,  bool punching,  int countInBars)  $default,) {final _that = this;
+switch (_that) {
+case _UiTransportToggles():
+return $default(_that.looping,_that.metronome,_that.punching,_that.countInBars);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool looping,  bool metronome,  bool punching,  int countInBars)?  $default,) {final _that = this;
+switch (_that) {
+case _UiTransportToggles() when $default != null:
+return $default(_that.looping,_that.metronome,_that.punching,_that.countInBars);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _UiTransportToggles implements UiTransportToggles {
+  const _UiTransportToggles({required this.looping, required this.metronome, required this.punching, required this.countInBars});
+  
+
+@override final  bool looping;
+@override final  bool metronome;
+@override final  bool punching;
+@override final  int countInBars;
+
+/// Create a copy of UiTransportToggles
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$UiTransportTogglesCopyWith<_UiTransportToggles> get copyWith => __$UiTransportTogglesCopyWithImpl<_UiTransportToggles>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiTransportToggles&&(identical(other.looping, looping) || other.looping == looping)&&(identical(other.metronome, metronome) || other.metronome == metronome)&&(identical(other.punching, punching) || other.punching == punching)&&(identical(other.countInBars, countInBars) || other.countInBars == countInBars));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,looping,metronome,punching,countInBars);
+
+@override
+String toString() {
+  return 'UiTransportToggles(looping: $looping, metronome: $metronome, punching: $punching, countInBars: $countInBars)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$UiTransportTogglesCopyWith<$Res> implements $UiTransportTogglesCopyWith<$Res> {
+  factory _$UiTransportTogglesCopyWith(_UiTransportToggles value, $Res Function(_UiTransportToggles) _then) = __$UiTransportTogglesCopyWithImpl;
+@override @useResult
+$Res call({
+ bool looping, bool metronome, bool punching, int countInBars
+});
+
+
+
+
+}
+/// @nodoc
+class __$UiTransportTogglesCopyWithImpl<$Res>
+    implements _$UiTransportTogglesCopyWith<$Res> {
+  __$UiTransportTogglesCopyWithImpl(this._self, this._then);
+
+  final _UiTransportToggles _self;
+  final $Res Function(_UiTransportToggles) _then;
+
+/// Create a copy of UiTransportToggles
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? looping = null,Object? metronome = null,Object? punching = null,Object? countInBars = null,}) {
+  return _then(_UiTransportToggles(
+looping: null == looping ? _self.looping : looping // ignore: cast_nullable_to_non_nullable
+as bool,metronome: null == metronome ? _self.metronome : metronome // ignore: cast_nullable_to_non_nullable
+as bool,punching: null == punching ? _self.punching : punching // ignore: cast_nullable_to_non_nullable
+as bool,countInBars: null == countInBars ? _self.countInBars : countInBars // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$UiWorkspaceSettings {
+
+ double get topBarHeight; bool get snapToGrid; bool get followPlayhead; UiTransportToggles get transport;
+/// Create a copy of UiWorkspaceSettings
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiWorkspaceSettingsCopyWith<UiWorkspaceSettings> get copyWith => _$UiWorkspaceSettingsCopyWithImpl<UiWorkspaceSettings>(this as UiWorkspaceSettings, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiWorkspaceSettings&&(identical(other.topBarHeight, topBarHeight) || other.topBarHeight == topBarHeight)&&(identical(other.snapToGrid, snapToGrid) || other.snapToGrid == snapToGrid)&&(identical(other.followPlayhead, followPlayhead) || other.followPlayhead == followPlayhead)&&(identical(other.transport, transport) || other.transport == transport));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,topBarHeight,snapToGrid,followPlayhead,transport);
+
+@override
+String toString() {
+  return 'UiWorkspaceSettings(topBarHeight: $topBarHeight, snapToGrid: $snapToGrid, followPlayhead: $followPlayhead, transport: $transport)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UiWorkspaceSettingsCopyWith<$Res>  {
+  factory $UiWorkspaceSettingsCopyWith(UiWorkspaceSettings value, $Res Function(UiWorkspaceSettings) _then) = _$UiWorkspaceSettingsCopyWithImpl;
+@useResult
+$Res call({
+ double topBarHeight, bool snapToGrid, bool followPlayhead, UiTransportToggles transport
+});
+
+
+$UiTransportTogglesCopyWith<$Res> get transport;
+
+}
+/// @nodoc
+class _$UiWorkspaceSettingsCopyWithImpl<$Res>
+    implements $UiWorkspaceSettingsCopyWith<$Res> {
+  _$UiWorkspaceSettingsCopyWithImpl(this._self, this._then);
+
+  final UiWorkspaceSettings _self;
+  final $Res Function(UiWorkspaceSettings) _then;
+
+/// Create a copy of UiWorkspaceSettings
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? topBarHeight = null,Object? snapToGrid = null,Object? followPlayhead = null,Object? transport = null,}) {
+  return _then(_self.copyWith(
+topBarHeight: null == topBarHeight ? _self.topBarHeight : topBarHeight // ignore: cast_nullable_to_non_nullable
+as double,snapToGrid: null == snapToGrid ? _self.snapToGrid : snapToGrid // ignore: cast_nullable_to_non_nullable
+as bool,followPlayhead: null == followPlayhead ? _self.followPlayhead : followPlayhead // ignore: cast_nullable_to_non_nullable
+as bool,transport: null == transport ? _self.transport : transport // ignore: cast_nullable_to_non_nullable
+as UiTransportToggles,
+  ));
+}
+/// Create a copy of UiWorkspaceSettings
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UiTransportTogglesCopyWith<$Res> get transport {
+  
+  return $UiTransportTogglesCopyWith<$Res>(_self.transport, (value) {
+    return _then(_self.copyWith(transport: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [UiWorkspaceSettings].
+extension UiWorkspaceSettingsPatterns on UiWorkspaceSettings {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _UiWorkspaceSettings value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _UiWorkspaceSettings() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _UiWorkspaceSettings value)  $default,){
+final _that = this;
+switch (_that) {
+case _UiWorkspaceSettings():
+return $default(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _UiWorkspaceSettings value)?  $default,){
+final _that = this;
+switch (_that) {
+case _UiWorkspaceSettings() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double topBarHeight,  bool snapToGrid,  bool followPlayhead,  UiTransportToggles transport)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _UiWorkspaceSettings() when $default != null:
+return $default(_that.topBarHeight,_that.snapToGrid,_that.followPlayhead,_that.transport);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double topBarHeight,  bool snapToGrid,  bool followPlayhead,  UiTransportToggles transport)  $default,) {final _that = this;
+switch (_that) {
+case _UiWorkspaceSettings():
+return $default(_that.topBarHeight,_that.snapToGrid,_that.followPlayhead,_that.transport);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double topBarHeight,  bool snapToGrid,  bool followPlayhead,  UiTransportToggles transport)?  $default,) {final _that = this;
+switch (_that) {
+case _UiWorkspaceSettings() when $default != null:
+return $default(_that.topBarHeight,_that.snapToGrid,_that.followPlayhead,_that.transport);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _UiWorkspaceSettings implements UiWorkspaceSettings {
+  const _UiWorkspaceSettings({required this.topBarHeight, required this.snapToGrid, required this.followPlayhead, required this.transport});
+  
+
+@override final  double topBarHeight;
+@override final  bool snapToGrid;
+@override final  bool followPlayhead;
+@override final  UiTransportToggles transport;
+
+/// Create a copy of UiWorkspaceSettings
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$UiWorkspaceSettingsCopyWith<_UiWorkspaceSettings> get copyWith => __$UiWorkspaceSettingsCopyWithImpl<_UiWorkspaceSettings>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiWorkspaceSettings&&(identical(other.topBarHeight, topBarHeight) || other.topBarHeight == topBarHeight)&&(identical(other.snapToGrid, snapToGrid) || other.snapToGrid == snapToGrid)&&(identical(other.followPlayhead, followPlayhead) || other.followPlayhead == followPlayhead)&&(identical(other.transport, transport) || other.transport == transport));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,topBarHeight,snapToGrid,followPlayhead,transport);
+
+@override
+String toString() {
+  return 'UiWorkspaceSettings(topBarHeight: $topBarHeight, snapToGrid: $snapToGrid, followPlayhead: $followPlayhead, transport: $transport)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$UiWorkspaceSettingsCopyWith<$Res> implements $UiWorkspaceSettingsCopyWith<$Res> {
+  factory _$UiWorkspaceSettingsCopyWith(_UiWorkspaceSettings value, $Res Function(_UiWorkspaceSettings) _then) = __$UiWorkspaceSettingsCopyWithImpl;
+@override @useResult
+$Res call({
+ double topBarHeight, bool snapToGrid, bool followPlayhead, UiTransportToggles transport
+});
+
+
+@override $UiTransportTogglesCopyWith<$Res> get transport;
+
+}
+/// @nodoc
+class __$UiWorkspaceSettingsCopyWithImpl<$Res>
+    implements _$UiWorkspaceSettingsCopyWith<$Res> {
+  __$UiWorkspaceSettingsCopyWithImpl(this._self, this._then);
+
+  final _UiWorkspaceSettings _self;
+  final $Res Function(_UiWorkspaceSettings) _then;
+
+/// Create a copy of UiWorkspaceSettings
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? topBarHeight = null,Object? snapToGrid = null,Object? followPlayhead = null,Object? transport = null,}) {
+  return _then(_UiWorkspaceSettings(
+topBarHeight: null == topBarHeight ? _self.topBarHeight : topBarHeight // ignore: cast_nullable_to_non_nullable
+as double,snapToGrid: null == snapToGrid ? _self.snapToGrid : snapToGrid // ignore: cast_nullable_to_non_nullable
+as bool,followPlayhead: null == followPlayhead ? _self.followPlayhead : followPlayhead // ignore: cast_nullable_to_non_nullable
+as bool,transport: null == transport ? _self.transport : transport // ignore: cast_nullable_to_non_nullable
+as UiTransportToggles,
+  ));
+}
+
+/// Create a copy of UiWorkspaceSettings
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UiTransportTogglesCopyWith<$Res> get transport {
+  
+  return $UiTransportTogglesCopyWith<$Res>(_self.transport, (value) {
+    return _then(_self.copyWith(transport: value));
+  });
+}
 }
 
 // dart format on

@@ -1211,6 +1211,7 @@ impl AudioEngine {
                 }
                 self.transport.song.is_recording = self.record.is_armed();
             }
+            AudioCommand::SelectLiveMidiTrack(track_id) => self.live_midi.select_track(track_id),
             AudioCommand::UpdateAudioConfig {
                 sample_rate,
                 buffer_size,

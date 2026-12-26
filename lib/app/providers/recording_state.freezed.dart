@@ -18,7 +18,9 @@ mixin _$TrackTake {
 /// for playback.
  int? get startSamples;/// Frames recorded so far.
  int get frames; int get sampleRate;/// Lowest and highest sample of every 256 frames, in pairs.
- IList<double> get peaks;/// Whether the take is being written as a clip.
+ IList<double> get peaks;/// Notes a MIDI take recorded, from the start of the take.
+ IList<recording_api.UiRecordedNote> get notes;/// Notes of a MIDI take still held, as long as they are so far.
+ IList<recording_api.UiRecordedNote> get heldNotes;/// Whether the take is being written as a clip.
  bool get isStopping;
 /// Create a copy of TrackTake
 /// with the given fields replaced by the non-null parameter values.
@@ -30,16 +32,16 @@ $TrackTakeCopyWith<TrackTake> get copyWith => _$TrackTakeCopyWithImpl<TrackTake>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TrackTake&&(identical(other.startSamples, startSamples) || other.startSamples == startSamples)&&(identical(other.frames, frames) || other.frames == frames)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&const DeepCollectionEquality().equals(other.peaks, peaks)&&(identical(other.isStopping, isStopping) || other.isStopping == isStopping));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TrackTake&&(identical(other.startSamples, startSamples) || other.startSamples == startSamples)&&(identical(other.frames, frames) || other.frames == frames)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&const DeepCollectionEquality().equals(other.peaks, peaks)&&const DeepCollectionEquality().equals(other.notes, notes)&&const DeepCollectionEquality().equals(other.heldNotes, heldNotes)&&(identical(other.isStopping, isStopping) || other.isStopping == isStopping));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,startSamples,frames,sampleRate,const DeepCollectionEquality().hash(peaks),isStopping);
+int get hashCode => Object.hash(runtimeType,startSamples,frames,sampleRate,const DeepCollectionEquality().hash(peaks),const DeepCollectionEquality().hash(notes),const DeepCollectionEquality().hash(heldNotes),isStopping);
 
 @override
 String toString() {
-  return 'TrackTake(startSamples: $startSamples, frames: $frames, sampleRate: $sampleRate, peaks: $peaks, isStopping: $isStopping)';
+  return 'TrackTake(startSamples: $startSamples, frames: $frames, sampleRate: $sampleRate, peaks: $peaks, notes: $notes, heldNotes: $heldNotes, isStopping: $isStopping)';
 }
 
 
@@ -50,7 +52,7 @@ abstract mixin class $TrackTakeCopyWith<$Res>  {
   factory $TrackTakeCopyWith(TrackTake value, $Res Function(TrackTake) _then) = _$TrackTakeCopyWithImpl;
 @useResult
 $Res call({
- int? startSamples, int frames, int sampleRate, IList<double> peaks, bool isStopping
+ int? startSamples, int frames, int sampleRate, IList<double> peaks, IList<recording_api.UiRecordedNote> notes, IList<recording_api.UiRecordedNote> heldNotes, bool isStopping
 });
 
 
@@ -67,13 +69,15 @@ class _$TrackTakeCopyWithImpl<$Res>
 
 /// Create a copy of TrackTake
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? startSamples = freezed,Object? frames = null,Object? sampleRate = null,Object? peaks = null,Object? isStopping = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? startSamples = freezed,Object? frames = null,Object? sampleRate = null,Object? peaks = null,Object? notes = null,Object? heldNotes = null,Object? isStopping = null,}) {
   return _then(_self.copyWith(
 startSamples: freezed == startSamples ? _self.startSamples : startSamples // ignore: cast_nullable_to_non_nullable
 as int?,frames: null == frames ? _self.frames : frames // ignore: cast_nullable_to_non_nullable
 as int,sampleRate: null == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
 as int,peaks: null == peaks ? _self.peaks : peaks // ignore: cast_nullable_to_non_nullable
-as IList<double>,isStopping: null == isStopping ? _self.isStopping : isStopping // ignore: cast_nullable_to_non_nullable
+as IList<double>,notes: null == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
+as IList<recording_api.UiRecordedNote>,heldNotes: null == heldNotes ? _self.heldNotes : heldNotes // ignore: cast_nullable_to_non_nullable
+as IList<recording_api.UiRecordedNote>,isStopping: null == isStopping ? _self.isStopping : isStopping // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -159,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? startSamples,  int frames,  int sampleRate,  IList<double> peaks,  bool isStopping)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? startSamples,  int frames,  int sampleRate,  IList<double> peaks,  IList<recording_api.UiRecordedNote> notes,  IList<recording_api.UiRecordedNote> heldNotes,  bool isStopping)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TrackTake() when $default != null:
-return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_that.isStopping);case _:
+return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_that.notes,_that.heldNotes,_that.isStopping);case _:
   return orElse();
 
 }
@@ -180,10 +184,10 @@ return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? startSamples,  int frames,  int sampleRate,  IList<double> peaks,  bool isStopping)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? startSamples,  int frames,  int sampleRate,  IList<double> peaks,  IList<recording_api.UiRecordedNote> notes,  IList<recording_api.UiRecordedNote> heldNotes,  bool isStopping)  $default,) {final _that = this;
 switch (_that) {
 case _TrackTake():
-return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_that.isStopping);case _:
+return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_that.notes,_that.heldNotes,_that.isStopping);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +204,10 @@ return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? startSamples,  int frames,  int sampleRate,  IList<double> peaks,  bool isStopping)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? startSamples,  int frames,  int sampleRate,  IList<double> peaks,  IList<recording_api.UiRecordedNote> notes,  IList<recording_api.UiRecordedNote> heldNotes,  bool isStopping)?  $default,) {final _that = this;
 switch (_that) {
 case _TrackTake() when $default != null:
-return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_that.isStopping);case _:
+return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_that.notes,_that.heldNotes,_that.isStopping);case _:
   return null;
 
 }
@@ -215,7 +219,7 @@ return $default(_that.startSamples,_that.frames,_that.sampleRate,_that.peaks,_th
 
 
 class _TrackTake implements TrackTake {
-  const _TrackTake({this.startSamples, this.frames = 0, this.sampleRate = 0, this.peaks = const IListConst<double>([]), this.isStopping = false});
+  const _TrackTake({this.startSamples, this.frames = 0, this.sampleRate = 0, this.peaks = const IListConst<double>([]), this.notes = const IListConst<recording_api.UiRecordedNote>([]), this.heldNotes = const IListConst<recording_api.UiRecordedNote>([]), this.isStopping = false});
   
 
 /// Song playhead, in samples, the take starts at; `null` while it waits
@@ -226,6 +230,10 @@ class _TrackTake implements TrackTake {
 @override@JsonKey() final  int sampleRate;
 /// Lowest and highest sample of every 256 frames, in pairs.
 @override@JsonKey() final  IList<double> peaks;
+/// Notes a MIDI take recorded, from the start of the take.
+@override@JsonKey() final  IList<recording_api.UiRecordedNote> notes;
+/// Notes of a MIDI take still held, as long as they are so far.
+@override@JsonKey() final  IList<recording_api.UiRecordedNote> heldNotes;
 /// Whether the take is being written as a clip.
 @override@JsonKey() final  bool isStopping;
 
@@ -239,16 +247,16 @@ _$TrackTakeCopyWith<_TrackTake> get copyWith => __$TrackTakeCopyWithImpl<_TrackT
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TrackTake&&(identical(other.startSamples, startSamples) || other.startSamples == startSamples)&&(identical(other.frames, frames) || other.frames == frames)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&const DeepCollectionEquality().equals(other.peaks, peaks)&&(identical(other.isStopping, isStopping) || other.isStopping == isStopping));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TrackTake&&(identical(other.startSamples, startSamples) || other.startSamples == startSamples)&&(identical(other.frames, frames) || other.frames == frames)&&(identical(other.sampleRate, sampleRate) || other.sampleRate == sampleRate)&&const DeepCollectionEquality().equals(other.peaks, peaks)&&const DeepCollectionEquality().equals(other.notes, notes)&&const DeepCollectionEquality().equals(other.heldNotes, heldNotes)&&(identical(other.isStopping, isStopping) || other.isStopping == isStopping));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,startSamples,frames,sampleRate,const DeepCollectionEquality().hash(peaks),isStopping);
+int get hashCode => Object.hash(runtimeType,startSamples,frames,sampleRate,const DeepCollectionEquality().hash(peaks),const DeepCollectionEquality().hash(notes),const DeepCollectionEquality().hash(heldNotes),isStopping);
 
 @override
 String toString() {
-  return 'TrackTake(startSamples: $startSamples, frames: $frames, sampleRate: $sampleRate, peaks: $peaks, isStopping: $isStopping)';
+  return 'TrackTake(startSamples: $startSamples, frames: $frames, sampleRate: $sampleRate, peaks: $peaks, notes: $notes, heldNotes: $heldNotes, isStopping: $isStopping)';
 }
 
 
@@ -259,7 +267,7 @@ abstract mixin class _$TrackTakeCopyWith<$Res> implements $TrackTakeCopyWith<$Re
   factory _$TrackTakeCopyWith(_TrackTake value, $Res Function(_TrackTake) _then) = __$TrackTakeCopyWithImpl;
 @override @useResult
 $Res call({
- int? startSamples, int frames, int sampleRate, IList<double> peaks, bool isStopping
+ int? startSamples, int frames, int sampleRate, IList<double> peaks, IList<recording_api.UiRecordedNote> notes, IList<recording_api.UiRecordedNote> heldNotes, bool isStopping
 });
 
 
@@ -276,13 +284,15 @@ class __$TrackTakeCopyWithImpl<$Res>
 
 /// Create a copy of TrackTake
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? startSamples = freezed,Object? frames = null,Object? sampleRate = null,Object? peaks = null,Object? isStopping = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? startSamples = freezed,Object? frames = null,Object? sampleRate = null,Object? peaks = null,Object? notes = null,Object? heldNotes = null,Object? isStopping = null,}) {
   return _then(_TrackTake(
 startSamples: freezed == startSamples ? _self.startSamples : startSamples // ignore: cast_nullable_to_non_nullable
 as int?,frames: null == frames ? _self.frames : frames // ignore: cast_nullable_to_non_nullable
 as int,sampleRate: null == sampleRate ? _self.sampleRate : sampleRate // ignore: cast_nullable_to_non_nullable
 as int,peaks: null == peaks ? _self.peaks : peaks // ignore: cast_nullable_to_non_nullable
-as IList<double>,isStopping: null == isStopping ? _self.isStopping : isStopping // ignore: cast_nullable_to_non_nullable
+as IList<double>,notes: null == notes ? _self.notes : notes // ignore: cast_nullable_to_non_nullable
+as IList<recording_api.UiRecordedNote>,heldNotes: null == heldNotes ? _self.heldNotes : heldNotes // ignore: cast_nullable_to_non_nullable
+as IList<recording_api.UiRecordedNote>,isStopping: null == isStopping ? _self.isStopping : isStopping // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

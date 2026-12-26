@@ -38,6 +38,7 @@ pub use preferences::{
     AppearanceSettings, AudioPreferences, BackgroundCrop, BackgroundFit, ColorPalette,
     ColorThemeChoice, FileDialogSettings, FontChoice, GeneralSettings, LogLevel, LogSettings,
     PluginScanSettings, Preferences, ShortcutChord, ShortcutSettings, ThemeMode,
+    TransportToggles, WorkspaceSettings,
 };
 
 /// Failure while reading, changing or writing settings.

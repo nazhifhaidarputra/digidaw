@@ -887,6 +887,8 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
                       final trackList = ref.read(
                         trackListStateProvider.notifier,
                       );
+                      // A track without clips is selected for live MIDI too.
+                      ref.read(liveMidiTrackProvider.notifier).select(trackId);
                       if (ref.read(workspaceStateProvider).selectedTool ==
                           ToolSelection.select) {
                         trackList.selectAllClipsOn(trackId);

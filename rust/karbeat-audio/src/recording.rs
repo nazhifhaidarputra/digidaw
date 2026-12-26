@@ -4,6 +4,9 @@
 //! gets the [`RecordTake`] that feeds the ring. The writer drops the frames the round trip
 //! through the output and input devices delayed, so a take lands on the timeline where it was
 //! played, and keeps a peak preview the UI draws while the take grows.
+//!
+//! A MIDI take needs no file or thread: its events wait in its ring until the preview or the
+//! end of the take reads them.
 
 use std::{
     fs::remove_file as fs_remove_file,
@@ -23,7 +26,8 @@ use rtrb::{Consumer, RingBuffer};
 
 use crate::{
     commands::retiring,
-    engine::{InputSource, RecordTake, TakeShared, TakeStart},
+    engine::{InputSource, MidiTakeItem, RecordTake, TakeShared, TakeStart},
+    midi::{MidiTakeProgress, MidiTakeRecorder, RecordedMidi},
     playback_sync::{InputClock, OutputClock},
     writer::{
         AudioWriter, BitDepth, BitPerSample,
@@ -38,6 +42,12 @@ const RING_SECONDS: usize = 4;
 const WRITER_INTERVAL: Duration = Duration::from_millis(20);
 /// Frames summarized by one preview peak.
 pub const PEAK_FRAMES: usize = 256;
+/// Events a MIDI take's ring holds. The preview reads it about 30 times a second.
+const MIDI_RING_EVENTS: usize = 8_192;
+/// How often ending a MIDI take looks whether the engine let go of it.
+const MIDI_END_INTERVAL: Duration = Duration::from_millis(5);
+/// Longest wait for the engine to let go of a MIDI take, when no audio runs.
+const MIDI_END_TIMEOUT: Duration = Duration::from_secs(2);
 /// Longest round-trip latency a take is corrected for.
 pub(crate) const MAX_LATENCY: Duration = Duration::from_secs(1);
 
@@ -62,6 +72,8 @@ pub struct RecordedTake {
     pub name: String,
     /// Song playhead, in samples, the take starts at.
     pub start_playhead_samples: u64,
+    /// Timeline tick the take starts at.
+    pub start_tick: u64,
     /// Frames in the file.
     pub frames: u64,
     /// Sample rate of the file.
@@ -98,29 +110,88 @@ pub struct TakeProgress {
     pub peak_offset: usize,
     /// Peak pairs added since the last read.
     pub peaks: Vec<f32>,
+    /// What a MIDI take recorded; empty for audio.
+    pub midi: MidiTakeProgress,
     /// Whether the engine stopped recording the take, because the song stopped or was seeked;
     /// the take is waiting to be finished.
     pub ended: bool,
 }
 
-struct ActiveTake {
-    shared: Arc<TakeShared>,
-    preview: Arc<Mutex<TakePreview>>,
-    writer: JoinHandle<anyhow::Result<Option<RecordedTake>>>,
+type TakeWriterHandle = JoinHandle<anyhow::Result<Option<RecordedTake>>>;
+
+enum ActiveTake {
+    Audio {
+        shared: Arc<TakeShared>,
+        preview: Arc<Mutex<TakePreview>>,
+        writer: TakeWriterHandle,
+    },
+    Midi {
+        shared: Arc<TakeShared>,
+        name: String,
+        sample_rate: u32,
+        recorder: MidiTakeRecorder,
+    },
 }
 
-/// Waits for a take's writer to finish its file.
-pub struct TakeFinisher {
-    writer: JoinHandle<anyhow::Result<Option<RecordedTake>>>,
+/// A finished MIDI take.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecordedMidiTake {
+    pub track_id: TrackId,
+    /// Name of the clip and pattern the take becomes.
+    pub name: String,
+    pub midi: RecordedMidi,
+}
+
+/// What a take recorded.
+#[derive(Clone, Debug, PartialEq)]
+pub enum FinishedTake {
+    Audio(RecordedTake),
+    Midi(RecordedMidiTake),
+}
+
+/// Waits for a take to be complete.
+pub enum TakeFinisher {
+    Audio(TakeWriterHandle),
+    Midi(Box<MidiTakeFinisher>),
+}
+
+/// A MIDI take the engine is asked to end.
+pub struct MidiTakeFinisher {
+    track_id: TrackId,
+    name: String,
+    recorder: MidiTakeRecorder,
 }
 
 impl TakeFinisher {
-    /// Blocks until the take's file is complete. Returns `None` when the take recorded no
-    /// audio; its file is deleted.
-    pub fn wait(self) -> anyhow::Result<Option<RecordedTake>> {
-        self.writer
-            .join()
-            .map_err(|_| anyhow::anyhow!("the recording writer panicked"))?
+    /// Blocks until the take is complete. Returns `None` when it recorded nothing; an audio
+    /// take's file is then deleted.
+    pub fn wait(self) -> anyhow::Result<Option<FinishedTake>> {
+        match self {
+            Self::Audio(writer) => writer
+                .join()
+                .map_err(|_| anyhow::anyhow!("the recording writer panicked"))?
+                .map(|take| take.map(FinishedTake::Audio)),
+            Self::Midi(take) => Ok(take.wait().map(FinishedTake::Midi)),
+        }
+    }
+}
+
+impl MidiTakeFinisher {
+    fn wait(self) -> Option<RecordedMidiTake> {
+        let started = Instant::now();
+        while !self.recorder.is_ended() && started.elapsed() < MIDI_END_TIMEOUT {
+            sleep(MIDI_END_INTERVAL);
+        }
+        let Self {
+            track_id,
+            name,
+            recorder,
+        } = self;
+        recorder.finish().map(|midi| RecordedMidiTake {
+            track_id,
+            name,
+            midi,
+        })
     }
 }
 
@@ -197,7 +268,7 @@ impl RecordingRegistry {
             .context("Could not start the recording writer")?;
         self.takes.insert(
             request.track_id,
-            ActiveTake {
+            ActiveTake::Audio {
                 shared,
                 preview,
                 writer,
@@ -207,22 +278,81 @@ impl RecordingRegistry {
         Ok(take)
     }
 
+    /// Creates a take of the live MIDI played on `track_id` and returns it for the engine.
+    /// `sample_rate` is the engine's.
+    pub fn begin_midi(
+        &mut self,
+        track_id: TrackId,
+        name: String,
+        sample_rate: u32,
+        clock: Arc<OutputClock>,
+    ) -> anyhow::Result<Retiree<RecordTake>> {
+        anyhow::ensure!(
+            !self.takes.contains_key(&track_id),
+            "The track is already recording"
+        );
+        let (producer, consumer) = RingBuffer::<MidiTakeItem>::new(MIDI_RING_EVENTS);
+        let shared = Arc::new(TakeShared::default());
+        self.takes.insert(
+            track_id,
+            ActiveTake::Midi {
+                shared: Arc::clone(&shared),
+                name,
+                sample_rate,
+                recorder: MidiTakeRecorder::new(consumer, Arc::clone(&shared), clock),
+            },
+        );
+        Ok(retiring(RecordTake::midi(track_id, producer, shared)))
+    }
+
     /// Removes the take of `track_id`. The caller must also end it in the engine; the finisher
     /// returns once the engine stopped recording and the file is complete.
     pub fn finish(&mut self, track_id: TrackId) -> Option<TakeFinisher> {
         self.reported_peaks.remove(&track_id);
-        self.takes.remove(&track_id).map(|take| TakeFinisher {
-            writer: take.writer,
+        self.takes.remove(&track_id).map(|take| match take {
+            ActiveTake::Audio { writer, .. } => TakeFinisher::Audio(writer),
+            ActiveTake::Midi { name, recorder, .. } => {
+                TakeFinisher::Midi(Box::new(MidiTakeFinisher {
+                    track_id,
+                    name,
+                    recorder,
+                }))
+            }
         })
     }
 
     /// Preview data added to every take since the last call.
     pub fn progress(&mut self) -> Vec<TakeProgress> {
         self.takes
-            .iter()
+            .iter_mut()
             .map(|(track_id, take)| {
+                let (shared, preview) = match take {
+                    ActiveTake::Audio {
+                        shared, preview, ..
+                    } => (shared, preview),
+                    ActiveTake::Midi {
+                        shared,
+                        sample_rate,
+                        recorder,
+                        ..
+                    } => {
+                        let start = shared.start();
+                        return TakeProgress {
+                            track_id: *track_id,
+                            start_playhead_samples: start.map(|start| start.playhead_samples),
+                            frames: shared
+                                .frames()
+                                .min(shared.length_limit().unwrap_or(u64::MAX)),
+                            sample_rate: *sample_rate,
+                            peak_offset: 0,
+                            peaks: Vec::new(),
+                            midi: recorder.progress(),
+                            ended: shared.ended(),
+                        };
+                    }
+                };
                 let reported = self.reported_peaks.entry(*track_id).or_insert(0);
-                let preview = take.preview.lock();
+                let preview = preview.lock();
                 let pairs = preview.peaks.len() / 2;
                 let progress = TakeProgress {
                     track_id: *track_id,
@@ -231,7 +361,8 @@ impl RecordingRegistry {
                     sample_rate: preview.sample_rate,
                     peak_offset: *reported,
                     peaks: preview.peaks[(*reported * 2).min(preview.peaks.len())..].to_vec(),
-                    ended: take.shared.ended(),
+                    midi: MidiTakeProgress::default(),
+                    ended: shared.ended(),
                 };
                 *reported = pairs;
                 progress
@@ -295,6 +426,7 @@ impl TakeWriter {
                     path: self.request.path.clone(),
                     name: self.request.name.clone(),
                     start_playhead_samples: start.playhead_samples,
+                    start_tick: start.start_tick,
                     frames: self.frames,
                     sample_rate: self.request.sample_rate,
                 }))
@@ -422,6 +554,7 @@ fn remove_file(path: &Path) {
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "recording tests fail immediately when a fixture cannot be built"
 )]
 mod tests {
@@ -452,6 +585,13 @@ mod tests {
         }
     }
 
+    fn wait(finisher: TakeFinisher) -> RecordedTake {
+        match finisher.wait().unwrap() {
+            Some(FinishedTake::Audio(take)) => take,
+            other => panic!("expected an audio take, got {other:?}"),
+        }
+    }
+
     /// Feeds `frames` stereo frames of a ramp through the engine side of `take`.
     fn record_frames(take: &mut RecordTake, frames: usize, channels: usize) -> Vec<f32> {
         let device: Vec<f32> = (0..frames * 2)
@@ -474,13 +614,14 @@ mod tests {
         let written = record_frames(&mut take, 1_024, 2);
         take.start_for_test(TakeStart {
             playhead_samples: 4_800,
+            start_tick: 192,
             render_frame: 0,
             input_frame: 0,
         });
         take.end();
 
         let finisher = registry.finish(TrackId::from(3)).unwrap();
-        let recorded = finisher.wait().unwrap().unwrap();
+        let recorded = wait(finisher);
         assert_eq!(recorded.start_playhead_samples, 4_800);
         assert_eq!(recorded.frames, 1_024);
 
@@ -500,13 +641,14 @@ mod tests {
         let written = record_frames(&mut take, 1_024, 1);
         take.start_for_test(TakeStart {
             playhead_samples: 0,
+            start_tick: 0,
             render_frame: 0,
             input_frame: 0,
         });
         take.end();
 
         let finisher = registry.finish(TrackId::from(3)).unwrap();
-        let recorded = finisher.wait().unwrap().unwrap();
+        let recorded = wait(finisher);
         assert_eq!(recorded.frames, 300);
         let mut reader = hound::WavReader::open(&recorded.path).unwrap();
         let samples: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
@@ -521,6 +663,7 @@ mod tests {
         record_frames(&mut take, PEAK_FRAMES * 4, 1);
         take.start_for_test(TakeStart {
             playhead_samples: 0,
+            start_tick: 0,
             render_frame: 0,
             input_frame: 0,
         });
@@ -579,6 +722,7 @@ mod tests {
             &clocks,
             TakeStart {
                 playhead_samples: 0,
+                start_tick: 0,
                 render_frame: 9_600,
                 input_frame: 0,
             },

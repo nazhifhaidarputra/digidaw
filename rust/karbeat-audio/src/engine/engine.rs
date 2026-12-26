@@ -10,6 +10,7 @@ use crate::{
         effect_mix::EffectMix,
         helper::*,
         input::{InputCapture, InputSource, InputState},
+        live_midi::LiveMidi,
         metronome::{ClickTiming, MetronomeState},
         modulation::{LiveModulationSource, ModulationState, is_tempo_target},
         record::{RecordBlock, RecordState, RecordTake, SongSpan},
@@ -100,8 +101,10 @@ pub struct AudioEngine {
     pub(super) workers: Option<AudioWorkerPool>,
     /// Device input feeding level −1 of the graph.
     pub(super) input: InputState,
-    /// Takes recorded from the device input.
+    /// Takes recorded from the device input or live MIDI.
     pub(super) record: RecordState,
+    /// Live MIDI from the on-screen keyboard and controllers.
+    pub(super) live_midi: LiveMidi,
 }
 
 /// Live-engine data and separately prepared endpoints used to construct an offline renderer.
@@ -291,6 +294,7 @@ impl AudioEngine {
             workers: None,
             input: InputState::default(),
             record: RecordState::with_block(buffer_size),
+            live_midi: LiveMidi::default(),
         }
     }
 
@@ -436,6 +440,7 @@ impl AudioEngine {
             workers: None,
             input: InputState::default(),
             record: RecordState::with_block(buffer_size),
+            live_midi: LiveMidi::default(),
         };
         engine.recalculate_latencies();
         Ok(engine)
@@ -600,6 +605,7 @@ impl AudioEngine {
         let channels = 2;
         let frame_count = output_buffer.len() / channels;
         self.input.capture(frame_count);
+        self.play_live_midi();
         self.record_block(frame_count);
 
         // Transport Logic
@@ -742,6 +748,8 @@ impl AudioEngine {
                 offset: counted,
                 playhead_samples: u64::from(self.transport.song.playhead_samples),
             }),
+            bpm: self.transport.bpm,
+            sample_rate: self.config.sample_rate,
             punch: punch.map(|(start, end)| (u64::from(start), u64::from(end))),
             render_frame: self.transport.render_frame,
             input_frame: self.input.block_input_frame(),
@@ -788,6 +796,8 @@ impl AudioEngine {
     fn advance_song_playhead(&mut self, frame_count: usize) {
         self.transport.song.playhead_samples += frame_count as u32;
         self.transport.render_frame += frame_count as u64;
+        self.record
+            .song_played_to(u64::from(self.transport.song.playhead_samples));
         self.recalculate_beat_bar();
         self.emit_playback_position();
         self.cleanup_finished_voices(frame_count);
@@ -2320,7 +2330,12 @@ impl AudioEngine {
     /// Plays at `bpm` from here on, with the playheads kept on their ticks and the song end
     /// moved with the tempo. Real-time safe.
     pub(super) fn retime_tempo(&mut self, bpm: f32) {
+        let playhead = self.transport.song.playhead_samples;
         if self.transport.retime(bpm) {
+            self.record.follow_playhead(
+                u64::from(playhead),
+                u64::from(self.transport.song.playhead_samples),
+            );
             self.recalculate_beat_bar();
             self.recalculate_pattern_beat_bar();
             self.update_song_end();

@@ -43,6 +43,16 @@ UiTrack _track({List<UiClip> clips = const []}) => UiTrack(
   input: _input,
 );
 
+UiTrack _midiTrack({List<UiClip> clips = const []}) => UiTrack(
+  id: 2,
+  name: 'Synth',
+  color: '#345678',
+  trackType: UiTrackType.midi,
+  clips: clips,
+  orderIdx: 1,
+  input: _input,
+);
+
 class _ProjectNotifier extends ProjectNotifier {
   final DawContext context = _MockDawContext();
 
@@ -67,7 +77,7 @@ class _ProjectNotifier extends ProjectNotifier {
       bufferSize: 1024,
       cpuLoad: 0,
     ),
-    tracks: IMap({1: _track()}),
+    tracks: IMap({1: _track(), 2: _midiTrack()}),
     generators: const IMapConst({}),
     patterns: const IMapConst<int, UiPattern>({}),
     mixer: UiMixerState.raw(
@@ -84,16 +94,23 @@ class _ProjectNotifier extends ProjectNotifier {
 
 UiRecordingProgress _progress({
   required int frames,
-  required int peakOffset,
-  required List<double> peaks,
+  int trackId = 1,
+  int peakOffset = 0,
+  List<double> peaks = const [],
+  int noteOffset = 0,
+  List<UiRecordedNote> notes = const [],
+  List<UiRecordedNote> heldNotes = const [],
   bool ended = false,
 }) => UiRecordingProgress(
-  trackId: 1,
+  trackId: trackId,
   startSamples: 48000,
   frames: frames,
   sampleRate: 48000,
   peakOffset: peakOffset,
   peaks: Float32List.fromList(peaks),
+  noteOffset: noteOffset,
+  notes: notes,
+  heldNotes: heldNotes,
   ended: ended,
 );
 
@@ -156,6 +173,70 @@ void main() {
     container.listen(recordingProvider, (_, _) {});
     return container;
   }
+
+  test('a MIDI take grows by its notes and becomes a clip with its new '
+      'pattern', () async {
+    const first = UiRecordedNote(key: 60, startTick: 0, duration: 480);
+    const second = UiRecordedNote(key: 64, startTick: 480, duration: 240);
+    const held = UiRecordedNote(key: 67, startTick: 960, duration: 100);
+    const pattern = UiPattern(
+      id: 7,
+      name: 'Recording',
+      lengthTicks: 1920,
+      notes: [],
+      controllerLanes: [],
+    );
+    final container = await makeContainer();
+    final notifier = container.read(recordingProvider.notifier);
+    when(
+      () => api.crateApiRecordingStopTrackRecording(
+        ctx: any(named: 'ctx'),
+        trackId: 2,
+      ),
+    ).thenAnswer(
+      (_) async => _midiTrack(
+        clips: const [
+          UiClip(
+            name: 'Recording',
+            id: 9,
+            startTime: 0,
+            source: UiClipSource.midi(patternId: 7),
+            offsetStart: 0,
+            loopLength: 1920,
+            isSampleBased: false,
+          ),
+        ],
+      ),
+    );
+    when(
+      () => api.crateApiPatternGetPattern(ctx: any(named: 'ctx'), patternId: 7),
+    ).thenAnswer((_) async => pattern);
+
+    await notifier.startTrack(2);
+    progress.add(
+      _progress(trackId: 2, frames: 24000, notes: [first], heldNotes: [second]),
+    );
+    await pumpEventQueue();
+    // A repeated note is shown once.
+    progress.add(
+      _progress(
+        trackId: 2,
+        frames: 48000,
+        notes: [first, second],
+        heldNotes: [held],
+      ),
+    );
+    await pumpEventQueue();
+    final take = container.read(recordingProvider).takes[2]!;
+    expect(take.notes, [first, second]);
+    expect(take.heldNotes, [held]);
+
+    await notifier.stopTrack(2);
+    final project = container.read(projectProvider).requireValue;
+    expect(project.tracks[2]!.clips.single.id, 9);
+    expect(project.patterns[7], pattern);
+    expect(container.read(recordingProvider).takes.containsKey(2), isFalse);
+  });
 
   test('an armed take grows with its progress and becomes a clip when the '
       'engine ends it', () async {

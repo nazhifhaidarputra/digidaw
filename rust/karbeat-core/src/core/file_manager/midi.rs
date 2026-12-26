@@ -207,15 +207,19 @@ impl ChannelNotes {
     }
 }
 
-/// The lane a control change is read into, or `None` for one that is not a playable controller:
-/// bank selection, registered parameter numbers and their data, and channel mode messages.
+/// The lane a control change is read into, or `None` for one that is not a playable controller.
 fn lane_target(controller: u8) -> Option<ControllerTarget> {
-    if matches!(controller, 0 | 6 | 32 | 38 | 96..=101) {
-        return None;
-    }
     ControllerNumber::try_from(controller)
         .ok()
         .map(ControllerTarget::Control)
+        .filter(|target| recorded_lane_target(*target))
+}
+
+/// Whether `target` gets a lane when it is read from a file or recorded live. Bank selection and
+/// registered parameter numbers with their data only make sense as sequences of messages.
+pub fn recorded_lane_target(target: ControllerTarget) -> bool {
+    !matches!(target, ControllerTarget::Control(number)
+        if matches!(number.get(), 0 | 6 | 32 | 38 | 96..=101))
 }
 
 /// Reads a MIDI file from its bytes.

@@ -51,6 +51,7 @@ class WorkspaceInfoBarSplit extends StatelessWidget {
     super.key,
     required this.controller,
     required this.child,
+    this.onResized,
     this.bar = const WorkspaceInfoBar(),
   });
 
@@ -59,20 +60,24 @@ class WorkspaceInfoBarSplit extends StatelessWidget {
   /// Holds the height; made by [createController] and kept by the owner.
   final MultiSplitViewController controller;
   final Widget child;
+
+  /// Called with the height the bar was dragged to, once the drag ends.
+  final ValueChanged<double>? onResized;
   final Widget bar;
 
-  static MultiSplitViewController createController() =>
-      MultiSplitViewController(
-        areas: [
-          Area(
-            size: kWorkspaceInfoBarHeight,
-            min: kWorkspaceInfoBarHeight,
-            max: kWorkspaceInfoBarMaxHeight,
-            data: _barArea,
-          ),
-          Area(min: 120, data: 'view'),
-        ],
-      );
+  static MultiSplitViewController createController({
+    double height = kWorkspaceInfoBarHeight,
+  }) => MultiSplitViewController(
+    areas: [
+      Area(
+        size: height,
+        min: kWorkspaceInfoBarHeight,
+        max: kWorkspaceInfoBarMaxHeight,
+        data: _barArea,
+      ),
+      Area(min: 120, data: 'view'),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +95,10 @@ class WorkspaceInfoBarSplit extends StatelessWidget {
       child: MultiSplitView(
         axis: Axis.vertical,
         controller: controller,
+        onDividerDragEnd: (_) {
+          final height = controller.getArea(0).size;
+          if (height != null) onResized?.call(height);
+        },
         builder: (context, area) => area.data == _barArea
             ? SafeArea(top: false, bottom: false, left: false, child: bar)
             : child,

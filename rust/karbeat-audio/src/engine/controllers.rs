@@ -70,19 +70,20 @@ impl QueuedController {
     fn event(self) -> MidiEvent {
         MidiEvent {
             sample_offset: self.sample_offset,
-            // Pattern notes play on channel 0.
-            data: match self.target {
-                ControllerTarget::PitchBend => MidiMessage::PitchBend {
-                    channel: 0,
-                    value: self.value,
-                },
-                ControllerTarget::Control(number) => MidiMessage::ControlChange {
-                    channel: 0,
-                    controller: number.get(),
-                    value: u8::try_from(self.value).unwrap_or(0),
-                },
-            },
+            data: controller_message(self.target, self.value),
         }
+    }
+}
+
+/// The message that sets `target` to `value`. Pattern notes and live MIDI play on channel 0.
+pub(super) fn controller_message(target: ControllerTarget, value: i16) -> MidiMessage {
+    match target {
+        ControllerTarget::PitchBend => MidiMessage::PitchBend { channel: 0, value },
+        ControllerTarget::Control(number) => MidiMessage::ControlChange {
+            channel: 0,
+            controller: number.get(),
+            value: u8::try_from(value).unwrap_or(0),
+        },
     }
 }
 
@@ -93,6 +94,8 @@ impl QueuedController {
 pub struct ControllerTracker {
     controllers: SmallVec<[TrackedController; 8]>,
     queue: SmallVec<[QueuedController; 32]>,
+    /// Whether a live player is holding a pedal down.
+    live_pedal: bool,
 }
 
 impl ControllerTracker {
@@ -104,9 +107,17 @@ impl ControllerTracker {
 
     /// Whether a pedal is keeping released notes sounding.
     pub fn holds_notes(&self) -> bool {
-        self.controllers
-            .iter()
-            .any(|controller| controller.target.holds_notes() && controller.is_displaced())
+        self.live_pedal
+            || self
+                .controllers
+                .iter()
+                .any(|controller| controller.target.holds_notes() && controller.is_displaced())
+    }
+
+    /// Notes whether a live player holds a pedal down. Lanes keep driving their controllers:
+    /// what is played live lasts until the lane's next change.
+    pub fn set_live_pedal(&mut self, is_down: bool) {
+        self.live_pedal = is_down;
     }
 
     /// Starts scheduling a block. Follow with [`Self::play`] for every lane in the block, then

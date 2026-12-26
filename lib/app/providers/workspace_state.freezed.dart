@@ -14,7 +14,12 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$FloatingMidiKeyboardFieldState {
 
- int? get selectedGeneratorId; int get baseKey; int get keyRange; bool get showed;
+/// Synth the keyboard plays; null plays the armed MIDI tracks, or else the
+/// selected one.
+ int? get selectedGeneratorId; int get baseKey; int get keyRange; bool get showed;/// Size of the panel, 1 at its normal size.
+ double get scale;/// Velocity of the keys, 1 to 127.
+ int get velocity;/// Controller the keyboard's assignable knob moves; expression at first.
+ UiControllerTarget get knobTarget;
 /// Create a copy of FloatingMidiKeyboardFieldState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +30,16 @@ $FloatingMidiKeyboardFieldStateCopyWith<FloatingMidiKeyboardFieldState> get copy
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FloatingMidiKeyboardFieldState&&(identical(other.selectedGeneratorId, selectedGeneratorId) || other.selectedGeneratorId == selectedGeneratorId)&&(identical(other.baseKey, baseKey) || other.baseKey == baseKey)&&(identical(other.keyRange, keyRange) || other.keyRange == keyRange)&&(identical(other.showed, showed) || other.showed == showed));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FloatingMidiKeyboardFieldState&&(identical(other.selectedGeneratorId, selectedGeneratorId) || other.selectedGeneratorId == selectedGeneratorId)&&(identical(other.baseKey, baseKey) || other.baseKey == baseKey)&&(identical(other.keyRange, keyRange) || other.keyRange == keyRange)&&(identical(other.showed, showed) || other.showed == showed)&&(identical(other.scale, scale) || other.scale == scale)&&(identical(other.velocity, velocity) || other.velocity == velocity)&&(identical(other.knobTarget, knobTarget) || other.knobTarget == knobTarget));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,selectedGeneratorId,baseKey,keyRange,showed);
+int get hashCode => Object.hash(runtimeType,selectedGeneratorId,baseKey,keyRange,showed,scale,velocity,knobTarget);
 
 @override
 String toString() {
-  return 'FloatingMidiKeyboardFieldState(selectedGeneratorId: $selectedGeneratorId, baseKey: $baseKey, keyRange: $keyRange, showed: $showed)';
+  return 'FloatingMidiKeyboardFieldState(selectedGeneratorId: $selectedGeneratorId, baseKey: $baseKey, keyRange: $keyRange, showed: $showed, scale: $scale, velocity: $velocity, knobTarget: $knobTarget)';
 }
 
 
@@ -45,11 +50,11 @@ abstract mixin class $FloatingMidiKeyboardFieldStateCopyWith<$Res>  {
   factory $FloatingMidiKeyboardFieldStateCopyWith(FloatingMidiKeyboardFieldState value, $Res Function(FloatingMidiKeyboardFieldState) _then) = _$FloatingMidiKeyboardFieldStateCopyWithImpl;
 @useResult
 $Res call({
- int? selectedGeneratorId, int baseKey, int keyRange, bool showed
+ int? selectedGeneratorId, int baseKey, int keyRange, bool showed, double scale, int velocity, UiControllerTarget knobTarget
 });
 
 
-
+$UiControllerTargetCopyWith<$Res> get knobTarget;
 
 }
 /// @nodoc
@@ -62,16 +67,28 @@ class _$FloatingMidiKeyboardFieldStateCopyWithImpl<$Res>
 
 /// Create a copy of FloatingMidiKeyboardFieldState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? selectedGeneratorId = freezed,Object? baseKey = null,Object? keyRange = null,Object? showed = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? selectedGeneratorId = freezed,Object? baseKey = null,Object? keyRange = null,Object? showed = null,Object? scale = null,Object? velocity = null,Object? knobTarget = null,}) {
   return _then(_self.copyWith(
 selectedGeneratorId: freezed == selectedGeneratorId ? _self.selectedGeneratorId : selectedGeneratorId // ignore: cast_nullable_to_non_nullable
 as int?,baseKey: null == baseKey ? _self.baseKey : baseKey // ignore: cast_nullable_to_non_nullable
 as int,keyRange: null == keyRange ? _self.keyRange : keyRange // ignore: cast_nullable_to_non_nullable
 as int,showed: null == showed ? _self.showed : showed // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,scale: null == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
+as double,velocity: null == velocity ? _self.velocity : velocity // ignore: cast_nullable_to_non_nullable
+as int,knobTarget: null == knobTarget ? _self.knobTarget : knobTarget // ignore: cast_nullable_to_non_nullable
+as UiControllerTarget,
   ));
 }
-
+/// Create a copy of FloatingMidiKeyboardFieldState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UiControllerTargetCopyWith<$Res> get knobTarget {
+  
+  return $UiControllerTargetCopyWith<$Res>(_self.knobTarget, (value) {
+    return _then(_self.copyWith(knobTarget: value));
+  });
+}
 }
 
 
@@ -153,10 +170,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? selectedGeneratorId,  int baseKey,  int keyRange,  bool showed)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int? selectedGeneratorId,  int baseKey,  int keyRange,  bool showed,  double scale,  int velocity,  UiControllerTarget knobTarget)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FloatingMidiKeyboardFieldState() when $default != null:
-return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.showed);case _:
+return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.showed,_that.scale,_that.velocity,_that.knobTarget);case _:
   return orElse();
 
 }
@@ -174,10 +191,10 @@ return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.sho
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? selectedGeneratorId,  int baseKey,  int keyRange,  bool showed)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int? selectedGeneratorId,  int baseKey,  int keyRange,  bool showed,  double scale,  int velocity,  UiControllerTarget knobTarget)  $default,) {final _that = this;
 switch (_that) {
 case _FloatingMidiKeyboardFieldState():
-return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.showed);case _:
+return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.showed,_that.scale,_that.velocity,_that.knobTarget);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -194,10 +211,10 @@ return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.sho
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? selectedGeneratorId,  int baseKey,  int keyRange,  bool showed)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int? selectedGeneratorId,  int baseKey,  int keyRange,  bool showed,  double scale,  int velocity,  UiControllerTarget knobTarget)?  $default,) {final _that = this;
 switch (_that) {
 case _FloatingMidiKeyboardFieldState() when $default != null:
-return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.showed);case _:
+return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.showed,_that.scale,_that.velocity,_that.knobTarget);case _:
   return null;
 
 }
@@ -209,13 +226,21 @@ return $default(_that.selectedGeneratorId,_that.baseKey,_that.keyRange,_that.sho
 
 
 class _FloatingMidiKeyboardFieldState extends FloatingMidiKeyboardFieldState {
-  const _FloatingMidiKeyboardFieldState({this.selectedGeneratorId, this.baseKey = 48, this.keyRange = 24, this.showed = false}): super._();
+  const _FloatingMidiKeyboardFieldState({this.selectedGeneratorId, this.baseKey = 48, this.keyRange = 24, this.showed = false, this.scale = 1.0, this.velocity = 100, this.knobTarget = const UiControllerTarget.control(number: 11)}): super._();
   
 
+/// Synth the keyboard plays; null plays the armed MIDI tracks, or else the
+/// selected one.
 @override final  int? selectedGeneratorId;
 @override@JsonKey() final  int baseKey;
 @override@JsonKey() final  int keyRange;
 @override@JsonKey() final  bool showed;
+/// Size of the panel, 1 at its normal size.
+@override@JsonKey() final  double scale;
+/// Velocity of the keys, 1 to 127.
+@override@JsonKey() final  int velocity;
+/// Controller the keyboard's assignable knob moves; expression at first.
+@override@JsonKey() final  UiControllerTarget knobTarget;
 
 /// Create a copy of FloatingMidiKeyboardFieldState
 /// with the given fields replaced by the non-null parameter values.
@@ -227,16 +252,16 @@ _$FloatingMidiKeyboardFieldStateCopyWith<_FloatingMidiKeyboardFieldState> get co
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FloatingMidiKeyboardFieldState&&(identical(other.selectedGeneratorId, selectedGeneratorId) || other.selectedGeneratorId == selectedGeneratorId)&&(identical(other.baseKey, baseKey) || other.baseKey == baseKey)&&(identical(other.keyRange, keyRange) || other.keyRange == keyRange)&&(identical(other.showed, showed) || other.showed == showed));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FloatingMidiKeyboardFieldState&&(identical(other.selectedGeneratorId, selectedGeneratorId) || other.selectedGeneratorId == selectedGeneratorId)&&(identical(other.baseKey, baseKey) || other.baseKey == baseKey)&&(identical(other.keyRange, keyRange) || other.keyRange == keyRange)&&(identical(other.showed, showed) || other.showed == showed)&&(identical(other.scale, scale) || other.scale == scale)&&(identical(other.velocity, velocity) || other.velocity == velocity)&&(identical(other.knobTarget, knobTarget) || other.knobTarget == knobTarget));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,selectedGeneratorId,baseKey,keyRange,showed);
+int get hashCode => Object.hash(runtimeType,selectedGeneratorId,baseKey,keyRange,showed,scale,velocity,knobTarget);
 
 @override
 String toString() {
-  return 'FloatingMidiKeyboardFieldState(selectedGeneratorId: $selectedGeneratorId, baseKey: $baseKey, keyRange: $keyRange, showed: $showed)';
+  return 'FloatingMidiKeyboardFieldState(selectedGeneratorId: $selectedGeneratorId, baseKey: $baseKey, keyRange: $keyRange, showed: $showed, scale: $scale, velocity: $velocity, knobTarget: $knobTarget)';
 }
 
 
@@ -247,11 +272,11 @@ abstract mixin class _$FloatingMidiKeyboardFieldStateCopyWith<$Res> implements $
   factory _$FloatingMidiKeyboardFieldStateCopyWith(_FloatingMidiKeyboardFieldState value, $Res Function(_FloatingMidiKeyboardFieldState) _then) = __$FloatingMidiKeyboardFieldStateCopyWithImpl;
 @override @useResult
 $Res call({
- int? selectedGeneratorId, int baseKey, int keyRange, bool showed
+ int? selectedGeneratorId, int baseKey, int keyRange, bool showed, double scale, int velocity, UiControllerTarget knobTarget
 });
 
 
-
+@override $UiControllerTargetCopyWith<$Res> get knobTarget;
 
 }
 /// @nodoc
@@ -264,17 +289,29 @@ class __$FloatingMidiKeyboardFieldStateCopyWithImpl<$Res>
 
 /// Create a copy of FloatingMidiKeyboardFieldState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? selectedGeneratorId = freezed,Object? baseKey = null,Object? keyRange = null,Object? showed = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? selectedGeneratorId = freezed,Object? baseKey = null,Object? keyRange = null,Object? showed = null,Object? scale = null,Object? velocity = null,Object? knobTarget = null,}) {
   return _then(_FloatingMidiKeyboardFieldState(
 selectedGeneratorId: freezed == selectedGeneratorId ? _self.selectedGeneratorId : selectedGeneratorId // ignore: cast_nullable_to_non_nullable
 as int?,baseKey: null == baseKey ? _self.baseKey : baseKey // ignore: cast_nullable_to_non_nullable
 as int,keyRange: null == keyRange ? _self.keyRange : keyRange // ignore: cast_nullable_to_non_nullable
 as int,showed: null == showed ? _self.showed : showed // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,scale: null == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
+as double,velocity: null == velocity ? _self.velocity : velocity // ignore: cast_nullable_to_non_nullable
+as int,knobTarget: null == knobTarget ? _self.knobTarget : knobTarget // ignore: cast_nullable_to_non_nullable
+as UiControllerTarget,
   ));
 }
 
-
+/// Create a copy of FloatingMidiKeyboardFieldState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UiControllerTargetCopyWith<$Res> get knobTarget {
+  
+  return $UiControllerTargetCopyWith<$Res>(_self.knobTarget, (value) {
+    return _then(_self.copyWith(knobTarget: value));
+  });
+}
 }
 
 /// @nodoc

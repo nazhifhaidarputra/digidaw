@@ -1010,6 +1010,7 @@ pub fn start_audio_stream(
 
     ctx.telemetry.attach(telemetry_consumers, telemetry_reg_receiver);
 
+    let midi_receiver = ctx.midi_input.take_receiver();
     let (dsp_control_tx, dsp_control_rx) = sync_channel::<DspControl>(1);
 
     // Persistent DSP thread. AudioEngine is constructed, used, and dropped only here.
@@ -1025,6 +1026,9 @@ pub fn start_audio_stream(
             engine_telemetry,
             telemetry_reg_sender,
         );
+        if let Some(receiver) = midi_receiver {
+            engine.attach_midi(receiver);
+        }
         // Leaks on this thread are counted without logging.
         mark_realtime_thread();
 

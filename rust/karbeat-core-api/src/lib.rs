@@ -49,7 +49,9 @@ pub mod plugin_api;
 pub mod plugin_discovery_api;
 /// Project metadata, persistence, export, initialization, and hydration APIs.
 pub mod project_api;
-/// Recording device input to audio clips.
+/// Choosing which track live MIDI plays.
+pub mod midi_input_api;
+/// Recording device input and live MIDI to clips.
 pub mod recording_api;
 /// Sample browser folder scans and file system watches.
 pub mod sample_browser_api;

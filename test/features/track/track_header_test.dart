@@ -254,7 +254,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(DbLevelMeter), findsOneWidget);
-    expect(find.byType(ChannelToggleButton), findsNWidgets(2));
+    expect(find.byType(ChannelToggleButton), findsNWidgets(3));
   });
 
   for (final height in [48.0, 90.0]) {

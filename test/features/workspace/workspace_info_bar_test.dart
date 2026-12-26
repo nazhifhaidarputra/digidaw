@@ -6,12 +6,15 @@ void main() {
   testWidgets('the bar is dragged between its smallest and largest height', (
     tester,
   ) async {
-    final controller = WorkspaceInfoBarSplit.createController();
+    // Opens at the height it was left at.
+    final controller = WorkspaceInfoBarSplit.createController(height: 50);
+    final remembered = <double>[];
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: WorkspaceInfoBarSplit(
           controller: controller,
+          onResized: remembered.add,
           bar: const ColoredBox(key: ValueKey('bar'), color: Colors.red),
           child: const ColoredBox(key: ValueKey('view'), color: Colors.blue),
         ),
@@ -19,7 +22,7 @@ void main() {
     );
     final bar = find.byKey(const ValueKey('bar'));
     double height() => tester.getSize(bar).height;
-    expect(height(), kWorkspaceInfoBarHeight);
+    expect(height(), 50);
 
     Future<void> drag(double distance) async {
       final gesture = await tester.startGesture(
@@ -30,7 +33,10 @@ void main() {
         await tester.pump();
       }
       await gesture.up();
-      await tester.pump();
+      // The end of a drag is reported a moment later.
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(remembered.removeLast(), height());
+      expect(remembered, isEmpty);
     }
 
     await drag(80);

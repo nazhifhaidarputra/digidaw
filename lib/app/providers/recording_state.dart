@@ -11,6 +11,8 @@ import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
+import 'package:karbeat/src/rust/api/mixer.dart';
+import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/api/recording.dart' as recording_api;
 
@@ -30,6 +32,14 @@ abstract class TrackTake with _$TrackTake {
 
     /// Lowest and highest sample of every 256 frames, in pairs.
     @Default(IListConst<double>([])) IList<double> peaks,
+
+    /// Notes a MIDI take recorded, from the start of the take.
+    @Default(IListConst<recording_api.UiRecordedNote>([]))
+    IList<recording_api.UiRecordedNote> notes,
+
+    /// Notes of a MIDI take still held, as long as they are so far.
+    @Default(IListConst<recording_api.UiRecordedNote>([]))
+    IList<recording_api.UiRecordedNote> heldNotes,
 
     /// Whether the take is being written as a clip.
     @Default(false) bool isStopping,
@@ -114,13 +124,21 @@ class RecordingNotifier extends Notifier<RecordingState> {
     return Result.ok(null);
   }
 
-  /// Arms the selected track, which must be an audio track.
+  /// Arms the selected track, which must be an audio or MIDI track. The track
+  /// shown in the mixer panel counts when no clip is selected.
   Future<Result<void>> recordSelectedTrack() {
-    final trackId = ref.read(trackListStateProvider).selectedTrackId;
+    final trackId =
+        ref.read(trackListStateProvider).selectedTrackId ??
+        switch (ref.read(mixerChannelPanelTargetProvider)) {
+          UiMixerChannelTarget_Track(:final field0) => field0,
+          _ => null,
+        };
     final track = trackId == null
         ? null
         : ref.read(projectProvider).value?.tracks[trackId];
-    if (trackId == null || track?.trackType != UiTrackType.audio) {
+    if (trackId == null ||
+        track == null ||
+        track.trackType == UiTrackType.automation) {
       ref
           .read(notificationProvider.notifier)
           .warn(
@@ -144,9 +162,7 @@ class RecordingNotifier extends Notifier<RecordingState> {
         ctx: _ctx,
         trackId: trackId,
       );
-      if (track != null) {
-        ref.read(projectProvider.notifier).upsertTrack(track.id, track);
-      }
+      if (track != null) await _publish([track]);
       return Result.ok(null);
     } catch (error, stackTrace) {
       return ref.notifyErrorResult(
@@ -170,9 +186,7 @@ class RecordingNotifier extends Notifier<RecordingState> {
     );
     try {
       final tracks = await recording_api.stopAllRecordings(ctx: _ctx);
-      ref.read(projectProvider.notifier).upsertTracksBulk({
-        for (final track in tracks) track.id: track,
-      });
+      await _publish(tracks);
       return Result.ok(null);
     } catch (error, stackTrace) {
       return ref.notifyErrorResult(
@@ -187,6 +201,23 @@ class RecordingNotifier extends Notifier<RecordingState> {
         ),
       );
     }
+  }
+
+  /// Shows [tracks] with the clips their takes became. The patterns of MIDI
+  /// takes are new, so they are shown first.
+  Future<void> _publish(List<UiTrack> tracks) async {
+    final project = ref.read(projectProvider.notifier);
+    final known = ref.read(projectProvider).value?.patterns;
+    final patterns = <int, UiPattern>{};
+    for (final clip in tracks.expand((track) => track.clips)) {
+      if (clip.source case UiClipSource_Midi(
+        :final patternId,
+      ) when !(known?.containsKey(patternId) ?? false)) {
+        patterns[patternId] = await getPattern(ctx: _ctx, patternId: patternId);
+      }
+    }
+    if (patterns.isNotEmpty) project.upsertPatternBulk(patterns);
+    project.upsertTracksBulk({for (final track in tracks) track.id: track});
   }
 
   /// Explains why nothing records when playback starts after the punch-out.
@@ -215,11 +246,17 @@ class RecordingNotifier extends Notifier<RecordingState> {
       0,
       progress.peaks.length ~/ 2,
     );
+    final knownNotes = (take.notes.length - progress.noteOffset).clamp(
+      0,
+      progress.notes.length,
+    );
     final updated = take.copyWith(
       startSamples: progress.startSamples,
       frames: progress.frames,
       sampleRate: progress.sampleRate,
       peaks: take.peaks.addAll(progress.peaks.skip(skip * 2)),
+      notes: take.notes.addAll(progress.notes.skip(knownNotes)),
+      heldNotes: progress.heldNotes.lock,
     );
     state = state.copyWith(takes: state.takes.add(progress.trackId, updated));
     // The engine ends a take when the song stops or is seeked.

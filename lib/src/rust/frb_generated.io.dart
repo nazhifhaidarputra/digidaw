@@ -13,6 +13,7 @@ import 'api/jobs.dart';
 import 'api/key_helper.dart';
 import 'api/l10n.dart';
 import 'api/logging.dart';
+import 'api/midi_input.dart';
 import 'api/mitigation.dart';
 import 'api/mixer.dart';
 import 'api/monitor.dart';
@@ -230,6 +231,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   RustStreamSink<List<RustLogEntryDto>>
   dco_decode_StreamSink_list_rust_log_entry_dto_Sse(dynamic raw);
+
+  @protected
+  RustStreamSink<List<UiMidiController>>
+  dco_decode_StreamSink_list_ui_midi_controller_Sse(dynamic raw);
 
   @protected
   RustStreamSink<PerformanceMetricsDTO>
@@ -502,6 +507,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackInput dco_decode_box_autoadd_ui_track_input(dynamic raw);
 
   @protected
+  UiWorkspaceSettings dco_decode_box_autoadd_ui_workspace_settings(dynamic raw);
+
+  @protected
   WavExportConfigDTO dco_decode_box_autoadd_wav_export_config_dto(dynamic raw);
 
   @protected
@@ -737,6 +745,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiLanguage> dco_decode_list_ui_language(dynamic raw);
 
   @protected
+  List<UiMidiController> dco_decode_list_ui_midi_controller(dynamic raw);
+
+  @protected
   List<UiNote> dco_decode_list_ui_note(dynamic raw);
 
   @protected
@@ -759,6 +770,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiRecentProject> dco_decode_list_ui_recent_project(dynamic raw);
+
+  @protected
+  List<UiRecordedNote> dco_decode_list_ui_recorded_note(dynamic raw);
 
   @protected
   List<UiRecoveredSettingsFile> dco_decode_list_ui_recovered_settings_file(
@@ -1298,6 +1312,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiMadeUnique dco_decode_ui_made_unique(dynamic raw);
 
   @protected
+  UiMidiController dco_decode_ui_midi_controller(dynamic raw);
+
+  @protected
   UiMidiImport dco_decode_ui_midi_import(dynamic raw);
 
   @protected
@@ -1374,6 +1391,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiRecentProject dco_decode_ui_recent_project(dynamic raw);
+
+  @protected
+  UiRecordedNote dco_decode_ui_recorded_note(dynamic raw);
 
   @protected
   UiRecordingProgress dco_decode_ui_recording_progress(dynamic raw);
@@ -1461,6 +1481,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiTransportState dco_decode_ui_transport_state(dynamic raw);
+
+  @protected
+  UiTransportToggles dco_decode_ui_transport_toggles(dynamic raw);
+
+  @protected
+  UiWorkspaceSettings dco_decode_ui_workspace_settings(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
@@ -1659,6 +1685,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   RustStreamSink<List<RustLogEntryDto>>
   sse_decode_StreamSink_list_rust_log_entry_dto_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<List<UiMidiController>>
+  sse_decode_StreamSink_list_ui_midi_controller_Sse(
     SseDeserializer deserializer,
   );
 
@@ -2019,6 +2051,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiWorkspaceSettings sse_decode_box_autoadd_ui_workspace_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   WavExportConfigDTO sse_decode_box_autoadd_wav_export_config_dto(
     SseDeserializer deserializer,
   );
@@ -2300,6 +2337,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiLanguage> sse_decode_list_ui_language(SseDeserializer deserializer);
 
   @protected
+  List<UiMidiController> sse_decode_list_ui_midi_controller(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UiNote> sse_decode_list_ui_note(SseDeserializer deserializer);
 
   @protected
@@ -2332,6 +2374,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiRecentProject> sse_decode_list_ui_recent_project(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiRecordedNote> sse_decode_list_ui_recorded_note(
     SseDeserializer deserializer,
   );
 
@@ -3001,6 +3048,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiMadeUnique sse_decode_ui_made_unique(SseDeserializer deserializer);
 
   @protected
+  UiMidiController sse_decode_ui_midi_controller(SseDeserializer deserializer);
+
+  @protected
   UiMidiImport sse_decode_ui_midi_import(SseDeserializer deserializer);
 
   @protected
@@ -3101,6 +3151,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiRecentProject sse_decode_ui_recent_project(SseDeserializer deserializer);
+
+  @protected
+  UiRecordedNote sse_decode_ui_recorded_note(SseDeserializer deserializer);
 
   @protected
   UiRecordingProgress sse_decode_ui_recording_progress(
@@ -3210,6 +3263,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiTransportState sse_decode_ui_transport_state(SseDeserializer deserializer);
+
+  @protected
+  UiTransportToggles sse_decode_ui_transport_toggles(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiWorkspaceSettings sse_decode_ui_workspace_settings(
+    SseDeserializer deserializer,
+  );
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
@@ -3436,6 +3499,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_StreamSink_list_rust_log_entry_dto_Sse(
     RustStreamSink<List<RustLogEntryDto>> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_list_ui_midi_controller_Sse(
+    RustStreamSink<List<UiMidiController>> self,
     SseSerializer serializer,
   );
 
@@ -3863,6 +3932,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ui_workspace_settings(
+    UiWorkspaceSettings self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_wav_export_config_dto(
     WavExportConfigDTO self,
     SseSerializer serializer,
@@ -4213,6 +4288,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_midi_controller(
+    List<UiMidiController> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_note(List<UiNote> self, SseSerializer serializer);
 
   @protected
@@ -4254,6 +4335,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_recent_project(
     List<UiRecentProject> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_recorded_note(
+    List<UiRecordedNote> self,
     SseSerializer serializer,
   );
 
@@ -5059,6 +5146,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ui_made_unique(UiMadeUnique self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ui_midi_controller(
+    UiMidiController self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_midi_import(UiMidiImport self, SseSerializer serializer);
 
   @protected
@@ -5184,6 +5277,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_recent_project(
     UiRecentProject self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_recorded_note(
+    UiRecordedNote self,
     SseSerializer serializer,
   );
 
@@ -5319,6 +5418,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_transport_state(
     UiTransportState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_transport_toggles(
+    UiTransportToggles self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_workspace_settings(
+    UiWorkspaceSettings self,
     SseSerializer serializer,
   );
 

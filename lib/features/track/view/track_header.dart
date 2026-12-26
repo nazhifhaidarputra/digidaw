@@ -535,7 +535,7 @@ class TrackHeader extends ConsumerWidget {
                                       ),
                                     ),
                               ),
-                              if (isAudioTrack)
+                              if (track.trackType != UiTrackType.automation)
                                 (height) => ChannelToggleButton(
                                   label: 'R',
                                   height: height,

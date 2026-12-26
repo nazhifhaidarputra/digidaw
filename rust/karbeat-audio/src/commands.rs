@@ -435,6 +435,9 @@ pub enum AudioCommand {
         track_id: TrackId,
     },
 
+    /// Selects the track live MIDI plays while no MIDI track is armed.
+    SelectLiveMidiTrack(Option<TrackId>),
+
     /// Update audio engine config (sample_rate, buffer_size).
     /// Sent when the audio device is reconfigured at runtime.
     UpdateAudioConfig {

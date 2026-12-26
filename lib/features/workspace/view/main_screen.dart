@@ -8,6 +8,7 @@ import 'package:karbeat/features/track/models/automation_lane_clipboard.dart';
 import 'package:karbeat/features/track/services/automation_editor_service.dart';
 import 'package:karbeat/app/providers/range_select_state.dart';
 import 'package:karbeat/app/providers/clip_placement_state.dart';
+import 'package:karbeat/app/providers/live_midi_state.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/app/providers/piano_roll_state.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
@@ -49,6 +50,8 @@ class MainScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Takes keep recording, and ended ones keep being saved, in every view.
     ref.listen(recordingProvider, (_, _) {});
+    // Live MIDI follows the selected track in every view.
+    ref.listen(liveMidiTrackProvider, (_, _) {});
     final currentContext = ref.watch(
       workspaceStateProvider.select((s) => s.currentToolbarContext),
     );

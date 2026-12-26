@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
+import 'package:karbeat/features/setting/view/midi_controllers_section.dart';
 
 class HostDevicesSettingsPage extends ConsumerWidget {
   const HostDevicesSettingsPage({super.key});
@@ -203,6 +204,8 @@ class HostDevicesSettingsPage extends ConsumerWidget {
                   }),
                 ),
               ],
+              const SizedBox(height: 32),
+              const MidiControllersSection(),
               if (state.discoveryError != null) ...[
                 const SizedBox(height: 16),
                 Text(

@@ -7,10 +7,11 @@ import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/clip_time_utils.dart';
+import 'package:karbeat/features/track/view/recording_notes_painter.dart';
 import 'package:karbeat/features/track/view/waveform_painter.dart';
 
 /// The take a track is recording, drawn as a ghost clip from where the take
-/// started to what it has recorded so far, with its waveform.
+/// started to what it has recorded so far, with its waveform or notes.
 class TrackRecordingGhost extends ConsumerWidget {
   final int trackId;
   final double trackHeight;
@@ -72,6 +73,17 @@ class TrackRecordingGhost extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    if (take.notes.isNotEmpty || take.heldNotes.isNotEmpty)
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: RecordingNotesPainter(
+                            notes: take.notes,
+                            heldNotes: take.heldNotes,
+                            color: colors.error.withValues(alpha: 0.85),
+                            ticksPerPixel: zoomLevel,
+                          ),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 4,

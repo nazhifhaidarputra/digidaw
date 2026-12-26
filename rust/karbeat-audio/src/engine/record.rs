@@ -1,4 +1,4 @@
-//! Takes recorded from device input while the song plays.
+//! Takes recorded while the song plays: device input on audio tracks, live MIDI on MIDI tracks.
 //!
 //! The control side hands the engine a [`RecordTake`] with the producer of a sample ring. Each
 //! song block the engine copies the take's input channels from the captured device block into
@@ -8,17 +8,25 @@
 //! A punch region limits takes to a part of the song: they start on its first sample and are as
 //! long as the region. What is played at the punch-out arrives later, by the latency the writer
 //! corrects, so the engine records a tail past it until the writer has the whole region.
+//!
+//! A MIDI take follows the same rules. Its ring holds events instead of samples, each with the
+//! engine frame that was heard when it was played, and marks that place engine frames on the
+//! timeline. The control side turns both into notes.
 
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
-use karbeat_core::shared::TrackId;
+use karbeat_core::{
+    core::project::TickScale,
+    shared::{TrackId, constants::f64::PPQ},
+};
 use karbeat_host::retire::Retiree;
 use rtrb::Producer;
 
 use super::input::{InputSource, extract_source};
+use crate::midi::MidiInputMessage;
 
 /// Takes the engine records at once.
 pub const MAX_RECORD_TAKES: usize = 16;
@@ -32,6 +40,8 @@ const NOT_SET: u64 = u64::MAX;
 pub struct TakeShared {
     /// Song playhead, in samples, of the first recorded frame.
     start_playhead: AtomicU64,
+    /// Timeline tick of the first recorded frame.
+    start_tick: AtomicU64,
     /// Engine frame rendered in the block the take started in.
     start_render_frame: AtomicU64,
     /// Device input frame of the first recorded frame.
@@ -52,6 +62,7 @@ impl Default for TakeShared {
     fn default() -> Self {
         Self {
             start_playhead: AtomicU64::new(NOT_SET),
+            start_tick: AtomicU64::new(NOT_SET),
             start_render_frame: AtomicU64::new(NOT_SET),
             start_input_frame: AtomicU64::new(NOT_SET),
             frames: AtomicU64::new(0),
@@ -68,6 +79,8 @@ impl Default for TakeShared {
 pub struct TakeStart {
     /// Song playhead, in samples, of the first recorded frame.
     pub playhead_samples: u64,
+    /// Timeline tick of the first recorded frame.
+    pub start_tick: u64,
     /// Engine frame rendered in the block the take started in.
     pub render_frame: u64,
     /// Device input frame of the first recorded frame.
@@ -81,6 +94,7 @@ impl TakeShared {
         let playhead_samples = self.start_playhead.load(Ordering::Acquire);
         (playhead_samples != NOT_SET).then(|| TakeStart {
             playhead_samples,
+            start_tick: self.start_tick.load(Ordering::Relaxed),
             render_frame: self.start_render_frame.load(Ordering::Relaxed),
             input_frame: self.start_input_frame.load(Ordering::Relaxed),
         })
@@ -142,11 +156,42 @@ enum TakePhase {
     },
 }
 
+/// One entry of a MIDI take's ring.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MidiTakeItem {
+    /// Engine frame `frame` plays timeline tick `tick`, and ticks go on at `ticks_per_frame`.
+    /// Sent when the take starts and whenever the tempo changes.
+    Mark {
+        frame: u64,
+        tick: f64,
+        ticks_per_frame: f64,
+    },
+    /// `message` was played while engine frame `frame` was heard.
+    Event {
+        frame: u64,
+        message: MidiInputMessage,
+    },
+}
+
+/// What a take records.
+enum TakeInput {
+    /// Channels of the audio device.
+    Audio {
+        source: InputSource,
+        producer: Producer<f32>,
+    },
+    /// Live MIDI played on the track.
+    Midi {
+        producer: Producer<MidiTakeItem>,
+        /// Tempo of the last mark sent.
+        marked_bpm: Option<f32>,
+    },
+}
+
 /// A take handed to the engine to record.
 pub struct RecordTake {
     track_id: TrackId,
-    source: InputSource,
-    producer: Producer<f32>,
+    input: TakeInput,
     shared: Arc<TakeShared>,
     phase: TakePhase,
 }
@@ -162,8 +207,24 @@ impl RecordTake {
     ) -> Self {
         Self {
             track_id,
-            source,
-            producer,
+            input: TakeInput::Audio { source, producer },
+            shared,
+            phase: TakePhase::Waiting,
+        }
+    }
+
+    /// A take of the live MIDI played on `track_id`, whose events go to `producer`.
+    pub fn midi(
+        track_id: TrackId,
+        producer: Producer<MidiTakeItem>,
+        shared: Arc<TakeShared>,
+    ) -> Self {
+        Self {
+            track_id,
+            input: TakeInput::Midi {
+                producer,
+                marked_bpm: None,
+            },
             shared,
             phase: TakePhase::Waiting,
         }
@@ -178,8 +239,35 @@ impl RecordTake {
         self.shared.end();
     }
 
-    fn channels(&self) -> usize {
-        usize::from(self.source.channels.clamp(1, 2))
+    fn is_midi(&self) -> bool {
+        matches!(self.input, TakeInput::Midi { .. })
+    }
+
+    /// Sends `item` to a MIDI take's ring. Real-time safe.
+    fn push_midi(&mut self, item: MidiTakeItem) {
+        if let TakeInput::Midi { producer, .. } = &mut self.input
+            && producer.push(item).is_err()
+        {
+            self.shared.dropped_frames.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Places the engine frame `skipped` into `block` on the timeline when a MIDI take starts
+    /// there or the tempo changed since the last mark. Real-time safe.
+    fn mark_tempo(&mut self, block: &RecordBlock<'_>, skipped: usize, playhead_samples: u64) {
+        let TakeInput::Midi { marked_bpm, .. } = &mut self.input else {
+            return;
+        };
+        if marked_bpm.replace(block.bpm) == Some(block.bpm) {
+            return;
+        }
+        let ticks_per_frame =
+            f64::from(block.bpm) * PPQ / (60.0 * f64::from(block.sample_rate.max(1)));
+        self.push_midi(MidiTakeItem::Mark {
+            frame: block.render_frame.saturating_add(skipped as u64),
+            tick: playhead_samples as f64 * ticks_per_frame,
+            ticks_per_frame,
+        });
     }
 
     /// Records the part of `block` that belongs to the take, copied through `scratch`. Returns
@@ -197,6 +285,7 @@ impl RecordTake {
                 }
                 let skipped = song.offset + (start - song.playhead_samples) as usize;
                 self.publish_start(block, skipped, start, block.punch.map(|_| until - start));
+                self.mark_tempo(block, skipped, start);
                 self.push_part(block, skipped, scratch);
                 self.advance(
                     (block.frames - skipped) as u64,
@@ -216,6 +305,7 @@ impl RecordTake {
                 if next_playhead != song.playhead_samples {
                     return false;
                 }
+                self.mark_tempo(block, song.offset, song.playhead_samples);
                 self.push_part(block, song.offset, scratch);
                 let frames = block.frames.saturating_sub(song.offset) as u64;
                 self.advance(
@@ -270,6 +360,10 @@ impl RecordTake {
         shared
             .length_limit
             .store(length_limit.unwrap_or(NOT_SET), Ordering::Relaxed);
+        shared.start_tick.store(
+            TickScale::new(block.bpm, block.sample_rate).to_ticks(playhead_samples),
+            Ordering::Relaxed,
+        );
         shared
             .start_render_frame
             .store(block.render_frame + skipped as u64, Ordering::Relaxed);
@@ -284,12 +378,18 @@ impl RecordTake {
     /// Pushes the take's channels of `block` from frame `skipped` on.
     fn push_part(&mut self, block: &RecordBlock<'_>, skipped: usize, scratch: &mut [f32]) {
         let frames = block.frames.saturating_sub(skipped);
+        let TakeInput::Audio { source, .. } = self.input else {
+            self.shared
+                .frames
+                .fetch_add(frames as u64, Ordering::Release);
+            return;
+        };
         let device = block
             .device
             .and_then(|device| device.get(skipped * block.device_channels..));
         let stereo = match (device, scratch.get_mut(..frames * 2)) {
             (Some(device), Some(scratch)) => {
-                extract_source(device, block.device_channels, self.source, scratch);
+                extract_source(device, block.device_channels, source, scratch);
                 Some(&*scratch)
             }
             _ => None,
@@ -303,9 +403,12 @@ impl RecordTake {
     /// Pushes one block of `stereo` frames, or silence for `frames` frames when the input was
     /// not captured. Real-time safe.
     fn push(&mut self, stereo: Option<&[f32]>, frames: usize) {
-        let channels = self.channels();
+        let TakeInput::Audio { source, producer } = &mut self.input else {
+            return;
+        };
+        let channels = usize::from(source.channels.clamp(1, 2));
         let samples = frames * channels;
-        let Ok(mut chunk) = self.producer.write_chunk(samples) else {
+        let Ok(mut chunk) = producer.write_chunk(samples) else {
             self.shared
                 .dropped_frames
                 .fetch_add(frames as u64, Ordering::Relaxed);
@@ -346,6 +449,9 @@ impl RecordTake {
 
     /// Publishes `start` as the engine does after the first block.
     pub(crate) fn start_for_test(&self, start: TakeStart) {
+        self.shared
+            .start_tick
+            .store(start.start_tick, Ordering::Relaxed);
         self.shared
             .start_render_frame
             .store(start.render_frame, Ordering::Relaxed);
@@ -393,6 +499,9 @@ pub(super) struct RecordBlock<'a> {
     pub frames: usize,
     /// Where the song plays in the block, or `None` when it does not.
     pub song: Option<SongSpan>,
+    /// Tempo at the block's first frame.
+    pub bpm: f32,
+    pub sample_rate: u32,
     /// Punch region in song samples. Takes start and end at its edges.
     pub punch: Option<(u64, u64)>,
     pub render_frame: u64,
@@ -435,6 +544,44 @@ impl RecordState {
         self.takes
             .iter()
             .any(|take| matches!(take.phase, TakePhase::Recording { .. }))
+    }
+
+    /// Tracks with a MIDI take, which live MIDI plays while there are any.
+    pub fn midi_tracks(&self) -> impl Iterator<Item = TrackId> + '_ {
+        self.takes
+            .iter()
+            .filter(|take| take.is_midi())
+            .map(|take| take.track_id)
+    }
+
+    /// Records `message`, played while engine frame `frame` was heard, into the MIDI take of
+    /// `track_id`, if it has one. Real-time safe.
+    pub fn push_midi(&mut self, track_id: TrackId, frame: u64, message: MidiInputMessage) {
+        if let Some(take) = self.takes.iter_mut().find(|take| take.track_id == track_id) {
+            take.push_midi(MidiTakeItem::Event { frame, message });
+        }
+    }
+
+    /// Follows the song playhead from `from` to `to`, where it lies without being seeked:
+    /// after a tempo change, the same tick is another sample. Real-time safe.
+    pub fn follow_playhead(&mut self, from: u64, to: u64) {
+        for take in &mut self.takes {
+            if let TakePhase::Recording { next_playhead, .. } = &mut take.phase
+                && *next_playhead == from
+            {
+                *next_playhead = to;
+            }
+        }
+    }
+
+    /// Expects the next block to go on from `playhead`, where the played block ended. Real-time
+    /// safe.
+    pub fn song_played_to(&mut self, playhead: u64) {
+        for take in &mut self.takes {
+            if let TakePhase::Recording { next_playhead, .. } = &mut take.phase {
+                *next_playhead = playhead;
+            }
+        }
     }
 
     /// Adds `take`, returning it back when the engine already records that track or holds as
@@ -515,6 +662,8 @@ mod tests {
                 offset: 0,
                 playhead_samples: playhead,
             }),
+            bpm: 120.0,
+            sample_rate: 48_000,
             punch: None,
             render_frame: 1_000 + playhead,
             input_frame: 500 + playhead,
@@ -550,6 +699,7 @@ mod tests {
             shared.start(),
             Some(TakeStart {
                 playhead_samples: 96,
+                start_tick: 4,
                 render_frame: 1_096,
                 input_frame: 596,
             })
@@ -626,6 +776,7 @@ mod tests {
             shared.start(),
             Some(TakeStart {
                 playhead_samples: 960,
+                start_tick: 38,
                 render_frame: 1_003,
                 input_frame: 506,
             })
