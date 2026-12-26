@@ -9,7 +9,7 @@ use crate::{
     engine::kernels::finite_peak,
 };
 use karbeat_core::{
-    core::project::{MixerChannel, MixerChannelParams},
+    core::project::{GroupSwitches, MixerChannel, MixerChannelParams},
     shared::*,
 };
 
@@ -36,6 +36,8 @@ pub struct AudioMixerChannelValues {
     pub solo: bool,
     /// Whether output samples have their polarity inverted.
     pub inverted_phase: bool,
+    /// Mute and solo the track gets from its group.
+    pub group: GroupSwitches,
     smoothing_sample_rate: u32,
 }
 
@@ -64,6 +66,7 @@ impl Default for AudioMixerChannelValues {
             mute: false,
             solo: false,
             inverted_phase: false,
+            group: GroupSwitches::default(),
             smoothing_sample_rate: 0,
         }
     }
@@ -100,8 +103,25 @@ impl AudioMixerChannelValues {
             mute,
             solo,
             inverted_phase,
+            group: GroupSwitches::default(),
             smoothing_sample_rate: 0,
         }
+    }
+
+    /// The channel with the mute and solo its track gets from a group.
+    pub fn with_group(mut self, group: GroupSwitches) -> Self {
+        self.group = group;
+        self
+    }
+
+    /// Whether the channel itself or its group is soloed.
+    pub fn is_soloed(&self) -> bool {
+        self.solo || self.group.solo
+    }
+
+    /// Whether the channel plays, given whether any track is soloed.
+    pub fn is_heard(&self, is_any_solo: bool) -> bool {
+        !(self.mute || self.group.mute) && (!is_any_solo || self.is_soloed())
     }
 
     /// Configures 15 ms volume and pan smoothing when the engine sample rate changes.
@@ -209,6 +229,22 @@ impl AudioMixerState {
 #[cfg(test)]
 mod mixer_meter_tests {
     use super::*;
+
+    #[test]
+    fn group_switches_add_to_the_channels_own_and_stay_out_of_snapshots() {
+        let track = TrackId::from(1_u32);
+        let mut mixer = AudioMixerState::default();
+        let channel = mixer.track_channels.entry(track).or_default();
+        assert!(channel.is_heard(false) && !channel.is_heard(true));
+        channel.group.solo = true;
+        assert!(channel.is_soloed() && channel.is_heard(true));
+        channel.group.mute = true;
+        assert!(!channel.is_heard(true), "mute wins over solo");
+
+        // The project and the UI read the track's own switches from snapshots.
+        let snapshot = mixer.snapshot(MixerChannelTarget::Track(track));
+        assert!(!snapshot.mute && !snapshot.solo);
+    }
 
     #[test]
     fn channel_magnitude_tracks_peak_and_ignores_invalid_samples() {

@@ -11,6 +11,7 @@ import 'pattern.dart';
 import 'plugin.dart';
 import 'project.dart';
 import 'timeline.dart';
+import 'track_group.dart';
 
 // These functions are ignored because they are not marked as `pub`: `load_project_blocking`, `new_blank_project_blocking`, `restore_loaded_project`, `save_project_blocking`
 

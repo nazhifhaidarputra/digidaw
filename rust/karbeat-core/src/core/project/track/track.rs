@@ -11,7 +11,7 @@ use crate::{
     },
     shared::{
         GeneratorId, GraphNodeId,
-        id::{ClipId, TrackId},
+        id::{ClipId, TrackGroupId, TrackId},
     },
 };
 use karbeat_utils::color::Color;
@@ -43,6 +43,9 @@ pub struct AudioTrack {
     /// Used for preserving layout on load/save and custom reordering.
     /// ======================================
     pub order_idx: usize,
+    /// The group the track is in, if any. Last so v1 (positional MessagePack) projects still
+    /// load.
+    pub group: Option<TrackGroupId>,
 }
 
 impl Default for AudioTrack {
@@ -57,6 +60,7 @@ impl Default for AudioTrack {
             generator: None,
             input: TrackInputSettings::default(),
             order_idx: 0,
+            group: None,
         }
     }
 }
@@ -123,6 +127,7 @@ impl AudioTrack {
             generator: None,
             input: TrackInputSettings::default(),
             order_idx: 0,
+            group: None,
         }
     }
 
@@ -248,31 +253,19 @@ impl AudioTrack {
 impl ApplicationState {
     /// Update Track Order (Drag and Drop Support)
     /// Shifts other tracks to maintain a perfect sequence without gaps or duplicates.
+    ///
+    /// A track in a group stays inside it, and no other track ends up between its members.
     pub fn update_track_order(&mut self, track_id: TrackId, new_idx: usize) -> anyhow::Result<()> {
-        let mut tracks: Vec<_> = self.tracks.values().cloned().collect();
-        tracks.sort_by_key(|t| t.order_idx);
-
-        // Find the track's current sorted position
-        let current_pos = tracks
+        let mut order = self.ordered_track_ids();
+        let current = order
             .iter()
-            .position(|t| t.id == track_id)
+            .position(|id| *id == track_id)
             .ok_or_else(|| anyhow::anyhow!("Track {:?} not found", track_id))?;
 
-        // Clamp the target to prevent out-of-bounds
-        let target_idx = new_idx.min(tracks.len().saturating_sub(1));
-
-        // Move the track in the sorted vector
-        let track = tracks.remove(current_pos);
-        tracks.insert(target_idx, track);
-
-        // Re-apply sequential indices to ALL tracks
-        for (i, t) in tracks.iter().enumerate() {
-            if t.order_idx != i {
-                if let Some(track) = self.tracks.get_mut(t.id) {
-                    track.set_order_idx(i);
-                }
-            }
-        }
+        order.remove(current);
+        let position = self.position_for_track(track_id, &order, new_idx, current);
+        order.insert(position, track_id);
+        self.apply_track_order(&order);
 
         Ok(())
     }
@@ -516,6 +509,7 @@ impl ApplicationState {
         }
 
         self.normalize_track_orders();
+        self.drop_empty_track_groups();
 
         Ok(deleted_track_type)
     }

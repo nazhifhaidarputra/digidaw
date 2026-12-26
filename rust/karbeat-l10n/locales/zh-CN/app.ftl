@@ -151,3 +151,6 @@ app-update-error-install = 安装程序以退出代码 { $code } 停止。
 app-update-error-cancelled = 下载已取消。
 app-update-error-not-ready = 更新尚未安装。
 app-update-error-restart = 无法启动新版本：{ $reason }
+app-tracks-group-edit-failed = 无法更改轨道编组
+app-tracks-clone-other-lanes-title = 片段只能留在各自的轨道上
+app-tracks-clone-other-lanes = 这些片段是从多条轨道复制的，只能粘贴到相同的轨道上。请单击其中一条轨道，然后再次粘贴。

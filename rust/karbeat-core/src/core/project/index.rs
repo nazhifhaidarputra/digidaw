@@ -10,7 +10,7 @@ pub use super::clipboard::ClipboardContent;
 pub use super::generator::GeneratorInstance;
 pub use super::plugin::AudioPlugin;
 use super::track::audio_waveform::SourceTrim;
-pub use super::track::{AudioTrack, audio_waveform::AudioWaveform, midi::Pattern};
+pub use super::track::{AudioTrack, TrackGroup, audio_waveform::AudioWaveform, midi::Pattern};
 pub use super::transport::TransportState;
 
 use crate::core::project::{
@@ -78,6 +78,10 @@ pub struct ApplicationState {
     #[serde(default)]
     pub timeline: Tracked<TimelineState>,
 
+    /// Groups of tracks. Added after `timeline`, for the same reason defaulted.
+    #[serde(default)]
+    pub track_groups: Pool<TrackGroupId, TrackGroup>,
+
     // ========== NON-SERIALIZABLE SESSION DATA ===============
     // These fields are marked to be skipped during Save/Load
     #[serde(skip)]
@@ -101,6 +105,7 @@ pub(crate) struct RecordedParts<'a> {
     pub(crate) patterns: &'a mut Pool<PatternId, Pattern>,
     pub(crate) sources: &'a mut Pool<AudioSourceId, Arc<AudioWaveform>>,
     pub(crate) tracks: &'a mut Pool<TrackId, AudioTrack>,
+    pub(crate) track_groups: &'a mut Pool<TrackGroupId, TrackGroup>,
     pub(crate) generators: &'a mut Pool<GeneratorId, GeneratorInstance>,
     pub(crate) mixer: &'a mut MixerState,
     pub(crate) clips: &'a mut Pool<ClipId, Clip>,
@@ -130,6 +135,7 @@ impl ApplicationState {
             modulation_links,
             clips_pool,
             timeline,
+            track_groups,
             mixer,
             generator_pool,
             // Belong to the session, not to the project.
@@ -144,6 +150,7 @@ impl ApplicationState {
             patterns: pattern_pool,
             sources: source_map,
             tracks,
+            track_groups,
             generators: generator_pool,
             mixer,
             clips: clips_pool,
@@ -486,13 +493,22 @@ impl ApplicationState {
             drop(self.clips_pool.detach(clip_id));
         }
 
-        if let ClipboardContent::Clips(copied) = &mut self.clipboard {
-            copied.retain(
-                |clip| !matches!(clip.source, Some(DawSource::Audio(id)) if id == source_id),
-            );
-        }
+        self.forget_copied_clips(
+            |clip| matches!(clip.source, Some(DawSource::Audio(id)) if id == source_id),
+        );
 
         Ok(waveform)
+    }
+
+    /// Drops the clips `forgotten` picks from the clipboard, with the tracks this leaves without
+    /// copied clips.
+    fn forget_copied_clips(&mut self, forgotten: impl Fn(&Clip) -> bool) {
+        if let ClipboardContent::Clips(lanes) = &mut self.clipboard {
+            for lane in lanes.iter_mut() {
+                lane.clips.retain(|clip| !forgotten(clip));
+            }
+            lanes.retain(|lane| !lane.clips.is_empty());
+        }
     }
 
     /// Clips on any track that play `pattern_id`, each with the track that lists it.
@@ -531,11 +547,9 @@ impl ApplicationState {
             drop(self.clips_pool.detach(clip_id));
         }
 
-        if let ClipboardContent::Clips(copied) = &mut self.clipboard {
-            copied.retain(
-                |clip| !matches!(clip.source, Some(DawSource::Midi(id)) if id == pattern_id),
-            );
-        }
+        self.forget_copied_clips(
+            |clip| matches!(clip.source, Some(DawSource::Midi(id)) if id == pattern_id),
+        );
 
         Ok(pattern)
     }

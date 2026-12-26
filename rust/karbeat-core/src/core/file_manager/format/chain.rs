@@ -41,18 +41,14 @@ impl MigrationHandler {
     pub fn handle(&self, document: ProjectDocument) -> anyhow::Result<ProjectDocument> {
         let document = if document.version == self.step.source() {
             let (source, target) = (self.step.source(), self.step.target());
-            tracing::info!(
-                "Upgrading project from format v{} to v{}",
-                source.number(),
-                target.number()
-            );
+            tracing::info!("Upgrading project from format v{} to v{}", source, target);
             let migrated = self.step.migrate(document)?;
             anyhow::ensure!(
                 migrated.version == target,
                 "Upgrading a project from format v{} produced v{} instead of v{}",
-                source.number(),
-                migrated.version.number(),
-                target.number()
+                source,
+                migrated.version,
+                target
             );
             migrated
         } else {
@@ -70,8 +66,8 @@ impl MigrationHandler {
         anyhow::ensure!(
             document.version == ProjectFormatVersion::CURRENT,
             "No upgrade leads from project format v{} to v{}",
-            document.version.number(),
-            ProjectFormatVersion::CURRENT.number()
+            document.version,
+            ProjectFormatVersion::CURRENT
         );
         Ok(document)
     }

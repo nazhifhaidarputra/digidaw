@@ -148,3 +148,6 @@ app-update-error-install = インストーラーが終了コード { $code } で
 app-update-error-cancelled = ダウンロードはキャンセルされました。
 app-update-error-not-ready = アップデートはまだインストールされていません。
 app-update-error-restart = 新しいバージョンを起動できませんでした: { $reason }
+app-tracks-group-edit-failed = トラックグループを変更できませんでした
+app-tracks-clone-other-lanes-title = クリップは元のトラックにのみ配置できます
+app-tracks-clone-other-lanes = これらのクリップは複数のトラックからコピーされたため、同じトラックにのみ貼り付けられます。いずれかのトラックをクリックして、もう一度貼り付けてください。

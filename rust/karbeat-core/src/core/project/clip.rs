@@ -19,7 +19,7 @@ pub enum ResizeEdge {
 use crate::core::project::clip_modulation::ClipModulation;
 use crate::core::project::envelope::GainEnvelope;
 use crate::core::project::track::midi::Pattern;
-use crate::core::project::{AudioWaveform, ClipboardContent};
+use crate::core::project::{AudioWaveform, ClipLaneError, ClipboardContent, LaneClips};
 use crate::shared::id::{ClipId, TrackId};
 use crate::shared::{AudioSourceId, PatternId};
 use crate::{
@@ -1599,132 +1599,171 @@ impl ApplicationState {
         Ok(duplicated)
     }
 
-    /// Copies the requested clips that belong to one track into the project clipboard.
+    /// Duplicates clips of several tracks `delta_ticks` later, each on its own track, and returns
+    /// the copies by track.
+    ///
+    /// Fails with [`ClipLaneError`] when a clip is not on the track it is listed under.
+    pub fn duplicate_clip_lanes(
+        &mut self,
+        lanes: &[(TrackId, Vec<ClipId>)],
+        delta_ticks: u64,
+    ) -> anyhow::Result<Vec<LaneClips>> {
+        let mut duplicated = Vec::with_capacity(lanes.len());
+        for (track_id, clip_ids) in lanes {
+            let track = self.tracks.get(*track_id).ok_or(ClipLaneError)?;
+            anyhow::ensure!(
+                clip_ids.iter().all(|id| track.clips.contains(id)),
+                ClipLaneError
+            );
+            let Some(start) = clip_ids
+                .iter()
+                .filter_map(|id| self.clips_pool.get(*id))
+                .map(|clip| clip.time.start_time_raw())
+                .min()
+            else {
+                continue;
+            };
+            let start = start
+                .checked_add(delta_ticks)
+                .context("Duplicated clip start time overflow")?;
+            let clips = self
+                .duplicate_clip_groups(*track_id, clip_ids, &[start])
+                .map_err(anyhow::Error::msg)?;
+            duplicated.push(LaneClips {
+                track_id: *track_id,
+                clips,
+            });
+        }
+        Ok(duplicated)
+    }
+
+    /// Copies the requested clips, listed by track, into the project clipboard.
     ///
     /// Missing IDs are ignored. If none resolve, the clipboard is explicitly cleared.
-    pub fn copy_clip_batch(
-        &mut self,
-        source_track_id: TrackId,
-        clip_ids: &[ClipId],
-    ) -> anyhow::Result<()> {
-        let track_arc = self
-            .tracks
-            .get(source_track_id)
-            .ok_or_else(|| anyhow!("Track not found"))?;
-
-        let copied_clips: Vec<_> = track_arc
-            .clips
+    pub fn copy_clip_lanes(&mut self, lanes: &[(TrackId, Vec<ClipId>)]) {
+        let copied: Vec<LaneClips> = lanes
             .iter()
-            .filter(|id| clip_ids.contains(id))
-            .filter_map(|id| self.clips_pool.get(*id).cloned())
+            .filter_map(|(track_id, clip_ids)| {
+                let clips: Vec<Clip> = self
+                    .tracks
+                    .get(*track_id)?
+                    .clips
+                    .iter()
+                    .filter(|id| clip_ids.contains(id))
+                    .filter_map(|id| self.clips_pool.get(*id).cloned())
+                    .collect();
+                (!clips.is_empty()).then_some(LaneClips {
+                    track_id: *track_id,
+                    clips,
+                })
+            })
             .collect();
 
-        if copied_clips.is_empty() {
-            self.clipboard = ClipboardContent::Empty;
+        self.clipboard = if copied.is_empty() {
+            ClipboardContent::Empty
         } else {
-            self.clipboard = ClipboardContent::Clips(copied_clips);
-        }
-
-        Ok(())
+            ClipboardContent::Clips(copied)
+        };
     }
 
-    /// Clones clipboard clips into a target track while preserving their relative spacing.
+    /// Clones the clipboard clips while preserving their relative spacing, and returns the clones
+    /// by track.
     ///
-    /// The earliest copied clip is aligned to `start_pos`; negative shifted positions clamp to zero.
-    /// Raw units are used, so callers must supply a position compatible with the copied clip units.
-    /// Clips whose content does not belong to the target track type are rejected.
-    pub fn paste_clip_batch(
+    /// Clips copied from one track go to `target_track_id`, which must take their type. Clips
+    /// copied from several tracks each go to the track they came from; then the target only
+    /// says that the paste is meant for them, and any other target, or a track that is gone, fails
+    /// with [`ClipLaneError`].
+    ///
+    /// The earliest copied clip is aligned to `start_pos`; negative shifted positions clamp to
+    /// zero. Raw units are used, so callers must supply a position compatible with the copied clip
+    /// units.
+    pub fn paste_clip_lanes(
         &mut self,
         target_track_id: TrackId,
-        start_pos: ClipTimeUnit,
-    ) -> anyhow::Result<Vec<Clip>> {
-        let copied_clips = match &self.clipboard {
-            ClipboardContent::Clips(clips) => clips.clone(),
-            _ => return Err(anyhow::anyhow!("Clipboard does not contain clips")),
-        };
-
-        if copied_clips.is_empty() {
-            return Err(anyhow::anyhow!("Clipboard is empty"));
-        }
-
-        let target_track = self
-            .tracks
-            .get(target_track_id)
-            .ok_or_else(|| anyhow!("Target track not found"))?;
-        if copied_clips
-            .iter()
-            .any(|clip| !target_track.accepts_clip(clip))
-        {
-            return Err(anyhow!(
-                "Cannot paste clips of a different type onto this track"
-            ));
-        }
-
-        let min_time_raw = copied_clips
-            .iter()
-            .map(|c| c.time.start_time_raw())
-            .min()
-            .unwrap_or(0);
-
-        let target_time_raw = start_pos.start_time_raw();
-        let delta = (target_time_raw as i64) - (min_time_raw as i64);
-
-        let mut pasted_clips = Vec::with_capacity(copied_clips.len());
-
-        let mut pasted_ids = Vec::with_capacity(copied_clips.len());
-        for mut clip in copied_clips {
-            let old_start = clip.time.start_time_raw() as i64;
-            let new_start = (old_start + delta).max(0) as u64;
-
-            match &mut clip.time {
-                ClipTimeUnit::Samples { start_time, .. } => *start_time = new_start,
-                ClipTimeUnit::Ticks { start_time, .. } => *start_time = new_start as u32,
-                ClipTimeUnit::Audio { start_tick, .. }
-                | ClipTimeUnit::TempoAudio { start_tick, .. } => *start_tick = new_start,
+        start_pos: &ClipTimeUnit,
+    ) -> anyhow::Result<Vec<LaneClips>> {
+        let mut lanes = match &self.clipboard {
+            ClipboardContent::Clips(lanes) => lanes.clone(),
+            ClipboardContent::Empty | ClipboardContent::Notes(_) => {
+                return Err(anyhow!("Clipboard does not contain clips"));
             }
-
-            let id = self.clips_pool.insert_with_key(|id| Clip { id, ..clip });
-            pasted_clips.push(self.clips_pool[id].clone());
-            pasted_ids.push(id);
+        };
+        anyhow::ensure!(
+            self.tracks.contains_key(target_track_id),
+            "Target track not found"
+        );
+        if let [lane] = lanes.as_mut_slice() {
+            lane.track_id = target_track_id;
+        } else {
+            anyhow::ensure!(
+                lanes.iter().any(|lane| lane.track_id == target_track_id)
+                    && lanes
+                        .iter()
+                        .all(|lane| self.tracks.contains_key(lane.track_id)),
+                ClipLaneError
+            );
+        }
+        for lane in &lanes {
+            let track = self
+                .tracks
+                .get(lane.track_id)
+                .context("Target track not found")?;
+            anyhow::ensure!(
+                lane.clips.iter().all(|clip| track.accepts_clip(clip)),
+                "Cannot paste clips of a different type onto this track"
+            );
         }
 
-        let target_track = self
-            .tracks
-            .get_mut(target_track_id)
-            .ok_or_else(|| anyhow!("Target track not found"))?;
+        let earliest = lanes
+            .iter()
+            .flat_map(|lane| &lane.clips)
+            .map(|clip| clip.time.start_time_raw())
+            .min()
+            .context("Clipboard is empty")?;
+        let delta = (start_pos.start_time_raw() as i64).saturating_sub(earliest as i64);
 
-        // Use optimized bulk insert
-        target_track.add_clips_bulk(&pasted_ids, &self.clips_pool);
-
-        Ok(pasted_clips)
+        for lane in &mut lanes {
+            let mut pasted_ids = Vec::with_capacity(lane.clips.len());
+            for clip in &mut lane.clips {
+                let new_start = clip.time.start_time_raw().saturating_add_signed(delta);
+                match &mut clip.time {
+                    ClipTimeUnit::Samples { start_time, .. } => *start_time = new_start,
+                    ClipTimeUnit::Ticks { start_time, .. } => *start_time = new_start as u32,
+                    ClipTimeUnit::Audio { start_tick, .. }
+                    | ClipTimeUnit::TempoAudio { start_tick, .. } => *start_tick = new_start,
+                }
+                clip.id = self.clips_pool.insert_with_key(|id| Clip {
+                    id,
+                    ..clip.clone()
+                });
+                pasted_ids.push(clip.id);
+            }
+            if let Some(track) = self.tracks.get_mut(lane.track_id) {
+                track.add_clips_bulk(&pasted_ids, &self.clips_pool);
+            }
+        }
+        Ok(lanes)
     }
 
-    /// Copies selected track clips to the clipboard and deletes them from the track and the pool.
-    /// Copy errors are intentionally ignored by the current implementation.
-    pub fn cut_clipboard_clip_batch(
-        &mut self,
-        source_track_id: TrackId,
-        clip_ids: &[ClipId],
-    ) -> Vec<Clip> {
-        let _ = self.copy_clip_batch(source_track_id, clip_ids);
-
-        let mut deleted_clips = Vec::new();
-        if let Some(track) = self.tracks.get_mut(source_track_id) {
-            deleted_clips.extend(track.clips.iter().filter_map(|id| {
-                clip_ids
-                    .contains(id)
-                    .then(|| self.clips_pool.get(*id).cloned())
-                    .flatten()
-            }));
-
-            // Delete clips in a single O(N) pass
-            track.clips.retain(|id| !clip_ids.contains(id));
+    /// Copies the requested clips, listed by track, to the clipboard and deletes them from their
+    /// tracks and the pool.
+    pub fn cut_clip_lanes(&mut self, lanes: &[(TrackId, Vec<ClipId>)]) {
+        self.copy_clip_lanes(lanes);
+        for (track_id, clip_ids) in lanes {
+            let Some(track) = self.tracks.get_mut(*track_id) else {
+                continue;
+            };
+            let cut: Vec<ClipId> = track
+                .clips
+                .iter()
+                .copied()
+                .filter(|id| clip_ids.contains(id))
+                .collect();
+            track.clips.retain(|id| !cut.contains(id));
+            for id in cut {
+                self.clips_pool.detach(id);
+            }
         }
-        for clip in &deleted_clips {
-            self.clips_pool.detach(clip.id);
-        }
-
-        deleted_clips
     }
 
     /// Gives each requested clip its own copy of the waveform or pattern it references (a hard

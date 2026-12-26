@@ -13,6 +13,7 @@ import 'plugin.dart';
 import 'plugins/opaque.dart';
 import 'project.dart';
 import 'timeline.dart';
+import 'track_group.dart';
 part 'audio.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `map_effect_target`, `map_plugin_target`

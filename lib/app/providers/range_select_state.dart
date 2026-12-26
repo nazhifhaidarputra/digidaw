@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:karbeat/app/providers/automation_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/providers/track_group_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
@@ -26,8 +27,8 @@ sealed class TimelineRow with _$TimelineRow {
 /// The rows of the timeline in the order they are drawn, top to bottom.
 ///
 /// Rows the user cannot see are left out: lanes inside a closed automation
-/// drawer, and automation lanes shrunk to their title, which hide their
-/// regions. A range selection never reaches them.
+/// drawer, automation lanes shrunk to their title, which hide their regions,
+/// and the tracks of a folded group. A range selection never reaches them.
 final timelineRowsProvider = Provider<IList<TimelineRow>>((ref) {
   final automation = ref.watch(automationProvider);
   final index = ref.watch(automationLaneIndexProvider);
@@ -42,6 +43,11 @@ final timelineRowsProvider = Provider<IList<TimelineRow>>((ref) {
       tracks.sort((a, b) => a.orderIdx.compareTo(b.orderIdx));
       return tracks.map((track) => track.id).toIList();
     }),
+  );
+
+  final groupOf = ref.watch(trackGroupOfProvider);
+  final collapsedGroups = ref.watch(
+    trackGroupProvider.select((s) => s.collapsedIds),
   );
 
   Iterable<TimelineRow> lanes(IList<ChannelAutomationEntry>? entries) sync* {
@@ -59,11 +65,12 @@ final timelineRowsProvider = Provider<IList<TimelineRow>>((ref) {
     for (final busId in busIds)
       if (!automation.collapsedBusAutomations.contains(busId))
         ...lanes(index.buses[busId]),
-    for (final trackId in trackIds) ...[
-      TimelineRow.track(trackId),
-      if (!automation.collapsedTrackAutomations.contains(trackId))
-        ...lanes(index.tracks[trackId]),
-    ],
+    for (final trackId in trackIds)
+      if (!collapsedGroups.contains(groupOf[trackId])) ...[
+        TimelineRow.track(trackId),
+        if (!automation.collapsedTrackAutomations.contains(trackId))
+          ...lanes(index.tracks[trackId]),
+      ],
   ].lock;
 });
 

@@ -59,6 +59,26 @@ class LegatoClipsIntent extends Intent {
   const LegatoClipsIntent();
 }
 
+/// Asks for tracks to put into a new group.
+class GroupTracksIntent extends Intent {
+  const GroupTracksIntent();
+}
+
+/// Asks for the bus the active group's tracks are sent to.
+class RouteGroupToBusIntent extends Intent {
+  const RouteGroupToBusIntent();
+}
+
+/// Deletes the active group and keeps its tracks.
+class DeleteGroupIntent extends Intent {
+  const DeleteGroupIntent();
+}
+
+/// Deletes the active group with its tracks, after asking.
+class DeleteGroupWithTracksIntent extends Intent {
+  const DeleteGroupWithTracksIntent();
+}
+
 /// Turns stretching the audio of resized audio clips on or off.
 class ToggleResizeStretchIntent extends Intent {
   const ToggleResizeStretchIntent();
@@ -179,5 +199,41 @@ const trackListShortcuts = IListConst<DawShortcut>([
     scope: ShortcutScope.trackList,
     intent: ToggleResizeStretchIntent(),
     defaultKey: SingleActivator(LogicalKeyboardKey.keyT, alt: true),
+  ),
+  DawShortcut(
+    key: TrackListShortcutKeys.groupTracks,
+    scope: ShortcutScope.trackList,
+    intent: GroupTracksIntent(),
+    defaultKey: SingleActivator(LogicalKeyboardKey.keyG, control: true),
+  ),
+  DawShortcut(
+    key: TrackListShortcutKeys.routeGroupToBus,
+    scope: ShortcutScope.trackList,
+    intent: RouteGroupToBusIntent(),
+    defaultKey: SingleActivator(
+      LogicalKeyboardKey.keyG,
+      control: true,
+      alt: true,
+    ),
+  ),
+  DawShortcut(
+    key: TrackListShortcutKeys.deleteGroup,
+    scope: ShortcutScope.trackList,
+    intent: DeleteGroupIntent(),
+    defaultKey: SingleActivator(
+      LogicalKeyboardKey.keyG,
+      control: true,
+      shift: true,
+    ),
+  ),
+  DawShortcut(
+    key: TrackListShortcutKeys.deleteGroupWithTracks,
+    scope: ShortcutScope.trackList,
+    intent: DeleteGroupWithTracksIntent(),
+    defaultKey: SingleActivator(
+      LogicalKeyboardKey.delete,
+      control: true,
+      shift: true,
+    ),
   ),
 ]);

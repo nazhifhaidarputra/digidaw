@@ -12,6 +12,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'pattern.dart';
 import 'plugin.dart';
 import 'timeline.dart';
+import 'track_group.dart';
 import 'waveform.dart';
 part 'project.freezed.dart';
 
@@ -412,6 +413,7 @@ class UiApplicationState {
   final UiTransportState transport;
   final UiAudioHardwareConfig hardwareConfig;
   final Map<int, UiTrack> tracks;
+  final Map<int, UiTrackGroup> trackGroups;
   final Map<int, UiGeneratorInstance> generators;
   final Map<int, UiPattern> patterns;
   final UiMixerState mixer;
@@ -423,6 +425,7 @@ class UiApplicationState {
     required this.transport,
     required this.hardwareConfig,
     required this.tracks,
+    required this.trackGroups,
     required this.generators,
     required this.patterns,
     required this.mixer,
@@ -436,6 +439,7 @@ class UiApplicationState {
       transport.hashCode ^
       hardwareConfig.hashCode ^
       tracks.hashCode ^
+      trackGroups.hashCode ^
       generators.hashCode ^
       patterns.hashCode ^
       mixer.hashCode ^
@@ -451,6 +455,7 @@ class UiApplicationState {
           transport == other.transport &&
           hardwareConfig == other.hardwareConfig &&
           tracks == other.tracks &&
+          trackGroups == other.trackGroups &&
           generators == other.generators &&
           patterns == other.patterns &&
           mixer == other.mixer &&
@@ -618,6 +623,7 @@ sealed class UiTrack with _$UiTrack {
     required List<UiClip> clips,
     int? generatorId,
     required int orderIdx,
+    int? groupId,
     required UiTrackInput input,
   }) = _UiTrack;
 }

@@ -230,3 +230,41 @@ track-time-rift-length = { $bars ->
     [one] { $bars } compás
    *[other] { $bars } compases
 }
+
+## Track groups
+
+track-group-create = Agrupar pistas
+track-group-name = Nombre del grupo
+track-group-default-name = Grupo { $number }
+track-group-name-required = Escribe un nombre de grupo
+track-group-tracks-required = Selecciona al menos una pista
+track-group-now-in = Ahora en { $group }
+track-group-move-to = Mover a un grupo
+track-group-new = Nuevo grupo…
+track-group-remove-track = Quitar de { $group }
+track-group-rename = Cambiar nombre del grupo
+track-group-change-color = Cambiar color del grupo
+track-group-collapse = Contraer grupo
+track-group-expand = Expandir grupo
+track-group-mute = Silenciar grupo
+track-group-unmute = Quitar silencio del grupo
+track-group-solo = Solo del grupo
+track-group-unsolo = Quitar solo del grupo
+track-group-reorder = Reordenar el grupo { $group }
+track-group-track-count = { $count ->
+    [one] 1 pista
+   *[other] { $count } pistas
+}
+track-group-route-to-bus = Enviar miembros del grupo a un bus…
+track-group-route-title = Enviar las pistas de { $group } a
+track-group-route-new-bus = Nuevo bus «{ $group }»
+track-group-delete = Eliminar grupo
+track-group-delete-with-tracks = Eliminar grupo y sus pistas
+track-group-delete-with-tracks-title = ¿Eliminar { $group } y sus pistas?
+track-group-delete-with-tracks-body = { $count ->
+    [one] Se eliminará 1 pista con sus clips, instrumento, efectos y automatización. Si contiene plugins externos, no se podrá recuperar con deshacer.
+   *[other] Se eliminarán { $count } pistas con sus clips, instrumentos, efectos y automatización. Si alguna contiene plugins externos, no se podrán recuperar con deshacer.
+}
+track-group-none-active-title = Ningún grupo de pistas seleccionado
+track-group-none-active = Selecciona un grupo, o una pista de un grupo, e inténtalo de nuevo.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

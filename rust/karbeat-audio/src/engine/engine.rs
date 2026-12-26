@@ -1466,7 +1466,11 @@ impl AudioEngine {
         self.mixer_state.master.decay_magnitude(release_factor);
 
         // Check for solo state
-        let is_any_solo = self.mixer_state.track_channels.values().any(|ch| ch.solo);
+        let is_any_solo = self
+            .mixer_state
+            .track_channels
+            .values()
+            .any(|ch| ch.is_soloed());
 
         if self.render_plan.is_stale() || self.render_plan.workers() != self.dsp_workers() {
             self.rebuild_render_plan();
@@ -1531,7 +1535,7 @@ impl AudioEngine {
                 .mixer_state
                 .track_channels
                 .get(&track_id)
-                .is_none_or(|channel| !channel.mute && (!is_any_solo || channel.solo));
+                .is_none_or(|channel| channel.is_heard(is_any_solo));
             if heard {
                 let range = voice_range(&self.voices.active_oneshots, track_id);
                 self.voices.lease_stretchers(

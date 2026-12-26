@@ -151,3 +151,6 @@ app-update-error-install = 설치 프로그램이 종료 코드 { $code }(으)�
 app-update-error-cancelled = 다운로드가 취소되었습니다.
 app-update-error-not-ready = 업데이트가 아직 설치되지 않았습니다.
 app-update-error-restart = 새 버전을 시작할 수 없습니다: { $reason }
+app-tracks-group-edit-failed = 트랙 그룹을 변경할 수 없습니다
+app-tracks-clone-other-lanes-title = 클립은 원래 트랙에만 놓을 수 있습니다
+app-tracks-clone-other-lanes = 이 클립들은 여러 트랙에서 복사되어 같은 트랙에만 붙여넣을 수 있습니다. 그중 한 트랙을 클릭한 후 다시 붙여넣으세요.

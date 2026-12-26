@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/floating_midi_keyboard_state.dart';
@@ -16,6 +17,7 @@ import 'package:karbeat/app/providers/recording_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
 import 'package:karbeat/core/constants/toolbar.dart';
+import 'package:karbeat/app/providers/track_group_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/core/input/intents/song_timeline/playback_intent.dart';
 import 'package:karbeat/core/input/intents/track_list/track_list_intent.dart';
@@ -25,10 +27,12 @@ import 'package:karbeat/core/input/intents/workspace/intent.dart';
 import 'package:karbeat/core/input/intents/workspace/navigation_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/open_midi_keyboard_intent.dart';
 import 'package:karbeat/core/input/intents/workspace/save_intent.dart';
+import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/widgets/shortcut_focus_anchor.dart';
 import 'package:karbeat/features/setting/view/setting_screen.dart';
 import 'package:karbeat/features/source/services/audio_source_import.dart';
+import 'package:karbeat/features/track/view/track_group_dialogs.dart';
 import 'package:karbeat/features/workspace/services/project_file_actions.dart';
 import 'package:karbeat/features/workspace/services/workspace_navigation.dart';
 import 'package:karbeat/features/workspace/view/project_export.dart';
@@ -41,6 +45,9 @@ import 'package:karbeat/features/piano_roll/view/floating_midi_keyboard.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
 import 'package:karbeat/features/workspace/view/workspace_background.dart';
 import 'package:karbeat/shared/enums/global.dart';
+import 'package:karbeat/src/rust/api/mixer.dart'
+    show UiMixerChannelTarget_Track;
+import 'package:karbeat/src/rust/api/track_group.dart' show UiTrackGroup;
 import 'package:karbeat/src/rust/api/transport.dart';
 
 class MainScreen extends ConsumerWidget {
@@ -331,6 +338,42 @@ class MainScreen extends ConsumerWidget {
                       return null;
                     },
                   ),
+              GroupTracksIntent: CallbackAction<GroupTracksIntent>(
+                onInvoke: (_) {
+                  unawaited(_groupTracks(context, ref));
+                  return null;
+                },
+              ),
+              RouteGroupToBusIntent: CallbackAction<RouteGroupToBusIntent>(
+                onInvoke: (_) {
+                  _onActiveGroup(
+                    ref,
+                    (group) => showRouteGroupToBusMenu(context, ref, group),
+                  );
+                  return null;
+                },
+              ),
+              DeleteGroupIntent: CallbackAction<DeleteGroupIntent>(
+                onInvoke: (_) {
+                  _onActiveGroup(
+                    ref,
+                    (group) =>
+                        ref.read(trackGroupProvider.notifier).delete(group.id),
+                  );
+                  return null;
+                },
+              ),
+              DeleteGroupWithTracksIntent:
+                  CallbackAction<DeleteGroupWithTracksIntent>(
+                    onInvoke: (_) {
+                      _onActiveGroup(
+                        ref,
+                        (group) =>
+                            confirmDeleteGroupWithTracks(context, ref, group),
+                      );
+                      return null;
+                    },
+                  ),
               LegatoClipsIntent: CallbackAction<LegatoClipsIntent>(
                 onInvoke: (_) {
                   unawaited(
@@ -420,6 +463,7 @@ class MainScreen extends ConsumerWidget {
       ref.read(rangeSelectProvider.notifier).clearTimeRange();
     }
     ref.read(trackListStateProvider.notifier).deselectAllClips();
+    ref.read(trackGroupProvider.notifier).select(null);
     ref.read(rangeSelectProvider.notifier).cancel();
     ref.read(clipPlacementProvider.notifier).cancelPlacement();
     ref.read(automationEditorProvider.notifier).clearSelection();
@@ -430,6 +474,42 @@ class MainScreen extends ConsumerWidget {
   Future<void> _runHistoryAction(WidgetRef ref, {required bool undo}) async {
     final project = ref.read(projectProvider.notifier);
     await (undo ? project.undoLastAction() : project.redoLastAction());
+  }
+
+  /// Opens the group dialog with the shown track and the tracks of the
+  /// selected clips ticked.
+  Future<void> _groupTracks(BuildContext context, WidgetRef ref) {
+    final shown = switch (ref.read(mixerChannelPanelTargetProvider)) {
+      UiMixerChannelTarget_Track(:final field0) => field0,
+      _ => null,
+    };
+    return showGroupTracksDialog(
+      context,
+      ref,
+      selected: ISet({
+        ?shown,
+        ...ref.read(trackListStateProvider).selectedClips.keys,
+      }),
+    );
+  }
+
+  /// Runs [action] on the group of the current selection, or says how to pick
+  /// one.
+  void _onActiveGroup(
+    WidgetRef ref,
+    Future<void> Function(UiTrackGroup group) action,
+  ) {
+    final group = ref.read(activeTrackGroupProvider);
+    if (group == null) {
+      ref
+          .read(notificationProvider.notifier)
+          .info(
+            tr('track-group-none-active'),
+            title: tr('track-group-none-active-title'),
+          );
+      return;
+    }
+    unawaited(action(group));
   }
 
   /// Regions of the single lane holding the whole selection, if it is one.
@@ -474,15 +554,9 @@ class MainScreen extends ConsumerWidget {
           .copyRegions(regions.$1, regions.$2);
       return;
     }
-    final selection = ref.read(trackListStateProvider);
-    final trackId = selection.selectedTrackId;
-    if (trackId == null || selection.selectedClipIds.isEmpty) return;
     await ref
         .read(trackListStateProvider.notifier)
-        .copySelectedClips(
-          trackId: trackId,
-          clipIds: selection.selectedClipIds.toList(),
-        );
+        .copyClips(ref.read(trackListStateProvider).selectedClips);
   }
 
   Future<void> _cutSelectedClips(WidgetRef ref) async {
@@ -493,15 +567,9 @@ class MainScreen extends ConsumerWidget {
           .cutRegions(regions.$1, regions.$2);
       return;
     }
-    final selection = ref.read(trackListStateProvider);
-    final trackId = selection.selectedTrackId;
-    if (trackId == null || selection.selectedClipIds.isEmpty) return;
     await ref
         .read(trackListStateProvider.notifier)
-        .cutSelectedClips(
-          trackId: trackId,
-          clipIds: selection.selectedClipIds.toList(),
-        );
+        .cutClips(ref.read(trackListStateProvider).selectedClips);
   }
 
   Future<void> _togglePlayback(WidgetRef ref) async {

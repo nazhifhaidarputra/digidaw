@@ -77,6 +77,10 @@ const shortcutModules = <ShortcutModule>[
       'quantizeClipStarts',
       'legatoClips',
       'toggleStretch',
+      'groupTracks',
+      'routeGroupToBus',
+      'deleteGroup',
+      'deleteGroupWithTracks',
     ],
     modules: [
       ShortcutModule(

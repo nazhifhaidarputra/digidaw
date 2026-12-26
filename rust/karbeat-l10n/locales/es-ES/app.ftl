@@ -154,3 +154,6 @@ app-update-error-install = El instalador se detuvo con el código de salida { $c
 app-update-error-cancelled = Se canceló la descarga.
 app-update-error-not-ready = La actualización aún no está instalada.
 app-update-error-restart = No se pudo iniciar la nueva versión: { $reason }
+app-tracks-group-edit-failed = No se pudo cambiar el grupo de pistas
+app-tracks-clone-other-lanes-title = Los clips se quedan en sus propias pistas
+app-tracks-clone-other-lanes = Estos clips se copiaron de varias pistas, así que solo se pueden pegar en esas mismas pistas. Haz clic en una de ellas y pega de nuevo.

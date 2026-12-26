@@ -218,6 +218,30 @@ abstract final class TrackListShortcutKeys {
     titleId: 'shortcuts-track-list-toggle-stretch',
     categoryId: 'shortcuts-category-track-list',
   );
+
+  static const groupTracks = ShortcutKey(
+    id: 'trackList.groupTracks',
+    titleId: 'shortcuts-track-list-group-tracks',
+    categoryId: 'shortcuts-category-track-list',
+  );
+
+  static const routeGroupToBus = ShortcutKey(
+    id: 'trackList.routeGroupToBus',
+    titleId: 'shortcuts-track-list-route-group-to-bus',
+    categoryId: 'shortcuts-category-track-list',
+  );
+
+  static const deleteGroup = ShortcutKey(
+    id: 'trackList.deleteGroup',
+    titleId: 'shortcuts-track-list-delete-group',
+    categoryId: 'shortcuts-category-track-list',
+  );
+
+  static const deleteGroupWithTracks = ShortcutKey(
+    id: 'trackList.deleteGroupWithTracks',
+    titleId: 'shortcuts-track-list-delete-group-with-tracks',
+    categoryId: 'shortcuts-category-track-list',
+  );
 }
 
 /// Shortcuts of the `trackList.tool` module.
@@ -457,6 +481,10 @@ const allShortcutKeys = <ShortcutKey>[
   TrackListShortcutKeys.quantizeClipStarts,
   TrackListShortcutKeys.legatoClips,
   TrackListShortcutKeys.toggleStretch,
+  TrackListShortcutKeys.groupTracks,
+  TrackListShortcutKeys.routeGroupToBus,
+  TrackListShortcutKeys.deleteGroup,
+  TrackListShortcutKeys.deleteGroupWithTracks,
   TrackListToolShortcutKeys.panSelect,
   TrackListToolShortcutKeys.draw,
   TrackListToolShortcutKeys.resize,

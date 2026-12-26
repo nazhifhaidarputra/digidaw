@@ -503,20 +503,26 @@ pub struct UiSelectedRegions {
     pub region_ids: Vec<u64>,
 }
 
+/// `clips` as the core lists them.
+#[frb(ignore)]
+pub fn selected_clips(clips: Vec<UiSelectedClips>) -> Vec<(TrackId, Vec<ClipId>)> {
+    clips
+        .into_iter()
+        .map(|group| {
+            (
+                TrackId::from_u64(group.track_id),
+                group.clip_ids.into_iter().map(ClipId::from_u64).collect(),
+            )
+        })
+        .collect()
+}
+
 fn timeline_selection(
     clips: Vec<UiSelectedClips>,
     regions: Vec<UiSelectedRegions>,
 ) -> TimelineSelection {
     TimelineSelection {
-        clips: clips
-            .into_iter()
-            .map(|group| {
-                (
-                    TrackId::from_u64(group.track_id),
-                    group.clip_ids.into_iter().map(ClipId::from_u64).collect(),
-                )
-            })
-            .collect(),
+        clips: selected_clips(clips),
         regions: regions
             .into_iter()
             .map(|group| {

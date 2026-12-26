@@ -110,6 +110,8 @@ pub enum PluginSync {
     },
     /// Set the fader, pan, and switches of a channel to the project's.
     SetChannelValues(EffectTarget),
+    /// Set the mute and solo a track gets from its group to the project's.
+    SetGroupSwitches(TrackId),
     /// Move a knob, fader, or switch.
     SetControl(ControlValue),
     /// Give an external plugin the state its project instance holds.

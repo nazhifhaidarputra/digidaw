@@ -13,7 +13,7 @@ mod tests {
         test::helpers::{add_dc_audio_source, make_seeded_ctx, param_eq_registry_id},
         time_rift_api, timeline_api,
         timeline_selection_api::{self, TimelineSelection},
-        track_api, track_clone_api, transport_api, undo,
+        track_api, track_clone_api, track_group_api, transport_api, undo,
     };
     use karbeat_audio::context::DawContext;
     use karbeat_core::{
@@ -98,6 +98,7 @@ mod tests {
         add_pool(&mut snapshot, "pattern", &app.pattern_pool);
         add_pool(&mut snapshot, "generator", &app.generator_pool);
         add_pool(&mut snapshot, "track", &app.tracks);
+        add_pool(&mut snapshot, "group", &app.track_groups);
         add_pool(&mut snapshot, "lane", &app.automation_pool);
         add_pool(&mut snapshot, "modulation", &app.modulation_sources);
         add_pool(&mut snapshot, "link", &app.modulation_links);
@@ -188,7 +189,7 @@ mod tests {
         }
     }
 
-    const EDITS: u64 = 36;
+    const EDITS: u64 = 42;
 
     /// Runs one random edit and returns its name. Rejected edits are fine; the caller checks that
     /// whatever they changed can be undone.
@@ -199,6 +200,7 @@ mod tests {
             18..=22 => edit_automation(ctx, random),
             23..=27 => edit_timeline(ctx, random),
             28..=32 => edit_tracks(ctx, random),
+            33..=38 => edit_track_groups(ctx, random),
             _ => edit_mixer(ctx, random),
         }
     }
@@ -520,6 +522,54 @@ mod tests {
             _ => {
                 let _ = track_api::change_track_name(ctx, track, "renamed");
                 "rename track"
+            }
+        }
+    }
+
+    fn edit_track_groups(ctx: &mut DawContext, random: &mut Random) -> &'static str {
+        let groups: Vec<_> = ctx.app_state.track_groups.keys().collect();
+        let tracks: Vec<_> = ctx.app_state.tracks.keys().collect();
+        let Some(group) = random.pick(&groups).filter(|_| random.below(4) != 0) else {
+            let some = random.some_of(&tracks);
+            let _ = track_group_api::create_track_group(ctx, "Group", &some);
+            return "group tracks";
+        };
+        match random.below(9) {
+            0 | 1 => {
+                let track = random.pick(&tracks).unwrap_or_default();
+                let group = Some(group).filter(|_| random.below(2) == 0);
+                let _ = track_group_api::set_track_group(ctx, track, group);
+                "change track group"
+            }
+            2 => {
+                let _ = track_group_api::rename_track_group(ctx, group, "renamed");
+                "rename group"
+            }
+            3 => {
+                let _ = track_group_api::change_track_group_color(ctx, group, "#332211");
+                "color group"
+            }
+            4 => {
+                let mute = random.below(2) == 0;
+                let _ = track_group_api::set_track_group_mute(ctx, group, mute);
+                "mute group"
+            }
+            5 => {
+                let position = random.below(6) as usize;
+                let _ = track_group_api::move_track_group(ctx, group, position);
+                "move group"
+            }
+            6 => {
+                let _ = track_group_api::route_track_group_to_bus(ctx, group, None);
+                "route group"
+            }
+            7 => {
+                let _ = track_group_api::delete_track_group(ctx, group);
+                "delete group"
+            }
+            _ => {
+                let _ = track_group_api::delete_track_group_with_tracks(ctx, group);
+                "delete group and tracks"
             }
         }
     }

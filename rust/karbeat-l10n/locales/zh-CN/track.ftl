@@ -215,3 +215,39 @@ track-quantize-clips = 量化
 track-quantize-clip-starts = 量化片段起始位置
 track-legato-clips = 连奏
 track-time-rift-length = { $bars } 小节
+
+## Track groups
+
+track-group-create = 编组轨道
+track-group-name = 编组名称
+track-group-default-name = 编组 { $number }
+track-group-name-required = 请输入编组名称
+track-group-tracks-required = 请至少选择一条轨道
+track-group-now-in = 当前位于 { $group }
+track-group-move-to = 移动到编组
+track-group-new = 新建编组…
+track-group-remove-track = 从 { $group } 中移除
+track-group-rename = 重命名编组
+track-group-change-color = 更改编组颜色
+track-group-collapse = 折叠编组
+track-group-expand = 展开编组
+track-group-mute = 静音编组
+track-group-unmute = 取消编组静音
+track-group-solo = 独奏编组
+track-group-unsolo = 取消编组独奏
+track-group-reorder = 调整编组 { $group } 的顺序
+track-group-track-count = { $count ->
+   *[other] { $count } 条轨道
+}
+track-group-route-to-bus = 将编组成员路由到总线…
+track-group-route-title = 将 { $group } 的轨道发送到
+track-group-route-new-bus = 新建总线“{ $group }”
+track-group-delete = 删除编组
+track-group-delete-with-tracks = 删除编组及其轨道
+track-group-delete-with-tracks-title = 删除 { $group } 及其轨道？
+track-group-delete-with-tracks-body = { $count ->
+   *[other] 这将删除 { $count } 条轨道及其片段、乐器、效果和自动化。如果其中有轨道包含外部插件，则无法通过撤销恢复。
+}
+track-group-none-active-title = 未选择轨道编组
+track-group-none-active = 请选择一个编组或编组中的轨道，然后重试。
+track-item-details-grouped = { $kind } · { $group } › { $owner }

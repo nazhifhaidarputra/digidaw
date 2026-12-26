@@ -26,6 +26,7 @@ pub mod settings;
 pub mod simple;
 pub mod timeline;
 pub mod track;
+pub mod track_group;
 pub mod transport;
 pub mod utils;
 pub mod waveform;

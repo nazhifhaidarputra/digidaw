@@ -215,3 +215,39 @@ track-quantize-clips = Kuantisasi
 track-quantize-clip-starts = Kuantisasi awal klip
 track-legato-clips = Legato
 track-time-rift-length = { $bars } birama
+
+## Track groups
+
+track-group-create = Kelompokkan trek
+track-group-name = Nama grup
+track-group-default-name = Grup { $number }
+track-group-name-required = Masukkan nama grup
+track-group-tracks-required = Pilih setidaknya satu trek
+track-group-now-in = Saat ini di { $group }
+track-group-move-to = Pindahkan ke grup
+track-group-new = Grup baru…
+track-group-remove-track = Keluarkan dari { $group }
+track-group-rename = Ganti nama grup
+track-group-change-color = Ubah warna grup
+track-group-collapse = Ciutkan grup
+track-group-expand = Bentangkan grup
+track-group-mute = Bisukan grup
+track-group-unmute = Bunyikan grup
+track-group-solo = Solo grup
+track-group-unsolo = Batalkan solo grup
+track-group-reorder = Ubah urutan grup { $group }
+track-group-track-count = { $count ->
+   *[other] { $count } trek
+}
+track-group-route-to-bus = Arahkan anggota grup ke bus…
+track-group-route-title = Kirim trek { $group } ke
+track-group-route-new-bus = Bus baru “{ $group }”
+track-group-delete = Hapus grup
+track-group-delete-with-tracks = Hapus grup beserta treknya
+track-group-delete-with-tracks-title = Hapus { $group } beserta treknya?
+track-group-delete-with-tracks-body = { $count ->
+   *[other] Ini menghapus { $count } trek beserta klip, instrumen, efek, dan otomasinya. Jika ada yang memuat plugin eksternal, trek tidak dapat dikembalikan dengan urungkan.
+}
+track-group-none-active-title = Tidak ada grup trek yang dipilih
+track-group-none-active = Pilih grup, atau trek di dalam grup, lalu coba lagi.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

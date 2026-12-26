@@ -230,3 +230,41 @@ track-time-rift-length = { $bars ->
     [one] { $bars } compasso
    *[other] { $bars } compassos
 }
+
+## Track groups
+
+track-group-create = Agrupar faixas
+track-group-name = Nome do grupo
+track-group-default-name = Grupo { $number }
+track-group-name-required = Introduza um nome para o grupo
+track-group-tracks-required = Selecione pelo menos uma faixa
+track-group-now-in = Atualmente em { $group }
+track-group-move-to = Mover para um grupo
+track-group-new = Novo grupo…
+track-group-remove-track = Remover de { $group }
+track-group-rename = Mudar o nome do grupo
+track-group-change-color = Mudar a cor do grupo
+track-group-collapse = Recolher grupo
+track-group-expand = Expandir grupo
+track-group-mute = Silenciar grupo
+track-group-unmute = Reativar som do grupo
+track-group-solo = Solo do grupo
+track-group-unsolo = Desativar solo do grupo
+track-group-reorder = Reordenar o grupo { $group }
+track-group-track-count = { $count ->
+    [one] 1 faixa
+   *[other] { $count } faixas
+}
+track-group-route-to-bus = Encaminhar membros do grupo para um bus…
+track-group-route-title = Enviar as faixas de { $group } para
+track-group-route-new-bus = Novo bus “{ $group }”
+track-group-delete = Eliminar grupo
+track-group-delete-with-tracks = Eliminar grupo e as suas faixas
+track-group-delete-with-tracks-title = Eliminar { $group } e as suas faixas?
+track-group-delete-with-tracks-body = { $count ->
+    [one] Isto elimina 1 faixa com os seus clips, instrumento, efeitos e automação. Se contiver plugins externos, não poderá ser recuperada com Anular.
+   *[other] Isto elimina { $count } faixas com os seus clips, instrumentos, efeitos e automação. Se alguma contiver plugins externos, não poderão ser recuperadas com Anular.
+}
+track-group-none-active-title = Nenhum grupo de faixas selecionado
+track-group-none-active = Selecione um grupo, ou uma faixa de um grupo, e tente novamente.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

@@ -24,6 +24,9 @@ typedef TimelineItem = ({
 
   /// The track, or "owner › parameter" of the automation lane, holding it.
   String owner,
+
+  /// The track group holding it, if any.
+  String? group,
   int startTick,
 });
 
@@ -36,8 +39,9 @@ final timelineItemsProvider = Provider<IList<TimelineItem>>((ref) {
   final index = ref.watch(automationLaneIndexProvider);
 
   Iterable<TimelineItem> regionsOf(
-    IList<ChannelAutomationEntry>? entries,
-  ) sync* {
+    IList<ChannelAutomationEntry>? entries, {
+    String? group,
+  }) sync* {
     for (final entry
         in entries ?? const IListConst<ChannelAutomationEntry>([])) {
       final regions = [...entry.lane.regions]
@@ -49,6 +53,7 @@ final timelineItemsProvider = Provider<IList<TimelineItem>>((ref) {
           name: region.name,
           kind: TimelineItemKind.region,
           owner: '${entry.sourceName} › ${entry.lane.label}',
+          group: group,
           startTick: region.startTicks,
         );
       }
@@ -57,6 +62,8 @@ final timelineItemsProvider = Provider<IList<TimelineItem>>((ref) {
 
   final tracks = project.tracks.values.toList()
     ..sort((a, b) => a.orderIdx.compareTo(b.orderIdx));
+  String? groupOf(UiTrack track) =>
+      project.trackGroups[track.groupId ?? -1]?.name;
   final busIds = project.mixer.buses.keys.toList()..sort();
 
   return [
@@ -76,10 +83,11 @@ final timelineItemsProvider = Provider<IList<TimelineItem>>((ref) {
             UiClipSource_None() => TimelineItemKind.empty,
           },
           owner: track.name,
+          group: groupOf(track),
           startTick: clip.startTimeInTicks,
         ),
       ),
-      ...regionsOf(index.tracks[track.id]),
+      ...regionsOf(index.tracks[track.id], group: groupOf(track)),
     ],
   ].lock;
 });
@@ -231,10 +239,17 @@ class TimelineItemsPanel extends ConsumerWidget {
                           ),
                         ),
                         Text(
-                          tr('track-item-details', {
-                            'kind': kind,
-                            'owner': item.owner,
-                          }),
+                          switch (item.group) {
+                            null => tr('track-item-details', {
+                              'kind': kind,
+                              'owner': item.owner,
+                            }),
+                            final group => tr('track-item-details-grouped', {
+                              'kind': kind,
+                              'group': group,
+                              'owner': item.owner,
+                            }),
+                          },
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

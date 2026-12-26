@@ -41,10 +41,7 @@ impl ProjectDocument {
         match self.body {
             DocumentBody::State(state) => Ok(*state),
             DocumentBody::Json(document) => serde_json::from_value(document).with_context(|| {
-                format!(
-                    "Failed to deserialize the format v{} project",
-                    self.version.number()
-                )
+                format!("Failed to deserialize the format v{} project", self.version)
             }),
         }
     }

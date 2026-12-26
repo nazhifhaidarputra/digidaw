@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/piano_roll_state.dart';
@@ -129,6 +130,17 @@ List<int> clipActionTargets(WidgetRef ref, int trackId, int clipId) {
   return selected.contains(clipId) ? selected.toList() : [clipId];
 }
 
+/// The clips copying, cutting and duplicating work on, by track: the whole clip
+/// selection when it holds [clipId], else the clip alone.
+IMap<int, IList<int>> clipCloneTargets(WidgetRef ref, int trackId, int clipId) {
+  final selection = ref.read(trackListStateProvider);
+  return selection.clipsSelectedOn(trackId).contains(clipId)
+      ? selection.selectedClips
+      : IMap({
+          trackId: IList([clipId]),
+        });
+}
+
 /// Asks for a new name for [clip] and renames it.
 Future<void> renameClipWithDialog(
   BuildContext context,
@@ -150,7 +162,8 @@ Future<void> renameClipWithDialog(
 }
 
 /// Every action for [clip] on [trackId]. Batch actions apply to the selection
-/// of the track when it holds the clip, else to the clip alone.
+/// of the track when it holds the clip, else to the clip alone. Copy, cut and
+/// duplicate take the selected clips of every track.
 TimelineItemActions clipActions({
   required BuildContext context,
   required WidgetRef ref,
@@ -158,6 +171,7 @@ TimelineItemActions clipActions({
   required UiClip clip,
 }) {
   final targets = clipActionTargets(ref, trackId, clip.id);
+  final cloneTargets = clipCloneTargets(ref, trackId, clip.id);
   final single = targets.length == 1;
   final trackList = ref.read(trackListStateProvider.notifier);
   final colors = Theme.of(context).colorScheme;
@@ -188,24 +202,20 @@ TimelineItemActions clipActions({
       DawContextAction(
         title: tr('track-copy'),
         icon: Icons.copy,
-        onTap: () =>
-            trackList.copySelectedClips(trackId: trackId, clipIds: targets),
+        onTap: () => trackList.copyClips(cloneTargets),
       ),
       DawContextAction(
         title: tr('track-cut'),
         icon: Icons.cut,
         onTap: () async {
-          await trackList.cutSelectedClips(trackId: trackId, clipIds: targets);
+          await trackList.cutClips(cloneTargets);
           trackList.deselectAllClips();
         },
       ),
       DawContextAction(
         title: tr('track-duplicate'),
         icon: Icons.control_point_duplicate,
-        onTap: () {
-          selectTargets();
-          trackList.duplicateSelectedClips();
-        },
+        onTap: () => trackList.duplicateClips(cloneTargets),
       ),
       DawContextAction(
         title: tr('common-delete'),

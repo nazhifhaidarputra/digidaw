@@ -26,6 +26,8 @@ import 'package:karbeat/src/rust/api/simple.dart';
 import 'package:karbeat/src/rust/api/timeline.dart';
 import 'package:karbeat/src/rust/api/timeline.dart' as timeline_api;
 import 'package:karbeat/src/rust/api/track.dart' as track_api;
+import 'package:karbeat/src/rust/api/track_group.dart';
+import 'package:karbeat/src/rust/api/track_group.dart' as group_api;
 
 part 'project_provider.freezed.dart';
 
@@ -73,6 +75,9 @@ abstract class ApplicationDataStore with _$ApplicationDataStore {
     required IMap<int, ModulationLinkDto> modulationLinks,
     required IMap<int, AutomationLaneDto> automationPool,
     required IMap<int, ModulationSourceDto> modulationSources,
+
+    /// Track groups by ID. A track names its group in `groupId`.
+    @Default(IMapConst({})) IMap<int, UiTrackGroup> trackGroups,
 
     /// Song loop region and cue markers.
     @Default(UiTimelineState(markers: [])) UiTimelineState timeline,
@@ -298,6 +303,18 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
       Ok() => Result.ok(skipped),
       Error(:final error) => Result.error(error),
     };
+  }
+
+  /// Deletes a track group with its tracks and publishes the project without
+  /// them.
+  Future<Result<void>> deleteTrackGroupWithTracks(int groupId) {
+    return _applyHistoryOperation(
+      () => group_api.deleteTrackGroupWithTracks(
+        ctx: dawContext,
+        groupId: groupId,
+      ),
+      errorTitle: tr('app-tracks-group-edit-failed'),
+    );
   }
 
   /// Deletes a pattern and every clip that plays it as one undo step, then
@@ -706,6 +723,14 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
   }
 
   /// Updates multiple tracks at once (e.g., during a bulk move)
+  /// Replaces every track group.
+  void setTrackGroups(Map<int, UiTrackGroup> groups) {
+    if (!state.hasValue) return;
+    state = AsyncValue.data(
+      state.requireValue.copyWith(trackGroups: groups.lock),
+    );
+  }
+
   void upsertTracksBulk(Map<int, UiTrack> updatedTracks) {
     if (state.hasValue) {
       final current = state.requireValue;
@@ -735,6 +760,7 @@ class ProjectNotifier extends AsyncNotifier<ApplicationDataStore> {
       transport: state.transport,
       hardwareConfig: state.hardwareConfig,
       tracks: state.tracks.lock,
+      trackGroups: state.trackGroups.lock,
       generators: state.generators.lock,
       patterns: state.patterns.lock,
       mixer: state.mixer,

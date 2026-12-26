@@ -26,7 +26,9 @@ use crate::{
 };
 use karbeat_core::core::project::modulation::{ModulationLink, ModulationSource};
 use karbeat_core::core::project::track::AudioTrack;
-use karbeat_core::core::project::{ApplicationState, ModulationLinkForOrderedLaneView, TrackType};
+use karbeat_core::core::project::{
+    ApplicationState, GroupSwitches, ModulationLinkForOrderedLaneView, TrackType,
+};
 #[cfg(test)]
 use karbeat_core::core::{
     file_manager::audio_loader::load_audio_file, project::MixerChannelParams,
@@ -1758,6 +1760,21 @@ fn releases_queued_while_a_track_is_muted_reach_the_generator_later() {
         .mute = false;
     rig.render(1);
     assert!(rig.held().is_empty(), "note hung: {:?}", rig.held());
+}
+
+#[test]
+fn a_track_is_silent_while_its_group_is_muted() {
+    for (mute, held) in [(false, vec![60]), (true, vec![])] {
+        let mut rig = PatternRig::new(60);
+        rig.engine
+            .process_command(AudioCommand::SetTrackGroupSwitches {
+                track_id: rig.track_id,
+                switches: GroupSwitches { mute, solo: false },
+            });
+        rig.play();
+        rig.render(2);
+        assert_eq!(rig.held(), held, "group mute {mute}");
+    }
 }
 
 #[test]

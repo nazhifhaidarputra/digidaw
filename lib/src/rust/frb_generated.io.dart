@@ -30,6 +30,7 @@ import 'api/settings.dart';
 import 'api/simple.dart';
 import 'api/timeline.dart';
 import 'api/track.dart';
+import 'api/track_group.dart';
 import 'api/transport.dart';
 import 'api/utils.dart';
 import 'api/waveform.dart';
@@ -183,6 +184,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Map<int, UiTrack> dco_decode_Map_CastedPrimitive_u_64_ui_track_None(
     dynamic raw,
   );
+
+  @protected
+  Map<int, UiTrackGroup>
+  dco_decode_Map_CastedPrimitive_u_64_ui_track_group_None(dynamic raw);
 
   @protected
   Map<String, ZeroCopyHandle>
@@ -655,6 +660,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<(int, UiTrackGroup)>
+  dco_decode_list_record_casted_primitive_u_64_ui_track_group(dynamic raw);
+
+  @protected
   List<(String, ZeroCopyHandle)>
   dco_decode_list_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     dynamic raw,
@@ -740,6 +749,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiL10nArg> dco_decode_list_ui_l_10_n_arg(dynamic raw);
+
+  @protected
+  List<UiLaneClips> dco_decode_list_ui_lane_clips(dynamic raw);
 
   @protected
   List<UiLanguage> dco_decode_list_ui_language(dynamic raw);
@@ -1055,6 +1067,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (int, UiTrack) dco_decode_record_casted_primitive_u_64_ui_track(dynamic raw);
 
   @protected
+  (int, UiTrackGroup) dco_decode_record_casted_primitive_u_64_ui_track_group(
+    dynamic raw,
+  );
+
+  @protected
   (String, ZeroCopyHandle)
   dco_decode_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     dynamic raw,
@@ -1179,6 +1196,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiClip dco_decode_ui_clip(dynamic raw);
 
   @protected
+  UiClipCloneError dco_decode_ui_clip_clone_error(dynamic raw);
+
+  @protected
   UiClipCurve dco_decode_ui_clip_curve(dynamic raw);
 
   @protected
@@ -1292,6 +1312,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiL10nValue dco_decode_ui_l_10_n_value(dynamic raw);
+
+  @protected
+  UiLaneClips dco_decode_ui_lane_clips(dynamic raw);
 
   @protected
   UiLanguage dco_decode_ui_language(dynamic raw);
@@ -1471,6 +1494,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackClone dco_decode_ui_track_clone(dynamic raw);
 
   @protected
+  UiTrackGroup dco_decode_ui_track_group(dynamic raw);
+
+  @protected
   UiTrackInput dco_decode_ui_track_input(dynamic raw);
 
   @protected
@@ -1629,6 +1655,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Map<int, UiTrack> sse_decode_Map_CastedPrimitive_u_64_ui_track_None(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Map<int, UiTrackGroup>
+  sse_decode_Map_CastedPrimitive_u_64_ui_track_group_None(
     SseDeserializer deserializer,
   );
 
@@ -2225,6 +2257,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<(int, UiTrackGroup)>
+  sse_decode_list_record_casted_primitive_u_64_ui_track_group(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<(String, ZeroCopyHandle)>
   sse_decode_list_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     SseDeserializer deserializer,
@@ -2332,6 +2370,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiL10nArg> sse_decode_list_ui_l_10_n_arg(SseDeserializer deserializer);
+
+  @protected
+  List<UiLaneClips> sse_decode_list_ui_lane_clips(SseDeserializer deserializer);
 
   @protected
   List<UiLanguage> sse_decode_list_ui_language(SseDeserializer deserializer);
@@ -2737,6 +2778,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  (int, UiTrackGroup) sse_decode_record_casted_primitive_u_64_ui_track_group(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   (String, ZeroCopyHandle)
   sse_decode_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     SseDeserializer deserializer,
@@ -2889,6 +2935,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiClip sse_decode_ui_clip(SseDeserializer deserializer);
 
   @protected
+  UiClipCloneError sse_decode_ui_clip_clone_error(SseDeserializer deserializer);
+
+  @protected
   UiClipCurve sse_decode_ui_clip_curve(SseDeserializer deserializer);
 
   @protected
@@ -3028,6 +3077,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiL10nValue sse_decode_ui_l_10_n_value(SseDeserializer deserializer);
+
+  @protected
+  UiLaneClips sse_decode_ui_lane_clips(SseDeserializer deserializer);
 
   @protected
   UiLanguage sse_decode_ui_language(SseDeserializer deserializer);
@@ -3251,6 +3303,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackClone sse_decode_ui_track_clone(SseDeserializer deserializer);
 
   @protected
+  UiTrackGroup sse_decode_ui_track_group(SseDeserializer deserializer);
+
+  @protected
   UiTrackInput sse_decode_ui_track_input(SseDeserializer deserializer);
 
   @protected
@@ -3434,6 +3489,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_Map_CastedPrimitive_u_64_ui_track_None(
     Map<int, UiTrack> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_Map_CastedPrimitive_u_64_ui_track_group_None(
+    Map<int, UiTrackGroup> self,
     SseSerializer serializer,
   );
 
@@ -4145,6 +4206,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_record_casted_primitive_u_64_ui_track_group(
+    List<(int, UiTrackGroup)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void
   sse_encode_list_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     List<(String, ZeroCopyHandle)> self,
@@ -4278,6 +4345,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_l_10_n_arg(
     List<UiL10nArg> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_lane_clips(
+    List<UiLaneClips> self,
     SseSerializer serializer,
   );
 
@@ -4755,6 +4828,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_record_casted_primitive_u_64_ui_track_group(
+    (int, UiTrackGroup) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void
   sse_encode_record_string_auto_owned_rust_opaque_flutter_rust_bridgefor_generated_rust_auto_opaque_inner_zero_copy_handle(
     (String, ZeroCopyHandle) self,
@@ -4945,6 +5024,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ui_clip(UiClip self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ui_clip_clone_error(
+    UiClipCloneError self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_clip_curve(UiClipCurve self, SseSerializer serializer);
 
   @protected
@@ -5123,6 +5208,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_l_10_n_value(UiL10nValue self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_lane_clips(UiLaneClips self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_language(UiLanguage self, SseSerializer serializer);
@@ -5402,6 +5490,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_track_clone(UiTrackClone self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_track_group(UiTrackGroup self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_track_input(UiTrackInput self, SseSerializer serializer);

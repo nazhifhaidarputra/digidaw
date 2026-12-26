@@ -1,10 +1,10 @@
 use karbeat_audio::context::DawContext;
-use karbeat_core::core::project::ApplicationState;
 use karbeat_core::core::project::clip::{
     Clip, ClipSourceType, ClipTimeUnit, MadeUnique, ResizeEdge, SUBTICKS_PER_TICK,
 };
 use karbeat_core::core::project::clip_modulation::ClipModulation;
 use karbeat_core::core::project::envelope::GainEnvelope;
+use karbeat_core::core::project::{ApplicationState, LaneClips};
 use karbeat_core::shared::id::*;
 
 use crate::audio_analysis_api;
@@ -236,6 +236,21 @@ pub fn batch_duplicate_clip_groups(
     ctx.edit("Duplicate Clips", |edit| {
         edit.duplicate_clip_groups(track_id, &clip_ids, &group_start_times)
             .map_err(anyhow::Error::msg)
+    })
+}
+
+/// Duplicates clips of several tracks `delta_ticks` later, each on its own track, as one
+/// reversible operation. This operation does not read or modify the clipboard.
+///
+/// A clip that is not on the track it is listed under fails the whole operation with
+/// [`ClipLaneError`](karbeat_core::core::project::ClipLaneError).
+pub fn duplicate_clip_lanes(
+    ctx: &mut DawContext,
+    lanes: &[(TrackId, Vec<ClipId>)],
+    delta_ticks: u64,
+) -> anyhow::Result<Vec<LaneClips>> {
+    ctx.edit("Duplicate Clips", |edit| {
+        edit.duplicate_clip_lanes(lanes, delta_ticks)
     })
 }
 

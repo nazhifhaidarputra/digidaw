@@ -1,9 +1,9 @@
 use crate::api::context::DawContext;
-use crate::api::track::UiResizeEdge;
+use crate::api::track::{UiResizeEdge, UiSelectedClips, selected_clips};
 use crate::api::{
     audio_analysis::schedule_source_renders,
     context::{project_ctx, read_ctx},
-    project::{UiApplicationState, UiTrackType, project_scale},
+    project::{UiApplicationState, project_scale},
 };
 use crate::api::{pattern::UiNote, project::UiClip};
 use crate::plugin_events::record_changed_plugins;
@@ -11,7 +11,7 @@ use flutter_rust_bridge::frb;
 use karbeat_audio::context::DawContext as CoreDawContext;
 use karbeat_core::core::project::TickScale;
 use karbeat_core::core::project::clip::ClipTimeUnit;
-use karbeat_core::core::project::clipboard::ClipboardContent;
+use karbeat_core::core::project::clipboard::{ClipLaneError, ClipboardContent, LaneClips};
 use karbeat_core::core::project::{NoteId, PatternId};
 use karbeat_core_api::{
     self as api, clip_api, clipboard_api, note_api,
@@ -47,8 +47,12 @@ impl UiClipboardContent {
                 let ui_notes = notes.iter().map(UiNote::from).collect();
                 UiClipboardContent::Notes(ui_notes)
             }
-            ClipboardContent::Clips(clips) => {
-                let ui_clips = clips.iter().map(|clip| UiClip::new(clip, scale)).collect();
+            ClipboardContent::Clips(lanes) => {
+                let ui_clips = lanes
+                    .iter()
+                    .flat_map(|lane| &lane.clips)
+                    .map(|clip| UiClip::new(clip, scale))
+                    .collect();
                 UiClipboardContent::Clips(ui_clips)
             }
         }
@@ -166,60 +170,89 @@ pub fn delete_pattern_notes(
 // Clip Actions
 // =============================================
 
-/// Copy selected clips to the clipboard.
-/// Each (track_id, clip_id) pair identifies a clip to copy.
-pub fn copy_clips(ctx: &DawContext, track_id: u64, clip_ids: Vec<u64>) {
-    project_ctx!(ctx);
-    let track_id = TrackId::from_u64(track_id);
-    let clip_ids: Vec<ClipId> = clip_ids.into_iter().map(ClipId::from_u64).collect();
-
-    clipboard_api::copy_clips(ctx, track_id, &clip_ids)
+/// Clips of one track that a paste or duplicate added.
+#[frb(dart_metadata=("freezed"))]
+pub struct UiLaneClips {
+    pub track_id: u64,
+    pub clips: Vec<UiClip>,
 }
 
-/// Cut selected clips: copies them to clipboard then deletes with history.
-pub fn cut_clips(ctx: &DawContext, track_id: u64, clip_ids: Vec<u64>) -> Result<(), String> {
-    project_ctx!(ctx);
-    let clip_ids_typed = clip_ids.into_iter().map(ClipId::from_u64).collect();
-    clipboard_api::cut_clips(ctx, TrackId::from_u64(track_id), clip_ids_typed);
-
-    Ok(())
+/// Why clips were not pasted or duplicated.
+pub enum UiClipCloneError {
+    /// Clips of several tracks can only be cloned within their own tracks.
+    OtherLanes,
+    /// Any other reason, in words.
+    Failed(String),
 }
 
-/// Paste clips from clipboard to a target track at a specified start tick.
-/// Clips are offset relative to the earliest clip's start time.
+impl From<anyhow::Error> for UiClipCloneError {
+    fn from(error: anyhow::Error) -> Self {
+        if error.is::<ClipLaneError>() {
+            Self::OtherLanes
+        } else {
+            Self::Failed(error.to_string())
+        }
+    }
+}
+
+fn lane_clips_to_ui(lanes: &[LaneClips], scale: TickScale) -> Vec<UiLaneClips> {
+    lanes
+        .iter()
+        .map(|lane| UiLaneClips {
+            track_id: lane.track_id.to_u64(),
+            clips: lane
+                .clips
+                .iter()
+                .map(|clip| UiClip::new(clip, scale))
+                .collect(),
+        })
+        .collect()
+}
+
+/// Copies the selected clips of any number of tracks to the clipboard.
+pub fn copy_clips(ctx: &DawContext, clips: Vec<UiSelectedClips>) {
+    project_ctx!(ctx);
+    clipboard_api::copy_clips(ctx, &selected_clips(clips))
+}
+
+/// Copies the selected clips of any number of tracks to the clipboard and deletes them, as one
+/// undo step.
+pub fn cut_clips(ctx: &DawContext, clips: Vec<UiSelectedClips>) {
+    project_ctx!(ctx);
+    clipboard_api::cut_clips(ctx, &selected_clips(clips));
+}
+
+/// Pastes the clipboard clips with the earliest at `paste_start_tick`, keeping their spacing.
+///
+/// Clips copied from one track go to the target track. Clips of several tracks each go to their
+/// own track, so the target must be one of those.
 pub fn paste_clips(
     ctx: &DawContext,
     target_track_id: u64,
-    paste_start_time: u32,
-    track_type: UiTrackType,
-) -> Result<Vec<UiClip>, String> {
+    paste_start_tick: u32,
+) -> Result<Vec<UiLaneClips>, UiClipCloneError> {
     project_ctx!(ctx);
     let scale = project_scale(&ctx.app_state);
-    let clip_time_unit = match track_type {
-        UiTrackType::Audio => ClipTimeUnit::Audio {
-            start_tick: paste_start_time as u64,
-            loop_length: 0,
-            offset_start: 0,
-        },
-        UiTrackType::Midi => ClipTimeUnit::Ticks {
-            start_time: paste_start_time,
-            loop_length: 0,
-            offset_start: 0,
-        },
-        UiTrackType::Automation => ClipTimeUnit::Ticks {
-            start_time: paste_start_time,
-            loop_length: 0,
-            offset_start: 0,
-        },
+    let start = ClipTimeUnit::Ticks {
+        start_time: paste_start_tick,
+        loop_length: 0,
+        offset_start: 0,
     };
-    let pasted_clips =
-        clipboard_api::paste_clips(ctx, TrackId::from_u64(target_track_id), clip_time_unit)
-            .map_err(|e| e.to_string())?;
+    let pasted = clipboard_api::paste_clips(ctx, TrackId::from_u64(target_track_id), &start)?;
+    Ok(lane_clips_to_ui(&pasted, scale))
+}
 
-    Ok(pasted_clips
-        .iter()
-        .map(|clip| UiClip::new(clip, scale))
-        .collect())
+/// Duplicates the selected clips `delta_ticks` later, each on its own track, as one undo step.
+/// The clipboard stays as it is.
+pub fn duplicate_clips(
+    ctx: &DawContext,
+    clips: Vec<UiSelectedClips>,
+    delta_ticks: u64,
+) -> Result<Vec<UiLaneClips>, UiClipCloneError> {
+    project_ctx!(ctx);
+    let scale = project_scale(&ctx.app_state);
+    let duplicated = clip_api::duplicate_clip_lanes(ctx, &selected_clips(clips), delta_ticks)?;
+    Ok(lane_clips_to_ui(&duplicated, scale))
 }
 
 /// Delete specified clips from a track with history support.

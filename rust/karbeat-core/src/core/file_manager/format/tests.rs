@@ -11,8 +11,8 @@ use std::{cell::RefCell, rc::Rc, sync::Arc};
 use serde_json::json;
 
 use super::{
-    MigrationHandler, MigrationStep, ProjectDocument, ProjectFormatVersion, migration_chain,
-    v1::V1ToV2, v2::V2ToV3, v3,
+    FormatManifest, MigrationHandler, MigrationStep, ProjectDocument, ProjectFormatVersion,
+    migration_chain, v1::V1ToV2, v2::V2ToV3, v3,
 };
 use crate::{
     core::project::{
@@ -26,7 +26,7 @@ use crate::{
 struct Recording {
     source: ProjectFormatVersion,
     target: ProjectFormatVersion,
-    seen: Rc<RefCell<Vec<u32>>>,
+    seen: Rc<RefCell<Vec<ProjectFormatVersion>>>,
     produces: Option<ProjectFormatVersion>,
 }
 
@@ -40,7 +40,7 @@ impl MigrationStep for Recording {
     }
 
     fn migrate(&self, document: ProjectDocument) -> anyhow::Result<ProjectDocument> {
-        self.seen.borrow_mut().push(document.version.number());
+        self.seen.borrow_mut().push(document.version);
         Ok(ProjectDocument {
             version: self.produces.unwrap_or(self.target),
             body: document.body,
@@ -51,7 +51,7 @@ impl MigrationStep for Recording {
 fn recording(
     source: ProjectFormatVersion,
     target: ProjectFormatVersion,
-    seen: &Rc<RefCell<Vec<u32>>>,
+    seen: &Rc<RefCell<Vec<ProjectFormatVersion>>>,
 ) -> MigrationHandler {
     MigrationHandler::new(Box::new(Recording {
         source,
@@ -112,17 +112,24 @@ fn every_version_number_round_trips_and_unknown_ones_are_refused() {
         ProjectFormatVersion::V1,
         ProjectFormatVersion::V2,
         ProjectFormatVersion::V3,
+        ProjectFormatVersion::V3_1,
     ] {
+        let (major, minor) = version.numbers();
         assert_eq!(
-            ProjectFormatVersion::from_number(version.number()),
+            ProjectFormatVersion::from_numbers(major, minor),
             Some(version)
         );
     }
-    assert_eq!(ProjectFormatVersion::from_number(0), None);
-    assert_eq!(ProjectFormatVersion::from_number(4), None);
-    let error = ProjectFormatVersion::supported(4).expect_err("v4 is unknown");
-    assert!(error.to_string().contains("format version 4"), "{error}");
-    assert_eq!(ProjectFormatVersion::CURRENT, ProjectFormatVersion::V3);
+    assert_eq!(ProjectFormatVersion::from_numbers(0, 0), None);
+    for (version, minor, name) in [(4, 0, "format version 4,"), (3, 2, "format version 3.2,")] {
+        assert_eq!(ProjectFormatVersion::from_numbers(version, minor), None);
+        let error = FormatManifest { version, minor }
+            .supported()
+            .expect_err("the version is unknown");
+        assert!(error.to_string().contains(name), "{error}");
+        assert!(error.to_string().contains("supports (3.1)"), "{error}");
+    }
+    assert_eq!(ProjectFormatVersion::CURRENT, ProjectFormatVersion::V3_1);
 }
 
 #[test]
@@ -136,14 +143,17 @@ fn each_link_handles_only_its_own_version_and_passes_every_document_on() {
         .handle(ProjectDocument::json(ProjectFormatVersion::V1, json!({})))
         .expect("chain runs");
     assert_eq!(from_v1.version, ProjectFormatVersion::V3);
-    assert_eq!(*seen.borrow(), [1, 2]);
+    assert_eq!(
+        *seen.borrow(),
+        [ProjectFormatVersion::V1, ProjectFormatVersion::V2]
+    );
 
     seen.borrow_mut().clear();
     let from_v2 = chain
         .handle(ProjectDocument::json(ProjectFormatVersion::V2, json!({})))
         .expect("chain runs");
     assert_eq!(from_v2.version, ProjectFormatVersion::V3);
-    assert_eq!(*seen.borrow(), [2]);
+    assert_eq!(*seen.borrow(), [ProjectFormatVersion::V2]);
 
     seen.borrow_mut().clear();
     let current = chain
@@ -170,7 +180,7 @@ fn links_appended_later_run_after_the_earlier_ones() {
     let document = chain
         .handle(ProjectDocument::json(ProjectFormatVersion::V1, json!({})))
         .expect("chain runs");
-    assert_eq!(*seen.borrow(), [1]);
+    assert_eq!(*seen.borrow(), [ProjectFormatVersion::V1]);
     assert_eq!(document.version, ProjectFormatVersion::V2);
     let error = chain
         .upgrade(ProjectDocument::json(ProjectFormatVersion::V1, json!({})))
@@ -190,7 +200,7 @@ fn a_document_no_link_handles_is_refused() {
         .upgrade(ProjectDocument::json(ProjectFormatVersion::V1, json!({})))
         .expect_err("no link upgrades v1 here");
     assert!(
-        error.to_string().contains("from project format v1 to v3"),
+        error.to_string().contains("from project format v1 to v3.1"),
         "{error}"
     );
 }
@@ -342,20 +352,28 @@ fn the_v3_payload_carries_its_version_beside_the_project() {
     let payload: serde_json::Value =
         serde_json::from_slice(&v3::V3Loader::encode(&state).expect("encodes")).expect("json");
     assert_eq!(payload["version"], 3);
+    assert_eq!(payload["minor"], 1);
     assert!(payload["project"]["transport"]["bpm"].is_number());
 
-    let document = v3::document_for_test(3, payload["project"].clone()).expect("reads");
-    assert_eq!(document.version, ProjectFormatVersion::V3);
+    let document = v3::document_for_test(
+        (3, 1),
+        payload["project"].clone(),
+        ProjectFormatVersion::V3_1,
+    )
+    .expect("reads");
+    assert_eq!(document.version, ProjectFormatVersion::V3_1);
 }
 
 #[test]
 fn a_v3_payload_must_agree_with_its_archive_version() {
-    let error = v3::document_for_test(2, json!({})).expect_err("payload says v2");
+    let error = v3::document_for_test((2, 0), json!({}), ProjectFormatVersion::V3)
+        .expect_err("payload says v2");
     assert!(
         error.to_string().contains("payload is format v2"),
         "{error}"
     );
-    let error = v3::document_for_test(9, json!({})).expect_err("payload is newer");
+    let error = v3::document_for_test((9, 0), json!({}), ProjectFormatVersion::V3)
+        .expect_err("payload is newer");
     assert!(error.to_string().contains("format version 9"), "{error}");
 }
 
@@ -365,4 +383,48 @@ fn non_finite_values_fail_the_v3_encode() {
     state.transport.bpm = f32::NAN;
     let error = v3::V3Loader::encode(&state).expect_err("NaN cannot be saved");
     assert!(error.to_string().contains("not finite"), "{error}");
+}
+
+#[test]
+fn v3_projects_gain_groups_and_start_ungrouped() {
+    let mut state = ApplicationState::default();
+    let track = state.add_new_audio_track().id;
+    let mut project = serde_json::to_value(&state).expect("serializes");
+    let object = project.as_object_mut().expect("the project is an object");
+    object.remove("track_groups").expect("v3.1 writes groups");
+    for slot in project["tracks"].as_array_mut().expect("tracks") {
+        if let Some(track) = slot["value"].as_object_mut() {
+            track.remove("group").expect("v3.1 writes the group");
+        }
+    }
+
+    let document = v3::document_for_test((3, 0), project, ProjectFormatVersion::V3).expect("reads");
+    let state = migration_chain()
+        .upgrade(document)
+        .expect("v3 upgrades")
+        .into_state()
+        .expect("decodes");
+    assert!(state.track_groups.is_empty());
+    assert_eq!(state.tracks[track].group, None);
+}
+
+#[test]
+fn groups_survive_the_v3_1_payload() {
+    let mut state = ApplicationState::default();
+    let track = state.add_new_audio_track().id;
+    let group = state.create_track_group("Drums", &[track]).expect("groups");
+    state.track_groups[group].solo = true;
+
+    let payload: serde_json::Value =
+        serde_json::from_slice(&v3::V3Loader::encode(&state).expect("encodes")).expect("json");
+    let loaded = v3::document_for_test(
+        (3, 1),
+        payload["project"].clone(),
+        ProjectFormatVersion::V3_1,
+    )
+    .expect("reads")
+    .into_state()
+    .expect("decodes");
+    assert_eq!(loaded.track_groups[group], state.track_groups[group]);
+    assert_eq!(loaded.tracks[track].group, Some(group));
 }

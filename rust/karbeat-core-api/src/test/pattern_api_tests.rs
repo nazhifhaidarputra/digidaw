@@ -138,7 +138,7 @@ mod tests {
         let Some(DawSource::Midi(kept_pattern)) = kept_clip.source else {
             panic!("Expected a MIDI source clip");
         };
-        clipboard_api::copy_clips(&mut ctx, midi_id, &[original_clip, kept_clip.id]);
+        clipboard_api::copy_clips(&mut ctx, &[(midi_id, vec![original_clip, kept_clip.id])]);
         let history_depth = ctx.history.undo_stack.len();
 
         let removed = pattern_api::delete_pattern(&mut ctx, pattern_id).expect("delete");
@@ -152,9 +152,10 @@ mod tests {
         assert!(ctx.app_state.clips_pool.contains_key(kept_clip.id));
         // Only the clip of the surviving pattern stays in the clipboard.
         match &ctx.app_state.clipboard {
-            ClipboardContent::Clips(clips) => {
-                assert_eq!(clips.len(), 1);
-                assert_eq!(clips[0].id, kept_clip.id);
+            ClipboardContent::Clips(lanes) => {
+                assert_eq!(lanes.len(), 1);
+                assert_eq!(lanes[0].clips.len(), 1);
+                assert_eq!(lanes[0].clips[0].id, kept_clip.id);
             }
             other => panic!("expected copied clips, found {other:?}"),
         }

@@ -837,6 +837,10 @@ impl DawContext {
                 self.send_channel_values(target.into());
                 return;
             }
+            PluginSync::SetGroupSwitches(track_id) => AudioCommand::SetTrackGroupSwitches {
+                track_id,
+                switches: self.app_state.group_switches_of(track_id),
+            },
             PluginSync::SetControl(ControlValue::Channel { target, param }) => {
                 AudioCommand::SetMixerChannelParameter { target, param }
             }

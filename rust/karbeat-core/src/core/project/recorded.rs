@@ -18,7 +18,7 @@ use slotmap::{Key, SecondaryMap, SlotMap, basic, secondary};
 use super::{
     AudioTrack, AudioWaveform, AutomationLane, BusMixerChannel, Clip, CueMarker, GeneratorInstance,
     MixerChannel, ModulationLinkForOrderedLaneView, ModulationSource, Note, Pattern,
-    ProjectMetadata, RoutingConnection, RoutingNode, TimelineState, TrackMixerChannel,
+    ProjectMetadata, RoutingConnection, RoutingNode, TimelineState, TrackGroup, TrackMixerChannel,
     TransportState,
 };
 
@@ -48,6 +48,7 @@ same_when_equal!(
     ModulationSource,
     ProjectMetadata,
     RoutingNode,
+    TrackGroup,
     TransportState,
     Vec<RoutingConnection>,
 );

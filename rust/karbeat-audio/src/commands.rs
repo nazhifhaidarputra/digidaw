@@ -20,7 +20,7 @@ pub use karbeat_core::core::project::{EffectTarget, MixerChannelTarget};
 
 use karbeat_core::{
     core::project::{
-        AutomationTarget, Clip, GeneratorId, ModulationLink, ModulationSource,
+        AutomationTarget, Clip, GeneratorId, GroupSwitches, ModulationLink, ModulationSource,
         mixer::{MixerChannelParams, RoutingConnection},
         plugin::AudioPlugin,
         track::{AudioTrack, audio_waveform::AudioWaveform, midi::Pattern},
@@ -292,6 +292,14 @@ pub enum AudioCommand {
         param: MixerChannelParams,
     },
 
+    /// Set the mute and solo a track gets from its group, beside its own.
+    SetTrackGroupSwitches {
+        /// The track in the group.
+        track_id: TrackId,
+        /// Both off once the track is in no group.
+        switches: GroupSwitches,
+    },
+
     /// Request a full snapshot of a mixer channel's current DSP state.
     /// The audio thread responds with AudioFeedback::MixerChannelSnapshot.
     QueryMixerChannel {
@@ -552,6 +560,8 @@ pub struct MixerChannelSeed {
     pub solo: bool,
     /// Whether the channel starts with polarity inverted.
     pub inverted_phase: bool,
+    /// Mute and solo a track gets from its group; both off for other channels.
+    pub group: GroupSwitches,
 }
 
 /// Parameter value update from a generator to the UI

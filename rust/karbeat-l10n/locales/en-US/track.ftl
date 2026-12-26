@@ -232,3 +232,41 @@ track-time-rift-length = { $bars ->
     [one] { $bars } bar
    *[other] { $bars } bars
 }
+
+## Track groups
+
+track-group-create = Group tracks
+track-group-name = Group name
+track-group-default-name = Group { $number }
+track-group-name-required = Enter a group name
+track-group-tracks-required = Select at least one track
+track-group-now-in = Now in { $group }
+track-group-move-to = Move to group
+track-group-new = New group…
+track-group-remove-track = Remove from { $group }
+track-group-rename = Rename group
+track-group-change-color = Change group color
+track-group-collapse = Collapse group
+track-group-expand = Expand group
+track-group-mute = Mute group
+track-group-unmute = Unmute group
+track-group-solo = Solo group
+track-group-unsolo = Unsolo group
+track-group-reorder = Reorder group { $group }
+track-group-track-count = { $count ->
+    [one] 1 track
+   *[other] { $count } tracks
+}
+track-group-route-to-bus = Route group members to bus…
+track-group-route-title = Send the tracks of { $group } to
+track-group-route-new-bus = New bus “{ $group }”
+track-group-delete = Delete group
+track-group-delete-with-tracks = Delete group and its tracks
+track-group-delete-with-tracks-title = Delete { $group } and its tracks?
+track-group-delete-with-tracks-body = { $count ->
+    [one] This deletes 1 track with its clips, instrument, effects and automation. If it holds external plugins, undo cannot bring it back.
+   *[other] This deletes { $count } tracks with their clips, instruments, effects and automation. If any of them holds external plugins, undo cannot bring them back.
+}
+track-group-none-active-title = No track group selected
+track-group-none-active = Select a group, or a track in a group, and try again.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

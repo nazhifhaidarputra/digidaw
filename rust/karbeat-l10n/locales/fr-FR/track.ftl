@@ -230,3 +230,41 @@ track-time-rift-length = { $bars ->
     [one] { $bars } mesure
    *[other] { $bars } mesures
 }
+
+## Track groups
+
+track-group-create = Grouper les pistes
+track-group-name = Nom du groupe
+track-group-default-name = Groupe { $number }
+track-group-name-required = Saisissez un nom de groupe
+track-group-tracks-required = Sélectionnez au moins une piste
+track-group-now-in = Actuellement dans { $group }
+track-group-move-to = Déplacer vers un groupe
+track-group-new = Nouveau groupe…
+track-group-remove-track = Retirer de { $group }
+track-group-rename = Renommer le groupe
+track-group-change-color = Changer la couleur du groupe
+track-group-collapse = Réduire le groupe
+track-group-expand = Développer le groupe
+track-group-mute = Couper le son du groupe
+track-group-unmute = Rétablir le son du groupe
+track-group-solo = Mettre le groupe en solo
+track-group-unsolo = Désactiver le solo du groupe
+track-group-reorder = Réordonner le groupe { $group }
+track-group-track-count = { $count ->
+    [one] 1 piste
+   *[other] { $count } pistes
+}
+track-group-route-to-bus = Router les membres du groupe vers un bus…
+track-group-route-title = Envoyer les pistes de { $group } vers
+track-group-route-new-bus = Nouveau bus « { $group } »
+track-group-delete = Supprimer le groupe
+track-group-delete-with-tracks = Supprimer le groupe et ses pistes
+track-group-delete-with-tracks-title = Supprimer { $group } et ses pistes ?
+track-group-delete-with-tracks-body = { $count ->
+    [one] Cela supprime 1 piste avec ses clips, son instrument, ses effets et son automation. Si elle contient des plugins externes, l’annulation ne pourra pas la rétablir.
+   *[other] Cela supprime { $count } pistes avec leurs clips, instruments, effets et automation. Si l’une d’elles contient des plugins externes, l’annulation ne pourra pas les rétablir.
+}
+track-group-none-active-title = Aucun groupe de pistes sélectionné
+track-group-none-active = Sélectionnez un groupe, ou une piste d’un groupe, puis réessayez.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

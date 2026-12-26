@@ -594,6 +594,8 @@ pub enum RemovedProjectItem {
     /// Automation that was removed with the effect in the same staged project.
     Effect(RemovedModulations),
     Track(RemovedTrackType),
+    /// Several tracks deleted together.
+    Tracks,
     /// A generator taken off a track that stays in the project.
     Generator,
     Bus,
@@ -683,6 +685,29 @@ pub fn begin_delete_track(
         true,
         None,
         RemovedProjectItem::Track(removed),
+    ))
+}
+
+/// Stages deleting several tracks with all hosted plugins they own, as one removal.
+pub fn begin_delete_tracks(
+    ctx: &DawContext,
+    tracks: &[TrackId],
+) -> anyhow::Result<PendingPluginRemoval> {
+    let targets = tracks
+        .iter()
+        .flat_map(|track| track_targets(ctx, *track))
+        .collect();
+    let mut staged = ctx.app_state.clone();
+    for track in tracks {
+        staged.remove_track(*track)?;
+    }
+    Ok(begin_removal(
+        ctx,
+        staged,
+        targets,
+        true,
+        None,
+        RemovedProjectItem::Tracks,
     ))
 }
 
@@ -906,7 +931,10 @@ pub fn remove_effect(
 pub fn effect_removal_result(removed: RemovedProjectItem) -> anyhow::Result<RemovedModulations> {
     match removed {
         RemovedProjectItem::Effect(modulations) => Ok(modulations),
-        RemovedProjectItem::Track(_) | RemovedProjectItem::Generator | RemovedProjectItem::Bus => {
+        RemovedProjectItem::Track(_)
+        | RemovedProjectItem::Tracks
+        | RemovedProjectItem::Generator
+        | RemovedProjectItem::Bus => {
             anyhow::bail!("Effect removal transaction returned an incompatible result")
         }
     }
@@ -940,7 +968,10 @@ pub fn delete_track(ctx: &mut DawContext, track: TrackId) -> anyhow::Result<Remo
     let completed = execute_removal(pending)?;
     match commit_removal(ctx, completed) {
         RemovedProjectItem::Track(removed) => Ok(removed),
-        RemovedProjectItem::Effect(_) | RemovedProjectItem::Generator | RemovedProjectItem::Bus => {
+        RemovedProjectItem::Effect(_)
+        | RemovedProjectItem::Generator
+        | RemovedProjectItem::Tracks
+        | RemovedProjectItem::Bus => {
             anyhow::bail!("Track removal transaction returned an incompatible result")
         }
     }

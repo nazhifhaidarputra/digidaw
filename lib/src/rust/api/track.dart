@@ -12,10 +12,12 @@ import 'pattern.dart';
 import 'plugin.dart';
 import 'project.dart';
 import 'timeline.dart';
+import 'track_group.dart';
 part 'track.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `add_midi_track_with_generator_id_blocking`, `clone_track_blocking`, `delete_track_blocking`, `replace_track_generator_blocking`, `retime_clips`, `timeline_selection`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `from`, `from`, `from`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `selected_clips`
 
 Future<UiClip> createClip({
   required DawContext ctx,

@@ -151,3 +151,6 @@ app-update-error-install = Pemasang berhenti dengan kode keluar { $code }.
 app-update-error-cancelled = Unduhan dibatalkan.
 app-update-error-not-ready = Pembaruan belum dipasang.
 app-update-error-restart = Tidak dapat memulai versi baru: { $reason }
+app-tracks-group-edit-failed = Tidak dapat mengubah grup trek
+app-tracks-clone-other-lanes-title = Klip tetap di treknya sendiri
+app-tracks-clone-other-lanes = Klip ini disalin dari beberapa trek, jadi hanya dapat ditempel ke trek yang sama. Klik salah satunya lalu tempel lagi.

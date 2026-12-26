@@ -154,3 +154,6 @@ app-update-error-install = Het installatieprogramma stopte met afsluitcode { $co
 app-update-error-cancelled = De download is geannuleerd.
 app-update-error-not-ready = De update is nog niet geïnstalleerd.
 app-update-error-restart = Kan de nieuwe versie niet starten: { $reason }
+app-tracks-group-edit-failed = Kan de trackgroep niet wijzigen
+app-tracks-clone-other-lanes-title = Clips blijven op hun eigen tracks
+app-tracks-clone-other-lanes = Deze clips zijn van meerdere tracks gekopieerd en kunnen alleen op diezelfde tracks worden geplakt. Klik op een ervan en plak opnieuw.

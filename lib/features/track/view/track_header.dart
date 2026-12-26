@@ -1,8 +1,10 @@
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/mixer_state.dart';
 import 'package:karbeat/app/providers/recording_state.dart';
+import 'package:karbeat/app/providers/track_group_state.dart';
 import 'package:karbeat/app/providers/track_list_state.dart';
 import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
@@ -20,10 +22,13 @@ import 'package:karbeat/features/plugins/services/plugin_ui_launcher.dart';
 import 'package:karbeat/features/plugins/widgets/plugin_browser_dialog.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
 import 'package:karbeat/features/source/services/source_actions.dart';
+import 'package:karbeat/features/track/models/arranger_row.dart';
 import 'package:karbeat/features/track/view/plugin_automation_parameter_dialog.dart';
+import 'package:karbeat/features/track/view/track_group_dialogs.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/plugin.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/src/rust/api/track_group.dart';
 
 /// Track identity, controls, metering, and track-level context actions.
 class TrackHeader extends ConsumerWidget {
@@ -65,6 +70,50 @@ class TrackHeader extends ConsumerWidget {
     }
   }
 
+  /// Grouping the track, and moving it into or out of a group.
+  List<DawContextAction> _groupActions(
+    BuildContext context,
+    WidgetRef ref,
+    UiTrack track,
+    IMap<int, UiTrackGroup> groups,
+  ) {
+    final current = groups[track.groupId ?? -1];
+    final notifier = ref.read(trackGroupProvider.notifier);
+    return [
+      DawContextAction.submenu(
+        title: tr('track-group-move-to'),
+        icon: Icons.folder_outlined,
+        subtitle: current?.name,
+        children: [
+          for (final group in groups.values)
+            if (group.id != current?.id)
+              DawContextAction(
+                title: group.name,
+                onTap: () => notifier.setTrackGroup(trackId, group.id),
+              ),
+          DawContextAction(
+            title: tr('track-group-new'),
+            icon: Icons.add,
+            onTap: () => showGroupTracksDialog(
+              context,
+              ref,
+              selected: ISet({
+                trackId,
+                ...ref.read(trackListStateProvider).selectedClips.keys,
+              }),
+            ),
+          ),
+        ],
+      ),
+      if (current != null)
+        DawContextAction(
+          title: tr('track-group-remove-track', {'group': current.name}),
+          icon: Icons.folder_off_outlined,
+          onTap: () => notifier.setTrackGroup(trackId, null),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
@@ -74,6 +123,9 @@ class TrackHeader extends ConsumerWidget {
     final track = ref.watch(
       projectProvider.select((s) => s.value?.tracks[trackId]),
     );
+    final groups =
+        ref.watch(projectProvider.select((s) => s.value?.trackGroups)) ??
+        const IMapConst<int, UiTrackGroup>({});
     final generatorInstanceType = ref.watch(
       projectProvider.select((s) {
         final generatorId = s.value?.tracks[trackId]?.generatorId;
@@ -354,6 +406,7 @@ class TrackHeader extends ConsumerWidget {
                 );
           },
         ),
+        ..._groupActions(context, ref, track, groups),
         DawContextAction(
           title: tr('track-delete-track'),
           icon: Icons.delete,
@@ -393,52 +446,12 @@ class TrackHeader extends ConsumerWidget {
                     padding: EdgeInsets.only(right: collapsed ? 6 : 10),
                     child: Row(
                       children: [
-                        Draggable<int>(
-                          data: trackId,
-                          dragAnchorStrategy: pointerDragAnchorStrategy,
-                          rootOverlay: true,
+                        ArrangerDragHandle(
+                          row: ArrangerRow.track(trackId),
+                          label: tr('track-reorder', {'track': track.name}),
+                          color: trackForeground.withValues(alpha: 0.65),
                           onDragStarted: onDragStarted,
-                          onDragEnd: (details) =>
-                              onDragEnded(details.wasAccepted),
-                          feedback: Material(
-                            color: Colors.transparent,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: colors.surfaceContainerHighest,
-                                borderRadius: AppRadius.circular(AppRadius.xs),
-                                boxShadow: AppDepth.shadows(
-                                  colors,
-                                  DepthLevel.medium,
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Icon(
-                                  Icons.drag_indicator,
-                                  size: 18,
-                                  color: colors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                          childWhenDragging: const SizedBox(width: 20),
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: Semantics(
-                              label: tr('track-reorder', {'track': track.name}),
-                              button: true,
-                              child: SizedBox(
-                                width: 20,
-                                child: Icon(
-                                  Icons.drag_indicator,
-                                  size: 16,
-                                  color: trackForeground.withValues(
-                                    alpha: 0.65,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                          onDragEnded: onDragEnded,
                         ),
                         LaneCollapseToggle(
                           collapsed: collapsed,
@@ -659,13 +672,79 @@ class _TrackLevelMeter extends ConsumerWidget {
   }
 }
 
+/// Handle that drags [row] to another place in the arranger.
+class ArrangerDragHandle extends StatelessWidget {
+  const ArrangerDragHandle({
+    super.key,
+    required this.row,
+    required this.label,
+    required this.color,
+    required this.onDragStarted,
+    required this.onDragEnded,
+  });
+
+  final ArrangerRow row;
+  final String label;
+  final Color color;
+  final VoidCallback onDragStarted;
+
+  /// Called with whether the row was dropped on another one.
+  final ValueChanged<bool> onDragEnded;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Draggable<ArrangerRow>(
+      data: row,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      rootOverlay: true,
+      onDragStarted: onDragStarted,
+      onDragEnd: (details) => onDragEnded(details.wasAccepted),
+      feedback: Material(
+        color: Colors.transparent,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest,
+            borderRadius: AppRadius.circular(AppRadius.xs),
+            boxShadow: AppDepth.shadows(colors, DepthLevel.medium),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Icon(
+              Icons.drag_indicator,
+              size: 18,
+              color: colors.onSurface,
+            ),
+          ),
+        ),
+      ),
+      childWhenDragging: const SizedBox(width: 20),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: Semantics(
+          label: label,
+          button: true,
+          child: SizedBox(
+            width: 20,
+            child: Icon(Icons.drag_indicator, size: 16, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class LaneCollapseToggle extends StatelessWidget {
   const LaneCollapseToggle({
     super.key,
     required this.collapsed,
     required this.color,
     required this.onPressed,
+    this.tooltip,
   });
+
+  /// Hover text; names a lane when null.
+  final String? tooltip;
 
   final bool collapsed;
   final Color color;
@@ -674,7 +753,9 @@ class LaneCollapseToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: collapsed ? tr('track-lane-expand') : tr('track-lane-shrink'),
+      message:
+          tooltip ??
+          (collapsed ? tr('track-lane-expand') : tr('track-lane-shrink')),
       child: InkWell(
         onTap: onPressed,
         borderRadius: AppRadius.circular(AppRadius.xs),

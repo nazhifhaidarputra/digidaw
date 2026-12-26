@@ -154,3 +154,6 @@ app-update-error-install = Il programma di installazione si è fermato con il co
 app-update-error-cancelled = Il download è stato annullato.
 app-update-error-not-ready = L’aggiornamento non è ancora installato.
 app-update-error-restart = Impossibile avviare la nuova versione: { $reason }
+app-tracks-group-edit-failed = Impossibile modificare il gruppo di tracce
+app-tracks-clone-other-lanes-title = Le clip restano sulle proprie tracce
+app-tracks-clone-other-lanes = Queste clip sono state copiate da più tracce, quindi si possono incollare solo su quelle stesse tracce. Fai clic su una di esse e incolla di nuovo.

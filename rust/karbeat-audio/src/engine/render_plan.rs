@@ -1021,7 +1021,7 @@ impl RenderJob<'_> {
             return;
         };
         channel.prepare_smoothing(ctx.sample_rate);
-        if channel.mute || (ctx.is_any_solo && !channel.solo) {
+        if !channel.is_heard(ctx.is_any_solo) {
             Self::park(effects);
             return;
         }

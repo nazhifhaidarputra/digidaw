@@ -215,3 +215,39 @@ track-quantize-clips = 퀀타이즈
 track-quantize-clip-starts = 클립 시작 위치 퀀타이즈
 track-legato-clips = 레가토
 track-time-rift-length = { $bars }마디
+
+## Track groups
+
+track-group-create = 트랙 그룹화
+track-group-name = 그룹 이름
+track-group-default-name = 그룹 { $number }
+track-group-name-required = 그룹 이름을 입력하세요
+track-group-tracks-required = 트랙을 하나 이상 선택하세요
+track-group-now-in = 현재 그룹: { $group }
+track-group-move-to = 그룹으로 이동
+track-group-new = 새 그룹…
+track-group-remove-track = { $group }에서 제거
+track-group-rename = 그룹 이름 바꾸기
+track-group-change-color = 그룹 색상 변경
+track-group-collapse = 그룹 접기
+track-group-expand = 그룹 펼치기
+track-group-mute = 그룹 음소거
+track-group-unmute = 그룹 음소거 해제
+track-group-solo = 그룹 솔로
+track-group-unsolo = 그룹 솔로 해제
+track-group-reorder = { $group } 그룹 순서 변경
+track-group-track-count = { $count ->
+   *[other] 트랙 { $count }개
+}
+track-group-route-to-bus = 그룹 구성원을 버스로 라우팅…
+track-group-route-title = { $group }의 트랙을 보낼 곳
+track-group-route-new-bus = 새 버스 “{ $group }”
+track-group-delete = 그룹 삭제
+track-group-delete-with-tracks = 그룹과 트랙 삭제
+track-group-delete-with-tracks-title = { $group } 그룹과 트랙을 삭제할까요?
+track-group-delete-with-tracks-body = { $count ->
+   *[other] 트랙 { $count }개가 클립, 악기, 이펙트, 오토메이션과 함께 삭제됩니다. 외부 플러그인이 있는 트랙이 있으면 실행 취소로 되돌릴 수 없습니다.
+}
+track-group-none-active-title = 선택된 트랙 그룹 없음
+track-group-none-active = 그룹이나 그룹 안의 트랙을 선택한 후 다시 시도하세요.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

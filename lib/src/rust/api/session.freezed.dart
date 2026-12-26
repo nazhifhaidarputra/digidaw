@@ -12,6 +12,264 @@ part of 'session.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
+mixin _$UiClipCloneError {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiClipCloneError);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'UiClipCloneError()';
+}
+
+
+}
+
+/// @nodoc
+class $UiClipCloneErrorCopyWith<$Res>  {
+$UiClipCloneErrorCopyWith(UiClipCloneError _, $Res Function(UiClipCloneError) __);
+}
+
+
+/// Adds pattern-matching-related methods to [UiClipCloneError].
+extension UiClipCloneErrorPatterns on UiClipCloneError {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UiClipCloneError_OtherLanes value)?  otherLanes,TResult Function( UiClipCloneError_Failed value)?  failed,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case UiClipCloneError_OtherLanes() when otherLanes != null:
+return otherLanes(_that);case UiClipCloneError_Failed() when failed != null:
+return failed(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UiClipCloneError_OtherLanes value)  otherLanes,required TResult Function( UiClipCloneError_Failed value)  failed,}){
+final _that = this;
+switch (_that) {
+case UiClipCloneError_OtherLanes():
+return otherLanes(_that);case UiClipCloneError_Failed():
+return failed(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UiClipCloneError_OtherLanes value)?  otherLanes,TResult? Function( UiClipCloneError_Failed value)?  failed,}){
+final _that = this;
+switch (_that) {
+case UiClipCloneError_OtherLanes() when otherLanes != null:
+return otherLanes(_that);case UiClipCloneError_Failed() when failed != null:
+return failed(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  otherLanes,TResult Function( String field0)?  failed,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case UiClipCloneError_OtherLanes() when otherLanes != null:
+return otherLanes();case UiClipCloneError_Failed() when failed != null:
+return failed(_that.field0);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  otherLanes,required TResult Function( String field0)  failed,}) {final _that = this;
+switch (_that) {
+case UiClipCloneError_OtherLanes():
+return otherLanes();case UiClipCloneError_Failed():
+return failed(_that.field0);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  otherLanes,TResult? Function( String field0)?  failed,}) {final _that = this;
+switch (_that) {
+case UiClipCloneError_OtherLanes() when otherLanes != null:
+return otherLanes();case UiClipCloneError_Failed() when failed != null:
+return failed(_that.field0);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class UiClipCloneError_OtherLanes extends UiClipCloneError {
+  const UiClipCloneError_OtherLanes(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiClipCloneError_OtherLanes);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'UiClipCloneError.otherLanes()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class UiClipCloneError_Failed extends UiClipCloneError {
+  const UiClipCloneError_Failed(this.field0): super._();
+  
+
+ final  String field0;
+
+/// Create a copy of UiClipCloneError
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiClipCloneError_FailedCopyWith<UiClipCloneError_Failed> get copyWith => _$UiClipCloneError_FailedCopyWithImpl<UiClipCloneError_Failed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiClipCloneError_Failed&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,field0);
+
+@override
+String toString() {
+  return 'UiClipCloneError.failed(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UiClipCloneError_FailedCopyWith<$Res> implements $UiClipCloneErrorCopyWith<$Res> {
+  factory $UiClipCloneError_FailedCopyWith(UiClipCloneError_Failed value, $Res Function(UiClipCloneError_Failed) _then) = _$UiClipCloneError_FailedCopyWithImpl;
+@useResult
+$Res call({
+ String field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$UiClipCloneError_FailedCopyWithImpl<$Res>
+    implements $UiClipCloneError_FailedCopyWith<$Res> {
+  _$UiClipCloneError_FailedCopyWithImpl(this._self, this._then);
+
+  final UiClipCloneError_Failed _self;
+  final $Res Function(UiClipCloneError_Failed) _then;
+
+/// Create a copy of UiClipCloneError
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(UiClipCloneError_Failed(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$UiClipboardContent {
 
 
@@ -346,6 +604,266 @@ class _$UiClipboardContent_ClipsCopyWithImpl<$Res>
 @pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
   return _then(UiClipboardContent_Clips(
 null == field0 ? _self._field0 : field0 // ignore: cast_nullable_to_non_nullable
+as List<UiClip>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$UiLaneClips {
+
+ int get trackId; List<UiClip> get clips;
+/// Create a copy of UiLaneClips
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$UiLaneClipsCopyWith<UiLaneClips> get copyWith => _$UiLaneClipsCopyWithImpl<UiLaneClips>(this as UiLaneClips, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiLaneClips&&(identical(other.trackId, trackId) || other.trackId == trackId)&&const DeepCollectionEquality().equals(other.clips, clips));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,trackId,const DeepCollectionEquality().hash(clips));
+
+@override
+String toString() {
+  return 'UiLaneClips(trackId: $trackId, clips: $clips)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $UiLaneClipsCopyWith<$Res>  {
+  factory $UiLaneClipsCopyWith(UiLaneClips value, $Res Function(UiLaneClips) _then) = _$UiLaneClipsCopyWithImpl;
+@useResult
+$Res call({
+ int trackId, List<UiClip> clips
+});
+
+
+
+
+}
+/// @nodoc
+class _$UiLaneClipsCopyWithImpl<$Res>
+    implements $UiLaneClipsCopyWith<$Res> {
+  _$UiLaneClipsCopyWithImpl(this._self, this._then);
+
+  final UiLaneClips _self;
+  final $Res Function(UiLaneClips) _then;
+
+/// Create a copy of UiLaneClips
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? trackId = null,Object? clips = null,}) {
+  return _then(_self.copyWith(
+trackId: null == trackId ? _self.trackId : trackId // ignore: cast_nullable_to_non_nullable
+as int,clips: null == clips ? _self.clips : clips // ignore: cast_nullable_to_non_nullable
+as List<UiClip>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [UiLaneClips].
+extension UiLaneClipsPatterns on UiLaneClips {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _UiLaneClips value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _UiLaneClips() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _UiLaneClips value)  $default,){
+final _that = this;
+switch (_that) {
+case _UiLaneClips():
+return $default(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _UiLaneClips value)?  $default,){
+final _that = this;
+switch (_that) {
+case _UiLaneClips() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int trackId,  List<UiClip> clips)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _UiLaneClips() when $default != null:
+return $default(_that.trackId,_that.clips);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int trackId,  List<UiClip> clips)  $default,) {final _that = this;
+switch (_that) {
+case _UiLaneClips():
+return $default(_that.trackId,_that.clips);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int trackId,  List<UiClip> clips)?  $default,) {final _that = this;
+switch (_that) {
+case _UiLaneClips() when $default != null:
+return $default(_that.trackId,_that.clips);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class _UiLaneClips implements UiLaneClips {
+  const _UiLaneClips({required this.trackId, required final  List<UiClip> clips}): _clips = clips;
+  
+
+@override final  int trackId;
+ final  List<UiClip> _clips;
+@override List<UiClip> get clips {
+  if (_clips is EqualUnmodifiableListView) return _clips;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_clips);
+}
+
+
+/// Create a copy of UiLaneClips
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$UiLaneClipsCopyWith<_UiLaneClips> get copyWith => __$UiLaneClipsCopyWithImpl<_UiLaneClips>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiLaneClips&&(identical(other.trackId, trackId) || other.trackId == trackId)&&const DeepCollectionEquality().equals(other._clips, _clips));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,trackId,const DeepCollectionEquality().hash(_clips));
+
+@override
+String toString() {
+  return 'UiLaneClips(trackId: $trackId, clips: $clips)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$UiLaneClipsCopyWith<$Res> implements $UiLaneClipsCopyWith<$Res> {
+  factory _$UiLaneClipsCopyWith(_UiLaneClips value, $Res Function(_UiLaneClips) _then) = __$UiLaneClipsCopyWithImpl;
+@override @useResult
+$Res call({
+ int trackId, List<UiClip> clips
+});
+
+
+
+
+}
+/// @nodoc
+class __$UiLaneClipsCopyWithImpl<$Res>
+    implements _$UiLaneClipsCopyWith<$Res> {
+  __$UiLaneClipsCopyWithImpl(this._self, this._then);
+
+  final _UiLaneClips _self;
+  final $Res Function(_UiLaneClips) _then;
+
+/// Create a copy of UiLaneClips
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? trackId = null,Object? clips = null,}) {
+  return _then(_UiLaneClips(
+trackId: null == trackId ? _self.trackId : trackId // ignore: cast_nullable_to_non_nullable
+as int,clips: null == clips ? _self._clips : clips // ignore: cast_nullable_to_non_nullable
 as List<UiClip>,
   ));
 }

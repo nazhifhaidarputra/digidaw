@@ -41,7 +41,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   late ScrollController _timelineController;
   late final ValueNotifier<List<int>> _trackOrderController;
   List<int>? _trackOrderBeforeDrag;
-  int? _draggedTrackId;
+  ArrangerRow? _draggedRow;
 
   // Horizontal Scrolling (Ruler <-> Tracks)
   late LinkedScrollControllerGroup _horizontalControllers;
@@ -139,7 +139,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   @override
   void didUpdateWidget(covariant _SplitTrackView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_draggedTrackId == null &&
+    if (_draggedRow == null &&
         !listEquals(_trackOrderController.value, widget.trackIds)) {
       _trackOrderController.value = List.unmodifiable(widget.trackIds);
     }
@@ -287,20 +287,32 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
         .read(trackListStateProvider.notifier)
         .setTrackHeightScale(scale, defaultHeight: widget.itemHeight);
     final after = ref.read(trackListStateProvider);
-    final trackIds = _trackOrderController.value;
+    final rows = _arrangerRows().skipWhile((row) => row is ArrangerGroupRow);
     if (after.trackHeightScale == before.trackHeightScale ||
-        trackIds.isEmpty ||
+        rows.isEmpty ||
         !_timelineController.hasClients) {
       return;
     }
 
     final position = _timelineController.position;
     final focalOffset = position.pixels + focalY;
-    var top = _timelineRowOffset(TimelineRow.track(trackIds.first)) ?? 0;
+    var top = switch (rows.first) {
+      ArrangerTrackRow(:final trackId) =>
+        _timelineRowOffset(TimelineRow.track(trackId)) ?? 0,
+      ArrangerGroupRow() => 0.0,
+    };
     // Growth of the rows so far, and of what is above the focal point.
     var growth = 0.0;
     var growthAboveFocal = 0.0;
-    for (final trackId in trackIds) {
+    for (final row in rows) {
+      final trackId = switch (row) {
+        ArrangerTrackRow(:final trackId) => trackId,
+        ArrangerGroupRow() => null,
+      };
+      if (trackId == null) {
+        top += TrackGroupHeader.height;
+        continue;
+      }
       final height = _trackHeightOf(before, trackId);
       final change = _trackHeightOf(after, trackId) - height;
       if (focalOffset > top) {
@@ -533,7 +545,9 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
         if (holds(value)) automation.ensureBusAutomationExpanded(key);
       }
       for (final MapEntry(:key, :value) in index.tracks.entries) {
-        if (holds(value)) automation.ensureTrackAutomationExpanded(key);
+        if (!holds(value)) continue;
+        automation.ensureTrackAutomationExpanded(key);
+        ref.read(trackGroupProvider.notifier).expandGroupOf(key);
       }
       if (ref
           .read(automationProvider)
@@ -541,6 +555,9 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
           .contains(laneId)) {
         automation.toggleAutomationLaneCollapsed(laneId: laneId);
       }
+    }
+    if (row case TimelineTrackRow(:final trackId)) {
+      ref.read(trackGroupProvider.notifier).expandGroupOf(trackId);
     }
     // Scroll once the opened drawers are laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -618,7 +635,15 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
       if (bus != null) return bus;
     }
 
-    for (final trackId in _trackOrderController.value) {
+    for (final row in _arrangerRows()) {
+      final trackId = switch (row) {
+        ArrangerTrackRow(:final trackId) => trackId,
+        ArrangerGroupRow() => null,
+      };
+      if (trackId == null) {
+        y += TrackGroupHeader.height;
+        continue;
+      }
       if (target == TimelineRow.track(trackId)) return y;
       y += _trackHeightOf(trackList, trackId);
       final lanes = index.tracks[trackId];
@@ -654,37 +679,64 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   double _trackHeightOf(TrackListState state, int trackId) =>
       state.trackHeightOf(trackId, defaultHeight: widget.itemHeight);
 
-  /// The rows of every track, on the header or the timeline side.
+  /// The rows shown right now, in the order previewed while one is dragged.
+  IList<ArrangerRow> _arrangerRows() => arrangerRows(
+    order: _trackOrderController.value,
+    groupOf: ref.read(trackGroupOfProvider),
+    collapsed: ref.read(trackGroupProvider).collapsedIds,
+  );
+
+  /// The rows of every group and track, on the header or the timeline side.
   ///
   /// Each row's extent is computed rather than measured: a measured list keeps
   /// the old offsets of rows it has scrolled past, so changing every height at
   /// once would misplace the visible rows.
-  Widget _buildTrackSliver(
-    Widget Function(BuildContext context, List<int> trackIds, int index)
-    itemBuilder,
+  Widget _buildArrangerSliver(
+    Widget Function(BuildContext context, ArrangerRow row) itemBuilder,
   ) {
     return ValueListenableBuilder<List<int>>(
       valueListenable: _trackOrderController,
       builder: (context, trackIds, _) => Consumer(
         builder: (context, ref, _) {
+          final rows = arrangerRows(
+            order: trackIds,
+            groupOf: ref.watch(trackGroupOfProvider),
+            collapsed: ref.watch(
+              trackGroupProvider.select((s) => s.collapsedIds),
+            ),
+          );
           final heights = ref.watch(
             trackListStateProvider.select(
               (state) => [
-                for (final trackId in trackIds) _trackHeightOf(state, trackId),
+                for (final row in rows)
+                  switch (row) {
+                    ArrangerGroupRow() => TrackGroupHeader.height,
+                    ArrangerTrackRow(:final trackId) => _trackHeightOf(
+                      state,
+                      trackId,
+                    ),
+                  },
               ].lock,
             ),
           );
           final extents = [
-            for (final (index, trackId) in trackIds.indexed)
-              heights[index] +
-                  ref.watch(_trackAutomationExtentProvider(trackId)),
+            for (final (index, row) in rows.indexed)
+              switch (row) {
+                ArrangerGroupRow() => heights[index],
+                ArrangerTrackRow(:final trackId) =>
+                  heights[index] +
+                      ref.watch(_trackAutomationExtentProvider(trackId)),
+              },
           ];
           return SliverVariedExtentList.builder(
-            itemCount: trackIds.length,
-            findChildIndexCallback: _findTrackIndex,
+            itemCount: rows.length,
+            findChildIndexCallback: (key) {
+              if (key is! ValueKey<ArrangerRow>) return null;
+              final index = rows.indexOf(key.value);
+              return index == -1 ? null : index;
+            },
             itemExtentBuilder: (index, _) => extents.elementAtOrNull(index),
-            itemBuilder: (context, index) =>
-                itemBuilder(context, trackIds, index),
+            itemBuilder: (context, index) => itemBuilder(context, rows[index]),
           );
         },
       ),
@@ -822,7 +874,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
               slivers: [
                 SliverToBoxAdapter(child: _buildMasterHeader()),
                 _buildBusAutomationHeaderSection(),
-                _buildTrackSliver(_buildHeaderItem),
+                _buildArrangerSliver(_buildHeaderItem),
                 SliverToBoxAdapter(child: _buildAddButton()),
               ],
             ),
@@ -832,104 +884,135 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
     );
   }
 
-  Widget _buildHeaderItem(BuildContext context, List<int> trackIds, int index) {
-    final trackId = trackIds[index];
-    final colors = Theme.of(context).colorScheme;
-
-    return DragTarget<int>(
-      key: ValueKey(trackId),
+  /// Header side of [row], which other rows can be dropped on.
+  Widget _buildHeaderItem(BuildContext context, ArrangerRow row) {
+    return DragTarget<ArrangerRow>(
+      key: ValueKey(row),
       onWillAcceptWithDetails: (details) {
-        _previewTrackOrder(details.data, index);
+        _previewRowOrder(details.data, row);
         return true;
       },
       onAcceptWithDetails: (details) {
-        unawaited(_commitTrackOrder(details.data));
+        unawaited(_commitRowOrder(details.data));
       },
-      builder: (context, _, _) => Consumer(
-        builder: (context, ref, _) {
-          final isExpanded = ref.watch(
-            trackAutomationExpandedProvider(trackId),
-          );
-          final lanes = ref.watch(trackAutomationProvider(trackId));
-          final trackColor = ref.watch(
-            projectProvider.select(
-              (s) =>
-                  s.value?.tracks[trackId]?.color.fromRGBorRGBAtoColor() ??
-                  colors.onSurfaceVariant,
-            ),
-          );
+      builder: (context, _, _) => switch (row) {
+        ArrangerGroupRow(:final groupId) => TrackGroupHeader(
+          groupId: groupId,
+          onSelect: () => _selectGroup(groupId),
+          onDragStarted: () => _startRowDrag(row),
+          onDragEnded: _endRowDrag,
+        ),
+        ArrangerTrackRow(:final trackId) => _GroupMemberEdge(
+          trackId: trackId,
+          child: _buildTrackHeaderItem(row, trackId),
+        ),
+      },
+    );
+  }
 
-          final height = ref.watch(
-            trackListStateProvider.select((s) => _trackHeightOf(s, trackId)),
+  /// With the Select tool a click on a group selects the clips of all its
+  /// tracks; otherwise it selects the group for the group shortcuts.
+  void _selectGroup(int groupId) {
+    final groups = ref.read(trackGroupProvider.notifier);
+    if (ref.read(workspaceStateProvider).selectedTool == ToolSelection.select) {
+      groups.select(groupId);
+      ref
+          .read(trackListStateProvider.notifier)
+          .selectTimelineItems(
+            clips: IMap({
+              for (final track in ref.read(trackGroupMembersProvider(groupId)))
+                track.id: [for (final clip in track.clips) clip.id].lock,
+            }),
+            regions: const IMapConst({}),
           );
-          final isCollapsed = ref.watch(
-            trackListStateProvider.select(
-              (s) => s.collapsedTrackIds.contains(trackId),
-            ),
-          );
+      return;
+    }
+    final isSelected = ref.read(trackGroupProvider).selectedId == groupId;
+    groups.select(isSelected ? null : groupId);
+  }
 
-          return Column(
-            children: [
-              Stack(
-                children: [
-                  TrackHeader(
-                    trackId: trackId,
-                    itemHeight: height,
-                    isSelected: ref.watch(
-                      mixerChannelPanelTargetProvider.select(
-                        (target) =>
-                            target == UiMixerChannelTarget.track(trackId),
-                      ),
+  Widget _buildTrackHeaderItem(ArrangerRow row, int trackId) {
+    final colors = Theme.of(context).colorScheme;
+    return Consumer(
+      builder: (context, ref, _) {
+        final isExpanded = ref.watch(trackAutomationExpandedProvider(trackId));
+        final lanes = ref.watch(trackAutomationProvider(trackId));
+        final trackColor = ref.watch(
+          projectProvider.select(
+            (s) =>
+                s.value?.tracks[trackId]?.color.fromRGBorRGBAtoColor() ??
+                colors.onSurfaceVariant,
+          ),
+        );
+
+        final height = ref.watch(
+          trackListStateProvider.select((s) => _trackHeightOf(s, trackId)),
+        );
+        final isCollapsed = ref.watch(
+          trackListStateProvider.select(
+            (s) => s.collapsedTrackIds.contains(trackId),
+          ),
+        );
+
+        return Column(
+          children: [
+            Stack(
+              children: [
+                TrackHeader(
+                  trackId: trackId,
+                  itemHeight: height,
+                  isSelected: ref.watch(
+                    mixerChannelPanelTargetProvider.select(
+                      (target) => target == UiMixerChannelTarget.track(trackId),
                     ),
-                    // With the Select tool a header click selects the
-                    // track's clips; otherwise it shows its mixer channel.
-                    onSelect: () {
-                      final trackList = ref.read(
-                        trackListStateProvider.notifier,
-                      );
-                      // A track without clips is selected for live MIDI too.
-                      ref.read(liveMidiTrackProvider.notifier).select(trackId);
-                      if (ref.read(workspaceStateProvider).selectedTool ==
-                          ToolSelection.select) {
-                        trackList.selectAllClipsOn(trackId);
-                      } else {
-                        trackList.selectMixerChannel(
-                          UiMixerChannelTarget.track(trackId),
-                        );
-                      }
-                    },
-                    onDragStarted: () => _startTrackDrag(trackId),
-                    onDragEnded: _endTrackDrag,
                   ),
-                  if (!isCollapsed)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: HeaderResizeHandle(
-                        onDelta: (dy) => _onHeaderResize(trackId, dy),
-                        onReset: () => _onHeaderResizeReset(trackId),
-                      ),
+                  // With the Select tool a header click selects the
+                  // track's clips; otherwise it shows its mixer channel.
+                  onSelect: () {
+                    final trackList = ref.read(trackListStateProvider.notifier);
+                    ref.read(trackGroupProvider.notifier).select(null);
+                    // A track without clips is selected for live MIDI too.
+                    ref.read(liveMidiTrackProvider.notifier).select(trackId);
+                    if (ref.read(workspaceStateProvider).selectedTool ==
+                        ToolSelection.select) {
+                      trackList.selectAllClipsOn(trackId);
+                    } else {
+                      trackList.selectMixerChannel(
+                        UiMixerChannelTarget.track(trackId),
+                      );
+                    }
+                  },
+                  onDragStarted: () => _startRowDrag(row),
+                  onDragEnded: _endRowDrag,
+                ),
+                if (!isCollapsed)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: HeaderResizeHandle(
+                      onDelta: (dy) => _onHeaderResize(trackId, dy),
+                      onReset: () => _onHeaderResizeReset(trackId),
                     ),
-                ],
+                  ),
+              ],
+            ),
+            if (lanes.isNotEmpty)
+              AutomationExpandBar(
+                isExpanded: isExpanded,
+                laneCount: lanes.length,
+                trackColor: trackColor,
+                onTap: () => ref
+                    .read(automationProvider.notifier)
+                    .toggleTrackAutomationExpanded(trackId),
               ),
-              if (lanes.isNotEmpty)
-                AutomationExpandBar(
-                  isExpanded: isExpanded,
-                  laneCount: lanes.length,
-                  trackColor: trackColor,
-                  onTap: () => ref
-                      .read(automationProvider.notifier)
-                      .toggleTrackAutomationExpanded(trackId),
-                ),
-              if (isExpanded)
-                ...lanes.map(
-                  (entry) => _buildAutomationLaneHeaderRow(entry, trackColor),
-                ),
-            ],
-          );
-        },
-      ),
+            if (isExpanded)
+              ...lanes.map(
+                (entry) => _buildAutomationLaneHeaderRow(entry, trackColor),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -946,49 +1029,58 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
         .resetTrackHeight(trackId: trackId);
   }
 
-  int? _findTrackIndex(Key key) {
-    if (key is! ValueKey<int>) return null;
-    final index = _trackOrderController.value.indexOf(key.value);
-    return index == -1 ? null : index;
-  }
-
-  void _startTrackDrag(int trackId) {
-    _draggedTrackId = trackId;
+  void _startRowDrag(ArrangerRow row) {
+    _draggedRow = row;
     _trackOrderBeforeDrag = _trackOrderController.value;
   }
 
-  void _previewTrackOrder(int trackId, int newIndex) {
-    if (_draggedTrackId != trackId) return;
-    final trackIds = _trackOrderController.value;
-    final oldIndex = trackIds.indexOf(trackId);
-    if (oldIndex == -1 || oldIndex == newIndex) return;
-
-    final reordered = List<int>.from(trackIds)
-      ..removeAt(oldIndex)
-      ..insert(newIndex, trackId);
-    _trackOrderController.value = List.unmodifiable(reordered);
+  void _previewRowOrder(ArrangerRow dragged, ArrangerRow target) {
+    if (_draggedRow != dragged) return;
+    final order = orderWhileDragging(
+      order: _trackOrderController.value,
+      groupOf: ref.read(trackGroupOfProvider),
+      collapsed: ref.read(trackGroupProvider).collapsedIds,
+      dragged: dragged,
+      target: target,
+    );
+    if (!listEquals(order, _trackOrderController.value)) {
+      _trackOrderController.value = List.unmodifiable(order);
+    }
   }
 
-  Future<void> _commitTrackOrder(int trackId) async {
-    if (_draggedTrackId != trackId) return;
-    final newIndex = _trackOrderController.value.indexOf(trackId);
-    _draggedTrackId = null;
+  Future<void> _commitRowOrder(ArrangerRow row) async {
+    if (_draggedRow != row) return;
+    final order = _trackOrderController.value;
+    _draggedRow = null;
     _trackOrderBeforeDrag = null;
-    if (newIndex == -1) return;
 
-    AppLogger.info("Update track order requested for track ID: $trackId");
-    final result = await ref
-        .read(trackListStateProvider.notifier)
-        .handleUpdateTrackOrder(trackId: trackId, newIdx: newIndex);
+    final Result<void> result;
+    switch (row) {
+      case ArrangerTrackRow(:final trackId):
+        final newIndex = order.indexOf(trackId);
+        if (newIndex == -1) return;
+        AppLogger.info("Update track order requested for track ID: $trackId");
+        result = await ref
+            .read(trackListStateProvider.notifier)
+            .handleUpdateTrackOrder(trackId: trackId, newIdx: newIndex);
+      case ArrangerGroupRow(:final groupId):
+        final groupOf = ref.read(trackGroupOfProvider);
+        // The tracks above the group's first are all outside it.
+        final newIndex = order.indexWhere((id) => groupOf[id] == groupId);
+        if (newIndex == -1) return;
+        result = await ref
+            .read(trackGroupProvider.notifier)
+            .move(groupId, newIndex);
+    }
     if (mounted && result.isErr()) {
       _trackOrderController.value = List.unmodifiable(widget.trackIds);
     }
   }
 
-  void _endTrackDrag(bool wasAccepted) {
+  void _endRowDrag(bool wasAccepted) {
     if (wasAccepted) return;
     final previousOrder = _trackOrderBeforeDrag;
-    _draggedTrackId = null;
+    _draggedRow = null;
     _trackOrderBeforeDrag = null;
     if (previousOrder != null) {
       _trackOrderController.value = previousOrder;
@@ -1354,8 +1446,26 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
           );
         } else if (selection.hasSelection) {
           // Clips and regions of several rows only move, resize, slice and
-          // delete together.
+          // delete together; the clips among them are also copied, each on
+          // its own track.
           itemActions.addAll([
+            if (selection.selectedClips.isNotEmpty) ...[
+              DawContextAction(
+                title: tr('track-copy'),
+                icon: Icons.copy,
+                onTap: () => trackList.copyClips(selection.selectedClips),
+              ),
+              DawContextAction(
+                title: tr('track-cut'),
+                icon: Icons.cut,
+                onTap: () => trackList.cutClips(selection.selectedClips),
+              ),
+              DawContextAction(
+                title: tr('track-duplicate'),
+                icon: Icons.control_point_duplicate,
+                onTap: trackList.duplicateSelectedClips,
+              ),
+            ],
             DawContextAction(
               title: tr('common-delete'),
               icon: Icons.delete,
@@ -1388,10 +1498,16 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   }
 
   Widget _buildTimelineTrackWidget() {
-    return _buildTrackSliver((context, trackIds, index) {
-      final trackId = trackIds[index];
+    return _buildArrangerSliver((context, row) {
+      final trackId = switch (row) {
+        ArrangerTrackRow(:final trackId) => trackId,
+        ArrangerGroupRow() => null,
+      };
+      if (trackId == null) {
+        return _GroupTimelineRow(key: ValueKey(row), row: row);
+      }
       return Consumer(
-        key: ValueKey(trackId),
+        key: ValueKey(row),
         builder: (context, ref, _) {
           final isExpanded = ref.watch(
             trackAutomationExpandedProvider(trackId),
@@ -1813,6 +1929,67 @@ class AutomationExpandBar extends StatelessWidget {
 
 /// Title row of the master or a bus in the header column. Tapping it shows
 /// the channel in the mixer channel panel.
+/// Edge in the group's color along the header of a track in a group. A track
+/// without a group gets none.
+class _GroupMemberEdge extends ConsumerWidget {
+  const _GroupMemberEdge({required this.trackId, required this.child});
+
+  static const double _width = 6;
+
+  final int trackId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groupId = ref.watch(
+      trackGroupOfProvider.select((groupOf) => groupOf[trackId]),
+    );
+    final color = ref.watch(
+      projectProvider.select(
+        (s) => groupId == null ? null : s.value?.trackGroups[groupId]?.color,
+      ),
+    );
+    return Container(
+      padding: EdgeInsets.only(left: color == null ? 0 : _width),
+      color: color?.fromRGBorRGBAtoColor(),
+      child: child,
+    );
+  }
+}
+
+/// Timeline side of a group's title row: a band in the group's color, level
+/// with its [TrackGroupHeader].
+class _GroupTimelineRow extends ConsumerWidget {
+  const _GroupTimelineRow({super.key, required this.row});
+
+  final ArrangerRow row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    final color = ref.watch(
+      projectProvider.select(
+        (s) => switch (row) {
+          ArrangerGroupRow(:final groupId) =>
+            s.value?.trackGroups[groupId]?.color,
+          ArrangerTrackRow() => null,
+        },
+      ),
+    );
+    return Container(
+      height: TrackGroupHeader.height,
+      decoration: BoxDecoration(
+        color: (color?.fromRGBorRGBAtoColor() ?? colors.outline).withValues(
+          alpha: 0.25,
+        ),
+        border: Border.symmetric(
+          horizontal: BorderSide(color: colors.borderSubtle),
+        ),
+      ),
+    );
+  }
+}
+
 class _ChannelTitleRow extends ConsumerWidget {
   static const double height = 30;
 

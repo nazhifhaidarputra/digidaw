@@ -38,7 +38,7 @@ mod tests {
         let first = add(source, 0);
         let kept = add(other, 3_840);
         let second = add(source, 7_680);
-        clipboard_api::copy_clips(&mut ctx, audio, &[first, kept]);
+        clipboard_api::copy_clips(&mut ctx, &[(audio, vec![first, kept])]);
         let midi_clips = clips_on(&ctx, midi);
         let history_depth = ctx.history.undo_stack.len();
 
@@ -53,7 +53,7 @@ mod tests {
         assert!(!ctx.app_state.clips_pool.contains_key(second));
         // Only the clip of the surviving source stays in the clipboard.
         match &ctx.app_state.clipboard {
-            ClipboardContent::Clips(clips) => assert_eq!(clips.len(), 1),
+            ClipboardContent::Clips(lanes) => assert_eq!(lanes[0].clips.len(), 1),
             other => panic!("expected copied clips, found {other:?}"),
         }
         assert_eq!(ctx.history.undo_stack.len(), history_depth + 1);

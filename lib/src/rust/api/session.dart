@@ -13,10 +13,11 @@ import 'plugin.dart';
 import 'project.dart';
 import 'timeline.dart';
 import 'track.dart';
+import 'track_group.dart';
 part 'session.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `step_through_history`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`
+// These functions are ignored because they are not marked as `pub`: `lane_clips_to_ui`, `step_through_history`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `from`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `new`
 
 /// Undo the last action.
@@ -73,41 +74,43 @@ Future<void> deletePatternNotes({
   noteIds: noteIds,
 );
 
-/// Copy selected clips to the clipboard.
-/// Each (track_id, clip_id) pair identifies a clip to copy.
+/// Copies the selected clips of any number of tracks to the clipboard.
 Future<void> copyClips({
   required DawContext ctx,
-  required int trackId,
-  required List<int> clipIds,
-}) => RustLib.instance.api.crateApiSessionCopyClips(
-  ctx: ctx,
-  trackId: trackId,
-  clipIds: clipIds,
-);
+  required List<UiSelectedClips> clips,
+}) => RustLib.instance.api.crateApiSessionCopyClips(ctx: ctx, clips: clips);
 
-/// Cut selected clips: copies them to clipboard then deletes with history.
+/// Copies the selected clips of any number of tracks to the clipboard and deletes them, as one
+/// undo step.
 Future<void> cutClips({
   required DawContext ctx,
-  required int trackId,
-  required List<int> clipIds,
-}) => RustLib.instance.api.crateApiSessionCutClips(
-  ctx: ctx,
-  trackId: trackId,
-  clipIds: clipIds,
-);
+  required List<UiSelectedClips> clips,
+}) => RustLib.instance.api.crateApiSessionCutClips(ctx: ctx, clips: clips);
 
-/// Paste clips from clipboard to a target track at a specified start tick.
-/// Clips are offset relative to the earliest clip's start time.
-Future<List<UiClip>> pasteClips({
+/// Pastes the clipboard clips with the earliest at `paste_start_tick`, keeping their spacing.
+///
+/// Clips copied from one track go to the target track. Clips of several tracks each go to their
+/// own track, so the target must be one of those.
+Future<List<UiLaneClips>> pasteClips({
   required DawContext ctx,
   required int targetTrackId,
-  required int pasteStartTime,
-  required UiTrackType trackType,
+  required int pasteStartTick,
 }) => RustLib.instance.api.crateApiSessionPasteClips(
   ctx: ctx,
   targetTrackId: targetTrackId,
-  pasteStartTime: pasteStartTime,
-  trackType: trackType,
+  pasteStartTick: pasteStartTick,
+);
+
+/// Duplicates the selected clips `delta_ticks` later, each on its own track, as one undo step.
+/// The clipboard stays as it is.
+Future<List<UiLaneClips>> duplicateClips({
+  required DawContext ctx,
+  required List<UiSelectedClips> clips,
+  required int deltaTicks,
+}) => RustLib.instance.api.crateApiSessionDuplicateClips(
+  ctx: ctx,
+  clips: clips,
+  deltaTicks: deltaTicks,
 );
 
 /// Delete specified clips from a track with history support.
@@ -156,6 +159,18 @@ Future<UiClipboardContent> getClipboardContents({required DawContext ctx}) =>
     RustLib.instance.api.crateApiSessionGetClipboardContents(ctx: ctx);
 
 @freezed
+sealed class UiClipCloneError with _$UiClipCloneError implements FrbException {
+  const UiClipCloneError._();
+
+  /// Clips of several tracks can only be cloned within their own tracks.
+  const factory UiClipCloneError.otherLanes() = UiClipCloneError_OtherLanes;
+
+  /// Any other reason, in words.
+  const factory UiClipCloneError.failed(String field0) =
+      UiClipCloneError_Failed;
+}
+
+@freezed
 sealed class UiClipboardContent with _$UiClipboardContent {
   const UiClipboardContent._();
 
@@ -167,4 +182,13 @@ sealed class UiClipboardContent with _$UiClipboardContent {
 
   static Future<UiClipboardContent> default_() =>
       RustLib.instance.api.crateApiSessionUiClipboardContentDefault();
+}
+
+/// Clips of one track that a paste or duplicate added.
+@freezed
+sealed class UiLaneClips with _$UiLaneClips {
+  const factory UiLaneClips({
+    required int trackId,
+    required List<UiClip> clips,
+  }) = _UiLaneClips;
 }

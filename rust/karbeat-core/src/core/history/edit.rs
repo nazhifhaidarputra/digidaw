@@ -18,11 +18,11 @@ use crate::{
     core::project::{
         ApplicationState, AudioTrack, AudioWaveform, AutomationLane, Clip, GeneratorInstance,
         ModulationLinkForOrderedLaneView, ModulationSource, Pattern, PluginTarget, ProjectMetadata,
-        TimelineState, TransportState,
+        TimelineState, TrackGroup, TransportState,
     },
     shared::id::{
         AudioSourceId, AutomationId, ClipId, GeneratorId, ModulationId, ModulationLinkId,
-        PatternId, TrackId,
+        PatternId, TrackGroupId, TrackId,
     },
 };
 
@@ -171,6 +171,7 @@ impl ApplicationState {
         recorded.patterns.start_recording();
         recorded.sources.start_recording();
         recorded.tracks.start_recording();
+        recorded.track_groups.start_recording();
         recorded.generators.start_recording();
         MixerChange::start_recording(recorded.mixer);
         recorded.clips.start_recording();
@@ -188,6 +189,7 @@ impl ApplicationState {
             patterns: PartsSwap::stop_recording(recorded.patterns),
             sources: PartsSwap::stop_recording(recorded.sources),
             tracks: PartsSwap::stop_recording(recorded.tracks),
+            groups: PoolSwap::from_entries(recorded.track_groups.stop_recording()),
             generators: PartsSwap::stop_recording(recorded.generators),
             mixer: MixerChange::stop_recording(recorded.mixer),
             clips: PoolSwap::from_entries(recorded.clips.stop_recording()),
@@ -209,6 +211,7 @@ struct ProjectChange {
     patterns: PartsSwap<PatternId, Pattern>,
     sources: PartsSwap<AudioSourceId, Arc<AudioWaveform>>,
     tracks: PartsSwap<TrackId, AudioTrack>,
+    groups: PoolSwap<TrackGroupId, TrackGroup>,
     generators: PartsSwap<GeneratorId, GeneratorInstance>,
     mixer: MixerChange,
     clips: PoolSwap<ClipId, Clip>,
@@ -237,6 +240,7 @@ impl ProjectChange {
             patterns,
             sources,
             tracks,
+            groups,
             generators,
             mixer,
             clips,
@@ -248,6 +252,7 @@ impl ProjectChange {
             && patterns.is_empty()
             && sources.is_empty()
             && tracks.is_empty()
+            && groups.is_empty()
             && generators.is_empty()
             && mixer.is_empty()
             && clips.is_empty()
@@ -264,6 +269,7 @@ impl ProjectChange {
         self.sources.swap(project.sources, "Audio source")?;
         self.clips.swap(project.clips, "Clip")?;
         self.tracks.swap(project.tracks, "Track")?;
+        self.groups.swap(project.track_groups, "Track group")?;
         self.generators.swap(project.generators, "Generator")?;
         self.mixer.swap(project.mixer)?;
         self.automation
@@ -282,6 +288,7 @@ impl ProjectChange {
     fn sync(&self, app: &ApplicationState) -> EngineSync {
         let mut sync = generator_sync(&self.generators, app);
         sync.merge(self.mixer.sync(&app.mixer));
+        sync.merge(self.group_switches_sync(app));
         let removed: Vec<PluginTarget> = sync
             .plugins
             .iter()
@@ -320,6 +327,46 @@ impl ProjectChange {
         sync
     }
 
+    /// Mute and solo of the tracks whose group changed them. A track that came back counts, since
+    /// its own switches do not tell that its group is muted.
+    fn group_switches_sync(&self, app: &ApplicationState) -> EngineSync {
+        let switched: Vec<TrackGroupId> = self
+            .groups
+            .entries()
+            .filter(|(id, other)| {
+                other.map(TrackGroup::switches)
+                    != app.track_groups.get(*id).map(TrackGroup::switches)
+            })
+            .map(|(id, _)| id)
+            .collect();
+        let moved: Vec<TrackId> = self
+            .tracks
+            .entries()
+            .filter(|(id, other)| match other {
+                Other::Parts(parts) => {
+                    app.tracks.get(*id).and_then(|track| track.group) != parts.group()
+                }
+                Other::Whole(_) => app
+                    .tracks
+                    .get(*id)
+                    .is_some_and(|track| track.group.is_some()),
+            })
+            .map(|(id, _)| id)
+            .collect();
+
+        EngineSync {
+            plugins: app
+                .tracks
+                .iter()
+                .filter(|(id, track)| {
+                    moved.contains(id) || track.group.is_some_and(|group| switched.contains(&group))
+                })
+                .map(|(id, _)| PluginSync::SetGroupSwitches(id))
+                .collect(),
+            ..EngineSync::none()
+        }
+    }
+
     /// Like [`Self::swap`], for undo and redo. Tracks that come or go replace the whole graph.
     fn revert(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
         let mut sync = self.swap(app)?;
@@ -350,6 +397,7 @@ impl ProjectChange {
             patterns: _,
             sources: _,
             tracks: _,
+            groups,
             generators: _,
             mixer,
             clips,
@@ -360,6 +408,7 @@ impl ProjectChange {
         self.timeline = self.timeline.take().or(timeline);
         self.mixer.absorb(mixer);
         self.clips.absorb(clips);
+        self.groups.absorb(groups);
         self.automation.lanes.absorb(automation.lanes);
         self.automation.sources.absorb(automation.sources);
         self.automation.links.absorb(automation.links);

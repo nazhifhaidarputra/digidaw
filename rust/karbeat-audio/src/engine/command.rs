@@ -604,6 +604,13 @@ impl AudioEngine {
                     param
                 );
             }
+            AudioCommand::SetTrackGroupSwitches { track_id, switches } => {
+                self.mixer_state
+                    .track_channels
+                    .entry(track_id)
+                    .or_default()
+                    .group = switches;
+            }
             AudioCommand::QueryMixerChannel { target, request_id } => {
                 let mut snapshot = self.mixer_state.snapshot(target);
                 snapshot.request_id = request_id;
@@ -726,7 +733,8 @@ impl AudioEngine {
                             seed.mute,
                             seed.solo,
                             seed.inverted_phase,
-                        ),
+                        )
+                        .with_group(seed.group),
                     );
                 }
                 for (bus_id, seed) in &bus_channels {

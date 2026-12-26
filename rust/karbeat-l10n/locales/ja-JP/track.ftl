@@ -215,3 +215,39 @@ track-quantize-clips = クオンタイズ
 track-quantize-clip-starts = クリップの開始位置をクオンタイズ
 track-legato-clips = レガート
 track-time-rift-length = { $bars }小節
+
+## Track groups
+
+track-group-create = トラックをグループ化
+track-group-name = グループ名
+track-group-default-name = グループ { $number }
+track-group-name-required = グループ名を入力してください
+track-group-tracks-required = トラックを1つ以上選択してください
+track-group-now-in = 現在のグループ: { $group }
+track-group-move-to = グループに移動
+track-group-new = 新しいグループ…
+track-group-remove-track = { $group } から外す
+track-group-rename = グループ名を変更
+track-group-change-color = グループの色を変更
+track-group-collapse = グループを折りたたむ
+track-group-expand = グループを展開
+track-group-mute = グループをミュート
+track-group-unmute = グループのミュートを解除
+track-group-solo = グループをソロ
+track-group-unsolo = グループのソロを解除
+track-group-reorder = グループ { $group } を並べ替え
+track-group-track-count = { $count ->
+   *[other] { $count } トラック
+}
+track-group-route-to-bus = グループのメンバーをバスに送る…
+track-group-route-title = { $group } のトラックの送り先
+track-group-route-new-bus = 新しいバス「{ $group }」
+track-group-delete = グループを削除
+track-group-delete-with-tracks = グループとトラックを削除
+track-group-delete-with-tracks-title = { $group } とそのトラックを削除しますか?
+track-group-delete-with-tracks-body = { $count ->
+   *[other] { $count } トラックを、クリップ、インストゥルメント、エフェクト、オートメーションごと削除します。外部プラグインを含むトラックがある場合、元に戻すことはできません。
+}
+track-group-none-active-title = トラックグループが選択されていません
+track-group-none-active = グループ、またはグループ内のトラックを選択して、もう一度お試しください。
+track-item-details-grouped = { $kind } · { $group } › { $owner }

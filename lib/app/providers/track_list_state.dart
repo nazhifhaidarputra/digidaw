@@ -21,6 +21,7 @@ import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/mixer/services/mixer_channel_targets.dart';
 import 'package:karbeat/features/source/services/audio_waveform_services.dart';
 import 'package:karbeat/features/track/services/automation_region_edit.dart';
+import 'package:karbeat/features/track/models/arranger_row.dart';
 import 'package:karbeat/features/track/models/mixer_channel_sidepanel.dart';
 import 'package:karbeat/shared/models/grid.dart';
 import 'package:karbeat/src/rust/api/mixer.dart' show UiMixerChannelTarget;
@@ -34,9 +35,16 @@ import 'package:karbeat/src/rust/api/automation.dart'
         getAutomationsLanesAll;
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/src/rust/api/session.dart'
+    show
+        UiClipCloneError,
+        UiClipCloneError_Failed,
+        UiClipCloneError_OtherLanes,
+        UiLaneClips;
 import 'package:karbeat/src/rust/api/session.dart' as session_api;
 import 'package:karbeat/src/rust/api/track.dart';
 import 'package:karbeat/src/rust/api/track.dart' as track_api;
+import 'package:karbeat/src/rust/api/track_group.dart' show getTrackGroups;
 import 'package:karbeat/src/rust/api/plugin.dart' as plugin_api;
 import 'package:karbeat/src/rust/api/waveform.dart';
 
@@ -105,8 +113,8 @@ abstract class TrackListState with _$TrackListState {
   }
 
   /// The track holding the whole selection, when the selection is clips of a
-  /// single track. Single-track clip actions (copy, paste, duplicate,
-  /// quantize, draw) act on it.
+  /// single track. Single-track clip actions (quantize, legato, draw) act on
+  /// it.
   int? get selectedTrackId =>
       selectedClips.length == 1 && selectedRegions.isEmpty
       ? selectedClips.keys.first
@@ -135,9 +143,8 @@ abstract class TrackListState with _$TrackListState {
   bool get hasSelection =>
       selectedClips.isNotEmpty || selectedRegions.isNotEmpty;
 
-  /// Whether the selection spans several tracks or lanes. Such a selection
-  /// only moves, resizes, slices and deletes, and nothing leaves its track or
-  /// lane.
+  /// Whether the selection spans several tracks or lanes. Nothing in such a
+  /// selection leaves its track or lane, copies included.
   bool get spansLanes => selectedClips.length + selectedRegions.length > 1;
 
   /// The lane holding the whole selection, when the selection is regions of a
@@ -280,10 +287,12 @@ class TrackListNotifier extends Notifier<TrackListState> {
   /// Sync a single track by its backend [trackId].
   Future<void> syncTracks() async {
     final result = await ref.guardApi(() async {
-      final (newTracksMap, newPatternMap) = await (
+      final (newTracksMap, newGroups, newPatternMap) = await (
         getTracks(ctx: _ctx),
+        getTrackGroups(ctx: _ctx),
         getPatterns(ctx: _ctx), // Requires the pattern FFI endpoint
       ).wait;
+      _projectNotifierRead.setTrackGroups(newGroups);
       _projectNotifierRead.upsertTracksBulk(newTracksMap);
       _projectNotifierRead.upsertPatternBulk(newPatternMap);
     });
@@ -707,6 +716,8 @@ class TrackListNotifier extends Notifier<TrackListState> {
       final result = await ref.guardApi(() async {
         await track_api.deleteTrack(ctx: _ctx, trackId: trackId);
         _projectNotifierRead.removeTrack(trackId);
+        // A group goes with its last track.
+        _projectNotifierRead.setTrackGroups(await getTrackGroups(ctx: _ctx));
 
         await ref.read(mixerStateProvider.notifier).syncMixerState();
       });
@@ -1238,10 +1249,13 @@ class TrackListNotifier extends Notifier<TrackListState> {
   // Timeline selection: clips and automation regions of any lanes
   // ------------------------------------------------------------------
 
-  List<UiSelectedClips> get _selectedClipGroups => [
-    for (final MapEntry(:key, :value) in state.selectedClips.entries)
+  static List<UiSelectedClips> _clipGroupsOf(IMap<int, IList<int>> clips) => [
+    for (final MapEntry(:key, :value) in clips.entries)
       UiSelectedClips(trackId: key, clipIds: value.toList()),
   ];
+
+  List<UiSelectedClips> get _selectedClipGroups =>
+      _clipGroupsOf(state.selectedClips);
 
   List<UiSelectedRegions> get _selectedRegionGroups => [
     for (final MapEntry(:key, :value) in state.selectedRegions.entries)
@@ -1252,21 +1266,30 @@ class TrackListNotifier extends Notifier<TrackListState> {
   List<(int, int)> selectionSpans() {
     final project = ref.read(projectProvider).value;
     if (project == null) return const [];
-    final bpm = ref.read(transportProvider).value?.state?.bpm ?? 120.0;
-    final sampleRate = ref.read(transportProvider).value?.sampleRate ?? 48000;
     return [
-      for (final MapEntry(:key, :value) in state.selectedClips.entries)
-        for (final clip in project.tracks[key]?.clips ?? const <UiClip>[])
-          if (value.contains(clip.id))
-            (
-              clip.startTimeInTicks,
-              clip.startTimeInTicks + clip.loopLengthInTicks(bpm, sampleRate),
-            ),
+      ..._clipSpans(state.selectedClips),
       for (final MapEntry(:key, :value) in state.selectedRegions.entries)
         for (final region
             in project.automationPool[key]?.regions ??
                 const <AutomationRegionDto>[])
           if (value.contains(region.id)) (region.startTicks, region.endTicks),
+    ];
+  }
+
+  /// Tick spans of [clips], given by track, as (start, end) pairs.
+  List<(int, int)> _clipSpans(IMap<int, IList<int>> clips) {
+    final tracks = getTracksFromProjectProvider();
+    final transport = ref.read(transportProvider).value;
+    final bpm = transport?.state?.bpm ?? 120.0;
+    final sampleRate = transport?.sampleRate ?? 48000;
+    return [
+      for (final MapEntry(:key, :value) in clips.entries)
+        for (final clip in tracks[key]?.clips ?? const <UiClip>[])
+          if (value.contains(clip.id))
+            (
+              clip.startTimeInTicks,
+              clip.startTimeInTicks + clip.loopLengthInTicks(bpm, sampleRate),
+            ),
     ];
   }
 
@@ -1542,17 +1565,11 @@ class TrackListNotifier extends Notifier<TrackListState> {
   // Clipboard (clips)
   // ------------------------------------------------------------------
 
-  /// Copy the given clips to the session clipboard.
-  Future<Result<void>> copySelectedClips({
-    required int trackId,
-    required List<int> clipIds,
-  }) async {
+  /// Copies [clips], given by track, to the session clipboard.
+  Future<Result<void>> copyClips(IMap<int, IList<int>> clips) async {
+    if (clips.isEmpty) return Result.ok(null);
     try {
-      await session_api.copyClips(
-        ctx: _ctx,
-        trackId: trackId,
-        clipIds: clipIds,
-      );
+      await session_api.copyClips(ctx: _ctx, clips: _clipGroupsOf(clips));
       return Result.ok(null);
     } catch (e) {
       AppLogger.error('TrackListNotifier: error copying clips: $e');
@@ -1560,16 +1577,15 @@ class TrackListNotifier extends Notifier<TrackListState> {
     }
   }
 
-  /// Cut the given clips to the session clipboard, with optimistic removal.
-  Future<Result<void>> cutSelectedClips({
-    required int trackId,
-    required List<int> clipIds,
-  }) async {
+  /// Cuts [clips], given by track, to the session clipboard as one undo step.
+  Future<Result<void>> cutClips(IMap<int, IList<int>> clips) async {
+    if (clips.isEmpty) return Result.ok(null);
     try {
-      await session_api.cutClips(ctx: _ctx, trackId: trackId, clipIds: clipIds);
-      _optimisticDeleteClips(trackId, clipIds.toSet());
-      // Clear selection
-      if (state.selectedTrackId == trackId) deselectAllClips();
+      await session_api.cutClips(ctx: _ctx, clips: _clipGroupsOf(clips));
+      for (final MapEntry(:key, :value) in clips.entries) {
+        _optimisticDeleteClips(key, value.toSet());
+        _pruneSelection(key, value.toSet());
+      }
       return Result.ok(null);
     } catch (e) {
       AppLogger.error('TrackListNotifier: error cutting clips: $e');
@@ -1577,44 +1593,65 @@ class TrackListNotifier extends Notifier<TrackListState> {
     }
   }
 
-  /// Paste clips from the session clipboard onto [targetTrackId].
+  /// Pastes the session clipboard with its earliest clip at [pasteStartTick]
+  /// and selects the pasted clips.
+  ///
+  /// Clips copied from one track go to [targetTrackId]. Clips of several
+  /// tracks go back to their own tracks, so the target must be one of those.
   Future<Result<void>> pasteClips({
     required int targetTrackId,
-    required int pasteStartTime,
-    required UiTrackType trackType,
-  }) async {
+    required int pasteStartTick,
+  }) => _addClones(
+    () => session_api.pasteClips(
+      ctx: _ctx,
+      targetTrackId: targetTrackId,
+      pasteStartTick: pasteStartTick,
+    ),
+    'pasting',
+  );
+
+  /// Shows and selects the clips [clone] adds, which stay on their tracks.
+  Future<Result<void>> _addClones(
+    Future<List<UiLaneClips>> Function() clone,
+    String action,
+  ) async {
     try {
-      final clips = await session_api.pasteClips(
-        ctx: _ctx,
-        targetTrackId: targetTrackId,
-        pasteStartTime: pasteStartTime,
-        trackType: trackType,
-      );
+      final lanes = await clone();
+      if (lanes.isEmpty) return Result.ok(null);
 
-      if (clips.isEmpty) return Result.ok(null);
-
-      // Optimistic: append pasted clips directly into central state
-      final currentTracks = ref.read(projectProvider).value?.tracks;
-      if (currentTracks != null && currentTracks.containsKey(targetTrackId)) {
-        final track = currentTracks[targetTrackId]!;
-        final updatedClips = List<UiClip>.from(track.clips)..addAll(clips);
-
-        ref
-            .read(projectProvider.notifier)
-            .upsertTrack(targetTrackId, track.copyWith(clips: updatedClips));
-
-        selectClips(
-          trackId: targetTrackId,
-          clipIds: clips.map((c) => c.id).toList(),
-        );
+      for (final lane in lanes) {
+        final track = ref.read(projectProvider).value?.tracks[lane.trackId];
+        if (track == null) {
+          await syncTrack(lane.trackId);
+        } else {
+          _projectNotifierRead.upsertTrack(
+            lane.trackId,
+            track.copyWith(clips: [...track.clips, ...lane.clips]),
+          );
+        }
       }
-
-      // Background sync for authoritative state
-      await syncTrack(targetTrackId);
+      selectTimelineItems(
+        clips: IMap({
+          for (final lane in lanes)
+            lane.trackId: [for (final clip in lane.clips) clip.id].lock,
+        }),
+        regions: const IMapConst({}),
+      );
       return Result.ok(null);
-    } catch (e) {
-      AppLogger.error('TrackListNotifier: error pasting clips: $e');
-      return ref.notifyErrorResult(Exception('$e'));
+    } on UiClipCloneError catch (error) {
+      AppLogger.error('TrackListNotifier: error $action clips: $error');
+      return switch (error) {
+        UiClipCloneError_OtherLanes() => ref.notifyErrorResult(
+          Exception(tr('app-tracks-clone-other-lanes')),
+          title: tr('app-tracks-clone-other-lanes-title'),
+        ),
+        UiClipCloneError_Failed(:final field0) => ref.notifyErrorResult(
+          Exception(field0),
+        ),
+      };
+    } catch (error, stackTrace) {
+      AppLogger.error('TrackListNotifier: error $action clips: $error');
+      return ref.notifyErrorResult(error, stackTrace: stackTrace);
     }
   }
 
@@ -1629,8 +1666,7 @@ class TrackListNotifier extends Notifier<TrackListState> {
         : state.selectedTrackId;
     if (targetTrackId == null) return Result.ok(null);
 
-    final track = tracks?[targetTrackId];
-    if (track == null) return Result.ok(null);
+    if (tracks?.containsKey(targetTrackId) != true) return Result.ok(null);
 
     final workspace = ref.read(workspaceStateProvider);
     var pasteTick = state.lastClickedTick ?? 0;
@@ -1643,50 +1679,30 @@ class TrackListNotifier extends Notifier<TrackListState> {
 
     return pasteClips(
       targetTrackId: targetTrackId,
-      pasteStartTime: pasteTick < 0 ? 0 : pasteTick,
-      trackType: track.trackType,
+      pasteStartTick: pasteTick < 0 ? 0 : pasteTick,
     );
   }
 
-  /// Duplicates the selected clips directly after the selection and selects
-  /// the copies.
-  Future<Result<void>> duplicateSelectedClips() async {
-    final trackId = state.selectedTrackId;
-    final clipIds = state.selectedClipIds.toList(growable: false);
-    if (trackId == null || clipIds.isEmpty) return Result.ok(null);
+  /// Duplicates the selected clips directly after the selection, each on its
+  /// own track, and selects the copies.
+  Future<Result<void>> duplicateSelectedClips() =>
+      duplicateClips(state.selectedClips);
 
-    final track = ref.read(projectProvider).value?.tracks[trackId];
-    if (track == null) return Result.ok(null);
-
-    final bpm = ref.read(transportProvider).value?.state?.bpm ?? 120.0;
-    final sampleRate = ref.read(transportProvider).value?.sampleRate ?? 48000;
-    final selected = track.clips
-        .where((clip) => clipIds.contains(clip.id))
-        .toList(growable: false);
-    if (selected.isEmpty) return Result.ok(null);
-
-    final selectionEnd = selected
-        .map(
-          (clip) =>
-              clip.startTimeInTicks + clip.loopLengthInTicks(bpm, sampleRate),
-        )
-        .reduce((a, b) => a > b ? a : b);
-
-    final result = await duplicateClipGroups(
-      trackId: trackId,
-      clipIds: clipIds,
-      groupStartTimes: [selectionEnd],
+  /// Duplicates [clips], given by track, directly after the last of them as
+  /// one undo step. Every copy stays on the track of its original.
+  Future<Result<void>> duplicateClips(IMap<int, IList<int>> clips) async {
+    final spans = _clipSpans(clips);
+    if (spans.isEmpty) return Result.ok(null);
+    final start = spans.map((span) => span.$1).reduce(math.min);
+    final end = spans.map((span) => span.$2).reduce(math.max);
+    return _addClones(
+      () => session_api.duplicateClips(
+        ctx: _ctx,
+        clips: _clipGroupsOf(clips),
+        deltaTicks: end - start,
+      ),
+      'duplicating',
     );
-    if (result.isErr()) return Result.error(result.err());
-
-    final duplicated = result.ok();
-    if (duplicated.isNotEmpty) {
-      selectClips(
-        trackId: trackId,
-        clipIds: duplicated.map((clip) => clip.id).toList(),
-      );
-    }
-    return Result.ok(null);
   }
 
   /// Reorder [trackId] to [newIdx] within the track list.
@@ -1719,13 +1735,20 @@ class TrackListNotifier extends Notifier<TrackListState> {
     final originalTracksById = {for (final id in reorderedIds) id: tracks[id]!};
 
     // Optimistic update: reassign contiguous order values 0..n-1 to match the
-    // new sequence. Only tracks whose order actually shifted get pushed.
+    // new sequence. Only tracks whose order actually shifted get pushed. A
+    // move into or out of a group is adjusted by the backend, so it is shown
+    // once that answers.
+    final groupOf = IMap({
+      for (final track in tracks.values) track.id: ?track.groupId,
+    });
     final updates = <int, UiTrack>{};
-    for (var i = 0; i < reorderedIds.length; i++) {
-      final id = reorderedIds[i];
-      final track = tracks[id]!;
-      if (track.orderIdx != i) {
-        updates[id] = track.copyWith(orderIdx: i);
+    if (keepsGroupsTogether(reorderedIds, groupOf)) {
+      for (var i = 0; i < reorderedIds.length; i++) {
+        final id = reorderedIds[i];
+        final track = tracks[id]!;
+        if (track.orderIdx != i) {
+          updates[id] = track.copyWith(orderIdx: i);
+        }
       }
     }
     _projectNotifierRead.upsertTracksBulk(updates);

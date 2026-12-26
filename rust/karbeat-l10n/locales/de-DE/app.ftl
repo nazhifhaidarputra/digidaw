@@ -154,3 +154,6 @@ app-update-error-install = Das Installationsprogramm wurde mit Exit-Code { $code
 app-update-error-cancelled = Der Download wurde abgebrochen.
 app-update-error-not-ready = Das Update ist noch nicht installiert.
 app-update-error-restart = Die neue Version konnte nicht gestartet werden: { $reason }
+app-tracks-group-edit-failed = Die Spurgruppe konnte nicht geändert werden
+app-tracks-clone-other-lanes-title = Clips bleiben auf ihren eigenen Spuren
+app-tracks-clone-other-lanes = Diese Clips wurden von mehreren Spuren kopiert und können nur auf dieselben Spuren eingefügt werden. Klicke auf eine davon und füge erneut ein.

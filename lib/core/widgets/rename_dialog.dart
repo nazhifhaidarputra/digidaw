@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 
 /// Asks for a new name and resolves with it trimmed, or null when cancelled,
-/// left empty, or unchanged from [currentName].
+/// left empty, or unchanged from [currentName]. Names stop at [maxLength]
+/// characters when it is given.
 Future<String?> showRenameDialog(
   BuildContext context, {
   required String title,
   required String label,
   required String currentName,
+  int? maxLength,
 }) async {
   var pendingName = currentName;
   final newName = await showDialog<String>(
@@ -17,6 +19,7 @@ Future<String?> showRenameDialog(
       content: TextFormField(
         initialValue: currentName,
         autofocus: true,
+        maxLength: maxLength,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),

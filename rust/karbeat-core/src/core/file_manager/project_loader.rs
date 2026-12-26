@@ -654,9 +654,11 @@ mod test {
         let manifest: serde_json::Value =
             serde_json::from_slice(&archive_entry(&project, "format.json").unwrap()).unwrap();
         assert_eq!(manifest["version"], 3);
+        assert_eq!(manifest["minor"], 1);
         let payload: serde_json::Value =
             serde_json::from_slice(&archive_entry(&project, "project.json").unwrap()).unwrap();
         assert_eq!(payload["version"], 3);
+        assert_eq!(payload["minor"], 1);
         assert!(payload["project"]["transport"]["bpm"].is_number());
         assert!(archive_entry(&project, "project.msgpack").is_none());
     }
@@ -730,6 +732,7 @@ mod test {
         let payload: serde_json::Value =
             serde_json::from_slice(&archive_entry(&v3, "project.json").unwrap()).unwrap();
         assert_eq!(payload["version"], 3);
+        assert_eq!(payload["minor"], 1);
         assert_eq!(load_daw_project(&v3).unwrap().transport.bpm, 111.0);
     }
 

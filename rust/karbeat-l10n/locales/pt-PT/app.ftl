@@ -154,3 +154,6 @@ app-update-error-install = O instalador parou com o código de saída { $code }.
 app-update-error-cancelled = A transferência foi cancelada.
 app-update-error-not-ready = A atualização ainda não está instalada.
 app-update-error-restart = Não foi possível iniciar a nova versão: { $reason }
+app-tracks-group-edit-failed = Não foi possível alterar o grupo de faixas
+app-tracks-clone-other-lanes-title = Os clips ficam nas suas próprias faixas
+app-tracks-clone-other-lanes = Estes clips foram copiados de várias faixas, por isso só podem ser colados nessas mesmas faixas. Clique numa delas e cole novamente.

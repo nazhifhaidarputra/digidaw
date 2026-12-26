@@ -35,6 +35,7 @@ use crate::api::waveform::WaveformHandle;
 use crate::api::{
     audio_analysis::UiBeatGrid, automation::AutomationCurveTypeDto, mixer::UiMixerState,
     pattern::UiPattern, timeline::UiTimelineState,
+    track_group::{UiTrackGroup, ui_track_groups},
 };
 use crate::frb_generated::StreamSink;
 
@@ -56,6 +57,7 @@ pub struct UiApplicationState {
     pub transport: UiTransportState,
     pub hardware_config: UiAudioHardwareConfig,
     pub tracks: HashMap<u64, UiTrack>,
+    pub track_groups: HashMap<u64, UiTrackGroup>,
     pub generators: HashMap<u64, UiGeneratorInstance>,
     pub patterns: HashMap<u64, UiPattern>,
     pub mixer: UiMixerState,
@@ -100,6 +102,7 @@ impl From<ApplicationState> for UiApplicationState {
             transport: UiTransportState::from((*value.transport).clone()),
             hardware_config: UiAudioHardwareConfig::from(&value.audio_config),
             tracks,
+            track_groups: ui_track_groups(&value),
             generators,
             patterns,
             mixer: UiMixerState::from(&value.mixer),
@@ -138,6 +141,8 @@ pub struct UiTrack {
     pub clips: Vec<UiClip>,
     pub generator_id: Option<u64>,
     pub order_idx: usize,
+    /// The group the track is in.
+    pub group_id: Option<u64>,
     /// Device input the track records and monitors.
     pub input: UiTrackInput,
 }
@@ -296,6 +301,7 @@ impl UiTrack {
                 .collect(),
             generator_id,
             order_idx: value.order_idx,
+            group_id: value.group.map(|group| group.to_u64()),
             input: value.input.into(),
         }
     }

@@ -4950,7 +4950,7 @@ as String?,
 /// @nodoc
 mixin _$UiTrack {
 
- int get id; String get name; String get color; UiTrackType get trackType; List<UiClip> get clips; int? get generatorId; int get orderIdx; UiTrackInput get input;
+ int get id; String get name; String get color; UiTrackType get trackType; List<UiClip> get clips; int? get generatorId; int get orderIdx; int? get groupId; UiTrackInput get input;
 /// Create a copy of UiTrack
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -4961,16 +4961,16 @@ $UiTrackCopyWith<UiTrack> get copyWith => _$UiTrackCopyWithImpl<UiTrack>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiTrack&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.color, color) || other.color == color)&&(identical(other.trackType, trackType) || other.trackType == trackType)&&const DeepCollectionEquality().equals(other.clips, clips)&&(identical(other.generatorId, generatorId) || other.generatorId == generatorId)&&(identical(other.orderIdx, orderIdx) || other.orderIdx == orderIdx)&&(identical(other.input, input) || other.input == input));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiTrack&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.color, color) || other.color == color)&&(identical(other.trackType, trackType) || other.trackType == trackType)&&const DeepCollectionEquality().equals(other.clips, clips)&&(identical(other.generatorId, generatorId) || other.generatorId == generatorId)&&(identical(other.orderIdx, orderIdx) || other.orderIdx == orderIdx)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.input, input) || other.input == input));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,color,trackType,const DeepCollectionEquality().hash(clips),generatorId,orderIdx,input);
+int get hashCode => Object.hash(runtimeType,id,name,color,trackType,const DeepCollectionEquality().hash(clips),generatorId,orderIdx,groupId,input);
 
 @override
 String toString() {
-  return 'UiTrack(id: $id, name: $name, color: $color, trackType: $trackType, clips: $clips, generatorId: $generatorId, orderIdx: $orderIdx, input: $input)';
+  return 'UiTrack(id: $id, name: $name, color: $color, trackType: $trackType, clips: $clips, generatorId: $generatorId, orderIdx: $orderIdx, groupId: $groupId, input: $input)';
 }
 
 
@@ -4981,7 +4981,7 @@ abstract mixin class $UiTrackCopyWith<$Res>  {
   factory $UiTrackCopyWith(UiTrack value, $Res Function(UiTrack) _then) = _$UiTrackCopyWithImpl;
 @useResult
 $Res call({
- int id, String name, String color, UiTrackType trackType, List<UiClip> clips, int? generatorId, int orderIdx, UiTrackInput input
+ int id, String name, String color, UiTrackType trackType, List<UiClip> clips, int? generatorId, int orderIdx, int? groupId, UiTrackInput input
 });
 
 
@@ -4998,7 +4998,7 @@ class _$UiTrackCopyWithImpl<$Res>
 
 /// Create a copy of UiTrack
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? color = null,Object? trackType = null,Object? clips = null,Object? generatorId = freezed,Object? orderIdx = null,Object? input = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? color = null,Object? trackType = null,Object? clips = null,Object? generatorId = freezed,Object? orderIdx = null,Object? groupId = freezed,Object? input = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -5007,7 +5007,8 @@ as String,trackType: null == trackType ? _self.trackType : trackType // ignore: 
 as UiTrackType,clips: null == clips ? _self.clips : clips // ignore: cast_nullable_to_non_nullable
 as List<UiClip>,generatorId: freezed == generatorId ? _self.generatorId : generatorId // ignore: cast_nullable_to_non_nullable
 as int?,orderIdx: null == orderIdx ? _self.orderIdx : orderIdx // ignore: cast_nullable_to_non_nullable
-as int,input: null == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
+as int,groupId: freezed == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as int?,input: null == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
 as UiTrackInput,
   ));
 }
@@ -5099,10 +5100,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String color,  UiTrackType trackType,  List<UiClip> clips,  int? generatorId,  int orderIdx,  UiTrackInput input)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String color,  UiTrackType trackType,  List<UiClip> clips,  int? generatorId,  int orderIdx,  int? groupId,  UiTrackInput input)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiTrack() when $default != null:
-return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_that.generatorId,_that.orderIdx,_that.input);case _:
+return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_that.generatorId,_that.orderIdx,_that.groupId,_that.input);case _:
   return orElse();
 
 }
@@ -5120,10 +5121,10 @@ return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String color,  UiTrackType trackType,  List<UiClip> clips,  int? generatorId,  int orderIdx,  UiTrackInput input)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String color,  UiTrackType trackType,  List<UiClip> clips,  int? generatorId,  int orderIdx,  int? groupId,  UiTrackInput input)  $default,) {final _that = this;
 switch (_that) {
 case _UiTrack():
-return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_that.generatorId,_that.orderIdx,_that.input);}
+return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_that.generatorId,_that.orderIdx,_that.groupId,_that.input);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -5137,10 +5138,10 @@ return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String color,  UiTrackType trackType,  List<UiClip> clips,  int? generatorId,  int orderIdx,  UiTrackInput input)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String color,  UiTrackType trackType,  List<UiClip> clips,  int? generatorId,  int orderIdx,  int? groupId,  UiTrackInput input)?  $default,) {final _that = this;
 switch (_that) {
 case _UiTrack() when $default != null:
-return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_that.generatorId,_that.orderIdx,_that.input);case _:
+return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_that.generatorId,_that.orderIdx,_that.groupId,_that.input);case _:
   return null;
 
 }
@@ -5152,7 +5153,7 @@ return $default(_that.id,_that.name,_that.color,_that.trackType,_that.clips,_tha
 
 
 class _UiTrack implements UiTrack {
-  const _UiTrack({required this.id, required this.name, required this.color, required this.trackType, required final  List<UiClip> clips, this.generatorId, required this.orderIdx, required this.input}): _clips = clips;
+  const _UiTrack({required this.id, required this.name, required this.color, required this.trackType, required final  List<UiClip> clips, this.generatorId, required this.orderIdx, this.groupId, required this.input}): _clips = clips;
   
 
 @override final  int id;
@@ -5168,6 +5169,7 @@ class _UiTrack implements UiTrack {
 
 @override final  int? generatorId;
 @override final  int orderIdx;
+@override final  int? groupId;
 @override final  UiTrackInput input;
 
 /// Create a copy of UiTrack
@@ -5180,16 +5182,16 @@ _$UiTrackCopyWith<_UiTrack> get copyWith => __$UiTrackCopyWithImpl<_UiTrack>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiTrack&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.color, color) || other.color == color)&&(identical(other.trackType, trackType) || other.trackType == trackType)&&const DeepCollectionEquality().equals(other._clips, _clips)&&(identical(other.generatorId, generatorId) || other.generatorId == generatorId)&&(identical(other.orderIdx, orderIdx) || other.orderIdx == orderIdx)&&(identical(other.input, input) || other.input == input));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiTrack&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.color, color) || other.color == color)&&(identical(other.trackType, trackType) || other.trackType == trackType)&&const DeepCollectionEquality().equals(other._clips, _clips)&&(identical(other.generatorId, generatorId) || other.generatorId == generatorId)&&(identical(other.orderIdx, orderIdx) || other.orderIdx == orderIdx)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.input, input) || other.input == input));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,color,trackType,const DeepCollectionEquality().hash(_clips),generatorId,orderIdx,input);
+int get hashCode => Object.hash(runtimeType,id,name,color,trackType,const DeepCollectionEquality().hash(_clips),generatorId,orderIdx,groupId,input);
 
 @override
 String toString() {
-  return 'UiTrack(id: $id, name: $name, color: $color, trackType: $trackType, clips: $clips, generatorId: $generatorId, orderIdx: $orderIdx, input: $input)';
+  return 'UiTrack(id: $id, name: $name, color: $color, trackType: $trackType, clips: $clips, generatorId: $generatorId, orderIdx: $orderIdx, groupId: $groupId, input: $input)';
 }
 
 
@@ -5200,7 +5202,7 @@ abstract mixin class _$UiTrackCopyWith<$Res> implements $UiTrackCopyWith<$Res> {
   factory _$UiTrackCopyWith(_UiTrack value, $Res Function(_UiTrack) _then) = __$UiTrackCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String name, String color, UiTrackType trackType, List<UiClip> clips, int? generatorId, int orderIdx, UiTrackInput input
+ int id, String name, String color, UiTrackType trackType, List<UiClip> clips, int? generatorId, int orderIdx, int? groupId, UiTrackInput input
 });
 
 
@@ -5217,7 +5219,7 @@ class __$UiTrackCopyWithImpl<$Res>
 
 /// Create a copy of UiTrack
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? color = null,Object? trackType = null,Object? clips = null,Object? generatorId = freezed,Object? orderIdx = null,Object? input = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? color = null,Object? trackType = null,Object? clips = null,Object? generatorId = freezed,Object? orderIdx = null,Object? groupId = freezed,Object? input = null,}) {
   return _then(_UiTrack(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -5226,7 +5228,8 @@ as String,trackType: null == trackType ? _self.trackType : trackType // ignore: 
 as UiTrackType,clips: null == clips ? _self._clips : clips // ignore: cast_nullable_to_non_nullable
 as List<UiClip>,generatorId: freezed == generatorId ? _self.generatorId : generatorId // ignore: cast_nullable_to_non_nullable
 as int?,orderIdx: null == orderIdx ? _self.orderIdx : orderIdx // ignore: cast_nullable_to_non_nullable
-as int,input: null == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
+as int,groupId: freezed == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as int?,input: null == input ? _self.input : input // ignore: cast_nullable_to_non_nullable
 as UiTrackInput,
   ));
 }

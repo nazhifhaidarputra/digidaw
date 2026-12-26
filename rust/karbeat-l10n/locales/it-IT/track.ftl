@@ -230,3 +230,41 @@ track-time-rift-length = { $bars ->
     [one] { $bars } battuta
    *[other] { $bars } battute
 }
+
+## Track groups
+
+track-group-create = Raggruppa tracce
+track-group-name = Nome del gruppo
+track-group-default-name = Gruppo { $number }
+track-group-name-required = Inserisci un nome per il gruppo
+track-group-tracks-required = Seleziona almeno una traccia
+track-group-now-in = Ora in { $group }
+track-group-move-to = Sposta in un gruppo
+track-group-new = Nuovo gruppo…
+track-group-remove-track = Rimuovi da { $group }
+track-group-rename = Rinomina gruppo
+track-group-change-color = Cambia colore del gruppo
+track-group-collapse = Comprimi gruppo
+track-group-expand = Espandi gruppo
+track-group-mute = Silenzia gruppo
+track-group-unmute = Riattiva audio del gruppo
+track-group-solo = Solo del gruppo
+track-group-unsolo = Disattiva solo del gruppo
+track-group-reorder = Riordina il gruppo { $group }
+track-group-track-count = { $count ->
+    [one] 1 traccia
+   *[other] { $count } tracce
+}
+track-group-route-to-bus = Invia i membri del gruppo a un bus…
+track-group-route-title = Invia le tracce di { $group } a
+track-group-route-new-bus = Nuovo bus “{ $group }”
+track-group-delete = Elimina gruppo
+track-group-delete-with-tracks = Elimina gruppo e le sue tracce
+track-group-delete-with-tracks-title = Eliminare { $group } e le sue tracce?
+track-group-delete-with-tracks-body = { $count ->
+    [one] Verrà eliminata 1 traccia con clip, strumento, effetti e automazione. Se contiene plugin esterni, non potrà essere ripristinata con Annulla.
+   *[other] Verranno eliminate { $count } tracce con clip, strumenti, effetti e automazione. Se una di esse contiene plugin esterni, non potranno essere ripristinate con Annulla.
+}
+track-group-none-active-title = Nessun gruppo di tracce selezionato
+track-group-none-active = Seleziona un gruppo, o una traccia di un gruppo, e riprova.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

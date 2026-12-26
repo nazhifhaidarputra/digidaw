@@ -11,6 +11,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 import 'plugin.dart';
 import 'project.dart';
 import 'timeline.dart';
+import 'track_group.dart';
 part 'pattern.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `note_ids`

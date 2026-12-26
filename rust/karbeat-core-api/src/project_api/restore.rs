@@ -15,8 +15,8 @@ use karbeat_audio::{
 };
 use karbeat_core::{
     core::project::{
-        ApplicationState, GeneratorInstanceType, LoopRegion, PunchRegion, mixer::MixerChannel,
-        plugin::PluginInstance,
+        ApplicationState, GeneratorInstanceType, GroupSwitches, LoopRegion, PunchRegion,
+        mixer::MixerChannel, plugin::PluginInstance,
     },
     heap::schedule_release_to_os,
 };
@@ -101,6 +101,7 @@ fn seed(channel: &MixerChannel) -> MixerChannelSeed {
         mute: channel.mute,
         solo: channel.solo,
         inverted_phase: channel.inverted_phase,
+        group: GroupSwitches::default(),
     }
 }
 
@@ -153,7 +154,13 @@ pub(super) fn hydration_command(
             .mixer
             .channels
             .iter()
-            .map(|(id, channel)| (id, seed(&channel.channel)))
+            .map(|(id, channel)| {
+                let seed = MixerChannelSeed {
+                    group: app.group_switches_of(id),
+                    ..seed(&channel.channel)
+                };
+                (id, seed)
+            })
             .collect(),
         bus_channels: app
             .mixer

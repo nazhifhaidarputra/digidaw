@@ -3,6 +3,8 @@ use slotmap::{Key, KeyData, new_key_type};
 new_key_type! {
     /// Generation-aware key for a project track.
     pub struct TrackId;
+    /// Generation-aware key for a group of tracks.
+    pub struct TrackGroupId;
     /// Generation-aware key for a clip in the project clip pool.
     pub struct ClipId;
     /// Generation-aware key for an automation lane.
@@ -103,6 +105,7 @@ macro_rules! impl_key_handle {
 
 impl_key_handle!(
     TrackId,
+    TrackGroupId,
     ClipId,
     AutomationId,
     AutomationPointId,

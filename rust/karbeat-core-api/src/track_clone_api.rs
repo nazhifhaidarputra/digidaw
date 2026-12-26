@@ -191,6 +191,7 @@ pub fn create_track_clone(
             track.generator = generator;
         }
         track.name = name;
+        track.group = captured.source.group;
         track.color = captured.source.color.clone();
         track.track_type = captured.source.track_type.clone();
         track.input = TrackInputSettings {

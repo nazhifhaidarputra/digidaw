@@ -22,8 +22,12 @@ mod document;
 mod v1;
 mod v2;
 mod v3;
+mod v3_1;
 
-use std::io::{Read, Seek, Write};
+use std::{
+    fmt,
+    io::{Read, Seek, Write},
+};
 
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
@@ -47,52 +51,86 @@ pub enum ProjectFormatVersion {
     /// `project.json` holds `{"version": 3, "project": …}`. Audio clips that follow the tempo
     /// measure their content, envelope, and modulation in subticks.
     V3,
+    /// V3 with track groups. A minor version: the layout is v3's with fields added, and builds
+    /// that only know v3 open it without the groups.
+    V3_1,
+}
+
+impl fmt::Display for ProjectFormatVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        FormatManifest::from(*self).fmt(f)
+    }
 }
 
 impl ProjectFormatVersion {
     /// Version written by this build.
-    pub const CURRENT: Self = Self::V3;
+    pub const CURRENT: Self = Self::V3_1;
 
-    /// Number stored in `format.json` and in the payload.
-    pub fn number(self) -> u32 {
+    /// Major and minor number stored in `format.json` and in the payload.
+    pub fn numbers(self) -> (u32, u32) {
         match self {
-            Self::V1 => 1,
-            Self::V2 => 2,
-            Self::V3 => 3,
+            Self::V1 => (1, 0),
+            Self::V2 => (2, 0),
+            Self::V3 => (3, 0),
+            Self::V3_1 => (3, 1),
         }
     }
 
-    /// The version stored as `number`; `None` for versions this build does not know.
-    pub fn from_number(number: u32) -> Option<Self> {
-        match number {
-            1 => Some(Self::V1),
-            2 => Some(Self::V2),
-            3 => Some(Self::V3),
+    /// The version stored as `major` and `minor`; `None` for versions this build does not know.
+    pub fn from_numbers(major: u32, minor: u32) -> Option<Self> {
+        match (major, minor) {
+            (1, 0) => Some(Self::V1),
+            (2, 0) => Some(Self::V2),
+            (3, 0) => Some(Self::V3),
+            (3, 1) => Some(Self::V3_1),
             _ => None,
         }
     }
+}
 
-    /// The version `number` names, or an error telling the user to update.
-    fn supported(number: u32) -> anyhow::Result<Self> {
-        Self::from_number(number).with_context(|| {
+/// Contents of `format.json`, and the version fields of the payload from v3 on.
+#[derive(Serialize, Deserialize, Clone, Copy)]
+struct FormatManifest {
+    version: u32,
+    /// Absent before v3.1.
+    #[serde(default)]
+    minor: u32,
+}
+
+impl From<ProjectFormatVersion> for FormatManifest {
+    fn from(version: ProjectFormatVersion) -> Self {
+        let (version, minor) = version.numbers();
+        Self { version, minor }
+    }
+}
+
+impl fmt::Display for FormatManifest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.minor {
+            0 => write!(f, "{}", self.version),
+            minor => write!(f, "{}.{minor}", self.version),
+        }
+    }
+}
+
+impl FormatManifest {
+    /// The version this names, or an error telling the user to update.
+    fn supported(self) -> anyhow::Result<ProjectFormatVersion> {
+        ProjectFormatVersion::from_numbers(self.version, self.minor).with_context(|| {
             format!(
-                "This project uses format version {number}, which is newer than this version of \
+                "This project uses format version {self}, which is newer than this version of \
                  DigiDAW supports ({}). Update DigiDAW to open it.",
-                Self::CURRENT.number()
+                ProjectFormatVersion::CURRENT
             )
         })
     }
 }
 
-/// Contents of `format.json`.
-#[derive(Serialize, Deserialize)]
-struct FormatManifest {
-    version: u32,
-}
-
 /// The migration steps, oldest source version first, linked into one chain.
 pub(crate) fn migration_chain() -> MigrationHandler {
-    MigrationHandler::new(Box::new(v1::V1ToV2)).then(MigrationHandler::new(Box::new(v2::V2ToV3)))
+    MigrationHandler::new(Box::new(v1::V1ToV2))
+        .then(MigrationHandler::new(Box::new(v2::V2ToV3)))
+        .then(MigrationHandler::new(Box::new(v3_1::V3ToV3_1)))
 }
 
 /// Loads a project archive of any supported version as current state, and writes the
@@ -114,7 +152,7 @@ impl ProjectMigrator {
         let manifest: FormatManifest =
             serde_json::from_slice(&bytes).context("Failed to read the project format version")?;
         Ok(Self {
-            version: ProjectFormatVersion::supported(manifest.version)?,
+            version: manifest.supported()?,
         })
     }
 
@@ -134,9 +172,13 @@ impl ProjectMigrator {
         let document = match self.version {
             ProjectFormatVersion::V1 => v1::V1Loader::read(archive)?,
             ProjectFormatVersion::V2 => v2::V2Loader::read(archive)?,
-            ProjectFormatVersion::V3 => v3::V3Loader::read(archive)?,
+            ProjectFormatVersion::V3 | ProjectFormatVersion::V3_1 => {
+                v3::V3Loader::read(archive, self.version)?
+            }
         };
-        migration_chain().upgrade(document)?.into_state()
+        let mut state = migration_chain().upgrade(document)?.into_state()?;
+        state.repair_track_groups();
+        Ok(state)
     }
 
     /// Writes the format manifest and the project payload in the current version.
@@ -149,9 +191,7 @@ impl ProjectMigrator {
         options: SimpleFileOptions,
     ) -> anyhow::Result<()> {
         let payload = v3::V3Loader::encode(state)?;
-        let manifest = serde_json::to_vec(&FormatManifest {
-            version: ProjectFormatVersion::CURRENT.number(),
-        })?;
+        let manifest = serde_json::to_vec(&FormatManifest::from(ProjectFormatVersion::CURRENT))?;
         zip.start_file(FORMAT_ENTRY, options)?;
         zip.write_all(&manifest)?;
         zip.start_file(v3::V3Loader::ENTRY, options)?;

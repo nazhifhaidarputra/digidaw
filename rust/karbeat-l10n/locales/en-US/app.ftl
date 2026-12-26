@@ -157,3 +157,6 @@ app-update-error-install = The installer stopped with exit code { $code }.
 app-update-error-cancelled = The download was cancelled.
 app-update-error-not-ready = The update is not installed yet.
 app-update-error-restart = Could not start the new version: { $reason }
+app-tracks-group-edit-failed = Could not change the track group
+app-tracks-clone-other-lanes-title = Clips stay on their own tracks
+app-tracks-clone-other-lanes = These clips were copied from several tracks, so they can only be pasted onto those same tracks. Click one of them and paste again.

@@ -8,6 +8,7 @@ import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/src/rust/api/session.dart';
 import 'package:karbeat/src/rust/frb_generated.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -241,13 +242,16 @@ void main() {
     test('places the copy directly after the selection end', () async {
       final container = await _container();
       when(
-        () => api.crateApiTrackDuplicateClipGroups(
+        () => api.crateApiSessionDuplicateClips(
           ctx: any(named: 'ctx'),
-          trackId: 1,
-          clipIds: any(named: 'clipIds'),
-          groupStartTimes: any(named: 'groupStartTimes'),
+          clips: any(named: 'clips'),
+          deltaTicks: any(named: 'deltaTicks'),
         ),
-      ).thenAnswer((_) async => [_clip(20, 2880), _clip(21, 3840)]);
+      ).thenAnswer(
+        (_) async => [
+          UiLaneClips(trackId: 1, clips: [_clip(20, 2880), _clip(21, 4320)]),
+        ],
+      );
 
       final notifier = container.read(trackListStateProvider.notifier)
         ..selectClips(trackId: 1, clipIds: [10, 11]);
@@ -255,18 +259,70 @@ void main() {
       final result = await notifier.duplicateSelectedClips();
 
       expect(result.isOk(), isTrue);
-      final starts =
-          verify(
-                () => api.crateApiTrackDuplicateClipGroups(
-                  ctx: any(named: 'ctx'),
-                  trackId: 1,
-                  clipIds: any(named: 'clipIds'),
-                  groupStartTimes: captureAny(named: 'groupStartTimes'),
-                ),
-              ).captured.single
-              as List<int>;
-      expect(starts, [2880]);
+      final delta = verify(
+        () => api.crateApiSessionDuplicateClips(
+          ctx: any(named: 'ctx'),
+          clips: any(named: 'clips'),
+          deltaTicks: captureAny(named: 'deltaTicks'),
+        ),
+      ).captured.single;
+      // From the first clip's start at 480 to the last one's end at 2880.
+      expect(delta, 2400);
       expect(container.read(trackListStateProvider).selectedClipIds, [20, 21]);
+    });
+  });
+
+  group('pasting clips', () {
+    test('shows and selects the clips of every track', () async {
+      final container = await _container();
+      final project = container.read(projectProvider.notifier);
+      final lead = container.read(projectProvider).requireValue.tracks[1]!;
+      project.upsertTrack(2, lead.copyWith(id: 2, clips: [], orderIdx: 1));
+      when(
+        () => api.crateApiSessionPasteClips(
+          ctx: any(named: 'ctx'),
+          targetTrackId: 1,
+          pasteStartTick: 3840,
+        ),
+      ).thenAnswer(
+        (_) async => [
+          UiLaneClips(trackId: 1, clips: [_clip(20, 3840)]),
+          UiLaneClips(trackId: 2, clips: [_clip(21, 4800)]),
+        ],
+      );
+
+      final result = await container
+          .read(trackListStateProvider.notifier)
+          .pasteClips(targetTrackId: 1, pasteStartTick: 3840);
+
+      expect(result.isOk(), isTrue);
+      final tracks = container.read(projectProvider).requireValue.tracks;
+      expect(tracks[1]!.clips.map((clip) => clip.id), [10, 11, 20]);
+      expect(tracks[2]!.clips.map((clip) => clip.id), [21]);
+      expect(
+        container.read(trackListStateProvider).selectedClips,
+        IMap({
+          1: [20].lock,
+          2: [21].lock,
+        }),
+      );
+    });
+
+    test('explains that clips of several tracks stay on theirs', () async {
+      final container = await _container();
+      when(
+        () => api.crateApiSessionPasteClips(
+          ctx: any(named: 'ctx'),
+          targetTrackId: 1,
+          pasteStartTick: 0,
+        ),
+      ).thenAnswer((_) async => throw const UiClipCloneError.otherLanes());
+
+      final result = await container
+          .read(trackListStateProvider.notifier)
+          .pasteClips(targetTrackId: 1, pasteStartTick: 0);
+
+      expect(result.err().toString(), contains('copied from several tracks'));
     });
   });
 

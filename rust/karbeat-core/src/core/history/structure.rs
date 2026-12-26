@@ -19,7 +19,7 @@ use crate::{
         GeneratorInstance, GeneratorInstanceType, MixerChannel, MixerState, RoutingConnection,
         RoutingNode, TrackMixerChannel,
     },
-    shared::id::{BusId, EffectId, GeneratorId, GraphNodeId, TrackId},
+    shared::id::{BusId, EffectId, GeneratorId, GraphNodeId, TrackGroupId, TrackId},
 };
 
 fn generator_name(generator: &mut GeneratorInstance) -> &mut Option<String> {
@@ -34,6 +34,13 @@ pub(super) struct TrackParts {
     track: AudioTrack,
     /// Name of the generator both sides have.
     generator_name: Option<Option<String>>,
+}
+
+impl TrackParts {
+    /// The group the track is in on the other side.
+    pub(super) fn group(&self) -> Option<TrackGroupId> {
+        self.track.group
+    }
 }
 
 impl InParts for AudioTrack {

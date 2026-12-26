@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:karbeat/app/providers/background_jobs_provider.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/app/providers/track_group_state.dart';
 import 'package:karbeat/app/providers/transport_state.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/features/track/view/track_group_header.dart';
 import 'package:karbeat/features/track/view/track_header.dart';
 import 'package:karbeat/features/track/view/track_height_control.dart';
 import 'package:karbeat/features/track/view/track_list_screen.dart';
@@ -15,6 +17,7 @@ import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/src/rust/api/track_group.dart';
 import 'package:karbeat/src/rust/frb_generated.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -101,9 +104,10 @@ class _BackgroundJobsNotifier extends BackgroundJobsNotifier {
 }
 
 void main() {
+  final api = _MockRustLibApi();
+
   setUpAll(() {
     registerFallbackValue(_MockDawContext());
-    final api = _MockRustLibApi();
     when(
       () => api.crateApiWaveformGetWaveformHandlesForTrack(
         ctx: any(named: 'ctx'),
@@ -209,5 +213,102 @@ void main() {
     await tester.tap(find.byTooltip(tr('track-height-reset')));
     await tester.pump();
     expect(rowOf(tester, 1).height, original);
+  });
+
+  /// Puts tracks 2 and 3 into a group.
+  Future<void> groupTracks(WidgetTester tester) async {
+    final tracks = container.read(projectProvider).requireValue.tracks;
+    container.read(projectProvider.notifier)
+      ..setTrackGroups(const {
+        9: UiTrackGroup(
+          id: 9,
+          name: 'Drums',
+          color: '#804020',
+          mute: false,
+          solo: false,
+        ),
+      })
+      ..upsertTracksBulk({
+        for (final id in [2, 3]) id: tracks[id]!.copyWith(groupId: 9),
+      });
+    await tester.pump();
+  }
+
+  Rect laneOf(WidgetTester tester, int trackId) => tester.getRect(
+    find.byWidgetPredicate(
+      (widget) => widget is AudioTrackSlot && widget.trackId == trackId,
+    ),
+  );
+
+  testWidgets('headers and lanes stay level around a group', (tester) async {
+    await pumpScreen(tester);
+    await groupTracks(tester);
+    final header = tester.getRect(find.byType(TrackGroupHeader));
+    expect(header.top, rowOf(tester, 1).bottom);
+    expect(rowOf(tester, 2).top, header.bottom);
+    for (final id in [1, 2, 3, 4]) {
+      expect(laneOf(tester, id).top, rowOf(tester, id).top);
+    }
+
+    // Folded, its tracks leave both sides.
+    container.read(trackGroupProvider.notifier).toggleCollapsed(9);
+    await tester.pump();
+    expect(rowOf(tester, 4).top, header.bottom);
+    expect(laneOf(tester, 4).top, header.bottom);
+    expect(
+      find.byWidgetPredicate((w) => w is TrackHeader && w.trackId == 2),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dragging a group moves its tracks with it', (tester) async {
+    when(
+      () => api.crateApiTrackGroupMoveTrackGroup(
+        ctx: any(named: 'ctx'),
+        groupId: any(named: 'groupId'),
+        newIdx: any(named: 'newIdx'),
+      ),
+    ).thenAnswer((_) async {});
+    when(() => api.crateApiProjectGetTracks(ctx: any(named: 'ctx'))).thenAnswer(
+      (_) async => container.read(projectProvider).requireValue.tracks.unlock,
+    );
+    when(
+      () => api.crateApiTrackGroupGetTrackGroups(ctx: any(named: 'ctx')),
+    ).thenAnswer(
+      (_) async =>
+          container.read(projectProvider).requireValue.trackGroups.unlock,
+    );
+    when(
+      () => api.crateApiPatternGetPatterns(ctx: any(named: 'ctx')),
+    ).thenAnswer((_) async => {});
+    await pumpScreen(tester);
+    await groupTracks(tester);
+
+    final handle = find.descendant(
+      of: find.byType(TrackGroupHeader),
+      matching: find.byType(ArrangerDragHandle),
+    );
+    final drag = await tester.startGesture(tester.getCenter(handle));
+    await drag.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await drag.moveTo(rowOf(tester, 4).center);
+    await tester.pump();
+    // The rows already show the new order.
+    expect(rowOf(tester, 4).top, lessThan(rowOf(tester, 2).top));
+    await drag.up();
+    await tester.pump();
+    await tester.pump();
+
+    verify(
+      () => api.crateApiTrackGroupMoveTrackGroup(
+        ctx: any(named: 'ctx'),
+        groupId: 9,
+        newIdx: 2,
+      ),
+    ).called(1);
+    expect(rowOf(tester, 4).top, rowOf(tester, 1).bottom);
+    expect(rowOf(tester, 5).top, rowOf(tester, 3).bottom);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,6 +1,6 @@
 use karbeat_audio::context::DawContext;
 use karbeat_core::{
-    core::project::{Clip, ClipboardContent, Note, clip::ClipTimeUnit},
+    core::project::{ClipboardContent, LaneClips, Note, clip::ClipTimeUnit},
     shared::{ClipId, NoteId, PatternId, TrackId},
 };
 
@@ -63,33 +63,32 @@ pub fn cut_notes(
     })
 }
 
-/// Copies clips from one track into the project clipboard without changing the timeline.
-pub fn copy_clips(ctx: &mut DawContext, source_track_id: TrackId, clip_ids: &[ClipId]) {
-    if clip_ids.is_empty() {
-        return;
+/// Copies clips, listed by track, into the project clipboard without changing the timeline.
+pub fn copy_clips(ctx: &mut DawContext, lanes: &[(TrackId, Vec<ClipId>)]) {
+    if lanes.iter().any(|(_, clips)| !clips.is_empty()) {
+        ctx.app_state.unrecorded().copy_clip_lanes(lanes);
     }
-
-    let app = ctx.app_state.unrecorded();
-    let _ = app.copy_clip_batch(source_track_id, clip_ids);
 }
 
-/// Copies clips into the clipboard, removes them from the source track, and updates history.
-pub fn cut_clips(ctx: &mut DawContext, source_track_id: TrackId, clip_ids: Vec<ClipId>) {
-    if clip_ids.is_empty() {
-        return;
+/// Copies clips, listed by track, into the clipboard and removes them from their tracks as one
+/// reversible operation.
+pub fn cut_clips(ctx: &mut DawContext, lanes: &[(TrackId, Vec<ClipId>)]) {
+    if lanes.iter().any(|(_, clips)| !clips.is_empty()) {
+        ctx.edit_always("Cut Clips", |edit| edit.cut_clip_lanes(lanes));
     }
-    ctx.edit_always("Cut Clips", |edit| {
-        edit.cut_clipboard_clip_batch(source_track_id, &clip_ids);
-    });
 }
 
-/// Pastes clipboard clips relative to a destination track and timeline anchor.
+/// Pastes clipboard clips relative to a destination track and timeline anchor, and returns them by
+/// track.
+///
+/// Clips of several tracks go back to their own tracks; a destination that is none of them fails
+/// with [`ClipLaneError`](karbeat_core::core::project::ClipLaneError).
 pub fn paste_clips(
     ctx: &mut DawContext,
     target_track_id: TrackId,
-    paste_start_time: ClipTimeUnit,
-) -> anyhow::Result<Vec<Clip>> {
+    paste_start_time: &ClipTimeUnit,
+) -> anyhow::Result<Vec<LaneClips>> {
     ctx.edit("Paste Clips", |edit| {
-        edit.paste_clip_batch(target_track_id, paste_start_time)
+        edit.paste_clip_lanes(target_track_id, paste_start_time)
     })
 }

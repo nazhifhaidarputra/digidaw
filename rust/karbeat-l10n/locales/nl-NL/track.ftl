@@ -230,3 +230,41 @@ track-time-rift-length = { $bars ->
     [one] { $bars } maat
    *[other] { $bars } maten
 }
+
+## Track groups
+
+track-group-create = Tracks groeperen
+track-group-name = Groepsnaam
+track-group-default-name = Groep { $number }
+track-group-name-required = Voer een groepsnaam in
+track-group-tracks-required = Selecteer minstens één track
+track-group-now-in = Nu in { $group }
+track-group-move-to = Naar groep verplaatsen
+track-group-new = Nieuwe groep…
+track-group-remove-track = Uit { $group } verwijderen
+track-group-rename = Groep hernoemen
+track-group-change-color = Groepskleur wijzigen
+track-group-collapse = Groep inklappen
+track-group-expand = Groep uitklappen
+track-group-mute = Groep dempen
+track-group-unmute = Dempen van groep opheffen
+track-group-solo = Groep solo zetten
+track-group-unsolo = Solo van groep opheffen
+track-group-reorder = Groep { $group } verplaatsen
+track-group-track-count = { $count ->
+    [one] 1 track
+   *[other] { $count } tracks
+}
+track-group-route-to-bus = Groepsleden naar bus leiden…
+track-group-route-title = Tracks van { $group } sturen naar
+track-group-route-new-bus = Nieuwe bus “{ $group }”
+track-group-delete = Groep verwijderen
+track-group-delete-with-tracks = Groep en bijbehorende tracks verwijderen
+track-group-delete-with-tracks-title = { $group } en bijbehorende tracks verwijderen?
+track-group-delete-with-tracks-body = { $count ->
+    [one] Hiermee verwijder je 1 track met de clips, het instrument, de effecten en de automatisering. Bevat de track externe plug-ins, dan kan dit niet ongedaan worden gemaakt.
+   *[other] Hiermee verwijder je { $count } tracks met hun clips, instrumenten, effecten en automatisering. Bevat een ervan externe plug-ins, dan kan dit niet ongedaan worden gemaakt.
+}
+track-group-none-active-title = Geen trackgroep geselecteerd
+track-group-none-active = Selecteer een groep, of een track in een groep, en probeer het opnieuw.
+track-item-details-grouped = { $kind } · { $group } › { $owner }

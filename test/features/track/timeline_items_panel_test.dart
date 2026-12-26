@@ -11,6 +11,7 @@ import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/project.dart';
+import 'package:karbeat/src/rust/api/track_group.dart';
 import 'package:karbeat/src/rust/frb_generated.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -149,6 +150,26 @@ void main() {
     final intro = tester.getTopLeft(find.text('Intro'));
     final verse = tester.getTopLeft(find.text('Verse'));
     expect(intro.dy, lessThan(verse.dy));
+  });
+
+  testWidgets('names the group of the track holding a clip', (tester) async {
+    final (container, _) = await pumpPanel(tester);
+    expect(find.text('MIDI · Lead'), findsNWidgets(2));
+
+    final lead = container.read(projectProvider).requireValue.tracks[1]!;
+    container.read(projectProvider.notifier)
+      ..setTrackGroups(const {
+        9: UiTrackGroup(
+          id: 9,
+          name: 'Synths',
+          color: '#345678',
+          mute: false,
+          solo: false,
+        ),
+      })
+      ..upsertTrack(1, lead.copyWith(groupId: 9));
+    await tester.pump();
+    expect(find.text('MIDI · Synths › Lead'), findsNWidgets(2));
   });
 
   testWidgets('tapping a clip selects it and reveals it', (tester) async {

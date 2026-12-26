@@ -230,3 +230,41 @@ track-time-rift-length = { $bars ->
     [one] { $bars } Takt
    *[other] { $bars } Takte
 }
+
+## Track groups
+
+track-group-create = Spuren gruppieren
+track-group-name = Gruppenname
+track-group-default-name = Gruppe { $number }
+track-group-name-required = Gib einen Gruppennamen ein
+track-group-tracks-required = Wähle mindestens eine Spur aus
+track-group-now-in = Derzeit in { $group }
+track-group-move-to = In Gruppe verschieben
+track-group-new = Neue Gruppe…
+track-group-remove-track = Aus { $group } entfernen
+track-group-rename = Gruppe umbenennen
+track-group-change-color = Gruppenfarbe ändern
+track-group-collapse = Gruppe einklappen
+track-group-expand = Gruppe ausklappen
+track-group-mute = Gruppe stummschalten
+track-group-unmute = Stummschaltung der Gruppe aufheben
+track-group-solo = Gruppe solo schalten
+track-group-unsolo = Solo der Gruppe aufheben
+track-group-reorder = Gruppe { $group } verschieben
+track-group-track-count = { $count ->
+    [one] 1 Spur
+   *[other] { $count } Spuren
+}
+track-group-route-to-bus = Gruppenmitglieder an Bus leiten…
+track-group-route-title = Spuren von { $group } leiten an
+track-group-route-new-bus = Neuer Bus „{ $group }“
+track-group-delete = Gruppe löschen
+track-group-delete-with-tracks = Gruppe und ihre Spuren löschen
+track-group-delete-with-tracks-title = { $group } und ihre Spuren löschen?
+track-group-delete-with-tracks-body = { $count ->
+    [one] Dadurch wird 1 Spur mit ihren Clips, ihrem Instrument, ihren Effekten und ihrer Automation gelöscht. Enthält sie externe Plugins, lässt sich das nicht rückgängig machen.
+   *[other] Dadurch werden { $count } Spuren mit ihren Clips, Instrumenten, Effekten und ihrer Automation gelöscht. Enthält eine davon externe Plugins, lässt sich das nicht rückgängig machen.
+}
+track-group-none-active-title = Keine Spurgruppe ausgewählt
+track-group-none-active = Wähle eine Gruppe oder eine Spur in einer Gruppe aus und versuche es erneut.
+track-item-details-grouped = { $kind } · { $group } › { $owner }
