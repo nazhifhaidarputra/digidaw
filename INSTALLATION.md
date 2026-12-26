@@ -102,7 +102,7 @@ Windows 10 or 11, 64-bit. Each release has two Windows files, each with a `.sha2
 | File | Installs to |
 | --- | --- |
 | `digidaw-<version>-windows-x64-setup.exe` | `C:\Program Files\DigiDAW`, for all users |
-| `digidaw-<version>-windows-x64.zip` | Nowhere: extract it and run `karbeat.exe` |
+| `digidaw-<version>-windows-x64.zip` | Nowhere: extract it and run `digidaw.exe` |
 
 Both carry everything DigiDAW needs: the app, Rubber Band, and the Visual C++ runtime, so you do not need to install the Visual C++ Redistributable.
 

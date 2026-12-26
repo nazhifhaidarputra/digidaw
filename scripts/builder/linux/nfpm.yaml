@@ -26,7 +26,7 @@ contents:
     dst: /opt/digidaw
     type: tree
     expand: true
-  - src: /opt/digidaw/karbeat
+  - src: /opt/digidaw/digidaw
     dst: /usr/bin/digidaw
     type: symlink
   # Named after the application ID, which the app's windows report, so desktops match

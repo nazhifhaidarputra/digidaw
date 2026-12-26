@@ -200,7 +200,7 @@ jobs:
             `C:\Program Files\DigiDAW`, adds it to the Start menu, and can be removed from
             **Settings → Apps**. Installing a newer version over it upgrades it in place.
           - **Without installing:** extract `digidaw-<version>-windows-x64.zip` into a folder and run
-            `karbeat.exe` from it. Keep the files together: the DLLs next to the exe are part of DigiDAW.
+            `digidaw.exe` from it. Keep the files together: the DLLs next to the exe are part of DigiDAW.
 
           The builds are not signed yet, so Windows SmartScreen may warn the first time; choose
           **More info → Run anyway**. WASAPI and ASIO audio devices are supported, and VST3 and CLAP

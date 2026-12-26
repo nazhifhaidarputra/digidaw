@@ -31,7 +31,7 @@ case "${1:-}" in
 esac
 
 echo -e "\033[1;36m==> [DigiDAW Uninstall] Removing app...\033[0m"
-if [ -L "$LAUNCHER" ] && [ "$(readlink "$LAUNCHER")" = "$INSTALL_DIR/karbeat" ]; then
+if [ -L "$LAUNCHER" ] && [ "$(readlink "$LAUNCHER")" = "$INSTALL_DIR/digidaw" ]; then
     rm -f "$LAUNCHER"
 fi
 rm -f "${DESKTOP_ENTRIES[@]}" "$ICON"

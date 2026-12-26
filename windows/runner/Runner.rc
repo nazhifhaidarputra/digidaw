@@ -90,11 +90,13 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "app.digidaw" "\0"
-            VALUE "FileDescription", "karbeat" "\0"
+            VALUE "FileDescription", "DigiDAW" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "karbeat" "\0"
+            VALUE "InternalName", "digidaw" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2025 DigiDAW. All rights reserved." "\0"
-            VALUE "OriginalFilename", "karbeat.exe" "\0"
+            VALUE "OriginalFilename", "digidaw.exe" "\0"
+            // Names the settings folder, %APPDATA%\app.digidaw\karbeat. Changing it would leave
+            // the settings and crash recovery data of existing users behind.
             VALUE "ProductName", "karbeat" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

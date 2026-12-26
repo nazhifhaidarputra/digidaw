@@ -3,7 +3,7 @@
 ;
 ;   ISCC.exe /DAppVersion=<version> /DBundleDir=<bundle> /DOutputDir=<dist> scripts\installer\digidaw.iss
 ;
-; It installs the whole bundle (karbeat.exe, its DLLs including the Visual C++ runtime, and the
+; It installs the whole bundle (digidaw.exe, its DLLs including the Visual C++ runtime, and the
 ; data folder) into one folder, Program Files\DigiDAW by default, adds Start menu and optional
 ; desktop shortcuts, and registers an uninstaller. Settings and crash recovery data live in the
 ; user's AppData and are kept on uninstall.
@@ -22,7 +22,7 @@
 #endif
 
 #define AppName "DigiDAW"
-#define AppExe "karbeat.exe"
+#define AppExe "digidaw.exe"
 
 [Setup]
 ; Identifies the installation for upgrades and uninstall. Never change it.
@@ -64,6 +64,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [InstallDelete]
 ; An upgrade replaces the bundle as a whole, so files a newer version dropped do not linger.
 Type: filesandordirs; Name: "{app}\data"
+; The executable of versions up to 0.10, before it was renamed to digidaw.exe.
+Type: files; Name: "{app}\karbeat.exe"
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

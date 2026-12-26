@@ -9,7 +9,7 @@ const _digest =
     '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
 
 InstallTarget _target({
-  String executable = '/opt/digidaw/karbeat',
+  String executable = '/opt/digidaw/digidaw',
   String? appImage,
   String package = '/tmp/update/package',
 }) => (
@@ -125,7 +125,7 @@ void main() {
       expect(plan.restart.executable, '/bin/sh');
       expect(plan.restart.arguments.sublist(3), [
         '4242',
-        '/opt/digidaw/karbeat',
+        '/opt/digidaw/digidaw',
         '',
         '',
         '',
@@ -160,17 +160,17 @@ void main() {
     test('an archive is staged next to its folder and swapped in later', () {
       final plan = planInstall(
         AppDistribution.archive,
-        _target(executable: '/home/me/.local/share/digidaw/karbeat'),
+        _target(executable: '/home/me/.local/share/digidaw/digidaw'),
       )!;
 
       expect(plan.install.single.arguments.sublist(3), [
         '/tmp/update/package',
         '/home/me/.local/share/.digidaw-install.new',
-        'karbeat',
+        'digidaw',
       ]);
       expect(plan.restart.arguments.sublist(3), [
         '4242',
-        '/home/me/.local/share/digidaw/karbeat',
+        '/home/me/.local/share/digidaw/digidaw',
         '/home/me/.local/share/.digidaw-install.new',
         '/home/me/.local/share/digidaw',
         '/home/me/.local/share/.digidaw-install.old',
@@ -181,7 +181,7 @@ void main() {
       final plan = planInstall(
         AppDistribution.windowsInstaller,
         _target(
-          executable: r'C:\Program Files\DigiDAW\karbeat.exe',
+          executable: r'C:\Program Files\DigiDAW\digidaw.exe',
           package: r'C:\Temp\digidaw-0.11.0-windows-x64-setup.exe',
         ),
       )!;
@@ -200,7 +200,7 @@ void main() {
       expect(
         script,
         endsWith(
-          "Start-Process -FilePath 'C:\\Program Files\\DigiDAW\\karbeat.exe'\n",
+          "Start-Process -FilePath 'C:\\Program Files\\DigiDAW\\digidaw.exe'\n",
         ),
       );
     });
@@ -209,7 +209,7 @@ void main() {
       final plan = planInstall(
         AppDistribution.windowsPortable,
         _target(
-          executable: r"D:\Tools\Bob's DigiDAW\karbeat.exe",
+          executable: r"D:\Tools\Bob's DigiDAW\digidaw.exe",
           package: r'C:\Temp\digidaw.zip',
         ),
       )!;
@@ -220,14 +220,14 @@ void main() {
         extract,
         contains(r"-DestinationPath 'C:\Temp\digidaw.zip.contents'"),
       );
-      expect(extract, contains("'karbeat.exe'"));
+      expect(extract, contains("'digidaw.exe'"));
       final restart = _powerShellScript(plan.restart);
       // A quote in a path is doubled inside the PowerShell literal.
       expect(restart, contains(r"-Destination 'D:\Tools\Bob''s DigiDAW'"));
       expect(
         restart,
         contains(
-          r"Start-Process -FilePath 'D:\Tools\Bob''s DigiDAW\karbeat.exe'",
+          r"Start-Process -FilePath 'D:\Tools\Bob''s DigiDAW\digidaw.exe'",
         ),
       );
     });
@@ -274,24 +274,24 @@ void main() {
 
     test('the archive swaps the app folder once the app has exited', () async {
       final folder = Directory('${root.path}/digidaw')..createSync();
-      File('${folder.path}/karbeat').writeAsStringSync('old');
+      File('${folder.path}/digidaw').writeAsStringSync('old');
       File('${folder.path}/stale.so').writeAsStringSync('old');
       final contents = Directory('${root.path}/contents')..createSync();
-      for (final name in ['karbeat', 'install.sh', 'uninstall.sh']) {
+      for (final name in ['digidaw', 'install.sh', 'uninstall.sh']) {
         File('${contents.path}/$name').writeAsStringSync('new');
       }
-      await Process.run('chmod', ['+x', '${contents.path}/karbeat']);
+      await Process.run('chmod', ['+x', '${contents.path}/digidaw']);
       final archive = '${root.path}/digidaw-0.11.0-linux-x64.tar.gz';
       await Process.run('tar', ['-czf', archive, '-C', contents.path, '.']);
       final plan = planInstall(
         AppDistribution.archive,
-        _target(executable: '${folder.path}/karbeat', package: archive),
+        _target(executable: '${folder.path}/digidaw', package: archive),
       )!;
 
       final installed = await _run(plan.install.single);
       expect(installed.exitCode, 0, reason: '${installed.stderr}');
       // Nothing changes under the running app.
-      expect(File('${folder.path}/karbeat').readAsStringSync(), 'old');
+      expect(File('${folder.path}/digidaw').readAsStringSync(), 'old');
       expect(
         Directory('${root.path}/.digidaw-install.new').existsSync(),
         isTrue,
@@ -304,7 +304,7 @@ void main() {
       final restarted = await Process.run(plan.restart.executable, arguments);
 
       expect(restarted.exitCode, 0, reason: '${restarted.stderr}');
-      expect(File('${folder.path}/karbeat').readAsStringSync(), 'new');
+      expect(File('${folder.path}/digidaw').readAsStringSync(), 'new');
       expect(File('${folder.path}/uninstall.sh').existsSync(), isTrue);
       expect(File('${folder.path}/install.sh').existsSync(), isFalse);
       expect(File('${folder.path}/stale.so').existsSync(), isFalse);
@@ -326,7 +326,7 @@ void main() {
       await Process.run('tar', ['-czf', archive, '-C', contents.path, '.']);
       final plan = planInstall(
         AppDistribution.archive,
-        _target(executable: '${root.path}/digidaw/karbeat', package: archive),
+        _target(executable: '${root.path}/digidaw/digidaw', package: archive),
       )!;
 
       final installed = await _run(plan.install.single);

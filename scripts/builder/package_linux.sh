@@ -39,7 +39,7 @@ fail() {
 }
 wants() { [[ "$FORMATS" == *" $1 "* ]]; }
 
-if [ -z "$BUNDLE_DIR" ] || [ ! -x "$BUNDLE_DIR/karbeat" ]; then
+if [ -z "$BUNDLE_DIR" ] || [ ! -x "$BUNDLE_DIR/digidaw" ]; then
     fail "No release bundle at ${1:-build/linux/x64/release/bundle}; run build_linux.sh first."
 fi
 case "$(uname -m)" in

@@ -20,7 +20,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 warn() { echo -e "\033[1;33m==> WARNING: $*\033[0m"; }
 error() { echo -e "\033[1;31m==> ERROR: $*\033[0m"; }
 
-if [ ! -x "$APP_DIR/karbeat" ]; then
+if [ ! -x "$APP_DIR/digidaw" ]; then
     error "Run this script from the extracted DigiDAW release folder."
     exit 1
 fi
@@ -190,7 +190,7 @@ if have ldd; then
     # at runtime or that never load on Linux. LD_LIBRARY_PATH lets ldd resolve
     # the libraries shipped next to the executable.
     LDD_OUTPUT="$(
-        CHECK_FILES=("$APP_DIR/karbeat")
+        CHECK_FILES=("$APP_DIR/digidaw")
         for library in libapp.so libkarbeat_flutter_ffi.so libflutter_linux_gtk.so; do
             if [ -e "$APP_DIR/lib/$library" ]; then
                 CHECK_FILES+=("$APP_DIR/lib/$library")
@@ -273,7 +273,7 @@ fi
 # argument escapes the reserved characters, hence the doubled backslashes.
 # shellcheck disable=SC2016 # sed escapes, not shell expansion
 EXEC_PATH_ESCAPED="$(
-    printf '%s' "$INSTALL_DIR/karbeat" |
+    printf '%s' "$INSTALL_DIR/digidaw" |
         sed 's/\\/\\\\/g; s/"/\\\\"/g; s/\$/\\\\$/g; s/`/\\\\`/g'
 )"
 
@@ -299,7 +299,7 @@ if have update-desktop-database; then
 fi
 
 LAUNCHER_CREATED=true
-if ln -sfn "$INSTALL_DIR/karbeat" "$BIN_DIR/digidaw"; then
+if ln -sfn "$INSTALL_DIR/digidaw" "$BIN_DIR/digidaw"; then
     case ":$PATH:" in
         *":$BIN_DIR:"*) ;;
         *) echo -e "\033[1;33m==> NOTE: $BIN_DIR is not on your PATH; add it to run 'digidaw' from a terminal.\033[0m" ;;

@@ -163,6 +163,10 @@ if (-not (Test-Path $DistDir)) {
     New-Item -ItemType Directory -Path $DistDir | Out-Null
 }
 
+# A build folder from before the executable was renamed still holds the old one, which would be
+# packaged with the new one.
+Remove-Item -LiteralPath (Join-Path $BuildDir "karbeat.exe") -Force -ErrorAction SilentlyContinue
+
 # The vcpkg DLLs (rubberband and its dependencies) are installed next to the exe by
 # windows/runner/CMakeLists.txt. The Visual C++ runtime is added here, app-locally, from the
 # redistributable folder of the Visual Studio that built the app, so the versions match.
@@ -203,7 +207,7 @@ function Write-Checksum([string]$File) {
 
 Get-ChildItem -LiteralPath $DistDir -Filter "digidaw-*-windows-x64*" | Remove-Item -Force
 
-# The app reads its package from a `distribution` file next to karbeat.exe (Settings > Info).
+# The app reads its package from a `distribution` file next to digidaw.exe (Settings > Info).
 # Each package gets its own, so the build folder itself carries none.
 function New-DistributionMarker([string]$Marker) {
     $Dir = Join-Path $DistDir ".distribution-$Marker"

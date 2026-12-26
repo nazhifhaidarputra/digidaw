@@ -115,7 +115,7 @@ _Rig _rig({
       updateHostProvider.overrideWithValue((
         supported: supported,
         processId: 7,
-        executable: '/home/me/.local/share/digidaw/karbeat',
+        executable: '/home/me/.local/share/digidaw/digidaw',
         appImage: null,
       )),
       releaseFeedProvider.overrideWithValue(feed),
