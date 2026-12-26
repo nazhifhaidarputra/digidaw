@@ -1,4 +1,4 @@
-use karbeat_plugin_api::types::BusConfig;
+use karbeat_plugin_api::{traits::AudioPlugin, types::BusConfig};
 use karbeat_plugins::registry::PluginFactory;
 
 use crate::{
@@ -8,6 +8,25 @@ use crate::{
 use karbeat_core::core::project::plugin::PluginInstance;
 use std::slice::from_ref;
 
+/// Builds a first-party plugin with `plugin`'s saved state and parameters, for its values only.
+pub fn restore_builtin_plugin(
+    factory: PluginFactory,
+    plugin: &PluginInstance,
+) -> Box<dyn AudioPlugin> {
+    let mut restored = factory();
+    if plugin.plugin_state.is_empty() {
+        // Without captured state the spec values are all that was persisted.
+        for spec in &plugin.parameter_specs {
+            restored.set_parameter(spec.id, spec.value as f32);
+        }
+    } else {
+        // Saving stores the registry's specs beside the state, and their values are the
+        // defaults, so applying them as well would undo every restored edit.
+        restored.set_state(&plugin.plugin_state);
+    }
+    restored
+}
+
 /// Builds a first-party plugin processor restored to `plugin`'s saved state and parameters.
 pub fn prepare_builtin_plugin(
     factory: PluginFactory,
@@ -15,17 +34,7 @@ pub fn prepare_builtin_plugin(
     sample_rate: u32,
     block_size: usize,
 ) -> (PluginBox, PreparedPluginTelemetry) {
-    let mut prepared = factory();
-    if plugin.plugin_state.is_empty() {
-        // Without captured state the spec values are all that was persisted.
-        for spec in &plugin.parameter_specs {
-            prepared.set_parameter(spec.id, spec.value as f32);
-        }
-    } else {
-        // Saving stores the registry's specs beside the state, and their values are the
-        // defaults, so applying them as well would undo every restored edit.
-        prepared.set_state(&plugin.plugin_state);
-    }
+    let mut prepared = restore_builtin_plugin(factory, plugin);
     // Applying saved values is not a user edit. Automation must be able to drive them again.
     prepared.clear_parameter_overrides();
     prepared.prepare(sample_rate as f32, block_size.max(512));

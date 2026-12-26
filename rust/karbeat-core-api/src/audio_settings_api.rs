@@ -79,8 +79,8 @@ pub fn commit_dsp_config(
         runtime.requested_dsp.block_size = block_size;
         runtime.stream_restarting();
     }
-    ctx.app_state.audio_config.sample_rate = sample_rate;
-    ctx.app_state.audio_config.buffer_size = block_size;
+    ctx.app_state.unrecorded().audio_config.sample_rate = sample_rate;
+    ctx.app_state.unrecorded().audio_config.buffer_size = block_size;
     ctx.audio_runtime_settings.read().clone()
 }
 
@@ -176,7 +176,10 @@ pub fn select_input(
         }
     };
     let requested = RequestedInputConfig { enabled, device_id };
-    ctx.app_state.audio_config.selected_input_device = device_name;
+    ctx.app_state
+        .unrecorded()
+        .audio_config
+        .selected_input_device = device_name;
     let mut runtime = ctx.audio_runtime_settings.write();
     if runtime.requested_input != requested {
         runtime.requested_input = requested;

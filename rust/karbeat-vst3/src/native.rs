@@ -8,7 +8,7 @@ use crate::{
     instance::{MIDI_MAPPING_QUERY_COUNT, Vst3PrepareJob},
 };
 use karbeat_host_api::{
-    HostError, HostInstanceId, PluginDescriptor, PluginState, ProcessingConfig,
+    HostError, HostInstanceId, PluginDescriptor, PluginFormat, PluginState, ProcessingConfig,
     native_host::{self as shared, EditorResizeHandler, NativeBackend},
 };
 use std::{cell::RefCell, convert::Infallible, sync::atomic::AtomicBool};
@@ -31,6 +31,7 @@ thread_local! {
 static RUNTIME_READY: AtomicBool = AtomicBool::new(false);
 
 impl NativeBackend for Vst3PluginHost {
+    const FORMAT: PluginFormat = PluginFormat::Vst3;
     const LABEL: &'static str = "VST3";
     type PrepareJob = Vst3PrepareJob;
 

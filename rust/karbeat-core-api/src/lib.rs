@@ -45,6 +45,8 @@ pub mod note_api;
 pub mod pattern_api;
 /// Internal and hosted plugin lookup, parameter, command, and telemetry APIs.
 pub mod plugin_api;
+/// Undo steps for what the user changes inside external plugins.
+pub mod plugin_history_api;
 /// External plugin discovery, scanning, caching, and cancellation APIs.
 pub mod plugin_discovery_api;
 /// Project metadata, persistence, export, initialization, and hydration APIs.
@@ -83,13 +85,13 @@ pub mod transport_api;
 /// A failing step leaves the project partly reverted, so the history is cleared and the whole
 /// graph is republished before the error is returned.
 pub fn undo(ctx: &mut DawContext) -> Result<(), String> {
-    let result = ctx.history.undo(&mut ctx.app_state);
+    let result = ctx.history.undo(ctx.app_state.unrecorded());
     finish_history_step(ctx, result)
 }
 
 /// Reapplies the most recently undone history step and republishes what it changed.
 pub fn redo(ctx: &mut DawContext) -> Result<(), String> {
-    let result = ctx.history.redo(&mut ctx.app_state);
+    let result = ctx.history.redo(ctx.app_state.unrecorded());
     finish_history_step(ctx, result)
 }
 

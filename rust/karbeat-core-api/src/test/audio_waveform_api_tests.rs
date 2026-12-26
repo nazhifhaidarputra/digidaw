@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn replacing_a_source_keeps_its_clips_and_settings_and_undoes_in_one_step() {
         let (mut ctx, audio, _midi, _) = make_seeded_ctx();
-        ctx.app_state.transport.bpm = 100.0;
+        ctx.app_state.unrecorded().transport.bpm = 100.0;
         let source = add_dc_audio_source(&mut ctx);
         let clip = clip_api::add_clip(
             &mut ctx,
@@ -233,7 +233,8 @@ mod tests {
         )
         .expect("audio clip")
         .id;
-        let waveform = Arc::make_mut(&mut ctx.app_state.asset_library.source_map[source]);
+        let waveform =
+            Arc::make_mut(&mut ctx.app_state.unrecorded().asset_library.source_map[source]);
         waveform.root_note = 48;
         waveform.trim_start = 100;
         waveform.sample_mode = AudioSampleMode::Stretch;

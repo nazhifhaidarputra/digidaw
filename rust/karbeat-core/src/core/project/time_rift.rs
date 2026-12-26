@@ -198,19 +198,19 @@ impl ApplicationState {
 
     /// Moves every clip at or after `rift` later by its length. Track clip lists stay sorted,
     /// because clips keep their order.
-    pub fn open_rift_in_clips(&mut self, rift: TimeRift) {
+    pub(crate) fn open_rift_in_clips(&mut self, rift: TimeRift) {
         self.shift_clips(rift.at, rift.length);
     }
 
     /// Moves the clips behind an open `rift` back, undoing [`Self::open_rift_in_clips`].
-    pub fn close_rift_in_clips(&mut self, rift: TimeRift) {
+    pub(crate) fn close_rift_in_clips(&mut self, rift: TimeRift) {
         self.shift_clips(rift.end(), rift.length.wrapping_neg());
     }
 
     fn shift_clips(&mut self, from: u32, delta: u32) {
         let mut starts = ClipStarts::gather(&self.clips_pool);
         shift_from(&mut starts.ticks, from, delta);
-        starts.scatter(&mut self.clips_pool);
+        starts.scatter(self.clips_pool.unrecorded());
     }
 }
 

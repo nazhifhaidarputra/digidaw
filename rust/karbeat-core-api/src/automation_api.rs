@@ -3,18 +3,14 @@ use karbeat_plugin_types::{ParameterSpec, ParameterValueType};
 use karbeat_utils::types::{BipolarF64, NormalizedF64};
 
 use crate::plugin_api::get_plugin_parameter_specs;
-use karbeat_audio::{commands::AudioCommand, context::DawContext, engine::AudioMixerChannelValues};
+use karbeat_audio::{context::DawContext, engine::AudioMixerChannelValues};
 use karbeat_core::{
-    core::{
-        history::actions::AutomationRecorder,
-        project::{
-            AutomationCurveType, AutomationPoint, AutomationRegionCopy, AutomationRegionError,
-            BezierHandles, EffectAutomationTarget, MasterAutomationTarget, MixerChannel,
-            MixerChannelParamTarget, ModulationLink, ModulationLinkForOrderedLaneView,
-            ModulationSource, ResizeEdge, TEMPO_AUTOMATION_MAX_BPM, TEMPO_AUTOMATION_MIN_BPM,
-            TrackAutomationTarget,
-            automation::{AutomationLane, AutomationTarget},
-        },
+    core::project::{
+        AutomationCurveType, AutomationPoint, AutomationRegionCopy, AutomationRegionError,
+        BezierHandles, EffectAutomationTarget, MasterAutomationTarget, MixerChannel,
+        MixerChannelParamTarget, ModulationLinkForOrderedLaneView, ModulationSource, ResizeEdge,
+        TEMPO_AUTOMATION_MAX_BPM, TEMPO_AUTOMATION_MIN_BPM, TrackAutomationTarget,
+        automation::{AutomationLane, AutomationTarget},
     },
     shared::{AutomationId, AutomationRegionId, BusId, ModulationId, ModulationLinkId, TrackId},
 };
@@ -40,20 +36,11 @@ pub fn add_automation_lane_for_track(
     initial_value: Option<f64>,
 ) -> anyhow::Result<AutomationLane> {
     let initial_value = initial_normalized_value(ctx, &target, initial_value)?;
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-    let (lane, link_id) =
-        app.add_automation_lane_for_track(track_id, target, label, initial_value)?;
-    record(ctx, automation_before, "Add Automation Lane");
-
-    broadcast_modulation(ctx, link_id)?;
-
-    // Broadcast the new lane to the audio thread by its AutomationId
-    ctx.broadcast_automation_lane(lane.id, &lane);
-
-    // TODO: add history
-
-    Ok(lane)
+    ctx.edit("Add Automation Lane", |edit| {
+        let (lane, _) =
+            edit.add_automation_lane_for_track(track_id, target, label, initial_value)?;
+        Ok(lane)
+    })
 }
 
 /// Inserts an automation lane for `target` and broadcasts it to the audio thread.
@@ -67,24 +54,15 @@ pub fn add_automation_lane(
     initial_value: Option<f64>,
 ) -> anyhow::Result<(AutomationLane, ModulationLinkForOrderedLaneView)> {
     let initial_value = initial_normalized_value(ctx, &target, initial_value)?;
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-    let (lane, link_id) = app.add_automation_lane(target, label, initial_value)?;
-    record(ctx, automation_before, "Add Automation Lane");
-
-    broadcast_modulation(ctx, link_id)?;
-
-    ctx.broadcast_automation_lane(lane.id, &lane);
-
-    // Fetch the modulation link
-    let mod_link = ctx
-        .app_state
-        .modulation_links
-        .get(link_id)
-        .with_context(|| "Modulation link not found")?;
-    // TODO: add history
-
-    Ok((lane, mod_link.clone()))
+    ctx.edit("Add Automation Lane", |edit| {
+        let (lane, link_id) = edit.add_automation_lane(target, label, initial_value)?;
+        let link = edit
+            .modulation_links
+            .get(link_id)
+            .cloned()
+            .context("Modulation link not found")?;
+        Ok((lane, link))
+    })
 }
 
 /// Creates an automation lane targeting a bus mixer or bus-effect parameter.
@@ -96,20 +74,10 @@ pub fn add_automation_lane_for_bus(
     initial_value: Option<f64>,
 ) -> anyhow::Result<AutomationLane> {
     let initial_value = initial_normalized_value(ctx, &target, initial_value)?;
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let (lane, link_id) = {
-        let app = &mut ctx.app_state;
-        app.add_automation_lane_for_bus(bus_id, target, label, initial_value)?
-    };
-    record(ctx, automation_before, "Add Automation Lane");
-
-    broadcast_modulation(ctx, link_id)?;
-
-    ctx.broadcast_automation_lane(lane.id, &lane);
-
-    // TODO: add history
-
-    Ok(lane)
+    ctx.edit("Add Automation Lane", |edit| {
+        let (lane, _) = edit.add_automation_lane_for_bus(bus_id, target, label, initial_value)?;
+        Ok(lane)
+    })
 }
 
 /// Removes an automation lane from project state and the audio-thread graph.
@@ -117,35 +85,16 @@ pub fn remove_automation_lane(
     ctx: &mut DawContext,
     target: AutomationTarget,
 ) -> anyhow::Result<(AutomationId, Vec<ModulationId>, Vec<ModulationLinkId>)> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-
-    let (removed_lane, removed_sources, removed_links) = app
-        .remove_automation_lane(target)
-        .ok_or_else(|| anyhow::anyhow!("No automation lane found for this target"))?;
-    record(ctx, automation_before, "Remove Automation Lane");
-
-    let mut commands = Vec::new();
-
-    // Safest DSP tear-down order: Unplug Cable (Link) -> Destroy Generator (Source) -> Destroy Lane
-    for link_id in removed_links.iter() {
-        commands.push(AudioCommand::RemoveModulationLink(*link_id));
-    }
-
-    for source_id in removed_sources.iter() {
-        commands.push(AudioCommand::RemoveModulationSource(*source_id));
-    }
-    commands.push(AudioCommand::RemoveAutomationLane { id: removed_lane });
-
-    if !commands.is_empty() {
-        ctx.try_send_audio_command_chain(commands)?;
-    }
-
-    Ok((
-        removed_lane,
-        removed_sources.into_iter().collect(),
-        removed_links.into_iter().collect(),
-    ))
+    ctx.edit("Remove Automation Lane", |edit| {
+        let (lane, sources, links) = edit
+            .remove_automation_lane(target)
+            .context("No automation lane found for this target")?;
+        Ok((
+            lane,
+            sources.into_iter().collect(),
+            links.into_iter().collect(),
+        ))
+    })
 }
 
 /// Updates whether an automation lane is linked into playback and republishes it.
@@ -154,13 +103,9 @@ pub fn set_automation_lane_enabled(
     automation_id: AutomationId,
     enabled: bool,
 ) -> anyhow::Result<AutomationLane> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let lane = ctx
-        .app_state
-        .set_automation_lane_enabled(automation_id, enabled)?;
-    record(ctx, automation_before, "Toggle Automation Lane");
-    ctx.broadcast_automation_lane(automation_id, &lane);
-    Ok(lane)
+    ctx.edit("Toggle Automation Lane", |edit| {
+        edit.set_automation_lane_enabled(automation_id, enabled)
+    })
 }
 
 /// Adds a point to a lane and publishes the rebuilt lane to the audio thread.
@@ -170,15 +115,9 @@ pub fn add_new_automation_point(
     time_ticks: u32,
     value: NormalizedF64,
 ) -> anyhow::Result<(AutomationLane, u64)> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-    let (auto_lane, point_id) = app.add_automation_point(automation_id, time_ticks, value)?;
-    record(ctx, automation_before, "Add Automation Point");
-
-    ctx.broadcast_automation_lane(automation_id, &auto_lane);
-
-    // TODO: Add history
-    Ok((auto_lane, point_id))
+    ctx.edit("Add Automation Point", |edit| {
+        edit.add_automation_point(automation_id, time_ticks, value)
+    })
 }
 
 /// Removes one point from a lane and republishes the lane snapshot.
@@ -187,13 +126,9 @@ pub fn remove_automation_point(
     automation_id: AutomationId,
     id: u64,
 ) -> anyhow::Result<AutomationLane> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-    let lane = app.remove_automation_point(automation_id, id)?;
-    record(ctx, automation_before, "Remove Automation Point");
-
-    ctx.broadcast_automation_lane(automation_id, &lane);
-    Ok(lane)
+    ctx.edit("Remove Automation Point", |edit| {
+        edit.remove_automation_point(automation_id, id)
+    })
 }
 
 /// Changes the supplied fields of an automation point and republishes the lane snapshot.
@@ -213,22 +148,17 @@ pub fn update_automation_point(
     curve_type: Option<AutomationCurveType>,
     handles: Option<BezierHandles>,
 ) -> anyhow::Result<(AutomationLane, usize)> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-
-    let (lane, new_index) = app.update_automation_point(
-        automation_id,
-        id,
-        time_ticks,
-        value,
-        tension,
-        curve_type,
-        handles,
-    )?;
-    record(ctx, automation_before, "Edit Automation Point");
-
-    ctx.broadcast_automation_lane(automation_id, &lane);
-    Ok((lane, new_index))
+    ctx.edit("Edit Automation Point", |edit| {
+        edit.update_automation_point(
+            automation_id,
+            id,
+            time_ticks,
+            value,
+            tension,
+            curve_type,
+            handles,
+        )
+    })
 }
 
 /// Copies the curve of a lane between two ticks, with times relative to the range start.
@@ -249,14 +179,9 @@ pub fn delete_automation_range(
     start_tick: u32,
     end_tick: u32,
 ) -> anyhow::Result<AutomationLane> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let lane = ctx
-        .app_state
-        .delete_automation_range(automation_id, start_tick, end_tick)?;
-    record(ctx, automation_before, "Delete Automation Range");
-
-    ctx.broadcast_automation_lane(automation_id, &lane);
-    Ok(lane)
+    ctx.edit("Delete Automation Range", |edit| {
+        edit.delete_automation_range(automation_id, start_tick, end_tick)
+    })
 }
 
 /// Pastes a copied curve into a lane as one undo step, replacing the points under it.
@@ -271,18 +196,9 @@ pub fn paste_automation_points(
     length_ticks: u32,
     target_length: Option<u32>,
 ) -> anyhow::Result<AutomationLane> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let lane = ctx.app_state.paste_automation_points(
-        automation_id,
-        at_tick,
-        points,
-        length_ticks,
-        target_length,
-    )?;
-    record(ctx, automation_before, "Paste Automation Curve");
-
-    ctx.broadcast_automation_lane(automation_id, &lane);
-    Ok(lane)
+    ctx.edit("Paste Automation Curve", |edit| {
+        edit.paste_automation_points(automation_id, at_tick, points, length_ticks, target_length)
+    })
 }
 
 // ▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱
@@ -296,11 +212,9 @@ fn edit_regions<T>(
     label: &'static str,
     edit: impl FnOnce(&mut AutomationLane) -> Result<T, AutomationRegionError>,
 ) -> anyhow::Result<(AutomationLane, T)> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let (lane, result) = ctx.app_state.edit_automation_regions(automation_id, edit)?;
-    record(ctx, automation_before, label);
-    ctx.broadcast_automation_lane(automation_id, &lane);
-    Ok((lane, result))
+    ctx.edit(label, |project| {
+        project.edit_automation_regions(automation_id, edit)
+    })
 }
 
 /// Creates a region over a span of a lane. Points already in the span become its members.
@@ -697,15 +611,9 @@ where
 /// Add generic modulation source
 /// Inserts a modulation source into project state and queues its audio-thread counterpart.
 pub fn add_modulation_source(ctx: &mut DawContext, source: ModulationSource) -> ModulationId {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let id = {
-        let app = &mut ctx.app_state;
-        app.add_modulation_source(source.clone())
-    };
-    record(ctx, automation_before, "Add Modulation Source");
-
-    let _ = ctx.send_audio_command(AudioCommand::AddModulationSource { id, source });
-    id
+    ctx.edit_always("Add Modulation Source", |edit| {
+        edit.add_modulation_source(source)
+    })
 }
 
 /// Maps all project modulation sources into a caller-selected collection.
@@ -743,25 +651,16 @@ where
 /// with this source
 /// Removes a modulation source, its dependent links, and their audio-thread state.
 pub fn remove_modulation_source(ctx: &mut DawContext, mod_id: ModulationId) {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    {
-        let app = &mut ctx.app_state;
-        let _ = app.remove_modulation_source(mod_id);
-    }
-    record(ctx, automation_before, "Remove Modulation Source");
-    let _ = ctx.send_audio_command(AudioCommand::RemoveModulationSource(mod_id));
+    ctx.edit_always("Remove Modulation Source", |edit| {
+        edit.remove_modulation_source(mod_id);
+    });
 }
 
 /// Removes one modulation link from project and audio-thread state.
 pub fn remove_modulation_link(ctx: &mut DawContext, mod_link_id: ModulationLinkId) {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    {
-        let app = &mut ctx.app_state;
-        let _ = app.remove_modulation_link(mod_link_id);
-    }
-    record(ctx, automation_before, "Remove Modulation Link");
-
-    let _ = ctx.send_audio_command(AudioCommand::RemoveModulationLink(mod_link_id));
+    ctx.edit_always("Remove Modulation Link", |edit| {
+        edit.remove_modulation_link(mod_link_id);
+    });
 }
 
 /// Link the target param to a modulation source
@@ -773,60 +672,7 @@ pub fn link_this_param_to_controller(
     depth: f32,
     base_value: f32,
 ) -> anyhow::Result<ModulationLinkId> {
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let (id, link) = {
-        let app = &mut ctx.app_state;
-        let id = app.link_modulation(source_id, target, depth, base_value)?;
-        let link = app
-            .modulation_links
-            .get(id)
-            .map(|l| ModulationLink {
-                id,
-                source_id: l.prop.source_id,
-                target: l.prop.target.clone(),
-                depth: l.prop.depth,
-                base_value: l.prop.base_value,
-            })
-            .ok_or_else(|| anyhow::anyhow!("Link not found after insertion"))?;
-        (id, link)
-    };
-    record(ctx, automation_before, "Link Modulation");
-
-    let _ = ctx.send_audio_command(AudioCommand::AddModulationLink { id, link });
-    Ok(id)
-}
-
-fn broadcast_modulation(ctx: &mut DawContext, link_id: ModulationLinkId) -> anyhow::Result<()> {
-    let mut commands = Vec::new();
-
-    if let Some(link) = ctx.app_state.modulation_links.get(link_id) {
-        let source_id = link.prop.source_id;
-
-        if let Some(source) = ctx.app_state.modulation_sources.get(source_id) {
-            commands.push(AudioCommand::AddModulationSource {
-                id: source_id,
-                source: source.to_owned(),
-            });
-            commands.push(AudioCommand::AddModulationLink {
-                id: link_id,
-                link: link.prop.to_owned(),
-            });
-        } else {
-            commands.push(AudioCommand::RemoveModulationSource(source_id));
-            commands.push(AudioCommand::RemoveModulationLink(link_id));
-        }
-    } else {
-        commands.push(AudioCommand::RemoveModulationLink(link_id));
-    }
-
-    // Dispatch the accumulated commands
-    ctx.try_send_audio_command_chain(commands)
-}
-
-/// Records what an automation edit changed as one undo step.
-fn record(ctx: &mut DawContext, before: AutomationRecorder, label: &'static str) {
-    let action = before.finish(&ctx.app_state, label);
-    if !action.is_empty() {
-        ctx.push_history(action);
-    }
+    ctx.edit("Link Modulation", |edit| {
+        edit.link_modulation(source_id, target, depth, base_value)
+    })
 }

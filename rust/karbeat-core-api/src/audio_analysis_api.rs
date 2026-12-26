@@ -5,6 +5,7 @@
 //! work can run as a background job.
 
 use std::{
+    mem::replace,
     ops::RangeInclusive,
     sync::{
         Arc,
@@ -18,10 +19,6 @@ use karbeat_audio::context::DawContext;
 use karbeat_core::{
     core::{
         file_manager::audio_loader::CachedSamplesWriter,
-        history::{
-            HistoryAction,
-            actions::{Batch, ClipEditRecorder, ClipsMadeUnique, SourceTempo, SourceTempoChanged},
-        },
         project::{
             ApplicationState, AudioSourceId, DawSource,
             clip::{Clip, ClipTimeUnit, ResizeEdge, SUBTICKS_PER_TICK, TickScale},
@@ -427,13 +424,26 @@ pub fn sources_needing_render(ctx: &DawContext) -> Vec<AudioSourceId> {
         .collect()
 }
 
-fn tempo_state(waveform: &AudioWaveform) -> SourceTempo {
-    SourceTempo {
-        original_bpm: waveform.original_bpm,
-        sample_mode: waveform.sample_mode,
-        beat_grid: waveform.beat_grid.clone(),
-        edited: waveform.edited.clone(),
-    }
+/// Changes how a source follows the tempo and lets its clips follow the new length, as one
+/// undoable step named `label`.
+fn edit_source_tempo(
+    ctx: &mut DawContext,
+    source_id: AudioSourceId,
+    label: &'static str,
+    change: impl FnOnce(&mut AudioWaveform),
+) -> anyhow::Result<()> {
+    ctx.edit(label, |edit| {
+        let bpm = edit.transport.bpm;
+        let entry = edit
+            .asset_library
+            .source_map
+            .get_mut(source_id)
+            .context("Cannot find audio source")?;
+        let duration = [(source_id, entry.duration_scale(bpm))];
+        change(Arc::make_mut(entry));
+        edit.follow_source_durations(bpm, &duration);
+        Ok(())
+    })
 }
 
 /// Changes how a source follows the project tempo, as one undoable step. Returns whether it
@@ -452,24 +462,22 @@ pub fn set_sample_mode(
     source_id: AudioSourceId,
     mode: AudioSampleMode,
 ) -> anyhow::Result<bool> {
-    let entry = ctx
-        .app_state
-        .asset_library
-        .source_map
-        .get_mut(source_id)
-        .context("Cannot find audio source")?;
-    if entry.sample_mode == mode {
+    if waveform(ctx, source_id)?.sample_mode == mode {
         return Ok(false);
     }
     let project_bpm = ctx.app_state.transport.bpm;
-    let duration = [(source_id, entry.duration_scale(project_bpm))];
-    let waveform = Arc::make_mut(entry);
-    let previous = tempo_state(waveform);
-    waveform.sample_mode = mode;
+    edit_source_tempo(ctx, source_id, "Change Sample Mode", |waveform| {
+        enter_sample_mode(waveform, mode, project_bpm);
+    })?;
+    Ok(begin_refresh_render(ctx, source_id)?.is_some())
+}
+
+fn enter_sample_mode(waveform: &mut AudioWaveform, mode: AudioSampleMode, project_bpm: f32) {
+    let previous = replace(&mut waveform.sample_mode, mode);
     let detected = waveform.beat_grid.as_ref().map(|grid| grid.bpm);
     // An anchor only carries over between the two tempo-following modes: coming from
     // Default, a stored tempo may be a stale value from an older project.
-    let anchor = match previous.sample_mode {
+    let anchor = match previous {
         AudioSampleMode::Default => None,
         AudioSampleMode::Stretch | AudioSampleMode::Resampled => waveform.original_bpm,
     };
@@ -498,18 +506,6 @@ pub fn set_sample_mode(
     {
         waveform.edited = None;
     }
-    let clips = ctx
-        .app_state
-        .follow_source_durations(ctx.app_state.transport.bpm, &duration);
-    let rescaled = !clips.is_empty();
-    ctx.push_history(
-        SourceTempoChanged::new(source_id, previous, "Change Sample Mode").with_clips(clips),
-    );
-    ctx.broadcast_audio_source(source_id);
-    if rescaled {
-        ctx.broadcast_track_graph();
-    }
-    Ok(begin_refresh_render(ctx, source_id)?.is_some())
 }
 
 /// Sets a source's normalize, invert and reverse edits as one undoable step. Returns whether
@@ -600,13 +596,7 @@ fn change_edits(
     label: &'static str,
     change: impl FnOnce(WaveformEdits) -> WaveformEdits,
 ) -> anyhow::Result<bool> {
-    let entry = ctx
-        .app_state
-        .asset_library
-        .source_map
-        .get_mut(source_id)
-        .context("Cannot find audio source")?;
-    let current = entry
+    let current = waveform(ctx, source_id)?
         .edited
         .as_ref()
         .map(|edited| edited.edits.clone())
@@ -615,12 +605,17 @@ fn change_edits(
     if edits == current {
         return Ok(false);
     }
-    let waveform = Arc::make_mut(entry);
-    let previous = tempo_state(waveform);
-    waveform.normalized = edits.normalize;
-    replace_edits(&mut waveform.edited, edits);
-    ctx.push_history(SourceTempoChanged::new(source_id, previous, label));
-    ctx.broadcast_audio_source(source_id);
+    ctx.edit(label, |edit| {
+        let entry = edit
+            .asset_library
+            .source_map
+            .get_mut(source_id)
+            .context("Cannot find audio source")?;
+        let waveform = Arc::make_mut(entry);
+        waveform.normalized = edits.normalize;
+        replace_edits(&mut waveform.edited, edits);
+        Ok(())
+    })?;
     Ok(begin_refresh_render(ctx, source_id)?.is_some())
 }
 
@@ -781,77 +776,62 @@ pub fn stretch_resize_clips(
         return Ok(Vec::new());
     }
     let ids: Vec<ClipId> = factors.iter().map(|(id, _)| *id).collect();
-    let mut actions: Vec<Box<dyn HistoryAction>> = Vec::new();
-
-    let unique = ClipEditRecorder::begin(&ctx.app_state, "Make Clips Unique", &[], &ids);
-    let made = ctx.app_state.make_clips_unique(track_id, &ids)?;
-    let made_unique = !made.clips.is_empty();
-    if made_unique {
-        actions.push(Box::new(ClipsMadeUnique::new(
-            unique.finish(&mut ctx.app_state),
-            &made,
-        )));
-    }
-
-    let clip_edit = ClipEditRecorder::begin(&ctx.app_state, "Stretch Clips", &[track_id], &ids);
-    let mut sources = Vec::with_capacity(factors.len());
-    for (clip_id, factor) in factors {
-        let Some(DawSource::Audio(source)) = ctx
-            .app_state
-            .clips_pool
-            .get(clip_id)
-            .and_then(|clip| clip.source.clone())
-        else {
-            continue;
-        };
-        let Some(entry) = ctx.app_state.asset_library.source_map.get_mut(source) else {
-            continue;
-        };
-        let waveform = Arc::make_mut(entry);
-        let previous = tempo_state(waveform);
-        let anchor = match waveform.sample_mode {
-            AudioSampleMode::Stretch | AudioSampleMode::Resampled => waveform.original_bpm,
-            AudioSampleMode::Default => None,
+    ctx.edit("Stretch Clips", |edit| {
+        edit.make_clips_unique(track_id, &ids)?;
+        for (clip_id, factor) in factors {
+            stretch_clip(edit, track_id, clip_id, edge, factor)?;
         }
-        .or(waveform.beat_grid.as_ref().map(|grid| grid.bpm))
-        .unwrap_or(bpm);
-        // Longer audio means a slower source tempo: the anchor scales with the length.
-        let new_anchor = (anchor * factor as f32).clamp(*BPM_RANGE.start(), *BPM_RANGE.end());
-        let factor = f64::from(new_anchor / anchor);
-        waveform.sample_mode = AudioSampleMode::Stretch;
-        waveform.original_bpm = Some(new_anchor);
-        actions.push(Box::new(SourceTempoChanged::new(
-            source,
-            previous,
-            "Stretch Clip",
-        )));
-
-        let app = &mut ctx.app_state;
-        let track = app.tracks.get_mut(track_id).context("Track not found")?;
-        track.remove_clip(&clip_id)?;
-        if let Some(clip) = app.clips_pool.get_mut(clip_id) {
-            clip.time = stretched_time(&clip.time, edge, factor, bpm, sample_rate);
-            // The source now follows the tempo, so the clip counts subticks.
-            clip.follow_tempo(true, TickScale::new(bpm, sample_rate));
-        }
-        track.add_clip(clip_id, &app.clips_pool)?;
-        sources.push(source);
-    }
-    actions.push(Box::new(clip_edit.finish(&mut ctx.app_state)));
-    ctx.push_history(Batch::new("Stretch Clips", actions));
-
-    if made_unique {
-        ctx.broadcast_full_graph();
-    } else {
-        ctx.broadcast_track_graph();
-        for source in sources {
-            ctx.broadcast_audio_source(source);
-        }
-    }
+        Ok(())
+    })?;
     Ok(ids
         .iter()
         .filter_map(|id| ctx.app_state.clips_pool.get(*id).cloned())
         .collect())
+}
+
+/// Stretches one clip and its source by `factor`. Clips without a source are left alone.
+fn stretch_clip(
+    app: &mut ApplicationState,
+    track_id: TrackId,
+    clip_id: ClipId,
+    edge: ResizeEdge,
+    factor: f64,
+) -> anyhow::Result<()> {
+    let bpm = app.transport.bpm;
+    let sample_rate = app.audio_config.sample_rate;
+    let Some(DawSource::Audio(source)) = app
+        .clips_pool
+        .get(clip_id)
+        .and_then(|clip| clip.source.clone())
+    else {
+        return Ok(());
+    };
+    let Some(entry) = app.asset_library.source_map.get_mut(source) else {
+        return Ok(());
+    };
+
+    let waveform = Arc::make_mut(entry);
+    let anchor = match waveform.sample_mode {
+        AudioSampleMode::Stretch | AudioSampleMode::Resampled => waveform.original_bpm,
+        AudioSampleMode::Default => None,
+    }
+    .or(waveform.beat_grid.as_ref().map(|grid| grid.bpm))
+    .unwrap_or(bpm);
+    // Longer audio means a slower source tempo: the anchor scales with the length.
+    let new_anchor = (anchor * factor as f32).clamp(*BPM_RANGE.start(), *BPM_RANGE.end());
+    let factor = f64::from(new_anchor / anchor);
+    waveform.sample_mode = AudioSampleMode::Stretch;
+    waveform.original_bpm = Some(new_anchor);
+
+    let track = app.tracks.get_mut(track_id).context("Track not found")?;
+    track.remove_clip(&clip_id)?;
+    if let Some(clip) = app.clips_pool.get_mut(clip_id) {
+        clip.time = stretched_time(&clip.time, edge, factor, bpm, sample_rate);
+        // The source now follows the tempo, so the clip counts subticks.
+        clip.follow_tempo(true, TickScale::new(bpm, sample_rate));
+    }
+    track.add_clip(clip_id, &app.clips_pool)?;
+    Ok(())
 }
 
 /// Maps each detected beat to its place on the target tempo grid, keeping the first beat
@@ -1070,64 +1050,48 @@ pub fn commit_render(ctx: &mut DawContext, completed: CompletedRender) -> bool {
         );
         return false;
     }
-    let Some(entry) = ctx.app_state.asset_library.source_map.get_mut(source_id) else {
-        return false;
-    };
-
-    let duration = [(source_id, entry.duration_scale(ctx.app_state.transport.bpm))];
-    let waveform = Arc::make_mut(entry);
-    let previous = tempo_state(waveform);
     let recipe_changed = completed.basis.before.edits.as_ref() != Some(&completed.edits);
-    waveform.normalized = completed.edits.normalize;
-    waveform.edited = (completed.edits != WaveformEdits::default()).then(|| EditedWaveform {
-        edits: completed.edits,
-        buffer: completed.buffer,
-        gain: completed.gain,
-    });
+    let store = |waveform: &mut AudioWaveform| {
+        waveform.normalized = completed.edits.normalize;
+        waveform.edited = (completed.edits != WaveformEdits::default()).then(|| EditedWaveform {
+            edits: completed.edits,
+            buffer: completed.buffer,
+            gain: completed.gain,
+        });
+    };
     match completed.basis.purpose {
         RenderPurpose::Fit { source_bpm } => {
-            waveform.original_bpm = Some(source_bpm);
-            waveform.sample_mode = AudioSampleMode::Stretch;
-            let clips = ctx
-                .app_state
-                .follow_source_durations(ctx.app_state.transport.bpm, &duration);
-            if !clips.is_empty() {
-                ctx.broadcast_track_graph();
-            }
-            ctx.push_history(
-                SourceTempoChanged::new(source_id, previous, "Fit to Tempo").with_clips(clips),
-            );
+            edit_source_tempo(ctx, source_id, "Fit to Tempo", |waveform| {
+                store(waveform);
+                waveform.original_bpm = Some(source_bpm);
+                waveform.sample_mode = AudioSampleMode::Stretch;
+            })
+            .is_ok()
         }
-        RenderPurpose::Refresh if recipe_changed => ctx.mark_project_modified(),
-        RenderPurpose::Refresh => {}
+        RenderPurpose::Refresh => {
+            let sources = &mut ctx.app_state.unrecorded().asset_library.source_map;
+            let Some(entry) = sources.get_mut(source_id) else {
+                return false;
+            };
+            // Not an edit: this only renders what the project already asks for.
+            store(Arc::make_mut(entry));
+            if recipe_changed {
+                ctx.mark_project_modified();
+            }
+            ctx.broadcast_audio_source(source_id);
+            true
+        }
     }
-    ctx.broadcast_audio_source(source_id);
-    true
 }
 
 /// Stores detected beats and tempo on a source as one undoable step. Returns whether the
 /// source still exists.
 pub fn commit_beat_grid(ctx: &mut DawContext, source_id: AudioSourceId, grid: BeatGrid) -> bool {
-    let Some(entry) = ctx.app_state.asset_library.source_map.get_mut(source_id) else {
-        return false;
-    };
-    let duration = [(source_id, entry.duration_scale(ctx.app_state.transport.bpm))];
-    let waveform = Arc::make_mut(entry);
-    let previous = tempo_state(waveform);
-    waveform.original_bpm = Some(grid.bpm);
-    waveform.beat_grid = Some(grid);
-    let clips = ctx
-        .app_state
-        .follow_source_durations(ctx.app_state.transport.bpm, &duration);
-    let rescaled = !clips.is_empty();
-    ctx.push_history(
-        SourceTempoChanged::new(source_id, previous, "Detect Tempo").with_clips(clips),
-    );
-    ctx.broadcast_audio_source(source_id);
-    if rescaled {
-        ctx.broadcast_track_graph();
-    }
-    true
+    edit_source_tempo(ctx, source_id, "Detect Tempo", |waveform| {
+        waveform.original_bpm = Some(grid.bpm);
+        waveform.beat_grid = Some(grid);
+    })
+    .is_ok()
 }
 
 /// Sets the tempo a source was recorded at, replacing a detected or anchored tempo, as one
@@ -1146,41 +1110,23 @@ pub fn set_source_tempo(
         BPM_RANGE.start(),
         BPM_RANGE.end()
     );
-    let project_bpm = ctx.app_state.transport.bpm;
-    let entry = ctx
-        .app_state
-        .asset_library
-        .source_map
-        .get_mut(source_id)
-        .context("Cannot find audio source")?;
-    if entry.original_bpm == Some(bpm) && entry.beat_grid.is_none() {
+    let current = waveform(ctx, source_id)?;
+    if current.original_bpm == Some(bpm) && current.beat_grid.is_none() {
         return Ok(false);
     }
-    let duration = [(source_id, entry.duration_scale(project_bpm))];
-    let waveform = Arc::make_mut(entry);
-    let previous = tempo_state(waveform);
-    waveform.original_bpm = Some(bpm);
-    waveform.beat_grid = None;
-    if let Some(edited) = &waveform.edited
-        && edited.edits.warp
-    {
-        let edits = WaveformEdits {
-            warp: false,
-            ..edited.edits.clone()
-        };
-        replace_edits(&mut waveform.edited, edits);
-    }
-    let clips = ctx
-        .app_state
-        .follow_source_durations(ctx.app_state.transport.bpm, &duration);
-    let rescaled = !clips.is_empty();
-    ctx.push_history(
-        SourceTempoChanged::new(source_id, previous, "Set Source Tempo").with_clips(clips),
-    );
-    ctx.broadcast_audio_source(source_id);
-    if rescaled {
-        ctx.broadcast_track_graph();
-    }
+    edit_source_tempo(ctx, source_id, "Set Source Tempo", |waveform| {
+        waveform.original_bpm = Some(bpm);
+        waveform.beat_grid = None;
+        if let Some(edited) = &waveform.edited
+            && edited.edits.warp
+        {
+            let edits = WaveformEdits {
+                warp: false,
+                ..edited.edits.clone()
+            };
+            replace_edits(&mut waveform.edited, edits);
+        }
+    })?;
     Ok(begin_refresh_render(ctx, source_id)?.is_some())
 }
 

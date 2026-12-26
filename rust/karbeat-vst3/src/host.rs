@@ -435,26 +435,7 @@ impl PluginController for Vst3PluginHost {
         let mut events = Vec::new();
         for (&id, instance) in &self.instances {
             for param in &instance.exchange.parameters {
-                let edits = param.edits.swap(0, Ordering::AcqRel);
-                if edits & 1 != 0 {
-                    events.push(HostEvent::BeginEdit {
-                        instance: id,
-                        parameter: param.id,
-                    });
-                }
-                if edits & 2 != 0 {
-                    events.push(HostEvent::ParameterChanged {
-                        instance: id,
-                        parameter: param.id,
-                        value: param.get(),
-                    });
-                }
-                if edits & 4 != 0 {
-                    events.push(HostEvent::EndEdit {
-                        instance: id,
-                        parameter: param.id,
-                    });
-                }
+                param.drain_edits(id, &mut events);
             }
             let flags = instance.exchange.restart.swap(0, Ordering::AcqRel);
             instance.apply_restart_flags(flags);
@@ -463,6 +444,13 @@ impl PluginController for Vst3PluginHost {
                     instance: id,
                     flags: u32::from_ne_bytes(flags.to_ne_bytes()),
                 });
+            }
+            if instance
+                .exchange
+                .state_changed
+                .swap(false, Ordering::AcqRel)
+            {
+                events.push(HostEvent::StateChanged { instance: id });
             }
             if instance.exchange.overflow.swap(false, Ordering::AcqRel) {
                 events.push(HostEvent::QueueOverflow { instance: id });

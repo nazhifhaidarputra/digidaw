@@ -1,7 +1,6 @@
 use karbeat_audio::commands::AudioCommand;
 use karbeat_audio::context::DawContext;
 use karbeat_audio::engine::PlaybackMode;
-use karbeat_core::core::history::actions::TempoChanged;
 use karbeat_core::shared::{GeneratorId, PatternId};
 use std::mem::replace;
 
@@ -43,16 +42,11 @@ pub fn set_punching(ctx: &mut DawContext, active: bool) -> anyhow::Result<()> {
 /// project file cannot store.
 pub fn set_bpm(ctx: &mut DawContext, val: f32) -> anyhow::Result<bool> {
     anyhow::ensure!(val.is_finite(), "Tempo must be a finite number");
-    let durations = ctx.app_state.source_duration_scales();
-    let previous = replace(&mut ctx.app_state.transport.bpm, val);
-    let clips = ctx.app_state.follow_source_durations(previous, &durations);
-    let rescaled = !clips.is_empty();
-    ctx.push_history(TempoChanged::new(previous).with_clips(clips));
-    let _ = ctx.send_audio_command(AudioCommand::SetBPM(val));
-    if rescaled {
-        ctx.broadcast_track_graph();
-    }
-    Ok(rescaled)
+    ctx.edit_dragged("Change Tempo", 0, |edit| {
+        let durations = edit.source_duration_scales();
+        let previous = replace(&mut edit.transport.bpm, val);
+        Ok(edit.follow_source_durations(previous, &durations) > 0)
+    })
 }
 
 /// Stops transport playback and resets the audio-thread playhead to zero.

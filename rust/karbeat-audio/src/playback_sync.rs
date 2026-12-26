@@ -50,6 +50,8 @@ pub struct OutputClock {
     /// Whether the attached stream has run a callback yet.
     started: AtomicBool,
     epoch: Mutex<Option<OutputEpoch>>,
+    /// Whether the song or a pattern is playing, as last heard.
+    playing: AtomicBool,
 }
 
 impl Default for OutputClock {
@@ -59,6 +61,11 @@ impl Default for OutputClock {
 }
 
 impl OutputClock {
+    /// Whether the song or a pattern is playing. Known only while a [`PlayheadSync`] runs.
+    pub fn is_playing(&self) -> bool {
+        self.playing.load(Ordering::Relaxed)
+    }
+
     pub fn new() -> Self {
         Self {
             origin: Instant::now(),
@@ -66,6 +73,7 @@ impl OutputClock {
             consumed_frames: AtomicU64::new(0),
             started: AtomicBool::new(false),
             epoch: Mutex::new(None),
+            playing: AtomicBool::new(false),
         }
     }
 
@@ -288,6 +296,9 @@ impl PlayheadSync {
         }
 
         let mut shown = self.current?;
+        self.clock
+            .playing
+            .store(shown.is_playing, Ordering::Relaxed);
         if let Some(heard) = heard {
             advance_to_heard(&mut shown, heard, self.pending.front());
         }

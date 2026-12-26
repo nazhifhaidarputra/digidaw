@@ -96,15 +96,15 @@ impl From<ApplicationState> for UiApplicationState {
             .collect();
 
         Self {
-            metadata: UiProjectMetadata::from(value.metadata),
-            transport: UiTransportState::from(value.transport),
+            metadata: UiProjectMetadata::from((*value.metadata).clone()),
+            transport: UiTransportState::from((*value.transport).clone()),
             hardware_config: UiAudioHardwareConfig::from(&value.audio_config),
             tracks,
             generators,
             patterns,
             mixer: UiMixerState::from(&value.mixer),
             audio_sources,
-            timeline: UiTimelineState::from(&value.timeline),
+            timeline: UiTimelineState::from(&*value.timeline),
         }
     }
 }

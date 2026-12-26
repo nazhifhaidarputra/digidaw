@@ -12,6 +12,7 @@ pub mod monitor_api_tests;
 pub mod note_api_tests;
 pub mod pattern_api_tests;
 pub mod project_api_tests;
+pub mod random_history_tests;
 pub mod recording_api_tests;
 pub mod save_status_tests;
 pub mod tempo_audio_clip_tests;

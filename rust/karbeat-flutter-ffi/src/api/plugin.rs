@@ -506,9 +506,15 @@ mod tests {
         check_random(
             || {
                 let mut core = CoreDawContext::new();
-                let removed = core.app_state.add_generator(Default::default());
-                core.app_state.remove_generator(removed);
-                let replacement = core.app_state.add_generator(Default::default());
+                let removed = core
+                    .app_state
+                    .unrecorded()
+                    .add_generator(Default::default());
+                core.app_state.unrecorded().remove_generator(removed);
+                let replacement = core
+                    .app_state
+                    .unrecorded()
+                    .add_generator(Default::default());
                 let ctx = DawContext::new(core);
 
                 // Deleted slots stay reserved for undo, so a new entity never reuses one.

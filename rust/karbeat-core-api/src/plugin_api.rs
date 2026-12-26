@@ -6,6 +6,7 @@ use karbeat_plugins::{
 };
 
 use karbeat_audio::{
+    builtin_plugin::restore_builtin_plugin,
     commands::{AudioCommand, EffectTarget, retiring},
     context::DawContext,
     engine::PluginTelemetrySnapshot,
@@ -13,11 +14,13 @@ use karbeat_audio::{
     message::TelemetryHub,
 };
 use karbeat_core::{
-    core::history::actions::GeneratorRenamed,
-    core::project::{
-        AutomationTarget, EffectAutomationTarget, GeneratorId, GeneratorInstance,
-        MasterAutomationTarget, MixerChannelParamTarget, TrackAutomationTarget, TrackId,
-        generator::GeneratorInstanceType, mixer::EffectInstance,
+    core::{
+        history::actions::{ControlValue, SamplerSourceChanged},
+        project::{
+            AutomationTarget, EffectAutomationTarget, GeneratorId, GeneratorInstance,
+            MasterAutomationTarget, MixerChannelParamTarget, TrackAutomationTarget, TrackId,
+            generator::GeneratorInstanceType, mixer::EffectInstance,
+        },
     },
     shared::id::*,
 };
@@ -107,20 +110,13 @@ pub fn rename_generator(
     generator_id: GeneratorId,
     display_name: Option<&str>,
 ) -> anyhow::Result<GeneratorInstance> {
-    let previous = ctx.app_state.rename_generator(generator_id, display_name)?;
-    let generator = ctx
-        .app_state
-        .generator_pool
-        .get(generator_id)
-        .cloned()
-        .ok_or_else(|| anyhow::anyhow!("Generator {generator_id} not found"))?;
-    let changed = match &generator.instance_type {
-        GeneratorInstanceType::Plugin(plugin) => plugin.display_name != previous,
-    };
-    if changed {
-        ctx.push_history(GeneratorRenamed::new(generator_id, previous));
-    }
-    Ok(generator)
+    ctx.edit("Rename Generator", |edit| {
+        edit.rename_generator(generator_id, display_name)?;
+        edit.generator_pool
+            .get(generator_id)
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("Generator {generator_id} not found"))
+    })
 }
 
 /// Maps a generator instance when `generator_id` exists in the project pool.
@@ -454,43 +450,90 @@ pub fn set_plugin_parameter(
     value: f32,
 ) -> anyhow::Result<()> {
     let param_id = param_id.into_id();
-
-    let command = AudioCommand::SetParameter {
-        target: target.clone(),
+    learn_parameters(ctx, *target);
+    learn_hosted_parameter(ctx, *target, param_id);
+    ctx.send_audio_command(AudioCommand::SetParameter {
+        target: *target,
         param_id,
         value,
-    };
-
-    ctx.send_audio_command(command)?;
-    ctx.mark_project_modified();
+    })?;
+    ctx.record_control(
+        "Change Plugin Parameter",
+        ControlValue::Plugin {
+            target: *target,
+            param_id,
+            value,
+        },
+    );
     Ok(())
 }
 
-/// Signals the start of a parameter edit gesture for ANY plugin
+/// Finds out the values a built-in plugin has before the user moves its first control, from its
+/// saved settings.
+fn learn_parameters(ctx: &mut DawContext, target: PluginTarget) {
+    if ctx.plugin_controls.knows(target) {
+        return;
+    }
+    let Some(plugin) =
+        external_plugin_api_plugin_instance(ctx, target).filter(|plugin| plugin.external.is_none())
+    else {
+        return;
+    };
+    let Some((factory, _)) = ctx.plugin_registry.create_plugin_by_id(plugin.registry_id) else {
+        return;
+    };
+    let restored = restore_builtin_plugin(factory, plugin);
+    let values: Vec<_> = restored
+        .get_parameter_specs()
+        .into_iter()
+        .map(|spec| (spec.id, restored.get_parameter(spec.id)))
+        .collect();
+    ctx.plugin_controls.learn(target, values);
+}
+
+/// Finds out the value a parameter of an external plugin has before the app changes it.
+pub fn learn_hosted_parameter(ctx: &mut DawContext, target: PluginTarget, param_id: u32) {
+    if !ctx.hosted_targets.contains_key(&target)
+        || ctx.plugin_controls.value(target, param_id).is_some()
+    {
+        return;
+    }
+    let value = ctx.telemetry.plugin_snapshot(target).and_then(|snapshot| {
+        let mut parameters = snapshot.parameters.into_iter();
+        parameters.find(|(id, _)| *id == param_id)
+    });
+    ctx.plugin_controls.learn(target, value);
+}
+
+/// Signals the start of a parameter edit gesture, such as grabbing a knob. What it moves until
+/// [`end_plugin_parameter_edit`] undoes as one step.
 pub fn begin_plugin_parameter_edit(
     ctx: &mut DawContext,
     target: &PluginTarget,
     param_id: impl IntoParamId,
 ) -> anyhow::Result<()> {
-    let auto_target = map_target_to_automation(target, param_id.into_id());
+    let param_id = param_id.into_id();
+    let history = &mut ctx.history;
+    ctx.plugin_controls
+        .begin_drag(*target, param_id, || history.begin_series());
     ctx.send_audio_command(AudioCommand::BeginEdit {
-        target: auto_target,
+        target: map_target_to_automation(target, param_id),
     })
 }
 
-/// Signals the end of a parameter edit gesture for ANY plugin
+/// Signals the end of a parameter edit gesture, such as releasing a knob.
 pub fn end_plugin_parameter_edit(
     ctx: &mut DawContext,
     target: &PluginTarget,
     param_id: impl IntoParamId,
 ) -> anyhow::Result<()> {
-    let auto_target = map_target_to_automation(target, param_id.into_id());
+    let param_id = param_id.into_id();
+    ctx.plugin_controls.end_drag(*target, param_id);
     ctx.send_audio_command(AudioCommand::EndEdit {
-        target: auto_target,
+        target: map_target_to_automation(target, param_id),
     })
 }
 
-#[inline(always)]
 fn map_target_to_automation(target: &PluginTarget, param_id: u32) -> AutomationTarget {
     match target {
         PluginTarget::Generator(id) => AutomationTarget::Generator {
@@ -703,17 +746,22 @@ pub fn set_sampler_source(
         tracing::warn!("Setting the sampler source without its live state: {error:#}");
     }
     let mut sampler = sampler_from_project(ctx, generator_id)?;
+    let before = sampler.audio_source().map(AudioSourceId::from_u64);
+    if before == source {
+        return Ok(());
+    }
+    let state_before = sampler.get_state();
     let payload = json!({ "source": source.map(AudioSourceId::to_u64) });
     sampler.execute_custom_command(SET_SOURCE_COMMAND, &payload);
     let state = sampler.get_state();
 
-    for generator in ctx
-        .app_state
+    let app = ctx.app_state.unrecorded();
+    for generator in app
         .tracks
         .values_mut()
         .filter_map(|track| track.generator.as_mut())
         .filter(|generator| generator.id == generator_id)
-        .chain(ctx.app_state.generator_pool.get_mut(generator_id))
+        .chain(app.generator_pool.get_mut(generator_id))
     {
         let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
         plugin.plugin_state.clone_from(&state);
@@ -724,7 +772,12 @@ pub fn set_sampler_source(
     {
         tracing::debug!("The live sampler keeps its source until it is reinstalled: {error:#}");
     }
-    ctx.mark_project_modified();
+    ctx.push_history(SamplerSourceChanged::new(
+        generator_id,
+        before,
+        source,
+        state_before,
+    ));
     Ok(())
 }
 

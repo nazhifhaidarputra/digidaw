@@ -198,7 +198,7 @@ impl From<&ApplicationState> for HostedTrackGraph {
                     .map(|(id, pattern)| (id, pattern.clone()))
                     .collect(),
             ),
-            routing: retiring(app.mixer.routing.clone().into_boxed_slice()),
+            routing: retiring(app.mixer.routing.to_vec().into_boxed_slice()),
         }
     }
 }

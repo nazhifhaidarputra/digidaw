@@ -2265,6 +2265,7 @@ dependencies = [
  "rayon",
  "rmp-serde",
  "rtrb",
+ "serde",
  "serde_json",
  "shuttle",
  "slotmap",

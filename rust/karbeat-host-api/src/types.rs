@@ -158,7 +158,7 @@ pub struct PluginState {
     pub controller: Option<Vec<u8>>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 /// Control and editor notifications emitted by a hosted plugin instance.
 pub enum HostEvent {
     /// Begins an automation gesture for a parameter.
@@ -176,6 +176,9 @@ pub enum HostEvent {
         parameter: u32,
         /// New normalized value.
         value: f64,
+        /// Value from before the edit, when the user made it in the plugin. `None` when the
+        /// host set the value or the plugin computed it.
+        edited_from: Option<f64>,
     },
     /// Ends an automation gesture for a parameter.
     EndEdit {
@@ -190,6 +193,11 @@ pub enum HostEvent {
         instance: HostInstanceId,
         /// Bit flags defined by the native plugin format.
         flags: u32,
+    },
+    /// Reports that settings other than automatable parameters changed, such as a loaded preset.
+    StateChanged {
+        /// Instance whose settings changed.
+        instance: HostInstanceId,
     },
     /// Reports that the user or platform closed an editor window.
     EditorClosed {

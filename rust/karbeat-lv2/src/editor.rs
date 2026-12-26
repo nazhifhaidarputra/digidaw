@@ -303,8 +303,8 @@ unsafe extern "C" fn write_port(
         if let Some((control, parameter)) = controller.control(port)
             && value.is_finite()
         {
-            parameter.set(control.to_normalized(value), EDIT_CHANGED);
-            parameter.mark_user_edited();
+            parameter.begin_user_change();
+            parameter.set(control.to_normalized(value), 0);
         }
         return;
     }

@@ -38,6 +38,7 @@ tokio.workspace = true
 triple_buffer.workspace = true
 
 [dev-dependencies]
+serde.workspace = true
 slotmap.workspace = true
 karbeat-vst3.workspace = true
 karbeat-clap.workspace = true

@@ -1,4 +1,4 @@
-use std::{mem::replace, path::Path, time::Duration};
+use std::{path::Path, time::Duration};
 
 use karbeat_audio::exporter::{
     PendingAudioExport, RenderOptions, begin_export, execute_export,
@@ -9,7 +9,6 @@ use karbeat_audio::commands::{AudioCommand, MixerChannelTarget};
 use karbeat_audio::context::DawContext;
 use karbeat_audio::writer::AudioExportConfig;
 use karbeat_core::core::file_manager::project_loader::load_daw_project;
-use karbeat_core::core::history::actions::MetadataChanged;
 use karbeat_core::core::project::ApplicationState;
 use karbeat_core::core::project::{
     ProjectMetadata, generator::GeneratorInstance, transport::TransportState,
@@ -28,9 +27,10 @@ pub fn update_project_metadata(
     metadata: ProjectMetadata,
 ) -> anyhow::Result<ProjectMetadata> {
     let metadata = metadata.normalize_and_validate()?;
-    let previous = replace(&mut ctx.app_state.metadata, metadata.clone());
-    ctx.push_history(MetadataChanged::new(previous));
-    Ok(metadata)
+    ctx.edit("Edit Project Information", |edit| {
+        *edit.metadata = metadata.clone();
+        Ok(metadata)
+    })
 }
 
 /// Maps the serialized project transport state.
@@ -156,7 +156,7 @@ where
                     Err(error)
                 }
             })?;
-        ctx.app_state = loaded;
+        ctx.load_project(loaded);
         ctx.broadcast_full_graph();
         if ctx.command_sender.lock().is_some() {
             ctx.send_audio_command(AudioCommand::SetBPM(ctx.app_state.transport.bpm))?;
@@ -212,7 +212,7 @@ pub fn new_blank_project(ctx: &mut DawContext) -> anyhow::Result<ApplicationStat
     if restore::has_external(&ctx.app_state) {
         restore::replace(ctx, staged)?;
     } else {
-        ctx.app_state = staged;
+        ctx.load_project(staged);
         ctx.broadcast_full_graph();
         if ctx.command_sender.lock().is_some() {
             ctx.send_audio_command(AudioCommand::SetBPM(ctx.app_state.transport.bpm))?;
@@ -233,6 +233,8 @@ pub fn hydrate_live_audio_engine(ctx: &mut DawContext) -> anyhow::Result<()> {
     if ctx.command_sender.lock().is_none() {
         return Ok(());
     }
+    // The plugins start over from the settings the project has.
+    ctx.plugin_controls.clear();
     let dsp = ctx.audio_runtime_settings.read().requested_dsp;
     let command = restore::hydration_command(
         &ctx.app_state,

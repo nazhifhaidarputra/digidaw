@@ -5,14 +5,9 @@ use super::{
     project_api::capture_live_state,
 };
 use karbeat_audio::commands::MixerChannelTarget;
-use karbeat_audio::commands::{AudioCommand, EffectTarget};
 use karbeat_audio::context::DawContext;
 use karbeat_audio::event::PluginTarget;
 use karbeat_core::core::file_manager::midi::MidiFile;
-use karbeat_core::core::history::actions::{
-    Batch, ClipEditRecorder, PatternsAdded, StructureRecorder, TrackRecolored, TrackRenamed,
-    TracksReordered,
-};
 use karbeat_core::core::project::track::RemovedTrackType;
 use karbeat_core::core::project::{
     AudioTrack, Pattern, TrackInputSettings, TrackType, clip::ClipSourceType,
@@ -20,10 +15,6 @@ use karbeat_core::core::project::{
 use karbeat_core::shared::{constants::f64::PPQ, id::*};
 use karbeat_plugins::generator::sampler::SAMPLER_ID;
 use karbeat_utils::{color::Color, hash::hash_str};
-use std::mem::replace;
-
-/// History label of a MIDI file import.
-const IMPORT_MIDI: &str = "Import MIDI";
 
 /// What a MIDI file import added to the project.
 #[derive(Debug, Clone)]
@@ -53,25 +44,10 @@ pub fn add_midi_track_with_generator_id(
     if ctx.plugin_catalog.external(registry_id).is_some() {
         return add_instrument(ctx, registry_id);
     }
-    let structure_before = StructureRecorder::begin(&ctx.app_state, &[], &[]);
-    let (audio_track, gen_id, generator_plugin_factory) = ctx
-        .app_state
-        .add_new_midi_track_with_generator_id(&mut ctx.plugin_registry, registry_id)?;
-
-    let (plugin, telemetry) = ctx.prepare_plugin_install(generator_plugin_factory);
-    let _ = ctx.send_audio_command(AudioCommand::InstallGenerator {
-        generator_id: gen_id,
-        track_id: audio_track.id,
-        registry_id,
-        plugin,
-        telemetry: Some(telemetry),
-    });
-
-    let action = structure_before.finish(&ctx.app_state, "Add Instrument Track");
-    ctx.push_history(action);
-    ctx.broadcast_track_graph();
-    ctx.broadcast_routing();
-    Ok(audio_track)
+    ctx.edit_with_registry("Add Instrument Track", |edit, registry| {
+        let (track, ..) = edit.add_new_midi_track_with_generator_id(registry, registry_id)?;
+        Ok(track)
+    })
 }
 
 /// Puts every track of `file` into the project as a new MIDI track played by a new sampler,
@@ -80,70 +56,34 @@ pub fn add_midi_track_with_generator_id(
 pub fn import_midi(ctx: &mut DawContext, file: MidiFile) -> anyhow::Result<ImportedMidi> {
     anyhow::ensure!(!file.tracks.is_empty(), "The MIDI file contains no notes");
     let registry_id = hash_str(SAMPLER_ID);
-    let structure_before = StructureRecorder::begin(&ctx.app_state, &[], &[]);
-    let mut track_ids = Vec::with_capacity(file.tracks.len());
-    for midi_track in &file.tracks {
-        let (track, generator_id, factory) = ctx
-            .app_state
-            .add_new_midi_track_with_generator_id(&mut ctx.plugin_registry, registry_id)?;
-        if let Some(track) = ctx.app_state.tracks.get_mut(track.id) {
-            track.name.clone_from(&midi_track.name);
+    let bpm = file.bpm;
+    let notes = file.tracks.iter().map(|track| track.notes.len()).sum();
+    let track_ids = ctx.edit_with_registry("Import MIDI", |edit, registry| {
+        let (numerator, denominator) = edit.transport.time_signature;
+        let bar_ticks = (PPQ * 4.0 * f64::from(numerator.max(1)) / f64::from(denominator.max(1)))
+            .round()
+            .max(1.0) as u64;
+        let mut track_ids = Vec::with_capacity(file.tracks.len());
+        for midi_track in file.tracks {
+            let (track, ..) = edit.add_new_midi_track_with_generator_id(registry, registry_id)?;
+            if let Some(track) = edit.tracks.get_mut(track.id) {
+                track.name.clone_from(&midi_track.name);
+            }
+            let length = midi_track.end_tick().div_ceil(bar_ticks).max(1) * bar_ticks;
+            let pattern_id = edit.pattern_pool.insert_with_key(|id| Pattern {
+                controller_lanes: midi_track.controller_lanes,
+                ..Pattern::from_notes(id, midi_track.name, midi_track.notes, length)
+            });
+            edit.create_new_clip(Some(pattern_id.to_u64()), ClipSourceType::Midi, track.id, 0)?;
+            track_ids.push(track.id);
         }
-        let (plugin, telemetry) = ctx.prepare_plugin_install(factory);
-        let _ = ctx.send_audio_command(AudioCommand::InstallGenerator {
-            generator_id,
-            track_id: track.id,
-            registry_id,
-            plugin,
-            telemetry: Some(telemetry),
-        });
-        track_ids.push(track.id);
-    }
-    let structure = structure_before.finish(&ctx.app_state, IMPORT_MIDI);
-
-    let (numerator, denominator) = ctx.app_state.transport.time_signature;
-    let bar_ticks = (PPQ * 4.0 * f64::from(numerator.max(1)) / f64::from(denominator.max(1)))
-        .round()
-        .max(1.0) as u64;
-    let clips_before = ClipEditRecorder::begin(&ctx.app_state, IMPORT_MIDI, &track_ids, &[]);
-    let mut pattern_ids = Vec::with_capacity(track_ids.len());
-    let mut notes = 0;
-    for (track_id, midi_track) in track_ids.iter().zip(file.tracks) {
-        let length = midi_track.end_tick().div_ceil(bar_ticks).max(1) * bar_ticks;
-        notes += midi_track.notes.len();
-        let pattern_id = ctx.app_state.pattern_pool.insert_with_key(|id| Pattern {
-            controller_lanes: midi_track.controller_lanes,
-            ..Pattern::from_notes(id, midi_track.name, midi_track.notes, length)
-        });
-        pattern_ids.push(pattern_id);
-        ctx.app_state.create_new_clip(
-            Some(pattern_id.to_u64()),
-            ClipSourceType::Midi,
-            *track_id,
-            0,
-        )?;
-    }
-    let clips = clips_before.finish(&mut ctx.app_state);
-
-    ctx.push_history(Batch::new(
-        IMPORT_MIDI,
-        vec![
-            Box::new(PatternsAdded::new(IMPORT_MIDI, pattern_ids)),
-            Box::new(structure),
-            Box::new(clips),
-        ],
-    ));
-    ctx.broadcast_track_graph();
-    ctx.broadcast_routing();
+        Ok(track_ids)
+    })?;
     let tracks = track_ids
         .iter()
         .filter_map(|id| ctx.app_state.tracks.get(*id).cloned())
         .collect();
-    Ok(ImportedMidi {
-        tracks,
-        notes,
-        bpm: file.bpm,
-    })
+    Ok(ImportedMidi { tracks, notes, bpm })
 }
 
 /// Swaps the generator of a MIDI track for a built-in generator, keeping the track's clips,
@@ -179,27 +119,10 @@ pub fn replace_track_generator(
         }
     }
 
-    let structure_before = StructureRecorder::begin(&ctx.app_state, &[], &[]);
-    let (track, previous_id, gen_id, generator_plugin_factory) = ctx
-        .app_state
-        .replace_track_generator_with_id(&mut ctx.plugin_registry, track_id, registry_id)?;
-
-    if let Some(generator_id) = previous_id {
-        let _ = ctx.send_audio_command(AudioCommand::RemoveGenerator { generator_id });
-    }
-    let (plugin, telemetry) = ctx.prepare_plugin_install(generator_plugin_factory);
-    let _ = ctx.send_audio_command(AudioCommand::InstallGenerator {
-        generator_id: gen_id,
-        track_id,
-        registry_id,
-        plugin,
-        telemetry: Some(telemetry),
-    });
-
-    let action = structure_before.finish(&ctx.app_state, "Change Instrument");
-    ctx.push_history(action);
-    ctx.broadcast_track_graph();
-    Ok(track)
+    ctx.edit_with_registry("Change Instrument", |edit, registry| {
+        let (track, ..) = edit.replace_track_generator_with_id(registry, track_id, registry_id)?;
+        Ok(track)
+    })
 }
 
 /// Renames a track and records the previous name for undo.
@@ -211,14 +134,14 @@ pub fn change_track_name(
     if new_name.len() > 20 {
         return Err(anyhow::anyhow!("Track name cannot exceed 20 characters"));
     }
-    let track = ctx
-        .app_state
-        .tracks
-        .get_mut(track_id)
-        .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
-    let previous = replace(&mut track.name, new_name.to_string());
-    ctx.push_history(TrackRenamed::new(track_id, previous));
-    Ok(())
+    ctx.edit("Rename Track", |edit| {
+        let track = edit
+            .tracks
+            .get_mut(track_id)
+            .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
+        track.name = new_name.to_string();
+        Ok(())
+    })
 }
 
 /// Changes a track color and records the previous color for undo.
@@ -227,24 +150,20 @@ pub fn change_track_color(
     track_id: TrackId,
     new_color: &str,
 ) -> anyhow::Result<()> {
-    let track = ctx
-        .app_state
-        .tracks
-        .get_mut(track_id)
-        .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
-    let color = Color::new_from_string(new_color).ok_or_else(|| {
-        anyhow::anyhow!("Invalid color format. Use hex string like #RRGGBB or #RRGGBBAA")
-    })?;
-    let previous = replace(&mut track.color, color);
-    ctx.push_history(TrackRecolored::new(track_id, previous));
-    Ok(())
+    ctx.edit("Change Track Color", |edit| {
+        let track = edit
+            .tracks
+            .get_mut(track_id)
+            .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
+        track.color = Color::new_from_string(new_color).ok_or_else(|| {
+            anyhow::anyhow!("Invalid color format. Use hex string like #RRGGBB or #RRGGBBAA")
+        })?;
+        Ok(())
+    })
 }
 
 /// Sets the device input an audio track records and monitors, and publishes the track graph so
 /// the engine monitors the new channels.
-///
-/// Input routing is a setup choice like the audio device, so it is saved with the project but
-/// not recorded in undo history.
 pub fn set_track_input(
     ctx: &mut DawContext,
     track_id: TrackId,
@@ -254,31 +173,23 @@ pub fn set_track_input(
         matches!(input.channels, 1 | 2),
         "A track records one or two input channels"
     );
-    let track = ctx
-        .app_state
-        .tracks
-        .get_mut(track_id)
-        .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
-    anyhow::ensure!(
-        track.track_type == TrackType::Audio,
-        "Only audio tracks take device input"
-    );
-    track.input = input;
-    let track = track.clone();
-    ctx.mark_project_modified();
-    ctx.broadcast_track_graph();
-    Ok(track)
+    ctx.edit("Change Track Input", |edit| {
+        let track = edit
+            .tracks
+            .get_mut(track_id)
+            .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
+        anyhow::ensure!(
+            track.track_type == TrackType::Audio,
+            "Only audio tracks take device input"
+        );
+        track.input = input;
+        Ok(track.clone())
+    })
 }
 
 /// Creates an audio track, records its insertion, and publishes the updated track graph.
 pub fn add_new_audio_track(ctx: &mut DawContext) -> AudioTrack {
-    let structure_before = StructureRecorder::begin(&ctx.app_state, &[], &[]);
-    let track = ctx.app_state.add_new_audio_track();
-    let action = structure_before.finish(&ctx.app_state, "Add Audio Track");
-    ctx.push_history(action);
-    ctx.broadcast_track_graph();
-    ctx.broadcast_routing();
-    track
+    ctx.edit_always("Add Audio Track", |edit| edit.add_new_audio_track())
 }
 
 /// Maps all tracks in project storage order into a caller-selected collection.
@@ -321,46 +232,7 @@ pub fn delete_track(ctx: &mut DawContext, track_id: TrackId) -> anyhow::Result<R
     if let Err(error) = capture_live_state(ctx, &plugins, &[MixerChannelTarget::Track(track_id)]) {
         tracing::warn!("Deleting track without its live plugin state: {error:#}");
     }
-    let structure_before = StructureRecorder::begin(&ctx.app_state, &[track_id], &[]);
-    let effect_ids: Vec<_> = ctx
-        .app_state
-        .mixer
-        .channels
-        .get(track_id)
-        .map(|channel| {
-            channel
-                .channel
-                .effects
-                .iter()
-                .map(|effect| effect.id)
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let generator_id = ctx
-        .app_state
-        .tracks
-        .get(track_id)
-        .and_then(|t| t.generator.as_ref().map(|g| g.id));
-
-    let deleted_track_type = ctx.app_state.remove_track(track_id)?;
-
-    if let Some(gen_id) = generator_id {
-        let _ = ctx.send_audio_command(AudioCommand::RemoveGenerator {
-            generator_id: gen_id,
-        });
-    }
-    for effect_id in effect_ids {
-        let _ = ctx.send_audio_command(AudioCommand::RemoveEffect {
-            target: EffectTarget::Track(track_id),
-            effect_id,
-        });
-    }
-    let action = structure_before.finish(&ctx.app_state, "Delete Track");
-    ctx.push_history(action);
-    ctx.broadcast_track_graph();
-    ctx.broadcast_routing();
-    Ok(deleted_track_type)
+    ctx.edit("Delete Track", |edit| edit.remove_track(track_id))
 }
 
 /// Update track order
@@ -369,8 +241,7 @@ pub fn update_track_order(
     track_id: TrackId,
     new_idx: usize,
 ) -> anyhow::Result<()> {
-    let previous = TracksReordered::capture(&ctx.app_state);
-    ctx.app_state.update_track_order(track_id, new_idx)?;
-    ctx.push_history(previous);
-    Ok(())
+    ctx.edit("Reorder Tracks", |edit| {
+        edit.update_track_order(track_id, new_idx)
+    })
 }

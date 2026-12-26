@@ -5,16 +5,22 @@ use karbeat_utils::{color::Color, move_element};
 use smallvec::SmallVec;
 
 use serde::{Deserialize, Serialize};
-use slotmap::{SecondaryMap, SlotMap};
+use slotmap::SlotMap;
 use thiserror::Error;
 
 use crate::{
-    core::project::{ApplicationState, AudioTrack, PluginInstance, TrackId, detach_unless},
+    core::project::{
+        ApplicationState, AudioTrack, GeneratorInstanceType, PluginInstance, Pool, SidePool,
+        TrackId, Tracked,
+    },
     shared::{BusId, EffectId, GeneratorId, GraphNodeId},
 };
 
 use super::PluginTarget;
-use std::iter::once;
+use std::{
+    iter::once,
+    mem::{discriminant, replace},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 /// Mixer channel addressed by UI mixer operations.
@@ -36,6 +42,17 @@ pub enum EffectTarget {
     Master,
     /// Effect chain belonging to an auxiliary bus.
     Bus(BusId),
+}
+
+impl EffectTarget {
+    /// The effect `effect_id` of this chain.
+    pub fn effect(self, effect_id: EffectId) -> PluginTarget {
+        match self {
+            Self::Track(track_id) => PluginTarget::TrackEffect(track_id, effect_id),
+            Self::Bus(bus_id) => PluginTarget::BusEffect(bus_id, effect_id),
+            Self::Master => PluginTarget::MasterEffect(effect_id),
+        }
+    }
 }
 
 impl From<EffectTarget> for MixerChannelTarget {
@@ -154,7 +171,7 @@ pub enum RoutingTap {
 }
 
 /// A routing connection in the matrix
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct RoutingConnection {
     /// Node whose post-processing audio supplies this connection.
     pub source: RoutingNode,
@@ -318,7 +335,7 @@ impl MixerNotFoundError {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 /// One mutable control on a mixer channel.
 pub enum MixerChannelParams {
     /// Fader gain in decibels.
@@ -331,6 +348,35 @@ pub enum MixerChannelParams {
     InvertedPhase(bool),
     /// Solo state.
     Solo(bool),
+}
+
+impl MixerChannelParams {
+    /// Whether both set the same control.
+    pub fn is_same_control(&self, other: &Self) -> bool {
+        discriminant(self) == discriminant(other)
+    }
+
+    /// The value `channel` has for this control.
+    pub fn of(&self, channel: &MixerChannel) -> Self {
+        match self {
+            Self::Volume(_) => Self::Volume(channel.volume.get_base()),
+            Self::Pan(_) => Self::Pan(channel.pan.get_base()),
+            Self::Mute(_) => Self::Mute(channel.mute),
+            Self::InvertedPhase(_) => Self::InvertedPhase(channel.inverted_phase),
+            Self::Solo(_) => Self::Solo(channel.solo),
+        }
+    }
+
+    /// Gives `channel` this value.
+    pub fn store(self, channel: &mut MixerChannel) {
+        match self {
+            Self::Volume(volume) => channel.volume.set_base(volume),
+            Self::Pan(pan) => channel.pan.set_base(pan),
+            Self::Mute(mute) => channel.mute = mute,
+            Self::InvertedPhase(inverted) => channel.inverted_phase = inverted,
+            Self::Solo(solo) => channel.solo = solo,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -409,6 +455,33 @@ impl EffectChain {
         Ok(current)
     }
 
+    /// Changes the chain to `order` and leaves the order it had there. Effects missing from the
+    /// new order move into `absent`, and the ones it adds are taken from there.
+    pub(crate) fn exchange(
+        &mut self,
+        order: &mut Vec<EffectId>,
+        absent: &mut Vec<EffectInstance>,
+    ) -> anyhow::Result<()> {
+        for effect in absent.drain(..) {
+            anyhow::ensure!(
+                !self.arena.contains_key(effect.id),
+                "Effect {:?} is already in the chain",
+                effect.id
+            );
+            self.arena.reattach(effect.id, effect);
+        }
+        for id in &self.order {
+            if !order.contains(id)
+                && let Some(effect) = self.arena.detach(*id)
+            {
+                absent.push(effect);
+            }
+        }
+        let previous = self.order.to_vec();
+        self.order = replace(order, previous).into();
+        Ok(())
+    }
+
     /// Borrows an effect by stable slot ID.
     pub fn get(&self, id: EffectId) -> Option<&EffectInstance> {
         self.arena.get(id)
@@ -463,29 +536,29 @@ impl<'a> IntoIterator for &'a EffectChain {
 #[serde(default)]
 pub struct MixerState {
     /// Per-track mixer channels (volume, pan, effects)
-    pub channels: SecondaryMap<TrackId, TrackMixerChannel>,
+    pub channels: SidePool<TrackId, TrackMixerChannel>,
     /// Master bus channel
-    pub master_bus: MixerChannel,
+    pub master_bus: Tracked<MixerChannel>,
     /// Named buses for grouping/submixing
-    pub buses: SlotMap<BusId, BusMixerChannel>,
+    pub buses: Pool<BusId, BusMixerChannel>,
     /// All routing connections in the matrix
-    pub routing: Vec<RoutingConnection>,
+    pub routing: Tracked<Vec<RoutingConnection>>,
     /// Persistent graph-node arena. Routing keeps the semantic node kind as
     /// well, while these keys provide stable serialized identities.
-    pub graph_nodes: SlotMap<GraphNodeId, RoutingNode>,
+    pub graph_nodes: Pool<GraphNodeId, RoutingNode>,
     /// Stable key of the master node in `graph_nodes`.
     pub master_node_id: GraphNodeId,
 }
 
 impl Default for MixerState {
     fn default() -> Self {
-        let mut graph_nodes = SlotMap::with_key();
+        let mut graph_nodes = Pool::default();
         let master_node_id = graph_nodes.insert(RoutingNode::Master);
         Self {
-            channels: SecondaryMap::new(),
-            master_bus: MixerChannel::default(),
-            buses: SlotMap::with_key(),
-            routing: Vec::new(),
+            channels: SidePool::default(),
+            master_bus: Tracked::default(),
+            buses: Pool::default(),
+            routing: Tracked::default(),
             graph_nodes,
             master_node_id,
         }
@@ -713,7 +786,7 @@ impl MixerState {
         if let Some(bus) = self.buses.detach(bus_id) {
             self.graph_nodes.detach(bus.graph_node_id);
         }
-        detach_unless(&mut self.graph_nodes, |_, node| {
+        self.graph_nodes.detach_unless(|_, node| {
             !matches!(
                 node,
                 RoutingNode::PluginSidechain(SidechainRoute::BusEffect(id, _))
@@ -944,7 +1017,7 @@ impl MixerState {
             adj.entry(n).or_default();
         }
 
-        for conn in &self.routing {
+        for conn in self.routing.iter() {
             // Resolve PluginSidechain destinations down to the concrete node
             // that must be processed before the sidechain data is readable.
             let dest = match conn.destination {
@@ -994,7 +1067,7 @@ impl MixerState {
             adj.insert(n, Vec::new());
         }
 
-        for conn in &self.routing {
+        for conn in self.routing.iter() {
             let dest = match conn.destination {
                 RoutingNode::PluginSidechain(route) => route.owner_node(tracks),
                 other => Some(other),
@@ -1092,7 +1165,7 @@ impl MixerState {
             !(is_source || is_effect_dest || is_generator_dest)
         });
 
-        detach_unless(&mut self.graph_nodes, |_, node| {
+        self.graph_nodes.detach_unless(|_, node| {
             let is_track = *node == RoutingNode::Track(track_id);
             let is_track_effect = matches!(
                 node,
@@ -1178,7 +1251,7 @@ impl MixerState {
             return Err(anyhow::anyhow!("Routing would create a feedback cycle"));
         }
 
-        Ok(self.routing.clone().into_boxed_slice())
+        Ok(self.routing.to_vec().into_boxed_slice())
     }
 
     /// Remove all routing connections that target a specific sidechain slot.
@@ -1257,6 +1330,26 @@ impl ApplicationState {
         target: MixerChannelTarget,
     ) -> Option<&mut MixerChannel> {
         self.mixer.get_mixer_channel_from_target_mut(target)
+    }
+
+    /// Mutably borrows the plugin a generator or effect slot holds.
+    pub fn plugin_instance_mut(&mut self, target: PluginTarget) -> Option<&mut PluginInstance> {
+        let (channel, effect_id) = match target {
+            PluginTarget::Generator(id) => {
+                let GeneratorInstanceType::Plugin(plugin) =
+                    &mut self.generator_pool.get_mut(id)?.instance_type;
+                return Some(plugin);
+            }
+            PluginTarget::TrackEffect(track_id, effect_id) => {
+                (MixerChannelTarget::Track(track_id), effect_id)
+            }
+            PluginTarget::BusEffect(bus_id, effect_id) => {
+                (MixerChannelTarget::Bus(bus_id), effect_id)
+            }
+            PluginTarget::MasterEffect(effect_id) => (MixerChannelTarget::Master, effect_id),
+        };
+        let channel = self.get_mixer_channel_from_target_mut(channel)?;
+        Some(&mut channel.effects.get_mut(effect_id)?.instance)
     }
 }
 /// Helper to find cycle using DFS over the full RoutingNode graph

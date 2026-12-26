@@ -58,6 +58,7 @@ Within the Rust workspace, respect crate boundaries:
 
 * User and project API behavior goes in `karbeat-core-api`. Core modules never depend on it.
 * Project domain state goes in `karbeat-core/src/core/project`.
+* Change the project only through `DawContext::edit` and its variants, which record the undo step and update the audio engine. `app_state.unrecorded()` skips both; use it only for what is not an edit, such as loading a project.
 * Audio callback logic goes in `karbeat-audio/src/engine`.
 * Device stream, sample-rate bridging, and stream supervision live in `karbeat-audio/src/backend.rs` and `rate_bridge.rs`.
 * The audio control plane (`commands`, `context`, `init`, `message`) lives in `karbeat-audio`; `karbeat-core` must not depend on `karbeat-audio`.

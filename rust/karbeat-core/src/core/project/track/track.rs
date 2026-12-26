@@ -7,7 +7,7 @@ use slotmap::SlotMap;
 use crate::{
     core::project::{
         ApplicationState, Clip, DawSource, GeneratorInstance, GeneratorInstanceType,
-        PluginInstance, RoutingNode, TrackMixerChannel,
+        PluginInstance, Pool, RoutingNode, TrackMixerChannel,
     },
     shared::{
         GeneratorId, GraphNodeId,
@@ -216,7 +216,7 @@ impl AudioTrack {
     /// audio clip because it needs a cascading remove upon an audio source deletion)
     pub fn remove_clip_by_source_id(
         &mut self,
-        clips_pool: &mut SlotMap<ClipId, Clip>,
+        clips_pool: &mut Pool<ClipId, Clip>,
         source_id: u64,
         is_generator: bool,
     ) {
@@ -233,7 +233,7 @@ impl AudioTrack {
             .collect();
         self.clips.retain(|id| !removed.contains(id));
         for id in removed {
-            clips_pool.remove(id);
+            clips_pool.detach(id);
         }
     }
 

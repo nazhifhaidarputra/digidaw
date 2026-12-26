@@ -478,7 +478,7 @@ fn a_tempo_change_leaves_tempo_audio_alone() {
     let before = app.clips_pool[clip].time.clone();
     let durations = app.source_duration_scales();
     app.transport.bpm = 60.0;
-    assert!(app.follow_source_durations(120.0, &durations).is_empty());
+    assert_eq!(app.follow_source_durations(120.0, &durations), 0);
     assert_eq!(app.clips_pool[clip].time, before);
     // It now plays twice the samples.
     assert_eq!(
@@ -496,7 +496,7 @@ fn a_tempo_change_leaves_audio_keeping_its_speed_alone() {
         .id;
     let durations = app.source_duration_scales();
     app.transport.bpm = 60.0;
-    assert!(app.follow_source_durations(120.0, &durations).is_empty());
+    assert_eq!(app.follow_source_durations(120.0, &durations), 0);
     assert_eq!(app.clips_pool[clip].time.loop_length_raw(), 48_000);
 }
 
@@ -511,9 +511,7 @@ fn starting_to_follow_the_tempo_converts_clips_into_subticks() {
     let waveform = Arc::make_mut(&mut app.asset_library.source_map[source]);
     waveform.sample_mode = AudioSampleMode::Stretch;
     waveform.original_bpm = Some(120.0);
-    let previous = app.follow_source_durations(120.0, &durations);
-    assert_eq!(previous.len(), 1);
-    assert!(matches!(previous[0].time, ClipTimeUnit::Audio { .. }));
+    assert_eq!(app.follow_source_durations(120.0, &durations), 1);
     assert_eq!(
         app.clips_pool[clip].time,
         ClipTimeUnit::TempoAudio {
@@ -522,11 +520,6 @@ fn starting_to_follow_the_tempo_converts_clips_into_subticks() {
             offset_start: 0,
         }
     );
-
-    // Undoing swaps the sample timing back.
-    let mut previous = previous;
-    app.swap_clip_timings(&mut previous);
-    assert_eq!(app.clips_pool[clip].time.loop_length_raw(), 48_000);
 }
 
 #[test]
@@ -560,7 +553,7 @@ fn stopping_to_follow_the_tempo_converts_clips_back_at_the_current_tempo() {
     let durations = app.source_duration_scales();
     let waveform = Arc::make_mut(&mut app.asset_library.source_map[source]);
     waveform.sample_mode = AudioSampleMode::Default;
-    assert_eq!(app.follow_source_durations(60.0, &durations).len(), 1);
+    assert_eq!(app.follow_source_durations(60.0, &durations), 1);
     // At 60 BPM the clip had played 48 000 samples of audio recorded at 120, at half speed;
     // keeping its speed, the audio is 24 000 samples long again.
     assert_eq!(
@@ -579,7 +572,7 @@ fn a_new_source_tempo_rescales_tempo_audio_subticks() {
     let clip = tempo_clip(&mut app, track, source, 0, 960, 96);
     let durations = app.source_duration_scales();
     Arc::make_mut(&mut app.asset_library.source_map[source]).original_bpm = Some(60.0);
-    assert_eq!(app.follow_source_durations(120.0, &durations).len(), 1);
+    assert_eq!(app.follow_source_durations(120.0, &durations), 1);
     assert_eq!(
         app.clips_pool[clip].time,
         ClipTimeUnit::TempoAudio {

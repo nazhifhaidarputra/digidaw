@@ -813,7 +813,7 @@ mod test {
         assert!(toml.contains("path = \"cover/cover.jpg\""), "{toml}");
 
         let loaded = load_daw_project(&project).unwrap();
-        let cover = loaded.metadata.cover.expect("resolved cover");
+        let cover = loaded.metadata.cover.clone().expect("resolved cover");
         assert_eq!(cover.linked_path.as_deref(), Some(cover_path.as_path()));
         // The session path leads to the original file on this machine
         assert_eq!(
@@ -832,7 +832,7 @@ mod test {
         remove_file(&cover_path).unwrap();
 
         let loaded = load_daw_project(&project).unwrap();
-        let cover = loaded.metadata.cover.expect("extracted cover");
+        let cover = loaded.metadata.cover.clone().expect("extracted cover");
         assert_ne!(cover.path, cover_path);
         assert_eq!(read(&cover.path).unwrap(), original);
         // The original link is kept for machines where it still exists

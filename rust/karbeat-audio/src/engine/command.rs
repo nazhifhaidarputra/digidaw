@@ -582,7 +582,7 @@ impl AudioEngine {
                 }
             }
             AudioCommand::SetMixerChannelParameter { target, param } => {
-                // Audio thread is sole owner of mixer channel DSP values
+                // What is heard, which automation may move away from the value in the project.
                 self.mixer_state.apply(&target, &param);
 
                 let (our_target, norm_value) = resolve_target_mixer_param(&target, &param);

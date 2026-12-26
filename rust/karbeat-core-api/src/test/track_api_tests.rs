@@ -295,7 +295,7 @@ mod midi_import {
     #[test]
     fn importing_adds_a_sampler_track_with_one_clip_per_midi_track() {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.time_signature = (4, 4);
+        ctx.app_state.unrecorded().transport.time_signature = (4, 4);
         let imported = track_api::import_midi(&mut ctx, file()).unwrap();
 
         assert_eq!(imported.notes, 3);
@@ -382,6 +382,14 @@ mod midi_import {
             .as_ref()
             .unwrap();
         assert_eq!(track_copy, &ctx.app_state.generator_pool[generator]);
+
+        undo(&mut ctx).unwrap();
+        assert_eq!(plugin_api::sampler_source(&ctx, generator).unwrap(), None);
+        redo(&mut ctx).unwrap();
+        assert_eq!(
+            plugin_api::sampler_source(&ctx, generator).unwrap(),
+            Some(source)
+        );
 
         plugin_api::set_sampler_source(&mut ctx, generator, None).unwrap();
         assert_eq!(plugin_api::sampler_source(&ctx, generator).unwrap(), None);

@@ -1,5 +1,4 @@
 use karbeat_audio::context::DawContext;
-use karbeat_core::core::history::actions::{NoteMove, NotesChanged, NotesMoved, NotesResized};
 use karbeat_core::core::project::track::midi::Pattern;
 use karbeat_core::core::project::track::note_transform::{self, NoteEdit, NoteParams};
 use karbeat_core::core::project::{Note, NoteId};
@@ -13,15 +12,9 @@ pub fn add_note(
     start_tick: u64,
     duration: Option<u64>,
 ) -> anyhow::Result<Note> {
-    // 1. Mutate state
-    let note = ctx
-        .app_state
-        .add_note_to_pattern(pattern_id, key, start_tick, duration)?;
-
-    // 2. Update history
-    ctx.push_history(NotesChanged::added("Add Note", pattern_id, [&note]));
-    ctx.broadcast_track_graph();
-    Ok(note)
+    ctx.edit("Add Note", |edit| {
+        edit.add_note_to_pattern(pattern_id, key, start_tick, duration)
+    })
 }
 
 /// Removes one note from a MIDI pattern and records the removed note for undo.
@@ -30,21 +23,9 @@ pub fn delete_note(
     pattern_id: PatternId,
     note_id: NoteId,
 ) -> anyhow::Result<Note> {
-    // 1. Mutate state
-    let note = ctx
-        .app_state
-        .delete_note_from_pattern(pattern_id, note_id)?;
-
-    // 2. Update history
-    ctx.push_history(NotesChanged::replaced(
-        "Delete Note",
-        pattern_id,
-        [note.clone()],
-    ));
-
-    ctx.broadcast_track_graph();
-
-    Ok(note)
+    ctx.edit("Delete Note", |edit| {
+        edit.delete_note_from_pattern(pattern_id, note_id)
+    })
 }
 
 /// Changes a note's start tick and key while preserving its remaining parameters.
@@ -55,23 +36,10 @@ pub fn move_note(
     new_start_tick: u64,
     new_key: u8,
 ) -> anyhow::Result<Note> {
-    // 1. Mutate state
-    let (note, old_tick, old_key) =
-        ctx.app_state
-            .move_note_in_pattern(pattern_id, note_id, new_start_tick, new_key)?;
-
-    // 2. Update history
-    ctx.push_history(NotesMoved::new(
-        pattern_id,
-        [NoteMove {
-            id: note_id,
-            tick: old_tick,
-            key: old_key,
-        }],
-    ));
-
-    ctx.broadcast_track_graph();
-    Ok(note)
+    ctx.edit("Move Notes", |edit| {
+        let (note, ..) = edit.move_note_in_pattern(pattern_id, note_id, new_start_tick, new_key)?;
+        Ok(note)
+    })
 }
 
 /// Changes a note's duration and records its previous duration for undo.
@@ -81,17 +49,10 @@ pub fn resize_note(
     note_id: NoteId,
     new_duration: u64,
 ) -> anyhow::Result<Note> {
-    // 1. Mutate state
-    let (note, old_duration) =
-        ctx.app_state
-            .resize_note_in_pattern(pattern_id, note_id, new_duration)?;
-
-    // 2. Update history
-    ctx.push_history(NotesResized::new(pattern_id, [(note_id, old_duration)]));
-
-    ctx.broadcast_track_graph();
-
-    Ok(note)
+    ctx.edit("Resize Notes", |edit| {
+        let (note, _) = edit.resize_note_in_pattern(pattern_id, note_id, new_duration)?;
+        Ok(note)
+    })
 }
 
 /// Updates optional velocity, release velocity, and mute values for one note.
@@ -104,29 +65,16 @@ pub fn change_note_params(
     micro_offset: Option<i8>,
     mute: Option<bool>,
 ) -> anyhow::Result<Note> {
-    let before = ctx
-        .app_state
-        .pattern_pool
-        .get(pattern_id)
-        .and_then(|pattern| pattern.notes.iter().find(|note| note.id == note_id))
-        .cloned()
-        .ok_or_else(|| anyhow::anyhow!("Note {} not found", note_id.to_u32()))?;
-    let note = ctx.app_state.change_note_params_in_pattern(
-        pattern_id,
-        note_id,
-        velocity,
-        probability,
-        micro_offset,
-        mute,
-    )?;
-
-    ctx.push_history(NotesChanged::replaced(
-        "Change Note Parameters",
-        pattern_id,
-        [before],
-    ));
-    ctx.broadcast_track_graph();
-    Ok(note)
+    ctx.edit("Change Note Parameters", |edit| {
+        edit.change_note_params_in_pattern(
+            pattern_id,
+            note_id,
+            velocity,
+            probability,
+            micro_offset,
+            mute,
+        )
+    })
 }
 
 /// Add notes in batch
@@ -139,18 +87,9 @@ pub fn add_notes_batch(
     pattern_id: PatternId,
     notes_data: Vec<(u8, u64, Option<u64>)>,
 ) -> anyhow::Result<Vec<Note>> {
-    // 1. Mutate state
-    let added_notes = ctx
-        .app_state
-        .add_notes_to_pattern_batch(pattern_id, &notes_data)?;
-
-    // 2. Update history
-    if !added_notes.is_empty() {
-        ctx.push_history(NotesChanged::added("Add Notes", pattern_id, &added_notes));
-        ctx.broadcast_track_graph();
-    }
-
-    Ok(added_notes)
+    ctx.edit("Add Notes", |edit| {
+        edit.add_notes_to_pattern_batch(pattern_id, &notes_data)
+    })
 }
 
 /// Removes selected notes from one pattern as a single history action.
@@ -159,22 +98,10 @@ pub fn delete_notes_batch(
     pattern_id: PatternId,
     note_ids: Vec<NoteId>,
 ) -> anyhow::Result<()> {
-    // 1. Mutate state
-    let deleted_notes = ctx
-        .app_state
-        .delete_notes_from_pattern_batch(pattern_id, &note_ids)?;
-
-    // 2. Update history
-    if !deleted_notes.is_empty() {
-        ctx.push_history(NotesChanged::replaced(
-            "Delete Notes",
-            pattern_id,
-            deleted_notes,
-        ));
-        ctx.broadcast_track_graph();
-    }
-
-    Ok(())
+    ctx.edit("Delete Notes", |edit| {
+        edit.delete_notes_from_pattern_batch(pattern_id, &note_ids)?;
+        Ok(())
+    })
 }
 
 /// Updates is Vec of (note_id, new_tick, new_key)
@@ -183,28 +110,10 @@ pub fn move_notes_batch(
     pattern_id: PatternId,
     updates: Vec<(NoteId, u64, u8)>, // (note_id, new_tick, new_key)
 ) -> anyhow::Result<Vec<Note>> {
-    // 1. Mutate state
-    let moved_data = ctx
-        .app_state
-        .move_notes_in_pattern_batch(pattern_id, &updates)?;
-
-    // 2. Update history
-    let mut final_notes = Vec::with_capacity(moved_data.len());
-    if !moved_data.is_empty() {
-        let mut moves = Vec::with_capacity(moved_data.len());
-        for (note, old_tick, old_key) in moved_data {
-            moves.push(NoteMove {
-                id: note.id,
-                tick: old_tick,
-                key: old_key,
-            });
-            final_notes.push(note);
-        }
-        ctx.push_history(NotesMoved::new(pattern_id, moves));
-        ctx.broadcast_track_graph();
-    }
-
-    Ok(final_notes)
+    ctx.edit("Move Notes", |edit| {
+        let moved = edit.move_notes_in_pattern_batch(pattern_id, &updates)?;
+        Ok(moved.into_iter().map(|(note, ..)| note).collect())
+    })
 }
 
 /// updates is Vec of (note id, new size)
@@ -213,24 +122,10 @@ pub fn resize_notes_batch(
     pattern_id: PatternId,
     updates: Vec<(NoteId, u64)>, // (note_id, new_duration)
 ) -> anyhow::Result<Vec<Note>> {
-    // 1. Mutate state
-    let resized_data = ctx
-        .app_state
-        .resize_notes_in_pattern_batch(pattern_id, &updates)?;
-
-    // 2. Update history
-    let mut final_notes = Vec::with_capacity(resized_data.len());
-    if !resized_data.is_empty() {
-        let mut durations = Vec::with_capacity(resized_data.len());
-        for (note, old_duration) in resized_data {
-            durations.push((note.id, old_duration));
-            final_notes.push(note);
-        }
-        ctx.push_history(NotesResized::new(pattern_id, durations));
-        ctx.broadcast_track_graph();
-    }
-
-    Ok(final_notes)
+    ctx.edit("Resize Notes", |edit| {
+        let resized = edit.resize_notes_in_pattern_batch(pattern_id, &updates)?;
+        Ok(resized.into_iter().map(|(note, _)| note).collect())
+    })
 }
 
 // ==============================================================================
@@ -244,13 +139,9 @@ fn commit_note_edit(
     ctx: &mut DawContext,
     pattern_id: PatternId,
     label: &'static str,
-    edit: NoteEdit,
+    note_edit: NoteEdit,
 ) -> anyhow::Result<Pattern> {
-    let action = ctx.app_state.apply_note_edit(pattern_id, label, edit)?;
-    if !action.is_empty() {
-        ctx.push_history(action);
-        ctx.broadcast_track_graph();
-    }
+    ctx.edit(label, |edit| edit.apply_note_edit(pattern_id, note_edit))?;
     ctx.app_state
         .pattern_pool
         .get(pattern_id)

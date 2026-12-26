@@ -91,6 +91,7 @@ mod tests {
         let (mut ctx, _audio_id, midi_id, pattern_id) = make_seeded_ctx();
         let custom_clip_id = ctx.app_state.tracks[midi_id].clips[0];
         ctx.app_state
+            .unrecorded()
             .rename_clip(custom_clip_id, "Custom clip")
             .expect("clip should exist");
         let default_clip = add_clip(

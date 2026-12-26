@@ -21,7 +21,7 @@ mod tests {
     }
 
     fn add_audio_clip(ctx: &mut DawContext, track_id: TrackId, start: u64) -> Clip {
-        let app = &mut ctx.app_state;
+        let app = ctx.app_state.unrecorded();
         let clip_id = app.clips_pool.insert_with_key(|id| Clip {
             name: "test audio".to_string(),
             id,
@@ -475,8 +475,8 @@ mod tests {
     #[test]
     fn slice_audio_clip_converts_tick_delta_to_sample_dimensions() {
         let (mut ctx, audio_id, _midi_id, _pat_id) = make_seeded_ctx();
-        ctx.app_state.transport.bpm = 120.0;
-        ctx.app_state.audio_config.sample_rate = 48_000;
+        ctx.app_state.unrecorded().transport.bpm = 120.0;
+        ctx.app_state.unrecorded().audio_config.sample_rate = 48_000;
         let clip = add_audio_clip(&mut ctx, audio_id, 960);
 
         let (left, right) = clip_api::slice_clip(&mut ctx, audio_id, clip.id, 1_920)
@@ -492,8 +492,8 @@ mod tests {
     #[test]
     fn resize_audio_clip_keeps_tick_anchor_and_changes_sample_length() {
         let (mut ctx, audio_id, _midi_id, _pat_id) = make_seeded_ctx();
-        ctx.app_state.transport.bpm = 120.0;
-        ctx.app_state.audio_config.sample_rate = 48_000;
+        ctx.app_state.unrecorded().transport.bpm = 120.0;
+        ctx.app_state.unrecorded().audio_config.sample_rate = 48_000;
         let clip = add_audio_clip(&mut ctx, audio_id, 960);
 
         let resized = clip_api::batch_resize_clips(
@@ -513,7 +513,7 @@ mod tests {
     #[test]
     fn legacy_audio_sample_placement_migrates_to_ticks() {
         let (mut ctx, audio_id, _midi_id, _pat_id) = make_seeded_ctx();
-        let app = &mut ctx.app_state;
+        let app = ctx.app_state.unrecorded();
         app.transport.bpm = 120.0;
         app.audio_config.sample_rate = 48_000;
         let clip_id = app.clips_pool.insert_with_key(|id| Clip {

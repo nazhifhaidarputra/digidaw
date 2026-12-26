@@ -83,7 +83,7 @@ impl From<&TimelineState> for UiTimelineState {
 
 /// Current loop region, punch region, and cue markers.
 pub fn get_timeline_state(ctx: &DawContext) -> UiTimelineState {
-    UiTimelineState::from(&ctx.read().app_state.timeline)
+    UiTimelineState::from(&*ctx.read().app_state.timeline)
 }
 
 /// Sets the song loop region, or clears it with `None`.
@@ -97,7 +97,7 @@ pub fn set_loop_region(
         region.map(|region| (region.start_tick, region.end_tick)),
     )
     .map_err(|e| e.to_string())?;
-    Ok(UiTimelineState::from(&ctx.app_state.timeline))
+    Ok(UiTimelineState::from(&*ctx.app_state.timeline))
 }
 
 /// Sets the part of the song that takes record while punching, or clears it with `None`.
@@ -111,7 +111,7 @@ pub fn set_punch_region(
         region.map(|region| (region.in_tick, region.out_tick)),
     )
     .map_err(|e| e.to_string())?;
-    Ok(UiTimelineState::from(&ctx.app_state.timeline))
+    Ok(UiTimelineState::from(&*ctx.app_state.timeline))
 }
 
 /// Adds a cue marker at `tick`; without a name it is numbered.
@@ -122,7 +122,7 @@ pub fn add_cue_marker(
 ) -> Result<UiTimelineState, String> {
     let mut ctx = ctx.project_write();
     timeline_api::add_cue_marker(&mut ctx, tick, name).map_err(|e| e.to_string())?;
-    Ok(UiTimelineState::from(&ctx.app_state.timeline))
+    Ok(UiTimelineState::from(&*ctx.app_state.timeline))
 }
 
 /// Replaces a cue marker's name, position, and color (`#RRGGBB` or `#RRGGBBAA`).
@@ -136,7 +136,7 @@ pub fn update_cue_marker(
     let mut ctx = ctx.project_write();
     timeline_api::update_cue_marker(&mut ctx, CueMarkerId::from_u64(id), name, tick, &color)
         .map_err(|e| e.to_string())?;
-    Ok(UiTimelineState::from(&ctx.app_state.timeline))
+    Ok(UiTimelineState::from(&*ctx.app_state.timeline))
 }
 
 /// Removes a cue marker.
@@ -144,7 +144,7 @@ pub fn remove_cue_marker(ctx: &DawContext, id: u64) -> Result<UiTimelineState, S
     let mut ctx = ctx.project_write();
     timeline_api::remove_cue_marker(&mut ctx, CueMarkerId::from_u64(id))
         .map_err(|e| e.to_string())?;
-    Ok(UiTimelineState::from(&ctx.app_state.timeline))
+    Ok(UiTimelineState::from(&*ctx.app_state.timeline))
 }
 
 /// Everything placed on the timeline, as it is after a time rift.
@@ -167,7 +167,7 @@ impl From<&ApplicationState> for UiArrangement {
                 .iter()
                 .map(|(id, lane)| (id.to_u64(), AutomationLaneDto::from(lane)))
                 .collect(),
-            timeline: UiTimelineState::from(&app.timeline),
+            timeline: UiTimelineState::from(&*app.timeline),
         }
     }
 }
@@ -181,5 +181,5 @@ pub fn open_time_rift(
 ) -> Result<UiArrangement, String> {
     let mut ctx = ctx.project_write();
     time_rift_api::open_time_rift(&mut ctx, at_tick, length_ticks).map_err(|e| e.to_string())?;
-    Ok(UiArrangement::from(&ctx.app_state))
+    Ok(UiArrangement::from(&*ctx.app_state))
 }

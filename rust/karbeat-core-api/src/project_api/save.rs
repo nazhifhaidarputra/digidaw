@@ -29,7 +29,7 @@ use karbeat_core::core::{
         channel_template::{ChannelTemplate, ensure_channel_template_path, save_channel_template},
         project_loader::save_daw_project,
     },
-    project::{ApplicationState, GeneratorInstanceType, TrackId, plugin::PluginInstance},
+    project::{ApplicationState, GeneratorInstanceType, TrackId},
 };
 
 static NEXT_REQUEST: AtomicU32 = AtomicU32::new(1);
@@ -43,39 +43,6 @@ fn request_id() -> anyhow::Result<u32> {
 enum PendingTarget {
     Plugin(PluginTarget),
     Mixer(MixerChannelTarget),
-}
-
-fn plugin_mut(app: &mut ApplicationState, target: PluginTarget) -> Option<&mut PluginInstance> {
-    match target {
-        PluginTarget::Generator(id) => match &mut app.generator_pool.get_mut(id)?.instance_type {
-            GeneratorInstanceType::Plugin(plugin) => Some(plugin),
-        },
-        PluginTarget::TrackEffect(track, effect) => app
-            .mixer
-            .channels
-            .get_mut(track)?
-            .channel
-            .effects
-            .iter_mut()
-            .find(|entry| entry.id == effect)
-            .map(|entry| &mut entry.instance),
-        PluginTarget::BusEffect(bus, effect) => app
-            .mixer
-            .buses
-            .get_mut(bus)?
-            .channel
-            .effects
-            .iter_mut()
-            .find(|entry| entry.id == effect)
-            .map(|entry| &mut entry.instance),
-        PluginTarget::MasterEffect(effect) => app
-            .mixer
-            .master_bus
-            .effects
-            .iter_mut()
-            .find(|entry| entry.id == effect)
-            .map(|entry| &mut entry.instance),
-    }
 }
 
 fn targets(app: &ApplicationState) -> Vec<PendingTarget> {
@@ -223,6 +190,7 @@ fn collect(
 mod tests {
     use super::super::save_project as project_api_save_project;
     use super::*;
+    use karbeat_core::core::project::plugin::PluginInstance;
     use karbeat_core::core::{
         file_manager::project_loader::load_daw_project, project::plugin::ExternalPluginInstance,
     };
@@ -244,6 +212,7 @@ mod tests {
             controller: Some(vec![2]),
         };
         ctx.app_state
+            .unrecorded()
             .add_generator(GeneratorInstanceType::Plugin(PluginInstance {
                 name: "External fixture".into(),
                 external: Some(ExternalPluginInstance {
@@ -435,7 +404,7 @@ mod tests {
             component: vec![1],
             controller: None,
         };
-        let effects = &mut ctx.app_state.mixer.master_bus.effects;
+        let effects = &mut ctx.app_state.unrecorded().mixer.master_bus.effects;
         let built_in = effects.insert(PluginInstance {
             name: "Built-in fixture".into(),
             plugin_state: vec![1],
@@ -702,8 +671,9 @@ fn apply_captured_plugins(
     ) -> Result<PluginState, HostError>,
 ) -> anyhow::Result<()> {
     for captured in plugins {
-        let plugin =
-            plugin_mut(saved, captured.target).context("Project plugin disappeared during save")?;
+        let plugin = saved
+            .plugin_instance_mut(captured.target)
+            .context("Project plugin disappeared during save")?;
         match (&mut plugin.external, captured.host) {
             (Some(external), Some(host)) => {
                 let state = capture_host_state(&external.descriptor.identity, host)
@@ -770,11 +740,15 @@ fn execute_save_with(
 /// `begin_save`, so edits that landed while the save ran keep the project unsaved.
 pub(super) fn commit_save(ctx: &mut DawContext, completed: CompletedProjectSave) {
     let revision = completed.revision();
-    let mut session = take(&mut ctx.app_state.session);
+    let mut session = take(&mut ctx.app_state.unrecorded().session);
     session.mark_saved_at(revision);
     session.set_file_path(Some(completed.path));
-    ctx.app_state = completed.saved;
-    ctx.app_state.session = session;
+    let app = ctx.app_state.unrecorded();
+    // Replacing the project would take back what was edited while the save ran.
+    if session.revision() == revision {
+        *app = completed.saved;
+    }
+    app.session = session;
 }
 
 pub(super) fn save_project(
@@ -984,7 +958,10 @@ pub(crate) fn capture_live_state(
         .collect();
     let (captured, snapshots) = collect(&ctx.control_handles(), LIVE_CAPTURE_TIMEOUT, requested)?;
     for captured in captured {
-        if let Some(plugin) = plugin_mut(&mut ctx.app_state, captured.target)
+        if let Some(plugin) = ctx
+            .app_state
+            .unrecorded()
+            .plugin_instance_mut(captured.target)
             && plugin.external.is_none()
         {
             plugin.plugin_state = captured.state;
@@ -997,7 +974,7 @@ pub(crate) fn capture_live_state(
         }
     }
     for snapshot in snapshots {
-        apply_mixer_snapshot(&mut ctx.app_state, &snapshot);
+        apply_mixer_snapshot(ctx.app_state.unrecorded(), &snapshot);
     }
     Ok(())
 }

@@ -28,12 +28,13 @@ mod tests {
     /// A 120 BPM project with a one-second clip of a source in `mode`, placed at beat 2.
     fn setup(mode: AudioSampleMode) -> (DawContext, AudioSourceId, TrackId, ClipId) {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.bpm = 120.0;
-        ctx.app_state.audio_config.sample_rate = 48_000;
+        ctx.app_state.unrecorded().transport.bpm = 120.0;
+        ctx.app_state.unrecorded().audio_config.sample_rate = 48_000;
         let source = add_dc_audio_source(&mut ctx);
-        let track = ctx.app_state.add_new_audio_track().id;
+        let track = ctx.app_state.unrecorded().add_new_audio_track().id;
         let clip = ctx
             .app_state
+            .unrecorded()
             .create_new_clip(Some(source.to_u64()), ClipSourceType::Audio, track, 960)
             .unwrap()
             .id;
@@ -112,6 +113,7 @@ mod tests {
         let other = add_dc_audio_source(&mut ctx);
         let plain = ctx
             .app_state
+            .unrecorded()
             .create_new_clip(Some(other.to_u64()), ClipSourceType::Audio, track, 96_000)
             .unwrap()
             .id;

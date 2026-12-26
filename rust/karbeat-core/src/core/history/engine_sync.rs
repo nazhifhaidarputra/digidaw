@@ -1,8 +1,12 @@
 use smallvec::SmallVec;
 
+use super::actions::ControlValue;
 use crate::{
-    core::project::EffectTarget,
-    shared::id::{AudioSourceId, AutomationId, BusId, EffectId, GeneratorId, TrackId},
+    core::project::{EffectTarget, PluginTarget},
+    shared::id::{
+        AudioSourceId, AutomationId, BusId, EffectId, GeneratorId, ModulationId, ModulationLinkId,
+        TrackId,
+    },
 };
 
 /// Audio-engine updates required after an undo or redo changed the project.
@@ -30,10 +34,28 @@ pub struct EngineSync {
     pub sources: SmallVec<[AudioSourceId; 1]>,
     /// Install or remove built-in plugin processors and buses.
     pub plugins: Vec<PluginSync>,
+    /// Add or remove modulation, in this order.
+    pub modulation: Vec<ModulationSync>,
+}
+
+/// One modulation change the engine must mirror. Unlike a full graph, these leave the rest of the
+/// modulation running as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModulationSync {
+    /// Add a source, or replace it.
+    AddSource(ModulationId),
+    /// Remove a source.
+    RemoveSource(ModulationId),
+    /// Add a link the engine does not have.
+    AddLink(ModulationLinkId),
+    /// Remove a link.
+    RemoveLink(ModulationLinkId),
+    /// Remove an automation lane.
+    RemoveLane(AutomationId),
 }
 
 /// One plugin or bus change the engine must mirror.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PluginSync {
     /// Build the generator from its restored project instance and install it.
     InstallGenerator {
@@ -78,6 +100,26 @@ pub enum PluginSync {
         effect_id: EffectId,
         /// `true` passes audio through untouched.
         bypass: bool,
+    },
+    /// Set the dry/wet mix of an effect slot to the project's.
+    SetEffectMix {
+        /// Chain holding the effect.
+        target: EffectTarget,
+        /// Affected effect.
+        effect_id: EffectId,
+    },
+    /// Set the fader, pan, and switches of a channel to the project's.
+    SetChannelValues(EffectTarget),
+    /// Move a knob, fader, or switch.
+    SetControl(ControlValue),
+    /// Give an external plugin the state its project instance holds.
+    RestoreHostedState(PluginTarget),
+    /// Give a sampler another audio source to play.
+    SetSamplerSource {
+        /// The sampler.
+        generator_id: GeneratorId,
+        /// `None` plays its built-in tone.
+        source: Option<AudioSourceId>,
     },
     /// Create an engine bus for a restored project bus.
     AddBus(BusId),
@@ -182,6 +224,21 @@ impl EngineSync {
             }
         }
         self.plugins.extend(other.plugins);
+        self.modulation.extend(other.modulation);
+    }
+
+    /// Most engine commands the plugin changes can take.
+    pub fn plugin_commands(&self) -> usize {
+        self.plugins
+            .iter()
+            .map(|change| match change {
+                // The processor, its bypass and mix, and its place in the chain.
+                PluginSync::InstallEffect { .. } => 4,
+                // Fader, pan, and three switches.
+                PluginSync::SetChannelValues(_) => 5,
+                _ => 1,
+            })
+            .sum()
     }
 
     /// Returns this sync combined with `other`.

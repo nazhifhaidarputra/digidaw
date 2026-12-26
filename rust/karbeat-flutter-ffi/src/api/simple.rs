@@ -15,6 +15,7 @@ use jni::{objects::JObject, refs::Global};
 
 use crate::api::{context::DawContext, jobs::frb_runtime_handle};
 use crate::init_logger;
+use crate::plugin_events::start_plugin_event_worker;
 #[cfg(target_os = "android")]
 use std::ffi::c_void;
 
@@ -44,7 +45,9 @@ pub fn create_daw_context() -> DawContext {
     init_engine(&mut context);
 
     tracing::info!("DAW Engine System Started. Yielding Context to Flutter.");
-    DawContext::new(context)
+    let context = DawContext::new(context);
+    start_plugin_event_worker(&context);
+    context
 }
 
 #[flutter_rust_bridge::frb(sync)]

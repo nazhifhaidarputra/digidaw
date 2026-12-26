@@ -378,7 +378,7 @@ impl From<&MixerState> for UiMixerState {
                 .iter()
                 .map(|(id, channel)| (id.to_u64(), UiMixerChannel::from(&channel.channel)))
                 .collect(),
-            master_bus: (&value.master_bus).into(),
+            master_bus: (&*value.master_bus).into(),
             buses: value
                 .buses
                 .iter()
@@ -512,11 +512,11 @@ impl From<&ParameterSpec> for ParameterSpecDTO {
 }
 
 // ======================================
-// SETTERS — Command-Based (no AppState write)
+// SETTERS — Command-Based
 // ======================================
 
 /// Set a single DSP parameter on a mixer channel.
-/// Routes through the audio thread ring buffer; AppState is only updated on save.
+/// A drag of the control undoes as one step.
 pub fn set_mixer_channel_param(
     ctx: &DawContext,
     target: UiMixerChannelTarget,
@@ -806,7 +806,7 @@ fn load_channel_template_blocking(
 ) -> Result<Vec<String>, String> {
     let operation = ctx.begin_project_operation();
     let mut load = mixer_api::begin_load_channel_template(
-        &operation.read_core(),
+        &mut operation.write_core(),
         MixerChannelTarget::from(target),
         path,
     )
@@ -816,7 +816,7 @@ fn load_channel_template_blocking(
         let completed = mixer_api::execute_template_effect(pending);
         mixer_api::commit_template_effect(&mut operation.write_core(), &mut load, completed);
     }
-    let skipped = mixer_api::commit_load_channel_template(&mut operation.write_core(), load);
+    let skipped = mixer_api::commit_load_channel_template(load);
     Ok(skipped)
 }
 
@@ -1220,9 +1220,12 @@ mod tests {
         check_random(
             || {
                 let mut core = CoreDawContext::new();
-                let removed = core.app_state.add_new_audio_track().id;
-                core.app_state.remove_track(removed).expect("remove track");
-                let replacement = core.app_state.add_new_audio_track().id;
+                let removed = core.app_state.unrecorded().add_new_audio_track().id;
+                core.app_state
+                    .unrecorded()
+                    .remove_track(removed)
+                    .expect("remove track");
+                let replacement = core.app_state.unrecorded().add_new_audio_track().id;
                 let ctx = DawContext::new(core);
 
                 // Deleted slots stay reserved for undo, so a new entity never reuses one.

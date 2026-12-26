@@ -38,6 +38,7 @@ pub mod api;
 )]
 mod frb_generated;
 mod log_bridge;
+mod plugin_events;
 mod sync;
 
 /// Formats timestamps as UTC RFC 3339 with millisecond precision.

@@ -2,9 +2,13 @@ use flutter_rust_bridge::frb;
 use karbeat_core_api::{
     external_plugin_api,
     jobs::{JobClass, JobKind, JobSpec},
+    plugin_api,
     plugin_discovery_api::{self, PluginScanEvent},
+    plugin_history_api,
 };
 use karbeat_host::{PluginDescriptor, PluginFormat, PluginKind, scanner::ScanSettings};
+
+use std::time::Instant;
 
 use crate::{
     api::{
@@ -304,8 +308,17 @@ pub fn set_external_plugin_parameter(
     let _operation = ctx
         .try_runtime_operation()
         .ok_or_else(|| anyhow::anyhow!("project operation is in progress"))?;
-    external_plugin_api::set_parameter_for(resolve_hosted_target(ctx, target)?, parameter, value)?;
-    ctx.runtime_write().mark_project_modified();
+    let instance = resolve_hosted_target(ctx, target.clone())?;
+    let target = target.into();
+    plugin_api::learn_hosted_parameter(&mut ctx.runtime_write(), target, parameter);
+    external_plugin_api::set_parameter_for(instance, parameter, value)?;
+    plugin_history_api::record_hosted_parameter(
+        &mut ctx.runtime_write(),
+        target,
+        parameter,
+        value as f32,
+        Instant::now(),
+    );
     Ok(())
 }
 

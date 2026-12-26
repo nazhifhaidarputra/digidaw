@@ -124,6 +124,7 @@ pub fn add_dc_audio_source(ctx: &mut DawContext) -> AudioSourceId {
     map.copy_from_slice(bytes);
     let buffer = Arc::new(map.make_read_only().expect("read-only map"));
     ctx.app_state
+        .unrecorded()
         .asset_library
         .source_map
         .insert_with_key(|id| {

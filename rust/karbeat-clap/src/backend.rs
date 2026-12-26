@@ -345,26 +345,14 @@ impl PluginController for ClapPluginHost {
         let mut events = Vec::new();
         for (&id, instance) in &self.instances {
             for parameter in &instance.exchange.parameters {
-                let edits = parameter.edits.swap(0, Ordering::AcqRel);
-                if edits & EDIT_BEGIN != 0 {
-                    events.push(HostEvent::BeginEdit {
-                        instance: id,
-                        parameter: parameter.id,
-                    });
-                }
-                if edits & EDIT_CHANGED != 0 {
-                    events.push(HostEvent::ParameterChanged {
-                        instance: id,
-                        parameter: parameter.id,
-                        value: parameter.get(),
-                    });
-                }
-                if edits & EDIT_END != 0 {
-                    events.push(HostEvent::EndEdit {
-                        instance: id,
-                        parameter: parameter.id,
-                    });
-                }
+                parameter.drain_edits(id, &mut events);
+            }
+            if instance
+                .exchange
+                .state_changed
+                .swap(false, Ordering::AcqRel)
+            {
+                events.push(HostEvent::StateChanged { instance: id });
             }
             if instance.exchange.overflow.swap(false, Ordering::AcqRel) {
                 events.push(HostEvent::QueueOverflow { instance: id });

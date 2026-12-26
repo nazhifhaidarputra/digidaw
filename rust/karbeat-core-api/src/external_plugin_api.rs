@@ -245,10 +245,13 @@ pub struct CompletedPluginInstall {
     replaced_generator: Option<GeneratorId>,
 }
 
-use super::project_api::hosted_instance_with_handles;
+use super::{
+    plugin_api::learn_hosted_parameter, plugin_history_api::record_hosted_parameter,
+    project_api::hosted_instance_with_handles,
+};
 use futures_lite::future::block_on;
 pub(crate) use karbeat_audio::hosted_plugin::hosted_processing_config;
-use std::mem::take;
+use std::time::Instant;
 
 fn begin_install(
     ctx: &DawContext,
@@ -545,13 +548,9 @@ pub fn commit_install(ctx: &mut DawContext, completed: CompletedPluginInstall) -
         ctx.telemetry
             .insert_plugin_consumer(completed.target, output);
     }
-    let session = take(&mut ctx.app_state.session);
-    ctx.app_state = completed.staged;
-    ctx.app_state.session = session;
-    ctx.mark_project_modified();
     // Hosted native instances cannot be rebuilt from history, so this edit is not undoable
     // and earlier entries may no longer match the project.
-    ctx.clear_history();
+    ctx.replace_project(completed.staged);
     ctx.activate_hosted_target(completed.target, completed.instance);
     if let Some(generator_id) = completed.replaced_generator {
         let _ = ctx.send_audio_command(AudioCommand::RemoveGenerator { generator_id });
@@ -764,13 +763,11 @@ pub fn commit_removal(
     for target in completed.targets {
         ctx.external_plugin_failures.remove(&target);
         ctx.hosted_targets.remove(&target);
+        ctx.plugin_controls.forget_values(target);
+        ctx.plugin_controls.hosted.forget(target);
     }
-    let session = take(&mut ctx.app_state.session);
-    ctx.app_state = completed.staged;
-    ctx.app_state.session = session;
-    ctx.mark_project_modified();
     // Not undoable: hosted native instances cannot be rebuilt from history.
-    ctx.clear_history();
+    ctx.replace_project(completed.staged);
     // Removed native plugin instances are torn down shortly after their endpoints retire.
     schedule_release_to_os();
     completed.removed
@@ -806,41 +803,6 @@ pub(crate) fn plugin_instance(ctx: &DawContext, target: PluginTarget) -> Option<
             .effects
             .get(effect)
             .map(|entry| &entry.instance),
-    }
-}
-
-fn plugin_instance_mut(ctx: &mut DawContext, target: PluginTarget) -> Option<&mut PluginInstance> {
-    match target {
-        PluginTarget::Generator(id) => {
-            match &mut ctx.app_state.generator_pool.get_mut(id)?.instance_type {
-                GeneratorInstanceType::Plugin(plugin) => Some(plugin),
-            }
-        }
-        PluginTarget::TrackEffect(track, effect) => ctx
-            .app_state
-            .mixer
-            .channels
-            .get_mut(track)?
-            .channel
-            .effects
-            .get_mut(effect)
-            .map(|entry| &mut entry.instance),
-        PluginTarget::BusEffect(bus, effect) => ctx
-            .app_state
-            .mixer
-            .buses
-            .get_mut(bus)?
-            .channel
-            .effects
-            .get_mut(effect)
-            .map(|entry| &mut entry.instance),
-        PluginTarget::MasterEffect(effect) => ctx
-            .app_state
-            .mixer
-            .master_bus
-            .effects
-            .get_mut(effect)
-            .map(|entry| &mut entry.instance),
     }
 }
 
@@ -917,12 +879,13 @@ pub fn set_parameter(
     parameter: u32,
     value: f64,
 ) -> anyhow::Result<()> {
+    learn_hosted_parameter(ctx, target, parameter);
     set_parameter_for(
         resolve_hosted_target(prepare_hosted_target(ctx, target)?)?,
         parameter,
         value,
     )?;
-    ctx.mark_project_modified();
+    record_hosted_parameter(ctx, target, parameter, value as f32, Instant::now());
     Ok(())
 }
 
@@ -1319,8 +1282,11 @@ pub fn execute_reconfiguration(
 
 pub fn commit_reconfiguration(ctx: &mut DawContext, completed: CompletedPluginReconfiguration) {
     for (target, state, instance) in completed.states {
-        if let Some(external) =
-            plugin_instance_mut(ctx, target).and_then(|plugin| plugin.external.as_mut())
+        if let Some(external) = ctx
+            .app_state
+            .unrecorded()
+            .plugin_instance_mut(target)
+            .and_then(|plugin| plugin.external.as_mut())
         {
             external.state = Some(state);
         }

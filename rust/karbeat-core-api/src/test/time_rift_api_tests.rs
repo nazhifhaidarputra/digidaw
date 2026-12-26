@@ -38,7 +38,7 @@ mod tests {
         .expect("tempo lane")
         .0
         .id;
-        let pool = &mut ctx.app_state.automation_pool;
+        let pool = &mut ctx.app_state.unrecorded().automation_pool;
         pool[lane].points.clear();
         for (tick, value) in points {
             pool[lane].add_point(AutomationPoint::new(*tick, NormalizedF64::new(*value)));
@@ -185,8 +185,9 @@ mod tests {
         time_rift_api::open_time_rift(&mut ctx, 960, 480).expect("rift");
         assert_eq!(points(&ctx, lane), [(0, 0.5), (2_400, 0.5), (4_320, 0.9)]);
 
-        ctx.app_state.automation_pool[lane].points[1].curve_type = AutomationCurveType::Step;
-        ctx.app_state.automation_pool[lane].points[1].tension = BipolarF64::new(0.0);
+        ctx.app_state.unrecorded().automation_pool[lane].points[1].curve_type =
+            AutomationCurveType::Step;
+        ctx.app_state.unrecorded().automation_pool[lane].points[1].tension = BipolarF64::new(0.0);
         time_rift_api::open_time_rift(&mut ctx, 3_000, 480).expect("rift");
         assert_eq!(points(&ctx, lane), [(0, 0.5), (2_400, 0.5), (4_800, 0.9)]);
     }

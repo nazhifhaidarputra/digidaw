@@ -10,24 +10,19 @@ use super::{
     },
     mixer_api::{
         CompletedTemplateEffect, PendingChannelTemplateLoad, PendingTemplateEffect,
-        begin_template_effect, commit_template_effect, execute_template_effect,
+        begin_template_effect, commit_load_channel_template, commit_template_effect, execute_template_effect,
     },
     project_api::{PendingTrackCapture, begin_track_capture, execute_track_capture},
 };
 use anyhow::Context;
 use karbeat_audio::{
-    commands::{AudioCommand, MixerChannelTarget},
     context::DawContext,
 };
 use karbeat_core::{
     core::{
-        history::{
-            EngineSync, PluginSync,
-            actions::{Batch, ClipEditRecorder, StructureRecorder},
-        },
         project::{
             ApplicationState, AudioTrack, AutomationLane, AutomationTarget, Clip, EffectTarget,
-            GeneratorInstanceType, MixerChannelParamTarget, MixerChannelParams, ModulationSource,
+            GeneratorInstanceType, MixerChannelParamTarget, ModulationSource,
             PluginInstance, PluginTarget, RoutingConnection, RoutingNode, SidechainRoute,
             TrackAutomationTarget, TrackInputSettings,
         },
@@ -62,8 +57,10 @@ pub struct TrackClone {
     /// The clone's effect for each original effect that was added.
     effects: HashMap<EffectId, EffectId>,
     load: PendingChannelTemplateLoad,
-    /// `None` when hosted plugins make the clone impossible to undo.
-    structure_before: Option<StructureRecorder>,
+    /// Number of the undo step the clone is made in.
+    series: u64,
+    /// Hosted plugins make the clone impossible to undo.
+    hosted: bool,
 }
 
 /// What cloning a track added to the project.
@@ -165,52 +162,46 @@ pub fn create_track_clone(
         || remaining
             .iter()
             .any(|(_, instance)| instance.external.is_some());
-    let structure_before = (!hosted).then(|| StructureRecorder::begin(&ctx.app_state, &[], &[]));
-
-    let track_id = match instrument {
+    let installed = match instrument {
         Some(completed) => match commit_install(ctx, completed) {
-            InstalledPlugin::Instrument(track) => track.id,
+            InstalledPlugin::Instrument(track) => Some(track.id),
             InstalledPlugin::Effect(_) => {
                 anyhow::bail!("instrument transaction returned an effect")
             }
         },
-        None => ctx.app_state.add_new_audio_track().id,
+        None => None,
     };
     let built_in = captured
         .instrument()
         .filter(|plugin| plugin.external.is_none())
         .cloned();
-    if let Some(plugin) = built_in {
-        let generator_id = ctx
-            .app_state
-            .add_generator(GeneratorInstanceType::Plugin(plugin));
-        let generator = ctx.app_state.generator_pool.get(generator_id).cloned();
-        if let Some(track) = ctx.app_state.tracks.get_mut(track_id) {
+    let series = ctx.history.begin_series();
+    let (track_id, generator) = ctx.edit_in_series(CLONE_TRACK, series, |edit| {
+        let track_id = installed.unwrap_or_else(|| edit.add_new_audio_track().id);
+        let name = cloned_name(edit, track_id, &captured.source.name);
+        let generator = built_in.and_then(|plugin| {
+            let id = edit.add_generator(GeneratorInstanceType::Plugin(plugin));
+            edit.generator_pool.get(id).cloned()
+        });
+        let track = edit
+            .tracks
+            .get_mut(track_id)
+            .context("Cloned track is unavailable")?;
+        if generator.is_some() {
             track.generator = generator;
         }
-        ctx.apply_engine_sync(EngineSync::plugin(PluginSync::InstallGenerator {
-            generator_id,
-            track_id,
-        }));
-    }
-
-    let name = cloned_name(&ctx.app_state, track_id, &captured.source.name);
-    let track = ctx
-        .app_state
-        .tracks
-        .get_mut(track_id)
-        .context("Cloned track is unavailable")?;
-    track.name = name;
-    track.color = captured.source.color.clone();
-    track.track_type = captured.source.track_type.clone();
-    track.input = TrackInputSettings {
-        // Hearing the same input through two tracks doubles its level.
-        monitor: false,
-        ..captured.source.input
-    };
-    let generator = track.generator.as_ref().map(|generator| generator.id);
-    ctx.app_state
-        .update_track_order(track_id, captured.source.order_idx.saturating_add(1))?;
+        track.name = name;
+        track.color = captured.source.color.clone();
+        track.track_type = captured.source.track_type.clone();
+        track.input = TrackInputSettings {
+            // Hearing the same input through two tracks doubles its level.
+            monitor: false,
+            ..captured.source.input
+        };
+        let generator = track.generator.as_ref().map(|generator| generator.id);
+        edit.update_track_order(track_id, captured.source.order_idx.saturating_add(1))?;
+        Ok((track_id, generator))
+    })?;
     // Hosted effects are only accepted on a track the engine knows.
     ctx.broadcast_track_graph();
     ctx.broadcast_routing();
@@ -221,8 +212,13 @@ pub fn create_track_clone(
         generator,
         remaining,
         effects: HashMap::new(),
-        load: PendingChannelTemplateLoad::from_effects(EffectTarget::Track(track_id), Vec::new()),
-        structure_before,
+        load: PendingChannelTemplateLoad::from_effects(
+            EffectTarget::Track(track_id),
+            Vec::new(),
+            (CLONE_TRACK, series),
+        ),
+        series,
+        hosted,
     })
 }
 
@@ -322,40 +318,22 @@ impl TrackClone {
         }
     }
 
-    /// Copies the fader, pan, and switches. The engine owns the live values, so they are sent to
-    /// it as well.
-    fn copy_mixer_channel(&self, ctx: &mut DawContext) {
-        let target = MixerChannelTarget::Track(self.track);
-        let Some(source) = self
+    /// Copies the fader, pan, and switches.
+    fn copy_mixer_channel(&self, app: &mut ApplicationState) {
+        let source = self
             .captured
             .project
             .mixer
             .channels
-            .get(self.captured.source.id)
-            .map(|channel| &channel.channel)
-        else {
-            return;
-        };
-        let Some(channel) = ctx.app_state.get_mixer_channel_from_target_mut(target) else {
-            return;
-        };
-        let (volume, pan) = (source.volume.get_base(), source.pan.get_base());
-        channel.volume.set_base(volume);
-        channel.pan.set_base(pan);
-        channel.mute = source.mute;
-        channel.solo = source.solo;
-        channel.inverted_phase = source.inverted_phase;
-        for param in [
-            MixerChannelParams::Volume(volume),
-            MixerChannelParams::Pan(pan),
-            MixerChannelParams::Mute(source.mute),
-            MixerChannelParams::Solo(source.solo),
-            MixerChannelParams::InvertedPhase(source.inverted_phase),
-        ] {
-            let _ = ctx.send_audio_command(AudioCommand::SetMixerChannelParameter {
-                target,
-                param,
-            });
+            .get(self.captured.source.id);
+        let clone = app.mixer.channels.get_mut(self.track);
+        if let (Some(source), Some(clone)) = (source, clone) {
+            let (source, clone) = (&source.channel, &mut clone.channel);
+            clone.volume.set_base(source.volume.get_base());
+            clone.pan.set_base(source.pan.get_base());
+            clone.mute = source.mute;
+            clone.solo = source.solo;
+            clone.inverted_phase = source.inverted_phase;
         }
     }
 
@@ -367,7 +345,7 @@ impl TrackClone {
         app.mixer
             .routing
             .retain(|connection| connection.source != clone_node);
-        for connection in &self.captured.project.mixer.routing {
+        for connection in self.captured.project.mixer.routing.iter() {
             let sidechain = match connection.destination {
                 RoutingNode::PluginSidechain(SidechainRoute::Generator(id)) => {
                     self.plugin(PluginTarget::Generator(id))
@@ -469,33 +447,21 @@ impl TrackClone {
     }
 }
 
-/// Copies what depends on the clone's plugins, records the undo step, and publishes the clone.
+/// Copies what depends on the clone's plugins and ends the undo step.
 pub fn commit_clone_track(
     ctx: &mut DawContext,
-    mut clone: TrackClone,
+    clone: TrackClone,
 ) -> anyhow::Result<ClonedTrack> {
-    clone.copy_mixer_channel(ctx);
-    clone.copy_routing(&mut ctx.app_state);
-    clone.copy_modulation(&mut ctx.app_state);
-
-    match clone.structure_before.take() {
-        Some(before) => {
-            let structure = before.finish(&ctx.app_state, CLONE_TRACK);
-            let clips = ClipEditRecorder::begin(&ctx.app_state, CLONE_TRACK, &[clone.track], &[]);
-            clone.copy_clips(&mut ctx.app_state);
-            let clips = clips.finish(&mut ctx.app_state);
-            ctx.push_history(Batch::new(
-                CLONE_TRACK,
-                vec![Box::new(structure), Box::new(clips)],
-            ));
-        }
-        None => {
-            clone.copy_clips(&mut ctx.app_state);
-            ctx.clear_history();
-            ctx.mark_project_modified();
-        }
+    ctx.edit_in_series(CLONE_TRACK, clone.series, |edit| {
+        clone.copy_mixer_channel(edit);
+        clone.copy_routing(edit);
+        clone.copy_modulation(edit);
+        clone.copy_clips(edit);
+        Ok(())
+    })?;
+    if clone.hosted {
+        ctx.clear_history();
     }
-    ctx.broadcast_full_graph();
 
     let track = ctx
         .app_state
@@ -505,7 +471,7 @@ pub fn commit_clone_track(
         .context("Cloned track is unavailable")?;
     Ok(ClonedTrack {
         track,
-        skipped: clone.load.into_skipped(),
+        skipped: commit_load_channel_template(clone.load),
     })
 }
 

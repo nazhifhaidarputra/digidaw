@@ -547,7 +547,9 @@ pub(super) fn commit_replace(ctx: &mut DawContext, completed: CompletedProjectRe
         ctx.hosted_targets
             .insert(*target, HostedTargetState::failed(reason.clone()));
     }
-    ctx.app_state = completed.staged;
+    *ctx.app_state.unrecorded() = completed.staged;
+    // The plugins start over from the settings the project has.
+    ctx.plugin_controls.clear();
     // The previous project, its engine graph, and its plugin instances are freed by now or shortly.
     schedule_release_to_os();
 }

@@ -6,12 +6,19 @@ use crate::api::{
     project::{UiApplicationState, UiTrackType, project_scale},
 };
 use crate::api::{pattern::UiNote, project::UiClip};
+use crate::plugin_events::record_changed_plugins;
 use flutter_rust_bridge::frb;
+use karbeat_audio::context::DawContext as CoreDawContext;
 use karbeat_core::core::project::TickScale;
 use karbeat_core::core::project::clip::ClipTimeUnit;
 use karbeat_core::core::project::clipboard::ClipboardContent;
 use karbeat_core::core::project::{NoteId, PatternId};
-use karbeat_core_api::{self as api, clip_api, clipboard_api, note_api};
+use karbeat_core_api::{
+    self as api, clip_api, clipboard_api, note_api,
+    plugin_history_api::{
+        begin_restores, begin_state_checks_before_undo, commit_restores, execute_restores,
+    },
+};
 
 use karbeat_core::shared::id::*;
 
@@ -53,23 +60,34 @@ impl UiClipboardContent {
 
 /// Undo the last action.
 pub fn undo(ctx: &DawContext) -> Result<UiApplicationState, String> {
-    let state = {
-        let mut core = ctx.project_write();
-        api::undo(&mut core)?;
-        UiApplicationState::from(core.app_state.clone())
-    };
-    // The step may have changed the tempo; stretched sources follow it.
-    schedule_source_renders(ctx, true);
-    Ok(state)
+    step_through_history(ctx, api::undo)
 }
 
 /// Redo the last undone action.
 pub fn redo(ctx: &DawContext) -> Result<UiApplicationState, String> {
+    step_through_history(ctx, api::redo)
+}
+
+fn step_through_history(
+    ctx: &DawContext,
+    step: impl FnOnce(&mut CoreDawContext) -> Result<(), String>,
+) -> Result<UiApplicationState, String> {
     let state = {
-        let mut core = ctx.project_write();
-        api::redo(&mut core)?;
-        UiApplicationState::from(core.app_state.clone())
+        let operation = ctx.begin_project_operation();
+        // A change made in a plugin just now comes before the step that is asked for.
+        record_changed_plugins(&operation, begin_state_checks_before_undo);
+        let restores = {
+            let mut core = operation.write_core();
+            step(&mut core)?;
+            begin_restores(&mut core)
+        };
+        if let Some(restores) = restores {
+            let completed = execute_restores(restores);
+            commit_restores(&mut operation.write_core(), completed)?;
+        }
+        UiApplicationState::from(operation.read_core().app_state.clone())
     };
+    // The step may have changed the tempo; stretched sources follow it.
     schedule_source_renders(ctx, true);
     Ok(state)
 }

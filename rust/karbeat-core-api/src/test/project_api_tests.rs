@@ -41,7 +41,7 @@ mod tests {
     #[test]
     fn update_project_metadata_rejects_empty_title() {
         let mut ctx = make_ctx();
-        let mut metadata = ctx.app_state.metadata.clone();
+        let mut metadata = (*ctx.app_state.metadata).clone();
         metadata.name = "   ".to_string();
 
         let result = project_api::update_project_metadata(&mut ctx, metadata);
@@ -130,9 +130,9 @@ mod tests {
     fn load_project_roundtrip_preserves_metadata() {
         let mut ctx = make_ctx();
         // Set custom project metadata
-        ctx.app_state.metadata.name = "RoundtripTest".to_string();
-        ctx.app_state.metadata.description = "Roundtrip description".to_string();
-        ctx.app_state.metadata.genre = "Ambient".to_string();
+        ctx.app_state.unrecorded().metadata.name = "RoundtripTest".to_string();
+        ctx.app_state.unrecorded().metadata.description = "Roundtrip description".to_string();
+        ctx.app_state.unrecorded().metadata.genre = "Ambient".to_string();
 
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("roundtrip.karbeat");

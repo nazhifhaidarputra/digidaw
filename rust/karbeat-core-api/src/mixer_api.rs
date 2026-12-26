@@ -8,7 +8,7 @@ use super::{
 };
 use anyhow::Context;
 use karbeat_audio::{
-    commands::{AudioCommand, EffectTarget, MixerChannelTarget, retiring},
+    commands::{AudioCommand, EffectTarget, MixerChannelTarget},
     context::DawContext,
     engine::MixerTelemetrySnapshot,
     event::PluginTarget,
@@ -17,15 +17,9 @@ use karbeat_audio::{
 use karbeat_core::{
     core::{
         file_manager::channel_template::load_channel_template as load_channel_template_file,
-        history::{
-            EngineSync, HistoryAction, PluginSync,
-            actions::{
-                AutomationRecorder, Batch, BusRecolored, BusRenamed, EffectBypassed, EffectMoved,
-                EffectToggled, RoutingRecorder, StructureRecorder,
-            },
-        },
+        history::actions::ControlValue,
         project::{
-            AutomationTarget, EffectAutomationTarget, MasterAutomationTarget,
+            ApplicationState, AutomationTarget, EffectAutomationTarget, MasterAutomationTarget,
             MixerChannelParamTarget, RemovedModulations, SidechainRoute, TrackAutomationTarget,
             TrackId,
             mixer::{
@@ -236,9 +230,8 @@ where
 // Mixer Channel DSP Parameter Commands
 // ======================================
 
-/// Push a single DSP parameter change for a mixer channel into the audio thread
-/// via the ring buffer. The audio thread is the sole owner of these values;
-/// AppState is only updated during save_project.
+/// Sets a fader, pan, or switch of a mixer channel in the project and the engine. The edit takes
+/// over from the control's automation until the transport moves.
 pub fn set_mixer_channel_param(
     ctx: &mut DawContext,
     target: MixerChannelTarget,
@@ -247,8 +240,21 @@ pub fn set_mixer_channel_param(
     if let Some(target) = mixer_automation_target(&target, &param) {
         let _ = ctx.send_audio_command(AudioCommand::MarkParameterManual { target });
     }
-    let _ = ctx.send_audio_command(AudioCommand::SetMixerChannelParameter { target, param });
-    ctx.mark_project_modified();
+    let sent = ctx.send_audio_command(AudioCommand::SetMixerChannelParameter { target, param });
+    if let Err(error) = sent
+        && ctx.command_sender.lock().is_some()
+    {
+        tracing::warn!("The mixer change was dropped: {error}");
+        return;
+    }
+    let label = match param {
+        MixerChannelParams::Volume(_) => "Change Volume",
+        MixerChannelParams::Pan(_) => "Change Pan",
+        MixerChannelParams::Mute(_) => "Mute Channel",
+        MixerChannelParams::Solo(_) => "Solo Channel",
+        MixerChannelParams::InvertedPhase(_) => "Invert Phase",
+    };
+    ctx.record_control(label, ControlValue::Channel { target, param });
 }
 
 /// Maps a user-editable mixer control to the automation target it drives.
@@ -311,34 +317,11 @@ pub fn add_effect_to_mixer_channel_by_id(
     if ctx.plugin_catalog.external(registry_id).is_some() {
         return add_effect(ctx, EffectTarget::Track(track_id), registry_id).map(|_| ());
     }
-    let app = &mut ctx.app_state;
-    app.mixer
-        .add_effect_descriptor_by_id(&mut ctx.plugin_registry, &track_id, registry_id)?;
-    let effect_id = app
-        .mixer
-        .channels
-        .get(track_id)
-        .and_then(|ch| ch.channel.effects.last())
-        .map(|e| e.id)
-        .ok_or_else(|| anyhow::anyhow!("Effect not found after insertion"))?;
-
-    if let Some(plugin) = ctx.get_plugin_factory(registry_id) {
-        let (plugin, telemetry) = ctx.prepare_plugin_install(plugin);
-        let _ = ctx.send_audio_command(AudioCommand::InstallEffect {
-            target: EffectTarget::Track(track_id),
-            effect_id,
-            registry_id,
-            plugin,
-            telemetry: Some(telemetry),
-        });
-    } else {
-        tracing::warn!(
-            "[mixer_api] Could not instantiate effect plugin {:?} for audio thread",
-            registry_id
-        );
-    }
-    record_effect_added(ctx, EffectTarget::Track(track_id), effect_id);
-    Ok(())
+    ctx.edit_with_registry("Add Effect", |edit, registry| {
+        edit.mixer
+            .add_effect_descriptor_by_id(registry, &track_id, registry_id)?;
+        Ok(())
+    })
 }
 
 /// Removes an effect from a track together with its automation. See
@@ -360,34 +343,10 @@ pub fn add_effect_to_master_bus(ctx: &mut DawContext, registry_id: u32) -> anyho
     if ctx.plugin_catalog.external(registry_id).is_some() {
         return add_effect(ctx, EffectTarget::Master, registry_id).map(|_| ());
     }
-    let app = &mut ctx.app_state;
-    app.mixer
-        .add_effect_to_master_bus(&mut ctx.plugin_registry, registry_id)?;
-    let effect_id = app
-        .mixer
-        .master_bus
-        .effects
-        .last()
-        .map(|e| e.id)
-        .ok_or_else(|| anyhow::anyhow!("Effect not found after insertion"))?;
-
-    if let Some(plugin) = ctx.get_plugin_factory(registry_id) {
-        let (plugin, telemetry) = ctx.prepare_plugin_install(plugin);
-        let _ = ctx.send_audio_command(AudioCommand::InstallEffect {
-            target: EffectTarget::Master,
-            effect_id,
-            registry_id,
-            plugin,
-            telemetry: Some(telemetry),
-        });
-    } else {
-        tracing::warn!(
-            "[mixer_api] Could not instantiate master effect plugin {:?}",
-            registry_id
-        );
-    }
-    record_effect_added(ctx, EffectTarget::Master, effect_id);
-    Ok(())
+    ctx.edit_with_registry("Add Effect", |edit, registry| {
+        edit.mixer.add_effect_to_master_bus(registry, registry_id)?;
+        Ok(())
+    })
 }
 
 /// Moves an effect within a channel's ordered chain and publishes the new order to the audio thread.
@@ -397,24 +356,11 @@ pub fn move_effect_order(
     effect_id: EffectId,
     new_position: usize,
 ) -> anyhow::Result<()> {
-    let effect_target = effect_target_from_mixer_target(&mixer_channel_target);
-    let previous_position = ctx
-        .app_state
-        .get_mixer_channel_from_target(mixer_channel_target.clone())
-        .and_then(|channel| channel.effects.position(effect_id));
-    ctx.app_state
-        .get_mixer_channel_from_target_mut(mixer_channel_target)
-        .with_context(|| "Cannot find the target mixer channel")?
-        .move_and_shift_effect_chain(effect_id, new_position)?;
-    let _ = ctx.send_audio_command(AudioCommand::MoveEffect {
-        target: effect_target,
-        effect_id,
-        new_position,
-    });
-    if let Some(previous) = previous_position {
-        ctx.push_history(EffectMoved::new(effect_target, effect_id, previous));
-    }
-    Ok(())
+    ctx.edit("Move Effect", |edit| {
+        edit.get_mixer_channel_from_target_mut(mixer_channel_target)
+            .context("Cannot find the target mixer channel")?
+            .move_and_shift_effect_chain(effect_id, new_position)
+    })
 }
 
 /// Enables or bypasses an effect slot, persisting the flag and publishing it to the audio thread.
@@ -424,45 +370,22 @@ pub fn set_effect_bypass(
     effect_id: EffectId,
     bypass: bool,
 ) -> anyhow::Result<()> {
-    let effect_target = effect_target_from_mixer_target(&mixer_channel_target);
-    let exists = ctx
-        .app_state
-        .get_mixer_channel_from_target_mut(mixer_channel_target.clone())
-        .with_context(|| "Cannot find the target mixer channel")?
-        .effects
-        .get(effect_id)
-        .is_some();
-    anyhow::ensure!(exists, "Effect {effect_id:?} not found");
-    let previous_bypass = ctx
-        .app_state
-        .get_mixer_channel_from_target(mixer_channel_target.clone())
-        .and_then(|channel| channel.effects.get(effect_id))
-        .map(|effect| effect.instance.bypass);
-
-    // Publish first so a rejected command leaves project state unchanged.
-    ctx.send_audio_command(AudioCommand::SetEffectBypass {
-        target: effect_target,
-        effect_id,
-        bypass,
-    })?;
-    if let Some(effect) = ctx
-        .app_state
-        .get_mixer_channel_from_target_mut(mixer_channel_target)
-        .and_then(|channel| channel.effects.get_mut(effect_id))
-    {
-        effect.instance.bypass = bypass;
-    }
-    if let Some(previous) = previous_bypass {
-        ctx.push_history(EffectBypassed::new(effect_target, effect_id, previous));
-    }
-    Ok(())
+    ctx.edit("Bypass Effect", |edit| {
+        edit.get_mixer_channel_from_target_mut(mixer_channel_target)
+            .context("Cannot find the target mixer channel")?
+            .effects
+            .get_mut(effect_id)
+            .with_context(|| format!("Effect {effect_id:?} not found"))?
+            .instance
+            .bypass = bypass;
+        Ok(())
+    })
 }
 
 /// Sets the host dry/wet mix of an effect slot, persisting it and publishing it to the audio
 /// thread. Works for every effect, including plugins without a mix control of their own.
 ///
-/// Like the channel faders, a mix change is not an undo step: a knob drag sends many. The edit
-/// takes over from the slot's mix automation until the transport moves.
+/// The edit takes over from the slot's mix automation until the transport moves.
 pub fn set_effect_mix(
     ctx: &mut DawContext,
     mixer_channel_target: MixerChannelTarget,
@@ -490,22 +413,19 @@ pub fn set_effect_mix(
         effect_id,
         mix,
     })?;
-    if let Some(effect) = ctx
-        .app_state
-        .get_mixer_channel_from_target_mut(mixer_channel_target)
-        .and_then(|channel| channel.effects.get_mut(effect_id))
-    {
-        effect.instance.mix.set_base(mix.get());
-    }
-    ctx.mark_project_modified();
+    ctx.record_control(
+        "Change Effect Mix",
+        ControlValue::EffectMix {
+            target: effect_target,
+            effect_id,
+            mix,
+        },
+    );
     Ok(())
 }
 
 /// Removes an effect and every automation lane that drives it as one transaction.
 ///
-/// The mixer change is staged on a copy first, then a single `RemoveEffect` command removes the
-/// processor and its modulations on the audio thread in the same block. Project state is only
-/// committed once that command is accepted, so a failure at any step leaves both sides intact.
 /// Returns the removed automation so the UI can prune the same entries.
 pub fn remove_effect_from_target_mixer_channel(
     ctx: &mut DawContext,
@@ -525,58 +445,23 @@ pub fn remove_effect_from_target_mixer_channel(
     if let Err(error) = capture_live_state(ctx, &[plugin_target], &[]) {
         tracing::warn!("Removing effect without its live state: {error:#}");
     }
-    let automation_before = AutomationRecorder::begin(&ctx.app_state);
-    let (index, removed_effect) = ctx
-        .app_state
-        .get_mixer_channel_from_target(mixer_channel_target.clone())
-        .and_then(|channel| {
-            Some((
-                channel.effects.position(effect_instance_id)?,
-                channel.effects.get(effect_instance_id)?.clone(),
-            ))
-        })
-        .ok_or_else(|| anyhow::anyhow!("Effect {effect_instance_id:?} not found"))?;
-    let mut staged_mixer = ctx.app_state.mixer.clone();
-    match mixer_channel_target {
-        MixerChannelTarget::Track(track_id) => {
-            staged_mixer.remove_effect_by_id(&track_id, effect_instance_id)?;
+    ctx.edit("Remove Effect", |edit| {
+        match mixer_channel_target {
+            MixerChannelTarget::Track(track_id) => {
+                edit.mixer
+                    .remove_effect_by_id(&track_id, effect_instance_id)?;
+            }
+            MixerChannelTarget::Bus(bus_id) => {
+                edit.mixer
+                    .remove_effect_from_bus(bus_id, effect_instance_id)?;
+            }
+            MixerChannelTarget::Master => {
+                edit.mixer
+                    .remove_effect_from_master_bus(effect_instance_id)?;
+            }
         }
-        MixerChannelTarget::Bus(bus_id) => {
-            staged_mixer.remove_effect_from_bus(bus_id, effect_instance_id)?;
-        }
-        MixerChannelTarget::Master => {
-            staged_mixer.remove_effect_from_master_bus(effect_instance_id)?;
-        }
-    }
-
-    publish_to_engine(
-        ctx,
-        AudioCommand::RemoveEffect {
-            target: effect_target,
-            effect_id: effect_instance_id,
-        },
-    )?;
-
-    ctx.app_state.mixer = staged_mixer;
-    let removed = ctx.app_state.remove_modulations_for_plugin(plugin_target);
-    let automation = automation_before.finish(&ctx.app_state, "Remove Effect");
-    ctx.push_history(EffectToggled::removed(
-        effect_target,
-        effect_instance_id,
-        index,
-        removed_effect,
-        automation,
-    ));
-    Ok(removed)
-}
-
-/// Sends `command` when an audio engine is running. Without one, project state is the only copy
-/// and there is nothing to keep in sync.
-fn publish_to_engine(ctx: &mut DawContext, command: AudioCommand) -> anyhow::Result<()> {
-    if ctx.command_sender.lock().is_none() {
-        return Ok(());
-    }
-    ctx.send_audio_command(command)
+        Ok(edit.remove_modulations_for_plugin(plugin_target))
+    })
 }
 
 fn effect_target_from_mixer_target(target: &MixerChannelTarget) -> EffectTarget {
@@ -598,12 +483,7 @@ pub fn remove_effect_from_master_bus(
 
 /// Creates a project bus and asynchronously mirrors it into the engine graph.
 pub fn create_bus(ctx: &mut DawContext, name: String) -> BusId {
-    let structure_before = StructureRecorder::begin(&ctx.app_state, &[], &[]);
-    let bus_id = ctx.app_state.mixer.create_bus(name.clone());
-    let _ = ctx.send_audio_command(AudioCommand::AddBus { bus_id, name });
-    let action = structure_before.finish(&ctx.app_state, "Create Bus");
-    ctx.push_history(action);
-    bus_id
+    ctx.edit_always("Create Bus", |edit| edit.mixer.create_bus(name))
 }
 
 /// Deletes a bus, using hosted lifecycle cleanup when it contains external effects.
@@ -619,17 +499,7 @@ pub fn delete_bus(ctx: &mut DawContext, bus_id: BusId) -> anyhow::Result<()> {
     if let Err(error) = capture_live_state(ctx, &plugins, &[MixerChannelTarget::Bus(bus_id)]) {
         tracing::warn!("Deleting bus without its live plugin state: {error:#}");
     }
-    let structure_before = StructureRecorder::begin(&ctx.app_state, &[], &[bus_id]);
-    ctx.app_state.mixer.remove_bus(bus_id)?;
-    let _ = ctx.send_audio_command(AudioCommand::RemoveBus { bus_id });
-    // Removing the bus relinks its orphaned inputs to master.
-    let routing = ctx.app_state.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
-        routing: retiring(routing),
-    });
-    let action = structure_before.finish(&ctx.app_state, "Delete Bus");
-    ctx.push_history(action);
-    Ok(())
+    ctx.edit("Delete Bus", |edit| edit.mixer.remove_bus(bus_id))
 }
 
 /// Appends an effect to a bus and installs the corresponding audio processor.
@@ -641,48 +511,16 @@ pub fn add_effect_to_bus(
     if ctx.plugin_catalog.external(registry_id).is_some() {
         return add_effect(ctx, EffectTarget::Bus(bus_id), registry_id).map(|_| ());
     }
-    let app = &mut ctx.app_state;
-    app.mixer
-        .add_effect_to_bus(&mut ctx.plugin_registry, bus_id, registry_id)?;
-    let effect_id = app
-        .mixer
-        .buses
-        .get(bus_id)
-        .and_then(|b| b.channel.effects.last())
-        .map(|e| e.id)
-        .ok_or_else(|| anyhow::anyhow!("Effect not found after insertion"))?;
-
-    if let Some(plugin) = ctx.get_plugin_factory(registry_id) {
-        let (plugin, telemetry) = ctx.prepare_plugin_install(plugin);
-        let _ = ctx.send_audio_command(AudioCommand::InstallEffect {
-            target: EffectTarget::Bus(bus_id),
-            effect_id,
-            registry_id,
-            plugin,
-            telemetry: Some(telemetry),
-        });
-    } else {
-        tracing::warn!(
-            "[mixer_api] Could not instantiate bus effect plugin {:?}",
-            registry_id
-        );
-    }
-    record_effect_added(ctx, EffectTarget::Bus(bus_id), effect_id);
-    Ok(())
+    ctx.edit_with_registry("Add Effect", |edit, registry| {
+        edit.mixer
+            .add_effect_to_bus(registry, bus_id, registry_id)?;
+        Ok(())
+    })
 }
 
 /// Renames a bus in serialized project state.
 pub fn rename_bus(ctx: &mut DawContext, bus_id: BusId, new_name: &str) -> anyhow::Result<()> {
-    let previous = ctx
-        .app_state
-        .mixer
-        .buses
-        .get(bus_id)
-        .map(|bus| bus.name.clone())
-        .ok_or_else(|| anyhow::anyhow!("Bus {:?} not found", bus_id))?;
-    ctx.app_state.mixer.rename_bus(bus_id, new_name)?;
-    ctx.push_history(BusRenamed::new(bus_id, previous));
-    Ok(())
+    ctx.edit("Rename Bus", |edit| edit.mixer.rename_bus(bus_id, new_name))
 }
 
 /// Changes a bus color from a `#RRGGBB` or `#RRGGBBAA` hex string.
@@ -694,30 +532,18 @@ pub fn change_bus_color(
     let color = Color::new_from_string(new_color).ok_or_else(|| {
         anyhow::anyhow!("Invalid color format. Use hex string like #RRGGBB or #RRGGBBAA")
     })?;
-    let previous = ctx
-        .app_state
-        .mixer
-        .buses
-        .get(bus_id)
-        .map(|bus| bus.color.clone())
-        .ok_or_else(|| anyhow::anyhow!("Bus {:?} not found", bus_id))?;
-    ctx.app_state.mixer.change_bus_color(bus_id, color)?;
-    ctx.push_history(BusRecolored::new(bus_id, previous));
-    Ok(())
+    ctx.edit("Change Bus Color", |edit| {
+        edit.mixer.change_bus_color(bus_id, color)
+    })
 }
 
 /// Adds a validated routing connection and publishes the complete routing matrix to the engine.
 pub fn set_routing(ctx: &mut DawContext, conn: RoutingConnection) -> anyhow::Result<()> {
-    let routing_before = RoutingRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-    app.mixer.add_routing(conn, &app.tracks)?;
-    let routing = app.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
-        routing: retiring(routing),
-    });
-    let action = routing_before.finish(&ctx.app_state, "Add Route");
-    ctx.push_history(action);
-    Ok(())
+    ctx.edit("Add Route", |edit| {
+        let app: &mut ApplicationState = edit;
+        app.mixer.add_routing(conn, &app.tracks)?;
+        Ok(())
+    })
 }
 
 /// Removes the matching normal route or send and publishes the resulting routing matrix.
@@ -727,29 +553,19 @@ pub fn remove_routing(
     destination: RoutingNode,
     is_send: bool,
 ) -> anyhow::Result<()> {
-    let routing_before = RoutingRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-    app.mixer.remove_routing(source, destination, is_send)?;
-    let routing = app.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
-        routing: retiring(routing),
-    });
-    let action = routing_before.finish(&ctx.app_state, "Remove Route");
-    ctx.push_history(action);
-    Ok(())
+    ctx.edit("Remove Route", |edit| {
+        edit.mixer.remove_routing(source, destination, is_send)?;
+        Ok(())
+    })
 }
 
 /// Replaces a matching route's properties, or validates and inserts it when absent.
 pub fn update_routing(ctx: &mut DawContext, conn: RoutingConnection) -> anyhow::Result<()> {
-    let routing_before = RoutingRecorder::begin(&ctx.app_state);
-    let app = &mut ctx.app_state;
-    let routing = app.mixer.update_routing(conn, &app.tracks)?;
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
-        routing: retiring(routing),
-    });
-    let action = routing_before.finish(&ctx.app_state, "Change Route");
-    ctx.push_history(action);
-    Ok(())
+    ctx.edit("Change Route", |edit| {
+        let app: &mut ApplicationState = edit;
+        app.mixer.update_routing(conn, &app.tracks)?;
+        Ok(())
+    })
 }
 
 // ===========================================
@@ -884,7 +700,6 @@ pub fn set_sidechain_source(
     send_level: Option<f32>,
     tap: RoutingTap,
 ) -> anyhow::Result<()> {
-    let routing_before = RoutingRecorder::begin(&ctx.app_state);
     let sidechain_route = SidechainRoute::from(this_plugin);
     let routing_node_dest = RoutingNode::PluginSidechain(sidechain_route);
 
@@ -897,48 +712,29 @@ pub fn set_sidechain_source(
         return Err(anyhow::anyhow!("Invalid sidechain source"));
     }
 
-    match send_level {
-        Some(level) => {
-            anyhow::ensure!(level.is_finite(), "Send level must be a finite number");
-            let mut connection =
-                RoutingConnection::new_send(from, routing_node_dest, level.clamp(0.0, 1.0));
-            connection.tap = tap;
-            ctx.app_state
-                .mixer
-                .update_routing(connection, &ctx.app_state.tracks)?;
-        }
-        None => {
-            let exists = ctx.app_state.mixer.routing.iter().any(|connection| {
-                connection.source == from
-                    && connection.destination == routing_node_dest
-                    && connection.is_send
-            });
-            if exists {
-                ctx.app_state
-                    .mixer
-                    .remove_routing(from, routing_node_dest, true)?;
+    ctx.edit("Change Sidechain", |edit| {
+        let app: &mut ApplicationState = edit;
+        match send_level {
+            Some(level) => {
+                anyhow::ensure!(level.is_finite(), "Send level must be a finite number");
+                let mut connection =
+                    RoutingConnection::new_send(from, routing_node_dest, level.clamp(0.0, 1.0));
+                connection.tap = tap;
+                app.mixer.update_routing(connection, &app.tracks)?;
+            }
+            None => {
+                let exists = app.mixer.routing.iter().any(|connection| {
+                    connection.source == from
+                        && connection.destination == routing_node_dest
+                        && connection.is_send
+                });
+                if exists {
+                    app.mixer.remove_routing(from, routing_node_dest, true)?;
+                }
             }
         }
-    }
-
-    let routings = ctx.app_state.mixer.routing.clone().into_boxed_slice();
-    let _ = ctx.send_audio_command(AudioCommand::UpdateRouting {
-        routing: retiring(routings),
-    });
-    let action = routing_before.finish(&ctx.app_state, "Change Sidechain");
-    ctx.push_history(action);
-    Ok(())
-}
-
-/// Records a first-party effect that was just appended to `target`'s chain.
-fn record_effect_added(ctx: &mut DawContext, target: EffectTarget, effect_id: EffectId) {
-    let index = ctx
-        .app_state
-        .get_mixer_channel_from_target(target.into())
-        .and_then(|channel| channel.effects.position(effect_id));
-    if let Some(index) = index {
-        ctx.push_history(EffectToggled::added(target, effect_id, index));
-    }
+        Ok(())
+    })
 }
 
 /// Serialize channel template (list of placed effect chains on a channel)
@@ -975,7 +771,7 @@ pub fn load_channel_template(
         let completed = execute_template_effect(pending);
         commit_template_effect(ctx, &mut load, completed);
     }
-    Ok(commit_load_channel_template(ctx, load))
+    Ok(commit_load_channel_template(load))
 }
 
 /// A channel template being loaded onto a channel.
@@ -985,25 +781,25 @@ pub fn load_channel_template(
 pub struct PendingChannelTemplateLoad {
     target: EffectTarget,
     effects: Vec<PluginInstance>,
-    undoable: Vec<Box<dyn HistoryAction>>,
+    /// Label and number of the undo step the effects are added in.
+    step: (&'static str, u64),
     skipped: Vec<String>,
 }
 
 impl PendingChannelTemplateLoad {
     /// Loads `effects` onto `target`, which must exist, as if they came from a template file.
-    pub(crate) fn from_effects(target: EffectTarget, effects: Vec<PluginInstance>) -> Self {
+    /// They are added in the undo step `step`, made of a label and a series number.
+    pub(crate) fn from_effects(
+        target: EffectTarget,
+        effects: Vec<PluginInstance>,
+        step: (&'static str, u64),
+    ) -> Self {
         Self {
             target,
             effects,
-            undoable: Vec::new(),
+            step,
             skipped: Vec::new(),
         }
-    }
-
-    /// Ends the load without recording it, for a caller that records the whole edit itself.
-    /// Returns the names of the plugins that were skipped.
-    pub(crate) fn into_skipped(self) -> Vec<String> {
-        self.skipped
     }
 
     /// Hands over the effects for the caller to run through the per-effect steps.
@@ -1034,7 +830,7 @@ enum CompletedTemplateInstall {
 
 /// Reads a template file and checks that its target channel exists.
 pub fn begin_load_channel_template(
-    ctx: &DawContext,
+    ctx: &mut DawContext,
     target_channel: MixerChannelTarget,
     path: &str,
 ) -> anyhow::Result<PendingChannelTemplateLoad> {
@@ -1048,6 +844,7 @@ pub fn begin_load_channel_template(
     Ok(PendingChannelTemplateLoad::from_effects(
         effect_target_from_mixer_target(&target_channel),
         template.effects,
+        ("Load Channel Template", ctx.history.begin_series()),
     ))
 }
 
@@ -1089,16 +886,9 @@ pub fn commit_template_effect(
     let added = install.and_then(|install| match install {
         CompletedTemplateInstall::External(completed) => {
             commit_install(ctx, *completed);
-            // Committing an external install clears the history, including this template's
-            // earlier effects.
-            load.undoable.clear();
             Ok(())
         }
-        CompletedTemplateInstall::BuiltIn(saved) => {
-            let action = add_built_in_template_effect(ctx, load.target, *saved)?;
-            load.undoable.push(Box::new(action));
-            Ok(())
-        }
+        CompletedTemplateInstall::BuiltIn(saved) => add_built_in_template_effect(ctx, load, *saved),
     });
     if let Err(error) = added {
         tracing::warn!("Skipped {name} while loading a channel template: {error:#}");
@@ -1106,46 +896,32 @@ pub fn commit_template_effect(
     }
 }
 
-/// Records the undo step and returns the names of the plugins that were skipped.
+/// Ends the load and returns the names of the plugins that were skipped.
 ///
 /// Built-in effects undo as one step. Installing an external effect clears the undo history, so
 /// only the effects loaded after the last external one can be undone.
-pub fn commit_load_channel_template(
-    ctx: &mut DawContext,
-    load: PendingChannelTemplateLoad,
-) -> Vec<String> {
-    if !load.undoable.is_empty() {
-        ctx.push_history(Batch::new("Load Channel Template", load.undoable));
-    }
+pub fn commit_load_channel_template(load: PendingChannelTemplateLoad) -> Vec<String> {
     load.skipped
 }
 
-/// Appends a first-party effect with its saved state. Returns the action that undoes it, for the
-/// caller to record with the rest of the template.
+/// Appends a first-party effect with its saved state.
 fn add_built_in_template_effect(
     ctx: &mut DawContext,
-    target: EffectTarget,
+    load: &PendingChannelTemplateLoad,
     saved: PluginInstance,
-) -> anyhow::Result<EffectToggled> {
+) -> anyhow::Result<()> {
     anyhow::ensure!(
         ctx.get_plugin_factory(saved.registry_id).is_some(),
         "This version of DigiDAW does not include the plugin"
     );
-    let channel = ctx
-        .app_state
-        .get_mixer_channel_from_target_mut(target.into())
-        .context("Cannot find the target mixer channel")?;
-    let effect_id = channel.effects.insert(saved);
-    let index = channel
-        .effects
-        .position(effect_id)
-        .context("Effect not found after insertion")?;
-    // Undo reinstalls effects the same way, from their saved state, bypass flag, and position.
-    ctx.apply_engine_sync(EngineSync::plugin(PluginSync::InstallEffect {
-        target,
-        effect_id,
-    }));
-    Ok(EffectToggled::added(target, effect_id, index))
+    let (label, series) = load.step;
+    ctx.edit_in_series(label, series, |edit| {
+        edit.get_mixer_channel_from_target_mut(load.target.into())
+            .context("Cannot find the target mixer channel")?
+            .effects
+            .insert(saved);
+        Ok(())
+    })
 }
 
 #[cfg(test)]

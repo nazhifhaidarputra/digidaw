@@ -239,7 +239,7 @@ mod tests {
     }
 
     fn set_project_name(ctx: &mut CoreDawContext, name: &str) {
-        ctx.app_state.metadata.name = name.into();
+        ctx.app_state.unrecorded().metadata.name = name.into();
     }
 
     #[test]
@@ -280,7 +280,7 @@ mod tests {
                     let operation = session.begin_project_operation();
                     let mut core = operation.write_core();
                     let revision = core.app_state.session.revision();
-                    core.app_state.session.mark_saved_at(revision);
+                    core.app_state.unrecorded().session.mark_saved_at(revision);
                 }
 
                 assert_eq!(*reported.lock(), [true, false, true]);
@@ -304,7 +304,7 @@ mod tests {
                 session.project_write().mark_project_modified();
                 let mut core = session.runtime_write();
                 let revision = core.app_state.session.revision();
-                core.app_state.session.mark_saved_at(revision);
+                core.app_state.unrecorded().session.mark_saved_at(revision);
                 drop(core);
 
                 assert_eq!(*calls.lock(), 2);

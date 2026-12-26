@@ -742,7 +742,15 @@ impl ClapInstance {
                 }
             }
         }
-        let values_changed = plugin.access_handler(|host| host.values_changed.replace(false));
+        let (values_changed, state_changed) = plugin.access_handler(|host| {
+            (
+                host.values_changed.replace(false),
+                host.state_changed.replace(false),
+            )
+        });
+        if values_changed || state_changed {
+            self.exchange.state_changed.store(true, Ordering::Release);
+        }
         drop(plugin);
         self.restart_pending |= restart;
         if values_changed && let Err(error) = self.read_values(true) {

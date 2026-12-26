@@ -23,6 +23,7 @@ mod lv2 {
     use karbeat_audio::{
         commands::{EffectTarget, MixerChannelTarget},
         context::DawContext,
+        plugin_controls::StateCheck,
         {
             engine::{AudioEngine, AudioEngineTelemetry},
             event::PluginTarget,
@@ -33,7 +34,12 @@ mod lv2 {
         project::GeneratorInstanceType,
     };
     use karbeat_core_api::{
-        audio_api, audio_settings_api, external_plugin_api, mixer_api, project_api, track_api,
+        audio_api, audio_settings_api, external_plugin_api, mixer_api,
+        plugin_history_api::{
+            begin_restores, begin_state_checks_before_undo, commit_restores, commit_state_checks,
+            execute_restores, execute_state_checks,
+        },
+        project_api, track_api, undo,
     };
     use karbeat_host::{HostError, PluginController as _, PluginDescriptor, PluginFormat};
     use karbeat_lv2::{native::call, world::probe_bundle};
@@ -66,6 +72,50 @@ mod lv2 {
             sleep(Duration::from_millis(2));
         }
         assert!(audible.load(Ordering::Acquire), "{what}");
+    }
+
+    /// The value the native instance has for a parameter.
+    fn live_value(ctx: &DawContext, target: PluginTarget, parameter: u32) -> f64 {
+        let instance = hosted_instance(ctx, target);
+        block_on(call(move |owner| owner.host.parameters(instance)))
+            .unwrap()
+            .into_iter()
+            .find(|spec| spec.id == parameter)
+            .map(|spec| spec.value)
+            .unwrap()
+    }
+
+    fn undo_in_plugins(ctx: &mut DawContext) {
+        undo(ctx).unwrap();
+        let completed = execute_restores(begin_restores(ctx).unwrap());
+        commit_restores(ctx, completed).unwrap();
+    }
+
+    /// Undoes a parameter change, then a whole-state change, in the live plugin.
+    fn assert_undo_reaches_the_plugin(ctx: &mut DawContext, target: PluginTarget, parameter: u32) {
+        let is_near = |ctx: &DawContext, expected: f64| {
+            let value = live_value(ctx, target, parameter);
+            assert!((value - expected).abs() < 1.0e-4, "{value}, not {expected}");
+        };
+        external_plugin_api::set_parameter(ctx, target, parameter, 0.75).unwrap();
+        is_near(ctx, 0.75);
+        undo_in_plugins(ctx);
+        is_near(ctx, 0.25);
+
+        // Nobody records this change, as when a preset is loaded in the plugin's editor.
+        let access = external_plugin_api::resolve_hosted_target(
+            external_plugin_api::prepare_hosted_target(ctx, target).unwrap(),
+        )
+        .unwrap();
+        external_plugin_api::set_parameter_for(access, parameter, 0.9).unwrap();
+        let now = Instant::now();
+        let hosted = &mut ctx.plugin_controls.hosted;
+        hosted.request_check(target, StateCheck::Reported, now);
+        let checks = begin_state_checks_before_undo(ctx, now).unwrap();
+        commit_state_checks(ctx, execute_state_checks(checks));
+        assert_eq!(ctx.history.undo_label(), Some("Change Plugin Settings"));
+        undo_in_plugins(ctx);
+        is_near(ctx, 0.25);
     }
 
     fn hosted_instance(ctx: &DawContext, target: PluginTarget) -> karbeat_host::HostInstanceId {
@@ -245,6 +295,7 @@ mod lv2 {
                 (restored - 0.25).abs() < 1.0e-4,
                 "parameter was not restored with the project: {restored}"
             );
+            assert_undo_reaches_the_plugin(&mut ctx, target, parameter);
             if let Some(other) = vst3_target {
                 assert!(
                     external_plugin_api::capabilities(&mut ctx, other)

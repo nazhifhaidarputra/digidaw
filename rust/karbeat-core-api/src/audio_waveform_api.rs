@@ -6,12 +6,8 @@ use crate::{audio_analysis_api::begin_refresh_render, audio_api::stop_all_previe
 use karbeat_audio::context::DawContext;
 use karbeat_core::core::{
     file_manager::audio_loader::{AudioLoader, load_audio_file},
-    history::actions::{
-        AudioSourceRemoved, ClipEditRecorder, SourceEnvelopeChanged, SourceReplaced,
-        SourceTrimChanged,
-    },
     project::{
-        AudioSourceId, AudioWaveform, ClipId, DawSource, GainEnvelope, TrackId, TrackType,
+        AudioSourceId, AudioWaveform, DawSource, GainEnvelope, TrackId, TrackType,
         track::audio_waveform::{AudioSampleMode, EditedWaveform, WaveformEdits},
     },
 };
@@ -227,17 +223,13 @@ pub fn commit_audio_import(ctx: &mut DawContext, completed: CompletedAudioImport
         return source_id;
     }
 
-    let source_id = ctx
-        .app_state
-        .asset_library
-        .source_map
-        .insert_with_key(|id| {
+    let source_id = ctx.edit_always("Import Audio", |edit| {
+        edit.asset_library.source_map.insert_with_key(|id| {
             waveform.id = Some(id);
             Arc::new(waveform)
-        });
+        })
+    });
     tracing::info!("Successfully added audio source {}", source_id.to_u64());
-    ctx.mark_project_modified();
-    ctx.broadcast_full_graph();
     source_id
 }
 
@@ -262,14 +254,27 @@ pub fn replace_audio_source(
     source_id: AudioSourceId,
     decoded: AudioWaveform,
 ) -> anyhow::Result<bool> {
-    let project_bpm = ctx.app_state.transport.bpm;
-    let entry = ctx
-        .app_state
-        .asset_library
-        .source_map
-        .get_mut(source_id)
-        .context("Cannot find audio source")?;
-    let previous = Arc::clone(entry);
+    ctx.edit("Replace Audio", |edit| {
+        let project_bpm = edit.transport.bpm;
+        let entry = edit
+            .asset_library
+            .source_map
+            .get_mut(source_id)
+            .context("Cannot find audio source")?;
+        *entry = Arc::new(replacement(source_id, entry, decoded, project_bpm));
+        Ok(())
+    })?;
+    tracing::info!("Replaced the audio of source {}", source_id.to_u64());
+    Ok(begin_refresh_render(ctx, source_id)?.is_some())
+}
+
+/// `decoded` with the playback settings and edits of `previous`, the source it replaces.
+fn replacement(
+    source_id: AudioSourceId,
+    previous: &AudioWaveform,
+    decoded: AudioWaveform,
+    project_bpm: f32,
+) -> AudioWaveform {
     let mut envelope_source = AudioWaveform {
         envelope: previous.envelope.clone(),
         ..AudioWaveform::default()
@@ -284,7 +289,7 @@ pub fn replace_audio_source(
             ..edited.edits.clone()
         })
         .filter(|edits| *edits != WaveformEdits::default());
-    *entry = Arc::new(AudioWaveform {
+    AudioWaveform {
         id: Some(source_id),
         root_note: previous.root_note,
         fine_tune: previous.fine_tune,
@@ -304,11 +309,7 @@ pub fn replace_audio_source(
         }),
         beat_grid: None,
         ..decoded
-    });
-    ctx.push_history(SourceReplaced::new(source_id, previous));
-    ctx.broadcast_audio_source(source_id);
-    tracing::info!("Replaced the audio of source {}", source_id.to_u64());
-    Ok(begin_refresh_render(ctx, source_id)?.is_some())
+    }
 }
 
 /// Deletes an audio source and every clip that plays it as one undoable step.
@@ -320,24 +321,16 @@ pub fn remove_audio_source(
     ctx: &mut DawContext,
     source_id: AudioSourceId,
 ) -> anyhow::Result<usize> {
-    let clips = ctx.app_state.audio_source_clips(source_id);
-    let tracks: Vec<TrackId> = clips.iter().map(|(track_id, _)| *track_id).collect();
-    let clip_ids: Vec<ClipId> = clips.iter().map(|(_, clip_id)| *clip_id).collect();
-
-    let recorder =
-        ClipEditRecorder::begin(&ctx.app_state, "Delete Audio Source", &tracks, &clip_ids);
-    let waveform = ctx.app_state.remove_audio_source(source_id)?;
-    let clip_changes = recorder.finish(&mut ctx.app_state);
-    ctx.push_history(AudioSourceRemoved::new(clip_changes, source_id, waveform));
-
+    let clips = ctx.app_state.audio_source_clips(source_id).len();
+    ctx.edit("Delete Audio Source", |edit| {
+        edit.remove_audio_source(source_id)
+    })?;
     stop_all_previews(ctx);
-    ctx.broadcast_full_graph();
     tracing::info!(
-        "Removed audio source {} with {} clip(s)",
-        source_id.to_u64(),
-        clip_ids.len()
+        "Removed audio source {} with {clips} clip(s)",
+        source_id.to_u64()
     );
-    Ok(clip_ids.len())
+    Ok(clips)
 }
 
 /// Resolves an opaque source handle, validates it, and maps the corresponding waveform.
@@ -373,11 +366,9 @@ pub fn set_audio_source_envelope(
     source_id: AudioSourceId,
     envelope: GainEnvelope,
 ) -> anyhow::Result<GainEnvelope> {
-    let previous = ctx
-        .app_state
-        .set_audio_source_envelope(source_id, envelope)?;
-    ctx.push_history(SourceEnvelopeChanged::new(source_id, previous));
-    ctx.broadcast_audio_source(source_id);
+    ctx.edit("Edit Waveform Envelope", |edit| {
+        edit.set_audio_source_envelope(source_id, envelope)
+    })?;
 
     let stored = ctx
         .app_state
@@ -403,10 +394,8 @@ pub fn set_audio_source_trim(
     if unchanged {
         return Ok(());
     }
-    let previous = ctx
-        .app_state
-        .set_audio_source_trim(source_id, trim_start, trim_end)?;
-    ctx.push_history(SourceTrimChanged::new(source_id, previous));
-    ctx.broadcast_audio_source(source_id);
+    ctx.edit("Trim Audio", |edit| {
+        edit.set_audio_source_trim(source_id, trim_start, trim_end)
+    })?;
     Ok(())
 }

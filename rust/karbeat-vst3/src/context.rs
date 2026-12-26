@@ -25,7 +25,7 @@ pub struct ComponentHandler {
     pub exchange: Arc<ParameterExchange>,
 }
 impl Class for ComponentHandler {
-    type Interfaces = (IComponentHandler,);
+    type Interfaces = (IComponentHandler, IComponentHandler2);
 }
 impl IComponentHandlerTrait for ComponentHandler {
     unsafe fn beginEdit(&self, id: u32) -> tresult {
@@ -45,8 +45,8 @@ impl IComponentHandlerTrait for ComponentHandler {
         }
         // Controllers that normalize in single precision can overshoot the range by a rounding
         // error at either end; dropping the edit would leave the processor on the old value.
-        param.set(value.clamp(0.0, 1.0), 2);
-        param.mark_user_edited();
+        param.begin_user_change();
+        param.set(value.clamp(0.0, 1.0), 0);
         kResultOk
     }
     unsafe fn endEdit(&self, id: u32) -> tresult {
@@ -57,7 +57,28 @@ impl IComponentHandlerTrait for ComponentHandler {
         kResultOk
     }
     unsafe fn restartComponent(&self, flags: i32) -> tresult {
+        // A loaded preset reports its values this way.
+        if flags & RestartFlags_::kParamValuesChanged != 0 {
+            self.exchange.state_changed.store(true, Ordering::Release);
+        }
         self.exchange.restart.fetch_or(flags, Ordering::Release);
+        kResultOk
+    }
+}
+impl IComponentHandler2Trait for ComponentHandler {
+    unsafe fn setDirty(&self, state: TBool) -> tresult {
+        if state != 0 {
+            self.exchange.state_changed.store(true, Ordering::Release);
+        }
+        kResultOk
+    }
+    unsafe fn requestOpenEditor(&self, _name: FIDString) -> tresult {
+        kNotImplemented
+    }
+    unsafe fn startGroupEdit(&self) -> tresult {
+        kResultOk
+    }
+    unsafe fn finishGroupEdit(&self) -> tresult {
         kResultOk
     }
 }

@@ -5,12 +5,17 @@ use std::sync::{
     atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering},
 };
 
+use crate::{HostEvent, HostInstanceId};
+
 /// Edit flag: the plugin or its editor began an automation gesture.
 pub const EDIT_BEGIN: u8 = 1;
 /// Edit flag: the value changed and should be reported to the host.
 pub const EDIT_CHANGED: u8 = 2;
 /// Edit flag: the plugin or its editor ended an automation gesture.
 pub const EDIT_END: u8 = 4;
+
+/// Edit flag: the change came from the plugin or its editor, not from the host.
+pub const EDIT_BY_USER: u8 = 8;
 
 /// One normalized parameter shared by the control owner and the audio endpoint.
 pub struct ParameterValue {
@@ -20,6 +25,8 @@ pub struct ParameterValue {
     pub value: AtomicU64,
     /// Set while the value still has to reach the processor.
     pub pending: AtomicBool,
+    /// Bits of the value from before the user edits recorded in `edits`.
+    before_edit: AtomicU64,
     /// Accumulated `EDIT_*` flags since the control owner last drained them.
     pub edits: AtomicU8,
     /// Set when the user moved this parameter outside the engine (for example in the plugin's
@@ -38,6 +45,45 @@ impl ParameterValue {
         self.value.store(value.to_bits(), Ordering::Release);
         self.pending.store(true, Ordering::Release);
         self.edits.fetch_or(edit, Ordering::Relaxed);
+    }
+
+    /// Records that the plugin or its editor is about to change the value. Call it before storing
+    /// the new value.
+    pub fn begin_user_change(&self) {
+        if self.edits.load(Ordering::Acquire) & EDIT_BY_USER == 0 {
+            self.before_edit
+                .store(self.value.load(Ordering::Acquire), Ordering::Release);
+        }
+        self.edits
+            .fetch_or(EDIT_CHANGED | EDIT_BY_USER, Ordering::AcqRel);
+        self.mark_user_edited();
+    }
+
+    /// Takes the edits recorded since the last call and adds them to `events`.
+    pub fn drain_edits(&self, instance: HostInstanceId, events: &mut Vec<HostEvent>) {
+        let edits = self.edits.swap(0, Ordering::AcqRel);
+        let parameter = self.id;
+        if edits & EDIT_BEGIN != 0 {
+            events.push(HostEvent::BeginEdit {
+                instance,
+                parameter,
+            });
+        }
+        if edits & EDIT_CHANGED != 0 {
+            events.push(HostEvent::ParameterChanged {
+                instance,
+                parameter,
+                value: self.get(),
+                edited_from: (edits & EDIT_BY_USER != 0)
+                    .then(|| f64::from_bits(self.before_edit.load(Ordering::Acquire))),
+            });
+        }
+        if edits & EDIT_END != 0 {
+            events.push(HostEvent::EndEdit {
+                instance,
+                parameter,
+            });
+        }
     }
 
     /// Marks the parameter as changed by hand outside the engine's modulation path.
@@ -62,6 +108,8 @@ pub struct ParameterExchange {
     pub parameters: Vec<ParameterValue>,
     /// Format-native restart flags requested by the plugin since the last drain.
     pub restart: AtomicI32,
+    /// Set when the plugin reported that settings other than its parameters changed.
+    pub state_changed: AtomicBool,
     /// Set when a bounded per-block queue rejected an event or parameter point.
     pub overflow: AtomicBool,
     /// Last non-success result of the native process call, or zero.
@@ -166,11 +214,13 @@ impl ParameterExchange {
                     id,
                     value: AtomicU64::new(value.to_bits()),
                     pending: AtomicBool::new(false),
+                    before_edit: AtomicU64::new(value.to_bits()),
                     edits: AtomicU8::new(0),
                     manual_override: AtomicBool::new(false),
                 })
                 .collect(),
             restart: AtomicI32::new(0),
+            state_changed: AtomicBool::new(false),
             overflow: AtomicBool::new(false),
             process_error: Arc::new(AtomicI32::new(0)),
             work,
@@ -193,6 +243,31 @@ impl ParameterExchange {
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn user_edits_report_the_value_from_before_the_first_of_them() {
+        let exchange = ParameterExchange::new(&[(3, 0.25)]);
+        let parameter = exchange.parameter(3).unwrap();
+        let instance = HostInstanceId(1);
+        for value in [0.5, 0.75] {
+            parameter.begin_user_change();
+            parameter.set(value, 0);
+        }
+        let mut events = Vec::new();
+        parameter.drain_edits(instance, &mut events);
+        // A value the host set is not an edit to undo.
+        parameter.set(0.1, EDIT_CHANGED);
+        parameter.drain_edits(instance, &mut events);
+        parameter.drain_edits(instance, &mut events);
+
+        let changed = |value, edited_from| HostEvent::ParameterChanged {
+            instance,
+            parameter: 3,
+            value,
+            edited_from,
+        };
+        assert_eq!(events, [changed(0.75, Some(0.25)), changed(0.1, None)]);
+    }
 
     #[test]
     fn values_are_found_by_identifier_and_edits_accumulate_until_drained() {

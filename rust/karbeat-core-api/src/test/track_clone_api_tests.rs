@@ -55,9 +55,9 @@ mod tests {
         let source_effect = add_eq(&mut ctx, midi);
         let generator = ctx.app_state.tracks[midi].generator.as_ref().unwrap().id;
         let GeneratorInstanceType::Plugin(plugin) =
-            &mut ctx.app_state.generator_pool[generator].instance_type;
+            &mut ctx.app_state.unrecorded().generator_pool[generator].instance_type;
         plugin.plugin_state = vec![1, 2, 3];
-        let channel = &mut ctx.app_state.mixer.channels[midi].channel;
+        let channel = &mut ctx.app_state.unrecorded().mixer.channels[midi].channel;
         channel.volume.set_base(-7.5);
         channel.pan.set_base(0.25);
         channel.mute = true;
@@ -259,7 +259,9 @@ mod tests {
     #[test]
     fn effects_that_are_not_installed_are_skipped() {
         let (mut ctx, audio, ..) = make_seeded_ctx();
-        let effects = &mut ctx.app_state.mixer.channels[audio].channel.effects;
+        let effects = &mut ctx.app_state.unrecorded().mixer.channels[audio]
+            .channel
+            .effects;
         effects.insert(missing_plugin(PluginKind::Effect));
         add_eq(&mut ctx, audio);
 
@@ -277,7 +279,7 @@ mod tests {
     fn a_missing_instrument_fails_without_changing_the_project() {
         let (mut ctx, _, midi, _) = make_seeded_ctx();
         let generator = ctx.app_state.tracks[midi].generator.as_ref().unwrap().id;
-        ctx.app_state.generator_pool[generator].instance_type =
+        ctx.app_state.unrecorded().generator_pool[generator].instance_type =
             GeneratorInstanceType::Plugin(missing_plugin(PluginKind::Instrument));
         let tracks = ctx.app_state.tracks.len();
 

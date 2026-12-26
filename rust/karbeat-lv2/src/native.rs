@@ -6,7 +6,7 @@
 use std::{cell::RefCell, sync::atomic::AtomicBool};
 
 use karbeat_host_api::{
-    HostError, HostInstanceId, PluginDescriptor, PluginInstanceManager, PluginState,
+    HostError, HostInstanceId, PluginDescriptor, PluginFormat, PluginInstanceManager, PluginState,
     ProcessingConfig,
     native_host::{self as shared, EditorResizeHandler, NativeBackend},
 };
@@ -33,6 +33,7 @@ pub struct Lv2PrepareJob {
 }
 
 impl NativeBackend for Lv2PluginHost {
+    const FORMAT: PluginFormat = PluginFormat::Lv2;
     const LABEL: &'static str = "LV2";
     // An X11 UI creates its window inside the parent, so its size is only known afterwards.
     const EDITOR_SIZED_ON_ATTACH: bool = true;

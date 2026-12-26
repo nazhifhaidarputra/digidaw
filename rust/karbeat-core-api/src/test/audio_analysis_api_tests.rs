@@ -38,9 +38,9 @@ mod tests {
     /// A source whose tempo detection found 120 BPM, in a 100 BPM project.
     fn setup() -> (DawContext, AudioSourceId) {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.bpm = 100.0;
+        ctx.app_state.unrecorded().transport.bpm = 100.0;
         let id = add_dc_audio_source(&mut ctx);
-        let waveform = Arc::make_mut(&mut ctx.app_state.asset_library.source_map[id]);
+        let waveform = Arc::make_mut(&mut ctx.app_state.unrecorded().asset_library.source_map[id]);
         waveform.original_bpm = Some(120.0);
         waveform.beat_grid = Some(BeatGrid {
             bpm: 120.0,
@@ -87,7 +87,7 @@ mod tests {
     /// `project` BPM project.
     fn detected_setup(detected: f32, project: f32) -> (DawContext, AudioSourceId) {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.bpm = project;
+        ctx.app_state.unrecorded().transport.bpm = project;
         let id = add_dc_audio_source(&mut ctx);
         let beat = 60.0 / detected;
         assert!(commit_beat_grid(
@@ -162,7 +162,7 @@ mod tests {
         let pending = begin_fit_to_tempo(&ctx, id, false).unwrap();
         let completed = execute_render(pending, &|| false, &mut |_| {}).unwrap();
 
-        Arc::make_mut(&mut ctx.app_state.asset_library.source_map[id]).sample_mode =
+        Arc::make_mut(&mut ctx.app_state.unrecorded().asset_library.source_map[id]).sample_mode =
             AudioSampleMode::Resampled;
 
         assert!(!commit_render(&mut ctx, completed));
@@ -264,7 +264,7 @@ mod tests {
         assert!(sources_needing_render(&ctx).is_empty());
         fit(&mut ctx, id, false);
 
-        ctx.app_state.transport.bpm = 150.0;
+        ctx.app_state.unrecorded().transport.bpm = 150.0;
         assert_eq!(sources_needing_render(&ctx), vec![id]);
         let pending = begin_refresh_render(&ctx, id).unwrap().unwrap();
         let completed = execute_render(pending, &|| false, &mut |_| {}).unwrap();
@@ -288,11 +288,11 @@ mod tests {
     fn a_render_for_an_old_tempo_is_not_committed() {
         let (mut ctx, id) = setup();
         fit(&mut ctx, id, false);
-        ctx.app_state.transport.bpm = 150.0;
+        ctx.app_state.unrecorded().transport.bpm = 150.0;
         let pending = begin_refresh_render(&ctx, id).unwrap().unwrap();
         let completed = execute_render(pending, &|| false, &mut |_| {}).unwrap();
 
-        ctx.app_state.transport.bpm = 160.0;
+        ctx.app_state.unrecorded().transport.bpm = 160.0;
         assert!(!commit_render(&mut ctx, completed));
         let kept = source(&ctx, id).edited.as_ref().unwrap();
         assert!((kept.edits.time_ratio - 1.2).abs() < 1e-6);
@@ -306,7 +306,7 @@ mod tests {
         let pending = begin_refresh_render(&ctx, id).unwrap().unwrap();
         let completed = execute_render(pending, &|| false, &mut |_| {}).unwrap();
 
-        ctx.app_state.transport.bpm += 20.0;
+        ctx.app_state.unrecorded().transport.bpm += 20.0;
         assert!(commit_render(&mut ctx, completed));
     }
 
@@ -314,13 +314,13 @@ mod tests {
     fn a_tempo_change_cancels_a_running_stretch_render() {
         let (mut ctx, id) = setup();
         fit(&mut ctx, id, false);
-        ctx.app_state.transport.bpm = 150.0;
+        ctx.app_state.unrecorded().transport.bpm = 150.0;
         let pending = begin_refresh_render(&ctx, id).unwrap().unwrap();
         let running = pending.track();
         assert_eq!(cancel_stale_renders(&ctx), 0);
         assert!(!running.is_stale());
 
-        ctx.app_state.transport.bpm = 160.0;
+        ctx.app_state.unrecorded().transport.bpm = 160.0;
         assert_eq!(cancel_stale_renders(&ctx), 1);
         assert!(running.is_stale());
     }
@@ -345,15 +345,16 @@ mod tests {
     fn a_render_stops_once_it_goes_stale() {
         let mut ctx = make_ctx();
         let id = long_source(&mut ctx, 70.0);
-        Arc::make_mut(&mut ctx.app_state.asset_library.source_map[id]).original_bpm = Some(120.0);
-        ctx.app_state.transport.bpm = 100.0;
+        Arc::make_mut(&mut ctx.app_state.unrecorded().asset_library.source_map[id]).original_bpm =
+            Some(120.0);
+        ctx.app_state.unrecorded().transport.bpm = 100.0;
         let pending = begin_fit_to_tempo(&ctx, id, false).unwrap();
 
         // The tempo changes while the render runs; only the stale check can stop it.
         let mut cancelled = 0;
         let result = execute_render(pending, &|| false, &mut |fraction| {
             if fraction > 0.0 && cancelled == 0 {
-                ctx.app_state.transport.bpm = 90.0;
+                ctx.app_state.unrecorded().transport.bpm = 90.0;
                 cancelled = cancel_stale_renders(&ctx);
             }
         });
@@ -365,8 +366,9 @@ mod tests {
     fn a_long_source_renders_to_the_exact_stretched_length() {
         let mut ctx = make_ctx();
         let id = long_source(&mut ctx, 70.0);
-        Arc::make_mut(&mut ctx.app_state.asset_library.source_map[id]).original_bpm = Some(120.0);
-        ctx.app_state.transport.bpm = 100.0;
+        Arc::make_mut(&mut ctx.app_state.unrecorded().asset_library.source_map[id]).original_bpm =
+            Some(120.0);
+        ctx.app_state.unrecorded().transport.bpm = 100.0;
         fit(&mut ctx, id, false);
         let edited = source(&ctx, id).edited.as_ref().unwrap();
         let expected = (70.0 * 48_000.0 * 1.2_f64).round() as usize;
@@ -395,6 +397,7 @@ mod tests {
         map.copy_from_slice(bytes);
         let buffer = Arc::new(map.make_read_only().unwrap());
         ctx.app_state
+            .unrecorded()
             .asset_library
             .source_map
             .insert_with_key(|id| {
@@ -425,6 +428,7 @@ mod tests {
         map.copy_from_slice(bytes);
         let buffer = Arc::new(map.make_read_only().unwrap());
         ctx.app_state
+            .unrecorded()
             .asset_library
             .source_map
             .insert_with_key(|id| {
@@ -506,6 +510,7 @@ mod tests {
         map.copy_from_slice(bytes);
         let buffer = Arc::new(map.make_read_only().unwrap());
         ctx.app_state
+            .unrecorded()
             .asset_library
             .source_map
             .insert_with_key(|id| {
@@ -597,7 +602,7 @@ mod tests {
         assert!((waveform.tempo_rate(100.0) - 100.0 / 120.0).abs() < 1e-6);
 
         // Tempo changes need no render either.
-        ctx.app_state.transport.bpm = 150.0;
+        ctx.app_state.unrecorded().transport.bpm = 150.0;
         assert!(sources_needing_render(&ctx).is_empty());
     }
 
@@ -618,7 +623,7 @@ mod tests {
     #[test]
     fn stretch_without_a_detected_tempo_anchors_to_the_project_tempo() {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.bpm = 157.0;
+        ctx.app_state.unrecorded().transport.bpm = 157.0;
         let id = add_dc_audio_source(&mut ctx);
 
         // Entering Stretch at 157 BPM: the audio plays as placed.
@@ -627,7 +632,7 @@ mod tests {
         assert_eq!(source(&ctx, id).tempo_rate(157.0), 1.0);
 
         // Raising the tempo to 160 stretches by 160/157.
-        ctx.app_state.transport.bpm = 160.0;
+        ctx.app_state.unrecorded().transport.bpm = 160.0;
         let rate = source(&ctx, id).tempo_rate(160.0);
         assert!((rate - 160.0 / 157.0).abs() < 1e-9, "rate {rate}");
         assert_eq!(sources_needing_render(&ctx), vec![id]);
@@ -652,11 +657,12 @@ mod tests {
 
     fn clip_setup_at(start_tick: u32) -> (DawContext, AudioSourceId, TrackId, ClipId) {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.bpm = 120.0;
+        ctx.app_state.unrecorded().transport.bpm = 120.0;
         let source = add_dc_audio_source(&mut ctx);
-        let track = ctx.app_state.add_new_audio_track().id;
+        let track = ctx.app_state.unrecorded().add_new_audio_track().id;
         let clip = ctx
             .app_state
+            .unrecorded()
             .create_new_clip(
                 Some(source.to_u64()),
                 ClipSourceType::Audio,
@@ -845,6 +851,7 @@ mod tests {
         let (_, length, _) = span(&ctx, clip);
         let other = ctx
             .app_state
+            .unrecorded()
             .create_new_clip(
                 Some(source_id.to_u64()),
                 ClipSourceType::Audio,

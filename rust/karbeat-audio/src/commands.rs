@@ -284,8 +284,7 @@ pub enum AudioCommand {
     // Mixer Channel Parameter Commands
     // =====================================================
     /// Set a single DSP parameter on a mixer channel (track, bus, or master).
-    /// The audio thread is the sole owner of these values; AppState is only
-    /// written back during save_project.
+    /// The project keeps the value the user set; automation moves only the audio thread's.
     SetMixerChannelParameter {
         /// Track, bus, or master channel to mutate.
         target: MixerChannelTarget,

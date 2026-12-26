@@ -58,8 +58,8 @@ mod tests {
     #[test]
     fn a_take_becomes_a_named_clip_where_it_started_and_undo_removes_it() {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.bpm = 120.0;
-        ctx.app_state.audio_config.sample_rate = 48_000;
+        ctx.app_state.unrecorded().transport.bpm = 120.0;
+        ctx.app_state.unrecorded().audio_config.sample_rate = 48_000;
         ctx.audio_runtime_settings.write().requested_dsp.sample_rate = 48_000;
         let track = track_api::add_new_audio_track(&mut ctx);
         let dir = tempfile::tempdir().expect("temporary dir");

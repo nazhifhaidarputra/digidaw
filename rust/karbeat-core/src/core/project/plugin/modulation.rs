@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     core::project::{
         ApplicationState, AutomationCurveType, AutomationLane, AutomationPoint, BezierHandles,
-        MasterAutomationTarget, PluginTarget, automation::AutomationTarget, detach_unless,
+        MasterAutomationTarget, PluginTarget, automation::AutomationTarget,
     },
     shared::{AutomationId, BusId, GeneratorId, ModulationId, ModulationLinkId, TrackId},
 };
@@ -148,9 +148,8 @@ impl ApplicationState {
     pub fn remove_modulation_source(&mut self, source_id: ModulationId) {
         self.modulation_sources.detach(source_id);
         // Cascade delete: Remove any cables that were plugged into this source
-        detach_unless(&mut self.modulation_links, |_, link| {
-            link.prop.source_id != source_id
-        });
+        self.modulation_links
+            .detach_unless(|_, link| link.prop.source_id != source_id);
     }
 
     /// Connects a Generator to a Parameter
@@ -393,7 +392,7 @@ impl ApplicationState {
     pub fn remove_modulations_for_track(&mut self, track_id: TrackId) {
         let mut orphaned_lanes = Vec::new();
 
-        detach_unless(&mut self.modulation_links, |_, link| {
+        self.modulation_links.detach_unless(|_, link| {
             let references = link.prop.target.references_track(track_id);
 
             if references {
@@ -417,7 +416,7 @@ impl ApplicationState {
         let mut automation_sources = Vec::new();
         let mut automation_lanes = Vec::new();
 
-        detach_unless(&mut self.modulation_links, |_, link| {
+        self.modulation_links.detach_unless(|_, link| {
             let references = link.prop.target.references_generator(generator_id);
             if references
                 && let Some(ModulationSource::Automation { lane_id }) =
@@ -516,7 +515,7 @@ impl ApplicationState {
     pub fn remove_modulations_for_bus(&mut self, bus_id: BusId) {
         let mut orphaned_lanes = Vec::new();
 
-        detach_unless(&mut self.modulation_links, |_, link| {
+        self.modulation_links.detach_unless(|_, link| {
             let references = link.prop.target.references_bus(bus_id);
             if references {
                 if let Some(ModulationSource::Automation { lane_id }) =

@@ -551,7 +551,7 @@ fn channel_switches() -> Scenario {
         })
         .at(3_600, move |engine| {
             engine.process_command(AudioCommand::UpdateRouting {
-                routing: retiring(routing.clone().into_boxed_slice()),
+                routing: retiring(routing.to_vec().into_boxed_slice()),
             });
         })
 }

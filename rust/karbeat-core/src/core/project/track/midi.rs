@@ -1,13 +1,13 @@
-use std::{mem::replace, sync::Arc};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use super::controller_lane::ControllerLane;
 use super::note_transform::NoteEdit;
+use crate::core::project::ApplicationState;
 use crate::core::project::ClipboardContent;
 use crate::core::project::Note;
 use crate::core::project::NoteId;
-use crate::core::{history::actions::NotesChanged, project::ApplicationState};
 use crate::shared::id::PatternId;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -537,14 +537,12 @@ impl ApplicationState {
             .collect())
     }
 
-    /// Validates and applies a note transform to one pattern, returning the history record that
-    /// reverses it. Nothing changes when any note in the edit is invalid.
-    pub fn apply_note_edit(
-        &mut self,
-        pattern_id: PatternId,
-        label: &'static str,
-        edit: NoteEdit,
-    ) -> anyhow::Result<NotesChanged> {
+    /// Validates and applies a note transform to one pattern. Nothing changes when any note in the
+    /// edit is invalid.
+    pub fn apply_note_edit(&mut self, pattern_id: PatternId, edit: NoteEdit) -> anyhow::Result<()> {
+        if edit.updates.is_empty() && edit.additions.is_empty() {
+            return Ok(());
+        }
         let pattern = self
             .pattern_pool
             .get_mut(pattern_id)
@@ -571,24 +569,14 @@ impl ApplicationState {
             replacements.push((index, after));
         }
 
-        let mut touched = Vec::with_capacity(replacements.len() + edit.additions.len());
         for (index, after) in replacements {
-            let before = replace(&mut pattern.notes[index], after.clone());
-            if before.start_tick != after.start_tick
-                || before.duration != after.duration
-                || before.key != after.key
-                || before.velocity != after.velocity
-                || before.pan != after.pan
-                || before.pitch != after.pitch
-            {
-                touched.push((before.id, Some(before)));
+            if let Some(note) = pattern.notes.get_mut(index) {
+                *note = after;
             }
         }
-        for note in pattern.insert_notes_batch(edit.additions)? {
-            touched.push((note.id, None));
-        }
+        pattern.insert_notes_batch(edit.additions)?;
         pattern.sort_notes_unstable();
-        Ok(NotesChanged::new(label, pattern_id, touched))
+        Ok(())
     }
 
     pub fn add_note_to_pattern(
@@ -752,8 +740,9 @@ impl ApplicationState {
             .cloned()
             .collect();
 
-        // Relies on your existing `delete_notes_by_id` implementation
-        pattern.delete_notes_by_id(note_ids.into());
+        if !deleted_notes.is_empty() {
+            pattern.delete_notes_by_id(note_ids.into());
+        }
 
         Ok(deleted_notes)
     }

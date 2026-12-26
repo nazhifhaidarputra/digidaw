@@ -400,7 +400,9 @@ class KarbeatParametricEqState
 
     if (closestIndex != null) {
       setState(() => _draggingNodeIndex = closestIndex);
-      // Optional: signal beginParameterEdit for frequency and gain here if desired
+      final specs = _bandSpecs[closestIndex];
+      beginParameterEdit(specs.freq.id);
+      beginParameterEdit(specs.gain.id);
     }
   }
 
@@ -418,8 +420,13 @@ class KarbeatParametricEqState
     _updateBandParam(_draggingNodeIndex!, 1, newGain.clamp(minGain, maxGain));
   }
 
-  void _onGraphPanEnd(DragEndDetails details) {
-    // Optional: signal endParameterEdit here
+  void _onGraphPanEnd() {
+    final index = _draggingNodeIndex;
+    if (index == null) return;
+
+    final specs = _bandSpecs[index];
+    endParameterEdit(specs.freq.id);
+    endParameterEdit(specs.gain.id);
     setState(() => _draggingNodeIndex = null);
   }
 
@@ -448,7 +455,8 @@ class KarbeatParametricEqState
                     return GestureDetector(
                       onPanStart: (d) => _onGraphPanStart(d, constraints),
                       onPanUpdate: (d) => _onGraphPanUpdate(d, constraints),
-                      onPanEnd: _onGraphPanEnd,
+                      onPanEnd: (_) => _onGraphPanEnd(),
+                      onPanCancel: _onGraphPanEnd,
                       child: CustomPaint(
                         size: Size(constraints.maxWidth, constraints.maxHeight),
                         painter: _EqResponsePainter(

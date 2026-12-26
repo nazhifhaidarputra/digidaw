@@ -5,6 +5,7 @@
 
 use karbeat_utils::types::NormalizedF32;
 use std::{
+    mem::take,
     slice::from_ref,
     sync::{
         Arc, Once,
@@ -14,9 +15,13 @@ use std::{
 
 use hashbrown::HashMap;
 use karbeat_host::{ExternalPluginInstanceHandle, HostClient, HostStateCapture};
-use karbeat_plugins::registry::{PluginFactory, PluginRegistry};
+use karbeat_plugins::{
+    generator::sampler::SET_SOURCE_COMMAND,
+    registry::{PluginFactory, PluginRegistry},
+};
 use parking_lot::{Mutex, RwLock};
 use rtrb::{Consumer, Producer};
+use serde_json::json;
 
 use crate::{
     backend::{AudioDeviceConfig, AudioRuntimeSettings},
@@ -27,17 +32,22 @@ use crate::{
     midi::MidiInputManager,
     playback_sync::{InputClock, OutputClock},
     plugin_catalog::PluginCatalog,
+    plugin_controls::{HostedRequest, PluginControls},
     project_state::ProjectStateFeedback,
     recording::RecordingRegistry,
     render_state::{AudioAutomationLane, AudioGraphState, PluginBox, retiring_plugin},
 };
 use karbeat_core::{
     core::{
-        history::{EngineSync, HistoryAction, HistoryManager, PluginSync},
+        history::{
+            Edit, Edited, EngineSync, HistoryAction, HistoryManager, ModulationSync, PluginSync,
+            actions::{ControlValue, ControlsMoved},
+        },
         mitigation::{MitigationState, SessionSettings},
         project::{
-            ApplicationState, AudioTrack, AutomationLane, Clip, GeneratorInstanceType, LoopRegion,
-            Pattern, PluginInstance, PunchRegion,
+            ApplicationState, AudioTrack, AutomationLane, Clip, EditOnly, GeneratorInstanceType,
+            LoopRegion, MixerChannelParams, MixerChannelTarget, Pattern, PluginInstance,
+            PunchRegion,
         },
     },
     shared::{AudioSourceId, AutomationId, ClipId, PatternId},
@@ -46,17 +56,20 @@ use karbeat_plugin_api::types::BusConfig;
 
 /// Application-owned coordination point for project state, history, audio queues, and telemetry.
 ///
-/// UI/control code mutates `app_state` through the API modules and explicitly broadcasts matching
-/// commands so the audio thread's private render state stays synchronized.
+/// The API modules change `app_state` with [`DawContext::edit`] and its variants, which record the
+/// undo step and send the audio thread's private render state what changed.
 pub struct DawContext {
     /// Tells this context apart from others alive in the process, such as those of tests
     /// running in parallel; unique for the life of the process.
     pub instance_id: u64,
 
-    /// Serialized project model used as the control-side source of truth.
-    pub app_state: ApplicationState,
+    /// Serialized project model used as the control-side source of truth. Change it through
+    /// [`Self::edit`] and its variants, which record how to undo the change.
+    pub app_state: EditOnly<ApplicationState>,
     /// Undo/redo history manager
     pub history: HistoryManager,
+    /// Known plugin parameter values and the drags moving them.
+    pub plugin_controls: PluginControls,
 
     /// Application-level settings such as auto save; never persisted in a project.
     pub session_settings: SessionSettings,
@@ -206,8 +219,9 @@ impl DawContext {
         static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
         Self {
             instance_id: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
-            app_state: ApplicationState::default(),
+            app_state: EditOnly::default(),
             history: HistoryManager::new(),
+            plugin_controls: PluginControls::default(),
             session_settings: SessionSettings::default(),
             mitigation: None,
             command_sender: Arc::new(Mutex::new(None)),
@@ -353,7 +367,7 @@ impl DawContext {
     /// Track graph updates do not carry routing, so call this after adding or removing
     /// tracks: a track without its route to the master is silent.
     pub fn broadcast_routing(&mut self) {
-        let routing = self.app_state.mixer.routing.clone().into_boxed_slice();
+        let routing = self.app_state.mixer.routing.to_vec().into_boxed_slice();
         let _ = self.send_audio_command(AudioCommand::UpdateRouting {
             routing: retiring(routing),
         });
@@ -392,7 +406,7 @@ impl DawContext {
 
     /// Builds a complete render graph snapshot and best-effort replaces audio-thread graph state.
     pub fn broadcast_full_graph(&mut self) {
-        let graph = AudioGraphState::from(&self.app_state);
+        let graph = AudioGraphState::from(&*self.app_state);
         let _ = self.send_audio_command(AudioCommand::ReplaceFullGraph {
             graph: retiring(graph),
         });
@@ -420,6 +434,205 @@ impl DawContext {
         self.mark_project_modified();
     }
 
+    /// Stores the value the user gave a control and records the step. The caller has sent the
+    /// value to the engine, which needs it even when the project has it already: automation may
+    /// have moved the control since.
+    ///
+    /// Values of one drag become one step.
+    pub fn record_control(&mut self, label: &'static str, value: ControlValue) {
+        let before = match value {
+            ControlValue::Plugin {
+                target, param_id, ..
+            } => self
+                .plugin_controls
+                .value(target, param_id)
+                .map(|value| ControlValue::Plugin {
+                    target,
+                    param_id,
+                    value,
+                }),
+            _ => value.in_project(&self.app_state),
+        };
+        self.mark_project_modified();
+        if before == Some(value) || value.store(self.app_state.unrecorded()).is_err() {
+            return;
+        }
+
+        // The project keeps controls within their bounds.
+        let after = value.in_project(&self.app_state).unwrap_or(value);
+        let gesture = match value {
+            ControlValue::Plugin {
+                target,
+                param_id,
+                value,
+            } => {
+                self.plugin_controls.set_value(target, param_id, value);
+                self.plugin_controls.moving(target, param_id)
+            }
+            _ => None,
+        };
+        let Some(before) = before.filter(|before| *before != after) else {
+            return;
+        };
+        let step = ControlsMoved::new(label, gesture, before, after);
+        if gesture.is_some() {
+            self.history.push_joined(step);
+        } else {
+            self.history.push(step);
+        }
+    }
+
+    /// Runs `edit` on the project as one undoable step named `label`, then sends the audio engine
+    /// what changed.
+    ///
+    /// The step is recorded from what the edit changed, so there is nothing else to call. An edit
+    /// that changes nothing records nothing, and one that fails leaves the project as it was.
+    pub fn edit<T>(
+        &mut self,
+        label: &'static str,
+        edit: impl FnOnce(&mut Edit<'_>) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let edited = self.app_state.unrecorded().edit(label, edit)?;
+        self.commit(edited)
+    }
+
+    /// Like [`Self::edit`], for edits that cannot fail.
+    pub fn edit_always<T>(
+        &mut self,
+        label: &'static str,
+        edit: impl FnOnce(&mut Edit<'_>) -> T,
+    ) -> T {
+        let edited = self.app_state.unrecorded().edit_always(label, edit);
+        self.record(edited, false)
+    }
+
+    /// Like [`Self::edit`], for edits that add built-in plugins.
+    pub fn edit_with_registry<T>(
+        &mut self,
+        label: &'static str,
+        edit: impl FnOnce(&mut Edit<'_>, &mut PluginRegistry) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let registry = &mut self.plugin_registry;
+        let edited = self
+            .app_state
+            .unrecorded()
+            .edit(label, |running| edit(running, registry))?;
+        self.commit(edited)
+    }
+
+    /// Like [`Self::edit`], for edits repeated while dragging a control. Edits with the same
+    /// `label` and `item` shortly after each other undo as one step.
+    pub fn edit_dragged<T>(
+        &mut self,
+        label: &'static str,
+        item: u64,
+        edit: impl FnOnce(&mut Edit<'_>) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let edited = self
+            .app_state
+            .unrecorded()
+            .edit_dragged(label, item, edit)?;
+        self.commit(edited)
+    }
+
+    /// Like [`Self::edit`], for one of a series of edits made as each becomes ready, such as the
+    /// plugins of a template. Those following each other undo as one step; `series` comes from
+    /// [`HistoryManager::begin_series`].
+    pub fn edit_in_series<T>(
+        &mut self,
+        label: &'static str,
+        series: u64,
+        edit: impl FnOnce(&mut Edit<'_>) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let mut edited = self
+            .app_state
+            .unrecorded()
+            .edit_dragged(label, series, edit)?;
+        self.ensure_engine_accepts(&mut edited)?;
+        Ok(self.record(edited, true))
+    }
+
+    /// Runs several edits as one undoable step named `label`. When `edits` fails, the ones made
+    /// before it failed are undone.
+    pub fn edit_together<T>(
+        &mut self,
+        label: &'static str,
+        edits: impl FnOnce(&mut Self) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        self.history.begin_group();
+        let result = edits(self);
+        if result.is_ok() {
+            self.history.end_group(label);
+            return result;
+        }
+        match self.history.abort_group(self.app_state.unrecorded()) {
+            Ok(sync) => self.apply_engine_sync(sync),
+            Err(error) => {
+                tracing::error!("Could not undo the failed edit {label}: {error}");
+                self.clear_history();
+                self.broadcast_full_graph();
+            }
+        }
+        result
+    }
+
+    fn commit<T>(&mut self, mut edited: Edited<T>) -> anyhow::Result<T> {
+        self.ensure_engine_accepts(&mut edited)?;
+        Ok(self.record(edited, false))
+    }
+
+    /// Undoes an edit whose plugin changes do not fit into the engine's command queue. Graphs are
+    /// sent again with the next edit, but a lost plugin change would never be made up for.
+    fn ensure_engine_accepts<T>(&mut self, edited: &mut Edited<T>) -> anyhow::Result<()> {
+        let needed = edited.sync.plugin_commands();
+        let accepted = needed == 0
+            || self
+                .command_sender
+                .lock()
+                .as_ref()
+                .is_none_or(|sender| sender.slots() >= needed);
+        if accepted {
+            return Ok(());
+        }
+        if let Some(step) = &mut edited.step {
+            // The engine never saw the edit, so it has nothing to take back.
+            drop(step.undo(self.app_state.unrecorded())?);
+        }
+        anyhow::bail!("Audio command queue is full")
+    }
+
+    /// Adds the step to the history, as part of the previous one when `joined`.
+    fn record<T>(&mut self, edited: Edited<T>, joined: bool) -> T {
+        if let Some(step) = edited.step {
+            if joined {
+                self.history.push_joined(step);
+            } else {
+                self.history.push(step);
+            }
+            self.mark_project_modified();
+            self.apply_engine_sync(edited.sync);
+        }
+        edited.value
+    }
+
+    /// Puts another project in place of this one. Its plugins and their history go with it.
+    pub fn load_project(&mut self, project: ApplicationState) {
+        *self.app_state.unrecorded() = project;
+        self.plugin_controls.clear();
+        self.clear_history();
+    }
+
+    /// Puts `project` in place of the current one, for edits that were prepared on a copy of it.
+    /// They cannot be undone, so the history is cleared.
+    pub fn replace_project(&mut self, project: ApplicationState) {
+        let app = self.app_state.unrecorded();
+        let session = take(&mut app.session);
+        *app = project;
+        app.session = session;
+        self.mark_project_modified();
+        self.clear_history();
+    }
+
     /// Discards undo/redo history.
     ///
     /// Call after the project is replaced, and after any edit that removes project entities
@@ -439,6 +652,9 @@ impl DawContext {
             self.broadcast_routing();
         }
         if !sync.full_graph {
+            for change in &sync.modulation {
+                self.apply_modulation_sync(*change);
+            }
             for id in &sync.lanes {
                 if let Some(lane) = self.app_state.automation_pool.get(*id).cloned() {
                     self.broadcast_automation_lane(*id, &lane);
@@ -464,6 +680,49 @@ impl DawContext {
         }
         if sync.punch_region {
             self.broadcast_punch_region();
+        }
+    }
+
+    /// Sends the engine the fader, pan, and switches the project has for a channel.
+    fn send_channel_values(&mut self, target: MixerChannelTarget) {
+        let Some(channel) = self.app_state.get_mixer_channel_from_target(target) else {
+            return;
+        };
+        let params = [
+            MixerChannelParams::Volume(channel.volume.get_base()),
+            MixerChannelParams::Pan(channel.pan.get_base()),
+            MixerChannelParams::Mute(channel.mute),
+            MixerChannelParams::Solo(channel.solo),
+            MixerChannelParams::InvertedPhase(channel.inverted_phase),
+        ];
+        for param in params {
+            let _ =
+                self.send_audio_command(AudioCommand::SetMixerChannelParameter { target, param });
+        }
+    }
+
+    fn apply_modulation_sync(&mut self, change: ModulationSync) {
+        let app = &self.app_state;
+        let command = match change {
+            ModulationSync::AddSource(id) => app
+                .modulation_sources
+                .get(id)
+                .cloned()
+                .map(|source| AudioCommand::AddModulationSource { id, source }),
+            ModulationSync::RemoveSource(id) => Some(AudioCommand::RemoveModulationSource(id)),
+            ModulationSync::AddLink(id) => {
+                app.modulation_links
+                    .get(id)
+                    .map(|link| AudioCommand::AddModulationLink {
+                        id,
+                        link: link.prop.clone(),
+                    })
+            }
+            ModulationSync::RemoveLink(id) => Some(AudioCommand::RemoveModulationLink(id)),
+            ModulationSync::RemoveLane(id) => Some(AudioCommand::RemoveAutomationLane { id }),
+        };
+        if let Some(command) = command {
+            let _ = self.send_audio_command(command);
         }
     }
 
@@ -498,7 +757,7 @@ impl DawContext {
             PluginSync::InstallEffect { target, effect_id } => {
                 let Some((effect, position)) = self
                     .app_state
-                    .get_mixer_channel_from_target_mut(target.into())
+                    .get_mixer_channel_from_target(target.into())
                     .and_then(|channel| {
                         let position = channel.effects.position(effect_id)?;
                         Some((channel.effects.get(effect_id)?.clone(), position))
@@ -559,6 +818,78 @@ impl DawContext {
                 effect_id,
                 bypass,
             },
+            PluginSync::SetEffectMix { target, effect_id } => {
+                let Some(mix) = self
+                    .app_state
+                    .get_mixer_channel_from_target(target.into())
+                    .and_then(|channel| channel.effects.get(effect_id))
+                    .map(|effect| effect.instance.mix())
+                else {
+                    return;
+                };
+                AudioCommand::SetEffectMix {
+                    target,
+                    effect_id,
+                    mix,
+                }
+            }
+            PluginSync::SetChannelValues(target) => {
+                self.send_channel_values(target.into());
+                return;
+            }
+            PluginSync::SetControl(ControlValue::Channel { target, param }) => {
+                AudioCommand::SetMixerChannelParameter { target, param }
+            }
+            PluginSync::SetControl(ControlValue::EffectMix {
+                target,
+                effect_id,
+                mix,
+            }) => AudioCommand::SetEffectMix {
+                target,
+                effect_id,
+                mix,
+            },
+            PluginSync::SetControl(ControlValue::Plugin {
+                target,
+                param_id,
+                value,
+            }) => {
+                self.plugin_controls.set_value(target, param_id, value);
+                if self.hosted_targets.contains_key(&target) {
+                    // Its editor and its processor both have to follow.
+                    let request = HostedRequest::SetParameter(target, param_id, value);
+                    self.plugin_controls.hosted.requests.push(request);
+                    return;
+                }
+                AudioCommand::SetParameter {
+                    target,
+                    param_id,
+                    value,
+                }
+            }
+            PluginSync::RestoreHostedState(target) => {
+                let state = self
+                    .app_state
+                    .unrecorded()
+                    .plugin_instance_mut(target)
+                    .and_then(|plugin| plugin.external.as_ref()?.state.clone());
+                if let Some(state) = state {
+                    // The parameters come with the state; those set after it follow.
+                    self.plugin_controls.forget_values(target);
+                    let request = HostedRequest::RestoreState(target, state);
+                    self.plugin_controls.hosted.requests.push(request);
+                }
+                return;
+            }
+            PluginSync::SetSamplerSource {
+                generator_id,
+                source,
+            } => AudioCommand::ExecutePluginCommand {
+                target: PluginTarget::Generator(generator_id),
+                command: SET_SOURCE_COMMAND.to_owned(),
+                payload: json!({ "source": source.map(AudioSourceId::to_u64) }),
+                request_id: 0,
+            },
             PluginSync::AddBus(bus_id) => {
                 let Some(name) = self
                     .app_state
@@ -607,10 +938,10 @@ impl DawContext {
     /// query operations must not call it. APIs that record history are already covered by
     /// [`Self::push_history`].
     ///
-    /// Edits made inside an external plugin's native editor never reach this API, so they do not
-    /// mark the project modified until a host parameter-change notification is wired in.
+    /// Edits made in an external plugin's own editor arrive as events of the plugin host and are
+    /// recorded like any other.
     pub fn mark_project_modified(&mut self) {
-        self.app_state.session.mark_modified();
+        self.app_state.unrecorded().session.mark_modified();
     }
 
     /// Extracts the position consumer. This should only be called once when starting the UI stream.

@@ -1,7 +1,6 @@
 use std::{
     cmp::Ordering,
     collections::{HashMap, HashSet},
-    mem::swap,
     sync::Arc,
 };
 
@@ -400,16 +399,6 @@ pub struct Clip {
     pub modulation: Option<Arc<ClipModulation>>,
 }
 
-/// A clip's timing, envelope, and modulation, kept by history when a change of playback speed rescales the
-/// clip.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ClipTiming {
-    pub clip_id: ClipId,
-    pub time: ClipTimeUnit,
-    pub envelope: Option<Arc<GainEnvelope>>,
-    pub modulation: Option<Arc<ClipModulation>>,
-}
-
 /// Result of [`ApplicationState::make_clips_unique`].
 #[derive(Debug, Default)]
 pub struct MadeUnique {
@@ -609,13 +598,12 @@ impl ApplicationState {
     /// A clip keeps its start, and its length, content offset, and envelope scale with the
     /// audio, so it still ends where its audio ends, and space it was resized beyond the audio
     /// scales by the same ratio. Clips whose source starts or stops following the tempo move
-    /// their content between subticks and samples. Returns the changed clips' previous timing,
-    /// for history.
+    /// their content between subticks and samples. Returns how many clips changed.
     pub fn follow_source_durations(
         &mut self,
         before_bpm: f32,
         before: &[(AudioSourceId, f64)],
-    ) -> Vec<ClipTiming> {
+    ) -> usize {
         let bpm = self.transport.bpm;
         let scale = TickScale::new(bpm, self.audio_config.sample_rate);
         // Subtick content is measured against the tempo, so a tempo change alone leaves it
@@ -635,15 +623,23 @@ impl ApplicationState {
             })
             .collect();
         if sources.is_empty() {
-            return Vec::new();
+            return 0;
         }
 
-        let mut previous = Vec::new();
-        for (clip_id, clip) in self.clips_pool.iter_mut() {
-            let Some(DawSource::Audio(source)) = clip.source else {
-                continue;
-            };
-            let Some(&(factor, follows_tempo)) = sources.get(&source) else {
+        let followers: Vec<(ClipId, f64, bool)> = self
+            .clips_pool
+            .iter()
+            .filter_map(|(id, clip)| {
+                let Some(DawSource::Audio(source)) = clip.source else {
+                    return None;
+                };
+                let &(factor, follows_tempo) = sources.get(&source)?;
+                Some((id, factor, follows_tempo))
+            })
+            .collect();
+        let mut changed = 0_usize;
+        for (clip_id, factor, follows_tempo) in followers {
+            let Some(clip) = self.clips_pool.get(clip_id) else {
                 continue;
             };
             let factor = if clip.time.follows_tempo() {
@@ -659,19 +655,17 @@ impl ApplicationState {
             if !rescales && !switches {
                 continue;
             }
-            previous.push(ClipTiming {
-                clip_id,
-                time: clip.time.clone(),
-                envelope: clip.envelope.clone(),
-                modulation: clip.modulation.clone(),
-            });
+            let Some(clip) = self.clips_pool.get_mut(clip_id) else {
+                continue;
+            };
+            changed = changed.saturating_add(1);
             if rescales {
                 clip.time.scale_content(factor);
                 clip.scale_curves(factor);
             }
             clip.follow_tempo(follows_tempo, scale);
         }
-        previous
+        changed
     }
 
     /// Puts every audio clip's content in the unit its source plays in (see
@@ -692,19 +686,6 @@ impl ApplicationState {
             }
         }
         changed
-    }
-
-    /// Puts each clip's timing from `timings` back, leaving what it replaced in `timings`.
-    /// Clips no longer in the project are skipped.
-    pub fn swap_clip_timings(&mut self, timings: &mut [ClipTiming]) {
-        for timing in timings {
-            let Some(clip) = self.clips_pool.get_mut(timing.clip_id) else {
-                continue;
-            };
-            swap(&mut clip.time, &mut timing.time);
-            swap(&mut clip.envelope, &mut timing.envelope);
-            swap(&mut clip.modulation, &mut timing.modulation);
-        }
     }
 
     /// Converts projects saved before audio clip placement used timeline ticks.
@@ -789,7 +770,7 @@ impl ApplicationState {
         Ok(())
     }
 
-    /// Detaches a clip from a track and returns a clone while leaving the global pool entry intact.
+    /// Deletes a clip from its track and the pool, and returns it.
     pub fn delete_clip_from_track(
         &mut self,
         track_id: TrackId,
@@ -801,8 +782,7 @@ impl ApplicationState {
             .ok_or_else(|| anyhow::anyhow!("Track not found"))?;
         track.remove_clip(&clip_id)?;
         self.clips_pool
-            .get(clip_id)
-            .cloned()
+            .detach(clip_id)
             .ok_or_else(|| anyhow::anyhow!("Clip not found in global pool"))
     }
 
@@ -1223,7 +1203,7 @@ impl ApplicationState {
                     .with_context(|| "Track not found")?
                     .add_clip(new_clip_id, &self.clips_pool)
                 {
-                    self.clips_pool.remove(new_clip_id);
+                    self.clips_pool.detach(new_clip_id);
                     return Err(error);
                 }
                 self.clips_pool[new_clip_id].clone()
@@ -1278,7 +1258,7 @@ impl ApplicationState {
                     .with_context(|| "Track not found")?
                     .add_clip(new_clip_id, &self.clips_pool)
                 {
-                    self.clips_pool.remove(new_clip_id);
+                    self.clips_pool.detach(new_clip_id);
                     return Err(error);
                 }
                 self.clips_pool[new_clip_id].clone()
@@ -1719,10 +1699,8 @@ impl ApplicationState {
         Ok(pasted_clips)
     }
 
-    /// Copies selected track clips to the clipboard and detaches them from that track.
-    ///
-    /// Returned clips remain present in the global clip pool; this operation only removes track
-    /// references. Copy errors are intentionally ignored by the current implementation.
+    /// Copies selected track clips to the clipboard and deletes them from the track and the pool.
+    /// Copy errors are intentionally ignored by the current implementation.
     pub fn cut_clipboard_clip_batch(
         &mut self,
         source_track_id: TrackId,
@@ -1741,6 +1719,9 @@ impl ApplicationState {
 
             // Delete clips in a single O(N) pass
             track.clips.retain(|id| !clip_ids.contains(id));
+        }
+        for clip in &deleted_clips {
+            self.clips_pool.detach(clip.id);
         }
 
         deleted_clips

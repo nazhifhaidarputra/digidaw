@@ -10,10 +10,7 @@ use karbeat_utils::types::NormalizedF32;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    core::{
-        history::actions::ControllerLaneChanged,
-        project::{ApplicationState, track::midi::Pattern},
-    },
+    core::project::{ApplicationState, track::midi::Pattern},
     shared::id::PatternId,
 };
 
@@ -292,23 +289,22 @@ impl Pattern {
 
 impl ApplicationState {
     /// Replaces the points of the lane for `target` in `pattern_id`. No points remove the lane.
-    /// Returns the history record that reverses the edit, or `None` when nothing changed.
     pub fn set_controller_lane(
         &mut self,
         pattern_id: PatternId,
         target: ControllerTarget,
         points: Vec<ControllerPoint>,
-    ) -> anyhow::Result<Option<ControllerLaneChanged>> {
+    ) -> anyhow::Result<()> {
         let pattern = self
             .pattern_pool
             .get_mut(pattern_id)
             .ok_or_else(|| anyhow::anyhow!("Pattern {} not found", pattern_id.to_u32()))?;
         let lane = (!points.is_empty()).then(|| ControllerLane::new(target, points));
         if pattern.controller_lane(target) == lane.as_ref() {
-            return Ok(None);
+            return Ok(());
         }
-        let before = pattern.replace_controller_lane(target, lane);
-        Ok(Some(ControllerLaneChanged::new(pattern_id, target, before)))
+        pattern.replace_controller_lane(target, lane);
+        Ok(())
     }
 }
 
@@ -422,18 +418,25 @@ mod tests {
         let target = ControllerTarget::SUSTAIN;
         let points = vec![point(0, 1.0, ControllerShape::Hold)];
         let mut added = app
-            .set_controller_lane(id, target, points.clone())
+            .edit("Set", |edit| {
+                edit.set_controller_lane(id, target, points.clone())
+            })
             .expect("set")
+            .step
             .expect("changed");
         assert!(
-            app.set_controller_lane(id, target, points)
+            app.edit("Set", |edit| edit.set_controller_lane(id, target, points))
                 .expect("set")
+                .step
                 .is_none(),
             "the same lane again is no edit"
         );
         let mut removed = app
-            .set_controller_lane(id, target, Vec::new())
+            .edit("Clear", |edit| {
+                edit.set_controller_lane(id, target, Vec::new())
+            })
             .expect("clear")
+            .step
             .expect("changed");
         assert!(app.pattern_pool[id].controller_lanes.is_empty());
 

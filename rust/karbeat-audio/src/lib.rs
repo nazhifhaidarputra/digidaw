@@ -54,6 +54,8 @@ pub mod missing_plugin;
 pub mod playback_sync;
 /// First-party and externally discovered plugin metadata.
 pub mod plugin_catalog;
+/// Last known values of plugin parameters, and the drags that move them.
+pub mod plugin_controls;
 /// Project-state save feedback routed through the audio feedback channel.
 pub mod project_state;
 /// FFT device-rate bridge between the DSP engine and the negotiated device rate.

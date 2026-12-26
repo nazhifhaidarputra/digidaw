@@ -3,7 +3,6 @@ use std::{cmp::Ordering, mem::replace, path::PathBuf, sync::Arc};
 use anyhow::anyhow;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use slotmap::SlotMap;
 use thiserror::Error;
 
 pub use super::clip::Clip;
@@ -20,7 +19,8 @@ use crate::core::project::{
 use crate::core::{
     file_manager::cache::{SESSIONS_FOLDER, SessionDir},
     project::{
-        CoverArtError, CoverImage, GainEnvelope, ModulationLinkForOrderedLaneView, ModulationSource,
+        CoverArtError, CoverImage, GainEnvelope, ModulationLinkForOrderedLaneView,
+        ModulationSource, Pool, Tracked,
     },
 };
 
@@ -38,45 +38,45 @@ pub struct ApplicationState {
     // - File explorer to access resources
     // - Audio related stuff (device, source, playback etc)
     /// Project title, authorship, format version, and descriptive metadata.
-    pub metadata: ProjectMetadata,
+    pub metadata: Tracked<ProjectMetadata>,
     /// Mixer channels, buses, effects, and routing graph.
     pub mixer: MixerState,
     /// Persisted tempo and transport settings.
-    pub transport: TransportState,
+    pub transport: Tracked<TransportState>,
     /// Imported audio waveforms keyed by stable source IDs.
     pub asset_library: AssetLibrary,
 
     // All musical data lives here. The timeline just references these.
     /// Globally owned MIDI patterns referenced by clips.
-    pub pattern_pool: SlotMap<PatternId, Pattern>,
+    pub pattern_pool: Pool<PatternId, Pattern>,
 
     // Generator sources
     /// Globally owned sound generators referenced by tracks.
-    pub generator_pool: SlotMap<GeneratorId, GeneratorInstance>,
+    pub generator_pool: Pool<GeneratorId, GeneratorInstance>,
 
     // Tracks contain Clips, but Clips are just "Containers"
     /// Arrangement tracks keyed by stable project IDs.
-    pub tracks: SlotMap<TrackId, AudioTrack>,
+    pub tracks: Pool<TrackId, AudioTrack>,
 
     // Automation lanes pool (lives at the same level as tracks/patterns/generators)
     /// Globally owned automation lanes.
-    pub automation_pool: SlotMap<AutomationId, AutomationLane>,
+    pub automation_pool: Pool<AutomationId, AutomationLane>,
 
     // The Generators (LFOs, Macro Knobs, Peak Controllers)
     /// Globally owned modulation generators.
-    pub modulation_sources: SlotMap<ModulationId, ModulationSource>,
+    pub modulation_sources: Pool<ModulationId, ModulationSource>,
 
     // The Cables (Connects a Source to a Target)
     /// Ordered connections from modulation sources to automation targets.
-    pub modulation_links: SlotMap<ModulationLinkId, ModulationLinkForOrderedLaneView>,
+    pub modulation_links: Pool<ModulationLinkId, ModulationLinkForOrderedLaneView>,
 
     /// Canonical clip storage. Tracks contain only ordered `ClipId` handles.
-    pub clips_pool: SlotMap<ClipId, Clip>,
+    pub clips_pool: Pool<ClipId, Clip>,
 
     /// Song loop region and cue markers. Last and defaulted so v1 (positional MessagePack)
     /// projects saved before it existed still load.
     #[serde(default)]
-    pub timeline: TimelineState,
+    pub timeline: Tracked<TimelineState>,
 
     // ========== NON-SERIALIZABLE SESSION DATA ===============
     // These fields are marked to be skipped during Save/Load
@@ -93,10 +93,71 @@ pub struct ApplicationState {
     pub session: SessionState,
 }
 
+/// Every part of the project that edits record, borrowed at once.
+pub(crate) struct RecordedParts<'a> {
+    pub(crate) metadata: &'a mut Tracked<ProjectMetadata>,
+    pub(crate) transport: &'a mut Tracked<TransportState>,
+    pub(crate) timeline: &'a mut Tracked<TimelineState>,
+    pub(crate) patterns: &'a mut Pool<PatternId, Pattern>,
+    pub(crate) sources: &'a mut Pool<AudioSourceId, Arc<AudioWaveform>>,
+    pub(crate) tracks: &'a mut Pool<TrackId, AudioTrack>,
+    pub(crate) generators: &'a mut Pool<GeneratorId, GeneratorInstance>,
+    pub(crate) mixer: &'a mut MixerState,
+    pub(crate) clips: &'a mut Pool<ClipId, Clip>,
+    pub(crate) lanes: &'a mut Pool<AutomationId, AutomationLane>,
+    pub(crate) modulation_sources: &'a mut Pool<ModulationId, ModulationSource>,
+    pub(crate) modulation_links: &'a mut Pool<ModulationLinkId, ModulationLinkForOrderedLaneView>,
+}
+
+impl ApplicationState {
+    /// The parts of the project whose changes [`Self::edit`] records.
+    ///
+    /// Names every field, so a new one does not compile until it is recorded here or listed as
+    /// one that undo leaves alone.
+    pub(crate) fn recorded_parts(&mut self) -> RecordedParts<'_> {
+        let Self {
+            metadata,
+            transport,
+            asset_library:
+                AssetLibrary {
+                    source_map,
+                    session_dir: _,
+                },
+            pattern_pool,
+            tracks,
+            automation_pool,
+            modulation_sources,
+            modulation_links,
+            clips_pool,
+            timeline,
+            mixer,
+            generator_pool,
+            // Belong to the session, not to the project.
+            audio_config: _,
+            clipboard: _,
+            session: _,
+        } = self;
+        RecordedParts {
+            metadata,
+            transport,
+            timeline,
+            patterns: pattern_pool,
+            sources: source_map,
+            tracks,
+            generators: generator_pool,
+            mixer,
+            clips: clips_pool,
+            lanes: automation_pool,
+            modulation_sources,
+            modulation_links,
+        }
+    }
+}
+
 /// Reserved marker for future peak-controller project state.
 pub struct PeakControlMod {}
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 /// Content reference held by a timeline clip.
 pub enum DawSource {
     /// Points to an AudioWaveform
@@ -338,7 +399,7 @@ impl Ord for Note {
 /// Project-owned imported audio sources.
 pub struct AssetLibrary {
     /// Shared waveforms keyed by stable audio source ID.
-    pub source_map: SlotMap<AudioSourceId, Arc<AudioWaveform>>,
+    pub source_map: Pool<AudioSourceId, Arc<AudioWaveform>>,
     /// Directory holding the loaded project's extracted audio files; deleted when the last
     /// project state that references those files is dropped.
     #[serde(skip)]
@@ -671,21 +732,5 @@ mod slotmap_persistence_tests {
         assert_ne!(old_id.to_u64(), new_id.to_u64());
         assert!(!state.tracks.contains_key(old_id));
         assert!(state.tracks.contains_key(new_id));
-    }
-}
-
-/// Detaches every entry `keep` rejects, like `SlotMap::retain`, but leaves the keys reserved so
-/// undo can reattach the entries under the same keys.
-pub(crate) fn detach_unless<K: slotmap::Key, V>(
-    pool: &mut SlotMap<K, V>,
-    mut keep: impl FnMut(K, &V) -> bool,
-) {
-    let rejected: Vec<K> = pool
-        .iter()
-        .filter(|(key, value)| !keep(*key, value))
-        .map(|(key, _)| key)
-        .collect();
-    for key in rejected {
-        pool.detach(key);
     }
 }

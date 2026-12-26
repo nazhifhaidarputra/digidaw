@@ -218,6 +218,8 @@ pub(crate) struct ClapHostMainThreadHandler<'a> {
     shared: &'a ClapHostSharedHandler,
     /// The plugin changed parameter values or text without reporting them as events.
     pub values_changed: Cell<bool>,
+    /// The plugin reported settings to save.
+    pub state_changed: Cell<bool>,
     timers: RefCell<Vec<Timer>>,
     next_timer: Cell<u32>,
     #[cfg(target_os = "linux")]
@@ -229,6 +231,7 @@ impl<'a> ClapHostMainThreadHandler<'a> {
         Self {
             shared,
             values_changed: Cell::new(false),
+            state_changed: Cell::new(false),
             timers: RefCell::new(Vec::new()),
             next_timer: Cell::new(0),
             #[cfg(target_os = "linux")]
@@ -276,7 +279,7 @@ impl HostParamsImplMainThread for ClapHostMainThreadHandler<'_> {
 
 impl HostStateImpl for ClapHostMainThreadHandler<'_> {
     fn mark_dirty(&self) {
-        // State is captured fresh whenever the project is saved.
+        self.state_changed.set(true);
     }
 }
 

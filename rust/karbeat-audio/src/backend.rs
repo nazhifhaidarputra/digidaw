@@ -987,9 +987,9 @@ pub fn start_audio_stream(
     tracing::info!("Initial Sample format: {:?}", sample_format);
 
     let initial_dsp_config = runtime_settings_arc.read().requested_dsp;
-    ctx.app_state.audio_config.sample_rate = initial_dsp_config.sample_rate;
-    ctx.app_state.audio_config.buffer_size = initial_dsp_config.block_size;
-    ctx.app_state.audio_config.selected_output_device = device
+    ctx.app_state.unrecorded().audio_config.sample_rate = initial_dsp_config.sample_rate;
+    ctx.app_state.unrecorded().audio_config.buffer_size = initial_dsp_config.block_size;
+    ctx.app_state.unrecorded().audio_config.selected_output_device = device
         .id()
         .map(|id| id.to_string())
         .unwrap_or_else(|_| "Unknown".into());

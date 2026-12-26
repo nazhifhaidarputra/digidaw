@@ -352,11 +352,13 @@ mod tests {
         let (mut ctx, _, midi, _) = make_seeded_ctx();
         let id = ctx
             .app_state
+            .unrecorded()
             .add_generator(GeneratorInstanceType::Plugin(PluginInstance::new("Vital")));
         let label = |ctx: &DawContext| match &ctx.app_state.generator_pool[id].instance_type {
             GeneratorInstanceType::Plugin(plugin) => plugin.label(),
         };
-        ctx.app_state.tracks[midi].generator = Some(ctx.app_state.generator_pool[id].clone());
+        ctx.app_state.unrecorded().tracks[midi].generator =
+            Some(ctx.app_state.generator_pool[id].clone());
 
         plugin_api::rename_generator(&mut ctx, id, Some("  Lead 1 ")).expect("rename");
         assert_eq!(label(&ctx), "Lead 1 (Vital)");

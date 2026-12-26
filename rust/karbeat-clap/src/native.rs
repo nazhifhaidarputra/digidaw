@@ -6,7 +6,7 @@
 use std::{cell::RefCell, convert::Infallible, sync::atomic::AtomicBool};
 
 use karbeat_host_api::{
-    HostError, HostInstanceId, PluginDescriptor, PluginInstanceManager, PluginState,
+    HostError, HostInstanceId, PluginDescriptor, PluginFormat, PluginInstanceManager, PluginState,
     ProcessingConfig,
     native_host::{self as shared, EditorResizeHandler, NativeBackend},
 };
@@ -30,6 +30,7 @@ pub struct ClapPrepareJob {
 }
 
 impl NativeBackend for ClapPluginHost {
+    const FORMAT: PluginFormat = PluginFormat::Clap;
     const LABEL: &'static str = "CLAP";
     type PrepareJob = ClapPrepareJob;
 

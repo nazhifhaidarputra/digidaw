@@ -445,13 +445,18 @@ impl ParameterOutput<'_> {
         ) else {
             return;
         };
+        if parameter.read_only {
+            // Meters and the like; nothing the user set.
+            return;
+        }
         if let Some(plain) = plain {
+            shared.begin_user_change();
             // The plugin already holds this value, so it is not sent back as pending.
             shared
                 .value
                 .store(parameter.to_normalized(plain).to_bits(), Ordering::Release);
         }
-        if edit & (EDIT_BEGIN | EDIT_CHANGED) != 0 {
+        if edit & EDIT_BEGIN != 0 {
             shared.mark_user_edited();
         }
         shared.edits.fetch_or(edit, Ordering::Relaxed);
@@ -481,6 +486,7 @@ impl OutputEventBuffer for ParameterOutput<'_> {
 mod tests {
     use super::*;
     use clack_common::events::{Event, event_types::ParamGestureBeginEvent, io::OutputEvents};
+    use karbeat_host_api::EDIT_BY_USER;
     use karbeat_plugin_api::prelude::ProcessingMode;
 
     fn context<'a>(events: &'a [MidiEvent]) -> ProcessContext<'a> {
@@ -701,7 +707,7 @@ mod tests {
         assert!(!shared.pending.load(Ordering::Acquire));
         assert_eq!(
             shared.edits.load(Ordering::Acquire),
-            EDIT_BEGIN | EDIT_CHANGED
+            EDIT_BEGIN | EDIT_CHANGED | EDIT_BY_USER
         );
         assert!(
             shared.is_user_edited(),

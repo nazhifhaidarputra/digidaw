@@ -8,12 +8,13 @@
 //! worker threads.
 
 use crate::{
-    ControlTransfer, DigidawPluginHost, HostCapabilities, HostError, HostEvent, HostInstanceId,
-    NativeEditorBinding, NativeEditorEvent, NativeSurfacePreference, NativeUiControlFlow,
-    NativeUiDispatcher, NativeUiPlatform, NativeWindow, NativeWindowConstraints, NativeWindowId,
-    NativeWindowIdAllocator, NativeWindowSize, NativeWindowSpec, PluginDescriptor, PluginState,
-    PreparedProcessor, ProcessingConfig, ProcessorRetirement, SystemNativeUi, install_ui_interval,
-    spawn_ui_local,
+    ControlTransfer, DigidawPluginHost, ExternalPluginInstanceHandle, HostCapabilities, HostError,
+    HostEvent, HostInstanceId, NativeEditorBinding, NativeEditorEvent, NativeSurfacePreference,
+    NativeUiControlFlow, NativeUiDispatcher, NativeUiPlatform, NativeWindow,
+    NativeWindowConstraints, NativeWindowId, NativeWindowIdAllocator, NativeWindowSize,
+    NativeWindowSpec, PluginDescriptor, PluginEvent, PluginFormat, PluginState, PreparedProcessor,
+    ProcessingConfig, ProcessorRetirement, SystemNativeUi, install_ui_interval,
+    publish_plugin_event, spawn_ui_local,
 };
 use futures_lite::future::yield_now;
 use karbeat_plugin_api::prelude::ParameterSpec;
@@ -36,6 +37,8 @@ pub type EditorResizeHandler = Rc<dyn Fn(u32, u32) -> bool>;
 /// Owner-side hooks a format backend exposes to the shared native runtime, beyond the universal
 /// host contracts.
 pub trait NativeBackend: DigidawPluginHost + Sized + 'static {
+    /// Plugin format this backend hosts.
+    const FORMAT: PluginFormat;
     /// Format name used in diagnostics.
     const LABEL: &'static str;
     /// Whether editor bounds are known only once the view is attached to its parent window.
@@ -118,8 +121,6 @@ pub struct NativeHost<B: NativeBackend> {
     windows: HashMap<HostInstanceId, Rc<RefCell<NativeBinding>>>,
     window_owners: HashMap<NativeWindowId, HostInstanceId>,
     editor_contexts: HashMap<HostInstanceId, String>,
-    events: Vec<HostEvent>,
-    event_overflow: Option<HostInstanceId>,
     parameter_flush_due: HashMap<HostInstanceId, Instant>,
     retirements: HashMap<HostInstanceId, NativeRetirement>,
     state_operations: HashSet<HostInstanceId>,
@@ -172,8 +173,6 @@ impl<B: NativeBackend> NativeHost<B> {
             windows: HashMap::new(),
             window_owners: HashMap::new(),
             editor_contexts: HashMap::new(),
-            events: Vec::new(),
-            event_overflow: None,
             parameter_flush_due: HashMap::new(),
             retirements: HashMap::new(),
             state_operations: HashSet::new(),
@@ -397,6 +396,7 @@ impl<B: NativeBackend> NativeHost<B> {
         }
         binding.borrow_mut().finish_close()?;
         self.window_owners.remove(&window_id);
+        publish::<B>(id, HostEvent::EditorClosed { instance: id });
         Ok(())
     }
 
@@ -419,33 +419,6 @@ impl<B: NativeBackend> NativeHost<B> {
         self.editor_contexts.remove(&id);
         self.parameter_flush_due.remove(&id);
         Ok(())
-    }
-
-    /// Drains queued control/editor events and reports any bounded-queue overflow once.
-    ///
-    /// When the 4,096-event queue discarded an oldest event, a final `QueueOverflow` event is
-    /// appended for the affected instance and the overflow marker is cleared.
-    pub fn take_events(&mut self) -> Vec<HostEvent> {
-        let mut events = take(&mut self.events);
-        if let Some(instance) = self.event_overflow.take() {
-            events.push(HostEvent::QueueOverflow { instance });
-        }
-        events
-    }
-
-    fn push_event(&mut self, event: HostEvent) {
-        if self.events.len() == 4096 {
-            let dropped = self.events.remove(0);
-            self.event_overflow = Some(match dropped {
-                HostEvent::BeginEdit { instance, .. }
-                | HostEvent::EndEdit { instance, .. }
-                | HostEvent::ParameterChanged { instance, .. }
-                | HostEvent::RestartRequested { instance, .. }
-                | HostEvent::EditorClosed { instance }
-                | HostEvent::QueueOverflow { instance } => instance,
-            });
-        }
-        self.events.push(event);
     }
 
     fn pump(&mut self) {
@@ -523,30 +496,32 @@ impl<B: NativeBackend> NativeHost<B> {
             if let Err(error) = self.close_editor(id) {
                 tracing::warn!("{} editor close: {error}", B::LABEL);
             }
-            self.push_event(HostEvent::EditorClosed { instance: id });
         }
         if let Err(error) = self.native_ui.pump() {
             tracing::error!("native editor flush: {error}");
         }
         let now = Instant::now();
         for event in self.host.drain_events() {
-            match &event {
+            let instance = match event {
                 HostEvent::ParameterChanged { instance, .. } => {
                     self.parameter_flush_due
-                        .insert(*instance, now + Duration::from_millis(50));
+                        .insert(instance, now + Duration::from_millis(50));
+                    instance
                 }
                 // The plugin closed its own editor, so the host window has to follow.
                 HostEvent::EditorClosed { instance } => {
-                    if let Err(error) = self.close_editor(*instance) {
+                    if let Err(error) = self.close_editor(instance) {
                         tracing::warn!("{} editor close: {error}", B::LABEL);
                     }
+                    instance
                 }
-                HostEvent::BeginEdit { .. }
-                | HostEvent::EndEdit { .. }
-                | HostEvent::RestartRequested { .. }
-                | HostEvent::QueueOverflow { .. } => {}
-            }
-            self.push_event(event);
+                HostEvent::BeginEdit { instance, .. }
+                | HostEvent::EndEdit { instance, .. }
+                | HostEvent::StateChanged { instance }
+                | HostEvent::RestartRequested { instance, .. }
+                | HostEvent::QueueOverflow { instance } => instance,
+            };
+            publish::<B>(instance, event);
         }
         let due: Vec<_> = self
             .parameter_flush_due
@@ -893,6 +868,16 @@ fn with_native_host<B: NativeBackend, T>(
         }
         action(runtime.as_mut().ok_or(HostError::WrongThread)?)
     })
+}
+
+fn publish<B: NativeBackend>(instance: HostInstanceId, event: HostEvent) {
+    publish_plugin_event(PluginEvent {
+        instance: ExternalPluginInstanceHandle {
+            format: B::FORMAT,
+            id: instance,
+        },
+        event,
+    });
 }
 
 fn pump_runtime<B: NativeBackend>() -> NativeUiControlFlow {

@@ -59,6 +59,7 @@
 /// Channel-layout adaptation between engine buses and hosted processor buffers.
 pub mod channels;
 mod control;
+mod events;
 mod exchange;
 mod executor;
 mod lifecycle;
@@ -74,6 +75,7 @@ mod traits;
 mod types;
 
 pub use control::*;
+pub use events::*;
 pub use exchange::*;
 pub use executor::*;
 pub use lifecycle::*;

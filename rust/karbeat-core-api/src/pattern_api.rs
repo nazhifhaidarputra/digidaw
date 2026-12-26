@@ -1,12 +1,9 @@
 use karbeat_audio::{commands::AudioCommand, context::DawContext, engine::PlaybackMode};
-use karbeat_core::core::{
-    history::actions::{ClipEditRecorder, PatternRemoved, PatternRenamed},
-    project::{
-        DawSource, GeneratorId, Pattern, PatternId,
-        track::controller_lane::{ControllerPoint, ControllerTarget},
-    },
+use karbeat_core::core::project::{
+    DawSource, GeneratorId, Pattern, PatternId,
+    track::controller_lane::{ControllerPoint, ControllerTarget},
 };
-use karbeat_core::shared::id::{ClipId, TrackId};
+use karbeat_core::shared::id::ClipId;
 use std::mem::replace;
 
 /// Returns a cloned MIDI pattern or an error when the identifier is absent.
@@ -51,29 +48,30 @@ pub fn rename_pattern(
         "Pattern name cannot exceed 50 characters"
     );
 
-    let pattern = ctx
-        .app_state
-        .pattern_pool
-        .get_mut(pattern_id)
-        .ok_or_else(|| anyhow::anyhow!("Pattern {:?} not found", pattern_id))?;
-    let old_name = replace(&mut pattern.name, new_name.to_owned());
+    ctx.edit("Rename Pattern", |edit| {
+        let pattern = edit
+            .pattern_pool
+            .get_mut(pattern_id)
+            .ok_or_else(|| anyhow::anyhow!("Pattern {:?} not found", pattern_id))?;
+        let old_name = replace(&mut pattern.name, new_name.to_owned());
 
-    let mut previous_clip_names = Vec::new();
-    for (clip_id, clip) in ctx.app_state.clips_pool.iter_mut() {
-        if clip.name == old_name
-            && matches!(clip.source, Some(DawSource::Midi(id)) if id == pattern_id)
-        {
-            previous_clip_names.push((clip_id, clip.name.clone()));
-            clip.rename_clip(new_name);
+        // Clips that still carry the pattern's name follow it.
+        let followers: Vec<ClipId> = edit
+            .clips_pool
+            .iter()
+            .filter(|(_, clip)| {
+                clip.name == old_name
+                    && matches!(clip.source, Some(DawSource::Midi(id)) if id == pattern_id)
+            })
+            .map(|(id, _)| id)
+            .collect();
+        for clip_id in followers {
+            if let Some(clip) = edit.clips_pool.get_mut(clip_id) {
+                clip.rename_clip(new_name);
+            }
         }
-    }
-
-    ctx.push_history(PatternRenamed::new(
-        pattern_id,
-        old_name,
-        previous_clip_names,
-    ));
-    Ok(())
+        Ok(())
+    })
 }
 
 /// Deletes a MIDI pattern and every clip that plays it as one undoable step.
@@ -81,22 +79,13 @@ pub fn rename_pattern(
 /// Returns how many clips were deleted with it. The engine receives a track graph update,
 /// which also stops an isolated preview of the deleted pattern.
 pub fn delete_pattern(ctx: &mut DawContext, pattern_id: PatternId) -> anyhow::Result<usize> {
-    let clips = ctx.app_state.pattern_clips(pattern_id);
-    let tracks: Vec<TrackId> = clips.iter().map(|(track_id, _)| *track_id).collect();
-    let clip_ids: Vec<ClipId> = clips.iter().map(|(_, clip_id)| *clip_id).collect();
-
-    let recorder = ClipEditRecorder::begin(&ctx.app_state, "Delete Pattern", &tracks, &clip_ids);
-    let pattern = ctx.app_state.remove_pattern(pattern_id)?;
-    let clip_changes = recorder.finish(&mut ctx.app_state);
-    ctx.push_history(PatternRemoved::new(clip_changes, pattern_id, pattern));
-
-    ctx.broadcast_track_graph();
+    let clips = ctx.app_state.pattern_clips(pattern_id).len();
+    ctx.edit("Delete Pattern", |edit| edit.remove_pattern(pattern_id))?;
     tracing::info!(
-        "Removed pattern {} with {} clip(s)",
-        pattern_id.to_u64(),
-        clip_ids.len()
+        "Removed pattern {} with {clips} clip(s)",
+        pattern_id.to_u64()
     );
-    Ok(clip_ids.len())
+    Ok(clips)
 }
 
 /// Replaces the points of the pattern's lane for one controller, such as the sustain pedal or
@@ -107,13 +96,9 @@ pub fn set_controller_lane(
     target: ControllerTarget,
     points: Vec<ControllerPoint>,
 ) -> anyhow::Result<Pattern> {
-    if let Some(action) = ctx
-        .app_state
-        .set_controller_lane(pattern_id, target, points)?
-    {
-        ctx.push_history(action);
-        ctx.broadcast_track_graph();
-    }
+    ctx.edit("Edit Controller Lane", |edit| {
+        edit.set_controller_lane(pattern_id, target, points)
+    })?;
     get_pattern(ctx, &pattern_id)
 }
 

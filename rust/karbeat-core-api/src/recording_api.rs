@@ -15,10 +15,7 @@ use karbeat_audio::{
     midi::RecordedMidiNote,
     recording::{RecordedMidiTake, RecordedTake, TakeClocks, TakeFinisher, TakeRequest},
 };
-use karbeat_core::core::{
-    history::actions::{Batch, ClipEditRecorder, PatternsAdded},
-    project::{AudioTrack, ClipSourceType, Note, Pattern, TrackType},
-};
+use karbeat_core::core::project::{AudioTrack, ClipSourceType, Note, Pattern, TrackType};
 use karbeat_core::shared::id::*;
 use karbeat_host::retire::Retiree;
 
@@ -85,7 +82,11 @@ pub fn start_track_recording(
     }
 
     let name = take_name(&jiff::Zoned::now());
-    let directory = ctx.app_state.asset_library.ensure_session_dir()?;
+    let directory = ctx
+        .app_state
+        .unrecorded()
+        .asset_library
+        .ensure_session_dir()?;
     let request = TakeRequest {
         track_id,
         source,
@@ -178,22 +179,21 @@ pub fn commit_take(
     take: &RecordedTake,
     completed: CompletedAudioImport,
 ) -> anyhow::Result<AudioTrack> {
-    let source_id = audio_waveform_api::commit_audio_import(ctx, completed);
-    if let Some(waveform) = ctx.app_state.asset_library.source_map.get_mut(source_id) {
-        Arc::make_mut(waveform).name.clone_from(&take.name);
-    }
     let start_tick = timeline_tick(take.start_tick)?;
-
-    let recorder = ClipEditRecorder::begin(&ctx.app_state, "Record Audio", &[take.track_id], &[]);
-    ctx.app_state.create_new_clip(
-        Some(source_id.to_u64()),
-        ClipSourceType::Audio,
-        take.track_id,
-        start_tick,
-    )?;
-    let action = recorder.finish(&mut ctx.app_state);
-    ctx.push_history(action);
-    ctx.broadcast_track_graph();
+    ctx.edit_together("Record Audio", |ctx| {
+        let source_id = audio_waveform_api::commit_audio_import(ctx, completed);
+        ctx.edit("Record Audio", |edit| {
+            if let Some(waveform) = edit.asset_library.source_map.get_mut(source_id) {
+                Arc::make_mut(waveform).name.clone_from(&take.name);
+            }
+            edit.create_new_clip(
+                Some(source_id.to_u64()),
+                ClipSourceType::Audio,
+                take.track_id,
+                start_tick,
+            )
+        })
+    })?;
     recorded_track(ctx, take.track_id)
 }
 
@@ -208,33 +208,23 @@ pub fn commit_midi_take(
         name,
         midi,
     } = take;
-    // Checked before the pattern is added, so a failed take leaves nothing behind.
     recorded_track(ctx, track_id)?;
     let start_tick = timeline_tick(midi.start_tick)?;
     let mut notes: Vec<Note> = midi.notes.into_iter().map(note).collect();
     notes.sort();
 
-    let clip_before = ClipEditRecorder::begin(&ctx.app_state, RECORD_MIDI, &[track_id], &[]);
-    let pattern_id = ctx.app_state.pattern_pool.insert_with_key(|id| Pattern {
-        controller_lanes: midi.controller_lanes,
-        ..Pattern::from_notes(id, name, notes, midi.length_ticks)
-    });
-    let placed = ctx.app_state.create_new_clip(
-        Some(pattern_id.to_u64()),
-        ClipSourceType::Midi,
-        track_id,
-        start_tick,
-    );
-    let clip = clip_before.finish(&mut ctx.app_state);
-    ctx.push_history(Batch::new(
-        RECORD_MIDI,
-        vec![
-            Box::new(PatternsAdded::new(RECORD_MIDI, [pattern_id])),
-            Box::new(clip),
-        ],
-    ));
-    placed?;
-    ctx.broadcast_track_graph();
+    ctx.edit(RECORD_MIDI, |edit| {
+        let pattern_id = edit.pattern_pool.insert_with_key(|id| Pattern {
+            controller_lanes: midi.controller_lanes,
+            ..Pattern::from_notes(id, name, notes, midi.length_ticks)
+        });
+        edit.create_new_clip(
+            Some(pattern_id.to_u64()),
+            ClipSourceType::Midi,
+            track_id,
+            start_tick,
+        )
+    })?;
     recorded_track(ctx, track_id)
 }
 

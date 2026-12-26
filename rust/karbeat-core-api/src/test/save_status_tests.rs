@@ -24,7 +24,7 @@ mod tests {
     fn saved_ctx() -> (DawContext, TrackId, TrackId, PatternId) {
         let (mut ctx, audio, midi, pattern) = make_seeded_ctx();
         let revision = ctx.app_state.session.revision();
-        ctx.app_state.session.mark_saved_at(revision);
+        ctx.app_state.unrecorded().session.mark_saved_at(revision);
         assert!(mitigation_api::is_project_saved(&ctx));
         (ctx, audio, midi, pattern)
     }
@@ -63,7 +63,7 @@ mod tests {
         note_api::add_note(&mut ctx, pattern, 72, 1920, Some(480)).expect("add note");
         undo(&mut ctx).expect("undo");
         let revision = ctx.app_state.session.revision();
-        ctx.app_state.session.mark_saved_at(revision);
+        ctx.app_state.unrecorded().session.mark_saved_at(revision);
 
         redo(&mut ctx).expect("redo");
         assert!(!mitigation_api::is_project_saved(&ctx));
@@ -87,7 +87,7 @@ mod tests {
             transport_api::set_bpm(ctx, 128.0).unwrap();
         });
         assert_dirties("metadata", |ctx| {
-            let mut metadata = ctx.app_state.metadata.clone();
+            let mut metadata = (*ctx.app_state.metadata).clone();
             metadata.name = "Renamed".into();
             project_api::update_project_metadata(ctx, metadata).expect("metadata");
         });

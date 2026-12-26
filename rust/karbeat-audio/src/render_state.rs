@@ -454,7 +454,7 @@ impl From<&ApplicationState> for AudioGraphState {
                 .iter()
                 .map(|(id, pattern)| (id, pattern.clone()))
                 .collect(),
-            routing: app.mixer.routing.clone().into_boxed_slice(),
+            routing: app.mixer.routing.to_vec().into_boxed_slice(),
             bus_ids: app.mixer.buses.keys().collect(),
             // The engine only reads decoded buffers; leaving the session directory to the
             // project state keeps its filesystem cleanup off engine threads.
@@ -464,9 +464,8 @@ impl From<&ApplicationState> for AudioGraphState {
             },
             automation_lanes: app
                 .automation_pool
-                .clone()
-                .into_iter()
-                .map(|(id, l)| (id, Retiree::new(Owner::AnyThread, l.into())))
+                .iter()
+                .map(|(id, l)| (id, Retiree::new(Owner::AnyThread, l.clone().into())))
                 .collect(),
             max_sample_index: 0,
             sample_rate: app.audio_config.sample_rate,

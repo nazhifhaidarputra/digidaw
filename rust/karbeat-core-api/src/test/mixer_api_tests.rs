@@ -703,6 +703,7 @@ mod tests {
             .id;
         let (effect_lane, _) = ctx
             .app_state
+            .unrecorded()
             .add_automation_lane(
                 effect_param_target(audio_id, effect_id),
                 "Gain",
@@ -711,6 +712,7 @@ mod tests {
             .unwrap();
         let (volume_lane, _) = ctx
             .app_state
+            .unrecorded()
             .add_automation_lane(
                 AutomationTarget::Track {
                     track_id: audio_id,

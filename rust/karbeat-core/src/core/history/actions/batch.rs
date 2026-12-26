@@ -37,6 +37,13 @@ impl HistoryAction for Batch {
         Ok(sync)
     }
 
+    fn size_bytes(&self) -> usize {
+        self.actions
+            .iter()
+            .map(|action| action.size_bytes())
+            .fold(0, usize::saturating_add)
+    }
+
     fn label(&self) -> &'static str {
         self.label
     }

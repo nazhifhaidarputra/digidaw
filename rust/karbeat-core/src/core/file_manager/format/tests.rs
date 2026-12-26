@@ -307,7 +307,7 @@ fn v2_clips_of_missing_sources_and_midi_clips_are_left_alone() {
     let Some(DawSource::Audio(source)) = state.clips_pool[clip].source.clone() else {
         panic!("audio clip");
     };
-    state.asset_library.source_map.remove(source);
+    state.asset_library.source_map.detach(source);
     let before = state.clips_pool[clip].time.clone();
     let state = migration_chain()
         .upgrade(v2_document(&state))

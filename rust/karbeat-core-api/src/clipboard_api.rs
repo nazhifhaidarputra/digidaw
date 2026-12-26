@@ -1,9 +1,6 @@
 use karbeat_audio::context::DawContext;
 use karbeat_core::{
-    core::{
-        history::actions::{ClipEditRecorder, NotesChanged},
-        project::{Clip, ClipboardContent, Note, clip::ClipTimeUnit},
-    },
+    core::project::{Clip, ClipboardContent, Note, clip::ClipTimeUnit},
     shared::{ClipId, NoteId, PatternId, TrackId},
 };
 
@@ -26,7 +23,7 @@ pub fn copy_pattern_notes<T, F>(
 where
     F: FnOnce(&ClipboardContent) -> T,
 {
-    let app = &mut ctx.app_state;
+    let app = ctx.app_state.unrecorded();
 
     app.copy_pattern_notes_batch(pattern_id, &note_ids)?;
 
@@ -45,21 +42,9 @@ pub fn paste_notes<T, F>(
 where
     F: Fn(&Note) -> T,
 {
-    let app = &mut ctx.app_state;
-    let inserted_notes =
-        app.paste_pattern_notes_batch(&target_pattern_id, playhead_tick, target_key)?;
-
-    if inserted_notes.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    ctx.push_history(NotesChanged::added(
-        "Paste Notes",
-        target_pattern_id,
-        &inserted_notes,
-    ));
-
-    ctx.broadcast_track_graph();
+    let inserted_notes = ctx.edit("Paste Notes", |edit| {
+        edit.paste_pattern_notes_batch(&target_pattern_id, playhead_tick, target_key)
+    })?;
     Ok(inserted_notes.iter().map(mapper).collect())
 }
 
@@ -72,25 +57,10 @@ pub fn cut_notes(
     if note_ids.is_empty() {
         return Ok(());
     }
-
-    // 1. Mutate state
-    let app = &mut ctx.app_state;
-    let deleted_notes = app.cut_pattern_notes_batch(pattern_id, &note_ids)?;
-
-    if deleted_notes.is_empty() {
-        return Ok(());
-    }
-
-    // 2. Update history
-    ctx.push_history(NotesChanged::replaced(
-        "Cut Notes",
-        pattern_id,
-        deleted_notes,
-    ));
-
-    // 3. Notify UI
-    ctx.broadcast_track_graph();
-    Ok(())
+    ctx.edit("Cut Notes", |edit| {
+        edit.cut_pattern_notes_batch(pattern_id, &note_ids)?;
+        Ok(())
+    })
 }
 
 /// Copies clips from one track into the project clipboard without changing the timeline.
@@ -99,7 +69,7 @@ pub fn copy_clips(ctx: &mut DawContext, source_track_id: TrackId, clip_ids: &[Cl
         return;
     }
 
-    let app = &mut ctx.app_state;
+    let app = ctx.app_state.unrecorded();
     let _ = app.copy_clip_batch(source_track_id, clip_ids);
 }
 
@@ -108,22 +78,9 @@ pub fn cut_clips(ctx: &mut DawContext, source_track_id: TrackId, clip_ids: Vec<C
     if clip_ids.is_empty() {
         return;
     }
-
-    let recorder =
-        ClipEditRecorder::begin(&ctx.app_state, "Cut Clips", &[source_track_id], &clip_ids);
-    let deleted_clips = ctx
-        .app_state
-        .cut_clipboard_clip_batch(source_track_id, &clip_ids);
-
-    if deleted_clips.is_empty() {
-        return;
-    }
-
-    let action = recorder.finish(&mut ctx.app_state);
-
-    ctx.push_history(action);
-
-    ctx.broadcast_track_graph();
+    ctx.edit_always("Cut Clips", |edit| {
+        edit.cut_clipboard_clip_batch(source_track_id, &clip_ids);
+    });
 }
 
 /// Pastes clipboard clips relative to a destination track and timeline anchor.
@@ -132,19 +89,7 @@ pub fn paste_clips(
     target_track_id: TrackId,
     paste_start_time: ClipTimeUnit,
 ) -> anyhow::Result<Vec<Clip>> {
-    let recorder = ClipEditRecorder::begin(&ctx.app_state, "Paste Clips", &[target_track_id], &[]);
-    let pasted_clips = ctx
-        .app_state
-        .paste_clip_batch(target_track_id, paste_start_time)?;
-
-    if pasted_clips.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let action = recorder.finish(&mut ctx.app_state);
-
-    ctx.push_history(action);
-
-    ctx.broadcast_track_graph();
-    Ok(pasted_clips)
+    ctx.edit("Paste Clips", |edit| {
+        edit.paste_clip_batch(target_track_id, paste_start_time)
+    })
 }

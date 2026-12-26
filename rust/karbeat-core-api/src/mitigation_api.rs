@@ -196,7 +196,10 @@ pub fn execute_auto_save(pending: PendingAutoSave) -> anyhow::Result<u64> {
 /// Records that the recovery copy covers every change up to `revision`. The project stays
 /// unsaved: auto save never replaces an explicit save.
 pub fn commit_auto_save(ctx: &mut DawContext, revision: u64) {
-    ctx.app_state.session.mark_autosaved_at(revision);
+    ctx.app_state
+        .unrecorded()
+        .session
+        .mark_autosaved_at(revision);
 }
 
 /// Loads the recovery copy as a staged project marked unsaved and pointing at its original file.

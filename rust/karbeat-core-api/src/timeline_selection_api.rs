@@ -63,19 +63,6 @@ fn clamp_toward_zero(delta: i64, limit: i64) -> i64 {
     }
 }
 
-/// Runs `edit` and folds the steps it records into one undo step named `label`, even when it
-/// fails part way, so one undo reverts whatever it did.
-pub(crate) fn as_one_step<T>(
-    ctx: &mut DawContext,
-    label: &'static str,
-    edit: impl FnOnce(&mut DawContext) -> anyhow::Result<T>,
-) -> anyhow::Result<T> {
-    let mark = ctx.history.mark();
-    let result = edit(ctx);
-    ctx.history.group_since(mark, label);
-    result
-}
-
 /// Moves every selected clip and region by the same number of ticks, on its own track or lane.
 /// Returns the move applied after clamping with [`TimelineSelection::clamp_move`].
 pub fn move_selection(
@@ -87,7 +74,7 @@ pub fn move_selection(
     if delta == 0 {
         return Ok(0);
     }
-    as_one_step(ctx, "Move Selection", |ctx| {
+    ctx.edit_together("Move Selection", |ctx| {
         for (track_id, clip_ids) in &selection.clips {
             clip_api::batch_move_clips(ctx, *track_id, *track_id, clip_ids.clone(), delta)?;
         }
@@ -112,7 +99,7 @@ pub fn resize_selection(
     if delta == 0 {
         return Ok(0);
     }
-    as_one_step(ctx, "Resize Selection", |ctx| {
+    ctx.edit_together("Resize Selection", |ctx| {
         for (track_id, clip_ids) in &selection.clips {
             clip_api::batch_resize_clips(ctx, *track_id, clip_ids.clone(), edge, delta, stretch)?;
         }
@@ -125,7 +112,7 @@ pub fn resize_selection(
 
 /// Deletes every selected clip and region.
 pub fn delete_selection(ctx: &mut DawContext, selection: &TimelineSelection) -> anyhow::Result<()> {
-    as_one_step(ctx, "Delete Selection", |ctx| {
+    ctx.edit_together("Delete Selection", |ctx| {
         for (track_id, clip_ids) in &selection.clips {
             clip_api::batch_delete_clips(ctx, *track_id, clip_ids.clone())?;
         }
@@ -142,7 +129,7 @@ pub fn slice_selection(
     selection: &TimelineSelection,
     at_tick: u32,
 ) -> anyhow::Result<()> {
-    as_one_step(ctx, "Slice Selection", |ctx| {
+    ctx.edit_together("Slice Selection", |ctx| {
         for (track_id, clip_ids) in &selection.clips {
             for clip_id in clip_ids {
                 clip_api::slice_clip(ctx, *track_id, *clip_id, u64::from(at_tick))?;

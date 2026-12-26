@@ -34,9 +34,9 @@ mod tests {
     /// A source whose tempo detection found 120 BPM, in a 100 BPM project.
     fn setup() -> (DawContext, AudioSourceId) {
         let mut ctx = make_ctx();
-        ctx.app_state.transport.bpm = 100.0;
+        ctx.app_state.unrecorded().transport.bpm = 100.0;
         let id = add_dc_audio_source(&mut ctx);
-        let waveform = Arc::make_mut(&mut ctx.app_state.asset_library.source_map[id]);
+        let waveform = Arc::make_mut(&mut ctx.app_state.unrecorded().asset_library.source_map[id]);
         waveform.original_bpm = Some(120.0);
         waveform.beat_grid = Some(BeatGrid {
             bpm: 120.0,
@@ -160,8 +160,12 @@ mod tests {
         fit(&mut ctx, id);
         let lfo = ctx
             .app_state
+            .unrecorded()
             .add_modulation_source(ModulationSource::LFO { rate_hz: 1.0 });
-        ctx.app_state.link_modulation(lfo, TEMPO, 0.1, 0.5).unwrap();
+        ctx.app_state
+            .unrecorded()
+            .link_modulation(lfo, TEMPO, 0.1, 0.5)
+            .unwrap();
 
         set_bpm(&mut ctx, 150.0).unwrap();
         assert!(sources_needing_render(&ctx).is_empty());
@@ -246,7 +250,7 @@ mod tests {
     fn automating_the_tempo_cancels_a_running_tempo_fit() {
         let (mut ctx, id) = setup();
         fit(&mut ctx, id);
-        ctx.app_state.transport.bpm = 150.0;
+        ctx.app_state.unrecorded().transport.bpm = 150.0;
         let pending = begin_refresh_render(&ctx, id).unwrap().unwrap();
         let running = pending.track();
         assert_eq!(cancel_stale_renders(&ctx), 0);
@@ -283,7 +287,7 @@ mod tests {
         let (mut ctx, id) = setup();
         fit(&mut ctx, id);
         automate_tempo(&mut ctx);
-        ctx.app_state.transport.bpm = 150.0;
+        ctx.app_state.unrecorded().transport.bpm = 150.0;
         assert!(sources_needing_render(&ctx).is_empty());
 
         undo(&mut ctx).unwrap();

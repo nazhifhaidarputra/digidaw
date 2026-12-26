@@ -2,9 +2,9 @@
 
 #[cfg(test)]
 mod tests {
-    use std::fmt::Debug;
+    use std::{fmt::Debug, iter::from_fn};
 
-    use karbeat_utils::types::NormalizedF64;
+    use karbeat_utils::types::{NormalizedF32, NormalizedF64};
 
     use crate as api;
     use crate::test::helpers::make_seeded_ctx;
@@ -12,12 +12,13 @@ mod tests {
         karbeatzer_v2_registry_id, my_retro_registry_id, param_eq_registry_id,
     };
     use crate::{
-        automation_api, clip_api, mixer_api, note_api, pattern_api, project_api,
+        automation_api, clip_api, mixer_api, note_api, pattern_api, plugin_api, project_api,
         timeline_selection_api::{self, TimelineSelection},
         track_api, transport_api,
     };
     use karbeat_audio::commands::{AudioCommand, EffectTarget, MixerChannelTarget};
     use karbeat_audio::context::DawContext;
+    use karbeat_audio::event::PluginTarget;
     use karbeat_core::core::history::PluginSync;
     use karbeat_core::shared::id::{BusId, ClipId, EffectId, GeneratorId, GraphNodeId, TrackId};
     use karbeat_core::{
@@ -27,7 +28,7 @@ mod tests {
                 AutomationTarget, EffectAutomationTarget, MasterAutomationTarget,
                 MixerChannelParamTarget, TrackAutomationTarget,
             },
-            mixer::{RoutingConnection, RoutingNode},
+            mixer::{MixerChannelParams, RoutingConnection, RoutingNode},
         },
         shared::{AutomationId, ModulationId, ModulationLinkId},
     };
@@ -149,7 +150,7 @@ mod tests {
             &mut ctx,
             "Edit Project Information",
             |ctx| {
-                let mut metadata = ctx.app_state.metadata.clone();
+                let mut metadata = (*ctx.app_state.metadata).clone();
                 metadata.name = "Renamed".into();
                 metadata.genre = "House".into();
                 project_api::update_project_metadata(ctx, metadata).expect("metadata");
@@ -674,7 +675,7 @@ mod tests {
             .id;
         track_api::delete_track(&mut ctx, midi).expect("delete track");
 
-        let sync = ctx.history.undo(&mut ctx.app_state).expect("undo");
+        let sync = ctx.history.undo(ctx.app_state.unrecorded()).expect("undo");
         assert!(sync.full_graph);
         assert!(sync.plugins.contains(&PluginSync::InstallGenerator {
             generator_id: generator,
@@ -685,7 +686,7 @@ mod tests {
             effect_id: effect,
         }));
 
-        let sync = ctx.history.redo(&mut ctx.app_state).expect("redo");
+        let sync = ctx.history.redo(ctx.app_state.unrecorded()).expect("redo");
         assert!(sync.plugins.contains(&PluginSync::RemoveGenerator {
             generator_id: generator,
         }));
@@ -722,7 +723,7 @@ mod tests {
         assert!(!ctx.app_state.generator_pool.contains_key(previous));
         assert_eq!(ctx.app_state.tracks[midi].clips, clips);
 
-        let sync = ctx.history.undo(&mut ctx.app_state).expect("undo");
+        let sync = ctx.history.undo(ctx.app_state.unrecorded()).expect("undo");
         assert!(sync.plugins.contains(&PluginSync::InstallGenerator {
             generator_id: previous,
             track_id: midi,
@@ -907,5 +908,113 @@ mod tests {
 
         assert!(ctx.history.undo_stack.is_empty());
         assert!(api::undo(&mut ctx).is_err());
+    }
+
+    fn ctx_with_engine_queue() -> (DawContext, TrackId, rtrb::Consumer<AudioCommand>) {
+        let (ctx, _, midi, _) = make_seeded_ctx();
+        let (producer, engine) = rtrb::RingBuffer::new(256);
+        *ctx.command_sender.lock() = Some(producer);
+        (ctx, midi, engine)
+    }
+
+    fn sent_commands(engine: &mut rtrb::Consumer<AudioCommand>) -> Vec<AudioCommand> {
+        from_fn(|| engine.pop().ok()).collect()
+    }
+
+    #[test]
+    fn a_fader_drag_is_one_step_that_moves_the_engine_back() {
+        let (mut ctx, midi, mut engine) = ctx_with_engine_queue();
+        let target = MixerChannelTarget::Track(midi);
+        let volume =
+            |ctx: &DawContext| ctx.app_state.mixer.channels[midi].channel.volume.get_base();
+        let original = volume(&ctx);
+        let steps = ctx.history.undo_stack.len();
+        for level in [-3.0, -6.0, -9.0] {
+            let param = MixerChannelParams::Volume(level);
+            mixer_api::set_mixer_channel_param(&mut ctx, target, param);
+        }
+        mixer_api::set_mixer_channel_param(&mut ctx, target, MixerChannelParams::Mute(true));
+        assert_eq!(ctx.history.undo_stack.len(), steps + 2);
+
+        sent_commands(&mut engine);
+        api::undo(&mut ctx).expect("undo mute");
+        api::undo(&mut ctx).expect("undo drag");
+        assert_eq!(volume(&ctx), original);
+        let moved = sent_commands(&mut engine).iter().any(|command| {
+            matches!(
+                command,
+                AudioCommand::SetMixerChannelParameter {
+                    param: MixerChannelParams::Volume(level),
+                    ..
+                } if *level == original
+            )
+        });
+        assert!(moved, "the engine keeps the dragged level");
+
+        api::redo(&mut ctx).expect("redo drag");
+        assert_eq!(volume(&ctx), -9.0);
+    }
+
+    #[test]
+    fn a_mix_change_round_trips() {
+        let (mut ctx, midi, _engine) = ctx_with_engine_queue();
+        mixer_api::add_effect_to_mixer_channel_by_id(&mut ctx, midi, param_eq_registry_id())
+            .expect("effect");
+        let mix = |ctx: &DawContext| {
+            let effects = &ctx.app_state.mixer.channels[midi].channel.effects;
+            effects.last().expect("effect").instance.mix().get()
+        };
+        let effect = ctx.app_state.mixer.channels[midi]
+            .channel
+            .effects
+            .last()
+            .expect("effect")
+            .id;
+        assert_round_trip(
+            &mut ctx,
+            "Change Effect Mix",
+            |ctx| {
+                let target = MixerChannelTarget::Track(midi);
+                mixer_api::set_effect_mix(ctx, target, effect, NormalizedF32::new(0.25))
+                    .expect("mix");
+            },
+            mix,
+        );
+    }
+
+    #[test]
+    fn built_in_knob_drags_undo_one_at_a_time() {
+        let (mut ctx, midi, mut engine) = ctx_with_engine_queue();
+        let generator = ctx.app_state.tracks[midi]
+            .generator
+            .as_ref()
+            .expect("generator")
+            .id;
+        let target = PluginTarget::Generator(generator);
+        let (param_id, original) =
+            plugin_api::get_plugin_parameter_specs(&ctx, &target, |spec, value| (spec.id, value))
+                .expect("specs")[0];
+        let steps = ctx.history.undo_stack.len();
+        for drag in [[0.1, 0.2], [0.3, 0.4]] {
+            plugin_api::begin_plugin_parameter_edit(&mut ctx, &target, param_id).expect("begin");
+            for value in drag {
+                plugin_api::set_plugin_parameter(&mut ctx, &target, param_id, value).expect("set");
+            }
+            plugin_api::end_plugin_parameter_edit(&mut ctx, &target, param_id).expect("end");
+        }
+        assert_eq!(ctx.history.undo_stack.len(), steps + 2);
+
+        for expected in [0.2, original] {
+            sent_commands(&mut engine);
+            api::undo(&mut ctx).expect("undo knob");
+            let restored = sent_commands(&mut engine)
+                .iter()
+                .find_map(|command| match command {
+                    AudioCommand::SetParameter { value, .. } => Some(*value),
+                    _ => None,
+                });
+            assert_eq!(restored, Some(expected));
+            assert_eq!(ctx.plugin_controls.value(target, param_id), Some(expected));
+        }
     }
 }

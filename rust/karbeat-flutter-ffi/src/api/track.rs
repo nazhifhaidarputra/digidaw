@@ -934,7 +934,7 @@ mod tempo_audio_tests {
         let session = DawContext::new(CoreDawContext::new());
         let clip = {
             let mut guard = session.project_write();
-            let app = &mut guard.app_state;
+            let app = guard.app_state.unrecorded();
             app.transport.bpm = 120.0;
             app.audio_config.sample_rate = 48_000;
             let track = app.add_new_audio_track().id;

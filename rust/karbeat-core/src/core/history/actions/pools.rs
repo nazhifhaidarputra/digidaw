@@ -1,9 +1,11 @@
-use hashbrown::HashMap;
-use slotmap::{Key, SlotMap};
+use slotmap::Key;
 
 use super::swap_slot;
-use crate::core::history::HistoryError;
-use std::hash::Hash;
+use crate::core::{
+    history::HistoryError,
+    project::{Pool, Recorded},
+};
+use std::{hash::Hash, mem::take};
 
 /// Changed entries of one slot map, as they are on the other side of an edit.
 ///
@@ -22,6 +24,13 @@ impl<K: Key, V> PoolSwap<K, V> {
         }
     }
 
+    /// The touched keys with their value on the other side of the edit.
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (K, Option<&V>)> + '_ {
+        self.entries
+            .iter()
+            .map(|(key, other)| (*key, other.as_ref()))
+    }
+
     /// Keys this swap touches.
     pub(crate) fn keys(&self) -> impl Iterator<Item = K> + '_ {
         self.entries.iter().map(|(key, _)| *key)
@@ -29,83 +38,41 @@ impl<K: Key, V> PoolSwap<K, V> {
 
     pub(crate) fn swap(
         &mut self,
-        pool: &mut SlotMap<K, V>,
+        pool: &mut Pool<K, V>,
         kind: &'static str,
-    ) -> Result<(), HistoryError> {
+    ) -> Result<(), HistoryError>
+    where
+        K: Hash,
+        V: Recorded,
+    {
+        let pool = pool.unrecorded();
         for (key, other) in &mut self.entries {
             swap_slot(pool, *key, other, kind)?;
         }
         Ok(())
     }
 
+    /// Adds the entries of `later`, a change made right after this one, that this one leaves
+    /// alone. Entries both changed keep the value from before the first change.
+    pub(crate) fn absorb(&mut self, later: Self) {
+        let mut entries = take(&mut self.entries).into_vec();
+        for (key, other) in later.entries {
+            if !entries.iter().any(|(kept, _)| *kept == key) {
+                entries.push((key, other));
+            }
+        }
+        self.entries = entries.into_boxed_slice();
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
-    }
-
-    /// Keys whose entry exists on both sides of the edit (changed, not created or deleted),
-    /// judged from the current project.
-    pub(crate) fn changed_keys<'a>(
-        &'a self,
-        pool: &'a SlotMap<K, V>,
-    ) -> impl Iterator<Item = K> + 'a {
-        self.entries
-            .iter()
-            .filter(|(key, other)| other.is_some() && pool.contains_key(*key))
-            .map(|(key, _)| *key)
-    }
-
-    /// Whether every entry exists on both sides: nothing was created or deleted.
-    pub(crate) fn only_changes(&self, pool: &SlotMap<K, V>) -> bool {
-        self.entries
-            .iter()
-            .all(|(key, other)| other.is_some() && pool.contains_key(*key))
-    }
-}
-
-/// Copy of a slot map taken before an edit, diffed against the pool afterwards.
-///
-/// Entries the edit removed must have been *detached* (see the module docs) so the resulting
-/// [`PoolSwap`] can reattach them under the same key.
-#[derive(Debug)]
-pub(crate) struct PoolBefore<K: Key, V> {
-    entries: HashMap<K, V>,
-}
-
-impl<K: Key + Hash, V: Clone + PartialEq> PoolBefore<K, V> {
-    pub(crate) fn capture(pool: &SlotMap<K, V>) -> Self {
-        Self {
-            entries: pool
-                .iter()
-                .map(|(key, value)| (key, value.clone()))
-                .collect(),
-        }
-    }
-
-    /// Keeps the entries the edit created, changed, or removed; unchanged entries are dropped.
-    pub(crate) fn diff(mut self, pool: &SlotMap<K, V>) -> PoolSwap<K, V> {
-        let mut entries: Vec<(K, Option<V>)> = pool
-            .iter()
-            .filter_map(|(key, now)| match self.entries.remove(&key) {
-                None => Some((key, None)),
-                Some(before) if before == *now => None,
-                Some(before) => Some((key, Some(before))),
-            })
-            .collect();
-        entries.extend(
-            self.entries
-                .into_iter()
-                .map(|(key, before)| (key, Some(before))),
-        );
-        PoolSwap {
-            entries: entries.into_boxed_slice(),
-        }
     }
 }
 
 #[cfg(test)]
 #[allow(
     clippy::expect_used,
-    reason = "pool diff tests fail immediately when a deterministic swap is rejected"
+    reason = "pool swap tests fail immediately when a deterministic swap is rejected"
 )]
 mod tests {
     use super::*;
@@ -113,17 +80,17 @@ mod tests {
     slotmap::new_key_type! { struct TestKey; }
 
     #[test]
-    fn diff_keeps_only_created_changed_and_detached_entries_and_swaps_back() {
-        let mut pool: SlotMap<TestKey, i32> = SlotMap::with_key();
+    fn created_changed_and_detached_entries_swap_back() {
+        let mut pool: Pool<TestKey, i32> = Pool::default();
         let kept = pool.insert(1);
         let changed = pool.insert(2);
         let removed = pool.insert(3);
-        let before = PoolBefore::capture(&pool);
+        pool.start_recording();
 
         pool[changed] = 20;
         pool.detach(removed);
         let created = pool.insert(4);
-        let mut swap = before.diff(&pool);
+        let mut swap = PoolSwap::from_entries(pool.stop_recording());
         assert_eq!(swap.entries.len(), 3);
 
         swap.swap(&mut pool, "Entry").expect("undo");
