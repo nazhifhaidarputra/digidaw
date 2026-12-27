@@ -13,6 +13,7 @@ mod tests {
         GeneratorInstanceType, PluginInstance, clip::ClipSourceType,
     };
     use karbeat_core::shared::id::{AudioSourceId, ClipId, TrackId};
+    use karbeat_utils::audio::Linear;
 
     fn fade_in(length: u32) -> GainEnvelope {
         GainEnvelope {
@@ -177,7 +178,7 @@ mod tests {
         let envelope = GainEnvelope {
             points: vec![EnvelopePoint {
                 position: 1_000,
-                gain: 0.5,
+                gain: Linear::new(0.5),
                 ..EnvelopePoint::default()
             }],
             ..GainEnvelope::default()
@@ -316,7 +317,7 @@ mod tests {
         let envelope = GainEnvelope {
             points: vec![EnvelopePoint {
                 position: 2_000,
-                gain: 0.5,
+                gain: Linear::new(0.5),
                 ..EnvelopePoint::default()
             }],
             ..GainEnvelope::default()

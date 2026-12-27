@@ -852,7 +852,7 @@ mod tests {
     };
     use karbeat_plugin_api::traits::AudioPluginBuilder;
     use karbeat_plugins::effect::delay::DigidawDelay;
-    use karbeat_utils::hash::hash_str;
+    use karbeat_utils::{audio::Db, hash::hash_str};
     use std::{
         fs::{read, read_dir, write},
         sync::{
@@ -1148,7 +1148,7 @@ mod tests {
         let unity = render_ramp(&engine, region(0, 960, RenderPurpose::Export)).unwrap();
         engine.process_command(AudioCommand::SetMixerChannelParameter {
             target: MixerChannelTarget::Master,
-            param: MixerChannelParams::Volume(-20.0),
+            param: MixerChannelParams::Volume(Db::new(-20.0)),
         });
         let peak = |samples: &[f32]| samples.iter().fold(0.0_f32, |peak, s| peak.max(s.abs()));
 

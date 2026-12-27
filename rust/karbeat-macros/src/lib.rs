@@ -148,6 +148,9 @@ fn parse_numeric_expr(expr: &syn::Expr) -> Result<f64, syn::Error> {
 /// it is a non-primitive type, or in other words "custom type".
 /// Else, just use the `#[param(id=your_id, name=your_name, group=your_group, min=your_min_value
 /// max=your_max_value, default=your_default_value, step=your_step_value)]`.
+/// A gain or level is a `Db<f32>` or a `Linear<f32>` (or `f64`), never a plain float; its
+/// `min`, `max`, `default` and `step` are numbers in that scale.
+///
 /// For nested value, your custom type should also implement AutoParams. you can achieve
 /// the same result by using the `#[karbeat_plugin]` macro again in your custom type
 #[proc_macro_attribute]
@@ -657,6 +660,29 @@ pub fn karbeat_plugin(_attr: TokenStream, item: TokenStream) -> TokenStream {
                         Ok(default_val) => {
                             quote! {
                                 ::karbeat_plugin_types::parameter::Param::new_f64(#local_hash, #name, #group, #default_val, #min, #max, #step)
+                            }
+                        }
+                        Err(e) => {
+                            default_init_errors.push(e);
+                            quote! {}
+                        }
+                    }
+                } else if type_ident == "Db" || type_ident == "Linear" {
+                    match numeric_default(&type_ident) {
+                        Ok(default_val) => {
+                            let value = quote! {
+                                <#ty as ::karbeat_plugin_types::parameter::ParamType>::from_f64
+                            };
+                            quote! {
+                                ::karbeat_plugin_types::parameter::Param::<#ty>::new_continuous(
+                                    #local_hash,
+                                    #name,
+                                    #group,
+                                    #value(#default_val),
+                                    #value(#min),
+                                    #value(#max),
+                                    #value(#step)
+                                )
                             }
                         }
                         Err(e) => {

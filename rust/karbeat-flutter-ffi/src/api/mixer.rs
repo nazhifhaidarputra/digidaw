@@ -11,7 +11,10 @@ pub use karbeat_core::{
     core::project::TrackId,
     plugin_types::{ParameterSpec, ParameterValueType},
 };
-use karbeat_utils::types::NormalizedF32;
+use karbeat_utils::{
+    audio::{Db, Linear},
+    types::NormalizedF32,
+};
 
 use crate::api::jobs::run_job;
 use crate::api::{
@@ -91,8 +94,8 @@ impl From<MixerChannelSnapshot> for UiMixerChannelSnapshot {
     fn from(m: MixerChannelSnapshot) -> Self {
         Self {
             target: m.target.into(),
-            magnitude: m.magnitude,
-            volume: m.volume,
+            magnitude: m.magnitude.get(),
+            volume: m.volume.get(),
             pan: m.pan,
             mute: m.mute,
             solo: m.solo,
@@ -169,9 +172,9 @@ impl From<LoudnessReading> for MasterLoudnessDto {
             momentary: reading.momentary,
             short_term: reading.short_term,
             integrated: reading.integrated,
-            peak_left,
-            peak_right,
-            max_peak: reading.max_peak,
+            peak_left: peak_left.get(),
+            peak_right: peak_right.get(),
+            max_peak: reading.max_peak.get(),
         }
     }
 }
@@ -202,7 +205,7 @@ impl From<&MixerChannel> for UiMixerChannel {
     fn from(value: &MixerChannel) -> Self {
         Self {
             // Volume is in dB (both UI and backend use dB)
-            volume: value.volume.get(),
+            volume: value.volume.get().get(),
             pan: value.pan.get(),
             mute: value.mute,
             solo: value.solo,
@@ -258,7 +261,7 @@ impl From<&RoutingConnection> for UiRoutingConnection {
         Self {
             source: (&value.source).into(),
             destination: (&value.destination).into(),
-            send_level: value.send_level,
+            send_level: value.send_level.get(),
             is_send: value.is_send,
             tap: value.tap.into(),
         }
@@ -270,7 +273,7 @@ impl From<UiRoutingConnection> for RoutingConnection {
         Self {
             source: value.source.into(),
             destination: value.destination.into(),
-            send_level: value.send_level,
+            send_level: Linear::new(value.send_level),
             is_send: value.is_send,
             tap: value.tap.into(),
         }
@@ -437,7 +440,7 @@ pub enum UiMixerChannelParams {
 impl From<&MixerChannelParams> for UiMixerChannelParams {
     fn from(params: &MixerChannelParams) -> Self {
         match params {
-            MixerChannelParams::Volume(value) => Self::Volume(*value),
+            MixerChannelParams::Volume(value) => Self::Volume(value.get()),
             MixerChannelParams::Pan(value) => Self::Pan(*value),
             MixerChannelParams::Mute(value) => Self::Mute(*value),
             MixerChannelParams::InvertedPhase(value) => Self::InvertedPhase(*value),
@@ -450,7 +453,7 @@ impl From<&UiMixerChannelParams> for MixerChannelParams {
     fn from(params: &UiMixerChannelParams) -> Self {
         match params {
             // Volume is in dB (both UI and backend use dB)
-            UiMixerChannelParams::Volume(value) => Self::Volume(*value),
+            UiMixerChannelParams::Volume(value) => Self::Volume(Db::new(*value)),
             UiMixerChannelParams::Pan(value) => Self::Pan(*value),
             UiMixerChannelParams::Mute(value) => Self::Mute(*value),
             UiMixerChannelParams::InvertedPhase(value) => Self::InvertedPhase(*value),
@@ -1062,7 +1065,7 @@ pub fn get_channel_destinations(
 
     mixer_api::get_destinations_of_mixer_channel(ctx, &source_node, |conn| UiRoutingConnection {
         destination: UiRoutingNode::from(&conn.destination),
-        send_level: conn.send_level,
+        send_level: conn.send_level.get(),
         source: UiRoutingNode::from(&source_node),
         is_send: conn.is_send,
         tap: conn.tap.into(),
@@ -1082,7 +1085,7 @@ pub fn set_routing(
     let conn = RoutingConnection {
         source: source.into(),
         destination: destination.into(),
-        send_level,
+        send_level: Linear::new(send_level),
         is_send,
         tap: tap.into(),
     };
@@ -1183,7 +1186,7 @@ pub fn get_sidechain_sources(
             source: UiRoutingNode::from(&source.source),
             name: source.name,
             enabled: source.send_level.is_some(),
-            send_level: source.send_level.unwrap_or(1.0) as f64,
+            send_level: f64::from(source.send_level.unwrap_or(Linear::UNITY).get()),
             tap: source.tap.into(),
         })
         .collect()
@@ -1203,7 +1206,7 @@ pub fn set_sidechain_source(
         ctx,
         plugin.into(),
         from.into(),
-        send_level.map(|level| level as f32),
+        send_level.map(|level| Linear::new(level as f32)),
         tap.into(),
     )
     .map_err(|e| e.to_string())

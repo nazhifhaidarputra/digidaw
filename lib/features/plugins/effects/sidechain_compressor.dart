@@ -87,13 +87,12 @@ class DigidawSidechainCompressorState
 
     return PluginSection(
       title: tr('plugins-section-level'),
-      hint: tr('plugins-comp-curve-hint'),
       child: Column(
         spacing: 16,
         children: [
           PluginGraph(
             height: 220,
-            semanticLabel: tr('plugins-comp-curve-hint'),
+            semanticLabel: tr('plugins-section-level'),
             painter: DuckingCurvePainter(settings: settings, ink: ink),
             drag: GraphDrag(
               onStart: (_) => beginParameterEdit(threshold.id),
@@ -126,19 +125,14 @@ class DigidawSidechainCompressorState
   }
 
   Widget _buildTiming(CompressorSettings settings, GraphInk ink) {
-    final hint = tr('plugins-comp-timing-hint', {
-      'ms': DuckingTimePainter.keyMs.round(),
-    });
-
     return PluginSection(
       title: tr('plugins-section-timing'),
-      hint: hint,
       child: Column(
         spacing: 16,
         children: [
           PluginGraph(
             height: 220,
-            semanticLabel: hint,
+            semanticLabel: tr('plugins-section-timing'),
             painter: DuckingTimePainter(settings: settings, ink: ink),
           ),
           Wrap(

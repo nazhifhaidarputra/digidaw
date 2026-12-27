@@ -26,7 +26,7 @@ use karbeat_core_api::{
     jobs::{JobClass, JobContext, JobKind, JobSpec, JobTarget},
     project_api, track_api,
 };
-use karbeat_utils::types::BipolarF64;
+use karbeat_utils::{audio::Linear, types::BipolarF64};
 use serde::Serialize;
 
 use crate::api::context::DawSessionInner;
@@ -557,7 +557,10 @@ pub fn sample_gain_envelope(
         .map(|position| {
             let position = envelope_position(position);
             let elapsed = position.saturating_sub(content_start);
-            envelope.fade_gain(elapsed, content_length) * envelope.point_gain(position, &mut cursor)
+            let gain = envelope.fade_gain(elapsed, content_length)
+                * envelope.point_gain(position, &mut cursor);
+
+            gain.get()
         })
         .collect()
 }
@@ -565,7 +568,7 @@ pub fn sample_gain_envelope(
 /// Gain of a fade at normalized position `t`, rising from silence (0.0) to unity (1.0).
 #[frb(sync)]
 pub fn fade_gain_at(fade: UiFade, t: f64) -> f32 {
-    Fade::from(fade).gain_at(t)
+    Fade::from(fade).gain_at(t).get()
 }
 
 /// Rounds a drawing position to the envelope's whole-sample unit.
@@ -630,7 +633,7 @@ impl From<&GainEnvelope> for UiGainEnvelope {
         Self {
             fade_in: UiFade::from(&value.fade_in),
             decay: UiFade::from(&value.decay),
-            sustain: value.sustain,
+            sustain: value.sustain.get(),
             fade_out: UiFade::from(&value.fade_out),
             crossfade: value.crossfade,
             points: value
@@ -638,7 +641,7 @@ impl From<&GainEnvelope> for UiGainEnvelope {
                 .iter()
                 .map(|point| UiEnvelopePoint {
                     position: point.position,
-                    gain: point.gain,
+                    gain: point.gain.get(),
                     curve_type: point.curve_type.into(),
                     tension: point.tension.get(),
                 })
@@ -652,7 +655,7 @@ impl From<UiGainEnvelope> for GainEnvelope {
         Self {
             fade_in: value.fade_in.into(),
             decay: value.decay.into(),
-            sustain: value.sustain,
+            sustain: Linear::new(value.sustain),
             fade_out: value.fade_out.into(),
             crossfade: value.crossfade,
             points: value
@@ -660,7 +663,7 @@ impl From<UiGainEnvelope> for GainEnvelope {
                 .into_iter()
                 .map(|point| EnvelopePoint {
                     position: point.position,
-                    gain: point.gain,
+                    gain: Linear::new(point.gain),
                     curve_type: point.curve_type.into(),
                     tension: BipolarF64::new(point.tension),
                 })

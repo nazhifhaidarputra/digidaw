@@ -21,7 +21,7 @@ use karbeat_core::{
     shared::{AutomationId, ModulationId, ModulationLinkId, TrackId},
 };
 use karbeat_host::retire::{Owner, Retiree};
-use karbeat_utils::{color::Color, types::NormalizedF64};
+use karbeat_utils::{audio::Linear, color::Color, types::NormalizedF64};
 use std::sync::Arc;
 
 use crate::{
@@ -526,13 +526,13 @@ fn silent_until(samples: u64) -> GainEnvelope {
         points: vec![
             EnvelopePoint {
                 position: 0,
-                gain: 0.0,
+                gain: Linear::new(0.0),
                 curve_type: AutomationCurveType::Step,
                 ..EnvelopePoint::default()
             },
             EnvelopePoint {
                 position: samples,
-                gain: 1.0,
+                gain: Linear::new(1.0),
                 ..EnvelopePoint::default()
             },
         ],

@@ -93,7 +93,7 @@ impl Lfo {
         let tau_f64 = TAU;
         let mut val = match self.waveform.get() {
             Waveform::Sine => (phase * tau_f64).sin(),
-            Waveform::Saw => {
+            Waveform::Triangle => {
                 if phase < 0.25 {
                     phase * 4.0
                 } else if phase < 0.75 {
@@ -102,15 +102,15 @@ impl Lfo {
                     -1.0 + (phase - 0.75) * 4.0
                 }
             }
-            Waveform::Square => 1.0 - (phase * 2.0),
-            Waveform::Triangle => {
+            Waveform::Saw => 1.0 - (phase * 2.0),
+            Waveform::Square => {
                 if phase < 0.5 {
                     1.0
                 } else {
                     -1.0
                 }
             }
-            Waveform::Noise => fastrand::f64(),
+            Waveform::Noise => fastrand::f64() * 2.0 - 1.0,
         };
 
         val *= self.depth.get();

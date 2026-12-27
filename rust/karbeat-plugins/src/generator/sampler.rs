@@ -99,7 +99,7 @@ pub struct SamplerEnvelope {
         default = 1.0,
         step = 0.01
     )]
-    pub sustain_level: f32,
+    pub sustain_level: Linear<f32>,
 
     #[param(
         id = "release",
@@ -126,7 +126,7 @@ impl Envelope for SamplerEnvelope {
     fn decay_ms(&self) -> f32 {
         self.decay_ms.get()
     }
-    fn sustain_level(&self) -> f32 {
+    fn sustain_level(&self) -> Linear<f32> {
         self.sustain_level.get()
     }
     fn release_ms(&self) -> f32 {
@@ -149,7 +149,7 @@ struct Sample<'a> {
     frames: usize,
     /// Source frames per output frame at the sample's own pitch.
     rate_step: f64,
-    gain: f32,
+    gain: Linear<f32>,
 }
 
 impl Sample<'_> {
@@ -250,7 +250,7 @@ struct VoiceParams {
     fine_tune_cents: f32,
     preserve_formants: bool,
     region: Region,
-    gain: f32,
+    gain: Linear<f32>,
 }
 
 /// What every voice of a block shares.
@@ -483,7 +483,7 @@ impl Voice {
             self.render_chunk(frames, sample, settings, channel);
             self.discard -= frames;
         }
-        let velocity = f32::from(self.velocity) / 127.0;
+        let velocity = Linear::new(f32::from(self.velocity) / 127.0);
         let pan = (channel.pan + self.expressions.pan).clamp(-1.0, 1.0);
         let (pan_left, pan_right) = (1.0 - pan.max(0.0), 1.0 + pan.min(0.0));
         let level = velocity
@@ -614,7 +614,7 @@ pub struct Sampler {
         default = 1.0,
         step = 0.01
     )]
-    pub gain: f32,
+    pub gain: Linear<f32>,
 
     /// Handle of the project audio source played; `None` plays the built-in tone.
     source: Option<u64>,
@@ -666,7 +666,7 @@ impl Sampler {
         let (samples, channels, rate, gain) = match (source, lent) {
             (Some(_), Some(view)) => (view.samples, view.channels, view.sample_rate, view.gain),
             (Some(_), None) => return None,
-            (None, _) => (tone, 1, sample_rate as u32, 1.0),
+            (None, _) => (tone, 1, sample_rate as u32, Linear::UNITY),
         };
         let channels = channels.max(1);
         let frames = samples.len() / channels;
@@ -821,7 +821,9 @@ impl Sampler {
                     .filter(|voice| voice.active && voice.note_id == *note_id)
                 {
                     match expression {
-                        NoteExpressionType::Volume => voice.expressions.volume = value,
+                        NoteExpressionType::Volume => {
+                            voice.expressions.volume = Linear::new(value);
+                        }
                         NoteExpressionType::Pan => voice.expressions.pan = value * 2.0 - 1.0,
                         NoteExpressionType::Tuning => {
                             voice.expressions.tuning_semitones = value * 4.0 - 2.0;
@@ -1110,7 +1112,7 @@ mod tests {
             samples,
             channels: 1,
             sample_rate: RATE as u32,
-            gain: 1.0,
+            gain: Linear::UNITY,
         }
     }
 
@@ -1213,7 +1215,7 @@ mod tests {
         sampler.start.set_base(0.25);
         sampler.end.set_base(0.5);
         sampler.reverse.set_base(true);
-        sampler.amp_envelope.sustain_level.set_base(1.0);
+        sampler.amp_envelope.sustain_level.set_base(Linear::UNITY);
         let rendered = play(&mut sampler, Some(&ramp), &[note_on(60)], 40);
 
         // Past the attack the level is the ramp read backwards from the end point.

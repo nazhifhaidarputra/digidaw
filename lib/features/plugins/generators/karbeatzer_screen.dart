@@ -118,7 +118,6 @@ class KarbeatzerScreenState extends AbstractPluginScreenState<KarbeatzerScreen>
     return PluginSection(
       title: freq.group,
       trailing: headerSwitch(KarbeatzerV2Specs.filterActive),
-      hint: tr('plugins-synth-filter-hint'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
@@ -173,7 +172,6 @@ class KarbeatzerScreenState extends AbstractPluginScreenState<KarbeatzerScreen>
   Widget _buildEnvelope(BuildContext context) {
     return PluginSection(
       title: KarbeatzerV2Specs.ampEnvAttack.group,
-      hint: tr('plugins-synth-envelope-hint'),
       child: envelopeEditor(context, (
         attack: KarbeatzerV2Specs.ampEnvAttack,
         decay: KarbeatzerV2Specs.ampEnvDecay,

@@ -18,6 +18,7 @@ use karbeat_core_api::{
     audio_analysis_api, audio_waveform_api, bounce_api, clip_api, mixer_api, timeline_api,
     track_api, track_clone_api, transport_api,
 };
+use karbeat_utils::audio::Db;
 use std::{
     env::temp_dir,
     f32::consts::TAU,
@@ -173,7 +174,7 @@ fn a_cloned_track_plays_with_the_live_fader_of_the_original() {
     mixer_api::set_mixer_channel_param(
         &mut ctx,
         MixerChannelTarget::Track(original),
-        MixerChannelParams::Volume(-12.0),
+        MixerChannelParams::Volume(Db::new(-12.0)),
     );
 
     let done = AtomicBool::new(false);
@@ -192,7 +193,7 @@ fn a_cloned_track_plays_with_the_live_fader_of_the_original() {
         .channel
         .volume
         .get_base();
-    assert_eq!(volume, -12.0);
+    assert_eq!(volume, Db::new(-12.0));
 
     // With the original muted, only the clone is left to hear.
     mixer_api::set_mixer_channel_param(

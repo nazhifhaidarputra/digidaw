@@ -8,13 +8,13 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use karbeat_utils::types::BipolarF64;
+use karbeat_utils::{audio::Linear, types::BipolarF64};
 use serde::{Deserialize, Serialize};
 
 use super::automation::{AutomationCurveType, SegmentShape, shape_segment};
 
 /// Largest envelope point gain (+6 dB).
-pub const MAX_ENVELOPE_GAIN: f32 = 2.0;
+pub const MAX_ENVELOPE_GAIN: Linear<f32> = Linear::new(2.0);
 
 /// One timed stage of an envelope's ADSR fade: attack, decay, or release.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -32,13 +32,13 @@ pub struct Fade {
 impl Fade {
     /// Gain at normalized position `t` from silence (0.0) to unity (1.0).
     #[inline]
-    pub fn gain_at(&self, t: f64) -> f32 {
-        shape_segment(
+    pub fn gain_at(&self, t: f64) -> Linear<f32> {
+        Linear::new(shape_segment(
             SegmentShape::new(self.curve_type, self.tension.get()),
             0.0,
             1.0,
             t,
-        ) as f32
+        ) as f32)
     }
 }
 
@@ -50,8 +50,8 @@ pub struct EnvelopePoint {
     /// count the clip's content in the unit of its `offset_start`: project-rate samples, or
     /// subticks when the content follows the tempo.
     pub position: u64,
-    /// Linear gain, 0.0 to [`MAX_ENVELOPE_GAIN`].
-    pub gain: f32,
+    /// Gain, from silence to [`MAX_ENVELOPE_GAIN`].
+    pub gain: Linear<f32>,
     /// Curve toward the next point.
     pub curve_type: AutomationCurveType,
     /// Bipolar tension of the curve toward the next point.
@@ -62,7 +62,7 @@ impl Default for EnvelopePoint {
     fn default() -> Self {
         Self {
             position: 0,
-            gain: 1.0,
+            gain: Linear::UNITY,
             curve_type: AutomationCurveType::Linear,
             tension: BipolarF64::default(),
         }
@@ -89,8 +89,8 @@ pub struct GainEnvelope {
     pub points: Vec<EnvelopePoint>,
     /// Decay: falls from unity to [`GainEnvelope::sustain`] after the attack.
     pub decay: Fade,
-    /// Linear gain held between the decay and the release, 0.0 to 1.0.
-    pub sustain: f32,
+    /// Gain held between the decay and the release, from silence to unity.
+    pub sustain: Linear<f32>,
 }
 
 impl Default for GainEnvelope {
@@ -101,7 +101,7 @@ impl Default for GainEnvelope {
             crossfade: 0,
             points: Vec::new(),
             decay: Fade::default(),
-            sustain: 1.0,
+            sustain: Linear::UNITY,
         }
     }
 }
@@ -157,7 +157,7 @@ impl GainEnvelope {
         self.fade_in.length == 0
             && self.fade_out.length == 0
             && self.decay.length == 0
-            && self.sustain >= 1.0
+            && self.sustain >= Linear::UNITY
             && self.crossfade == 0
             && self.points.is_empty()
     }
@@ -167,7 +167,7 @@ impl GainEnvelope {
     pub fn shapes_gain(&self) -> bool {
         self.fade_in.length > 0
             || self.fade_out.length > 0
-            || self.sustain < 1.0
+            || self.sustain < Linear::UNITY
             || !self.points.is_empty()
     }
 
@@ -177,9 +177,9 @@ impl GainEnvelope {
     pub fn normalized(mut self) -> Self {
         for point in &mut self.points {
             point.gain = if point.gain.is_finite() {
-                point.gain.clamp(0.0, MAX_ENVELOPE_GAIN)
+                point.gain.clamp(Linear::SILENCE, MAX_ENVELOPE_GAIN)
             } else {
-                1.0
+                Linear::UNITY
             };
             point.tension = BipolarF64::new(point.tension.get());
         }
@@ -187,9 +187,9 @@ impl GainEnvelope {
         self.fade_out.tension = BipolarF64::new(self.fade_out.tension.get());
         self.decay.tension = BipolarF64::new(self.decay.tension.get());
         self.sustain = if self.sustain.is_finite() {
-            self.sustain.clamp(0.0, 1.0)
+            self.sustain.clamp(Linear::SILENCE, Linear::UNITY)
         } else {
-            1.0
+            Linear::UNITY
         };
         self.points.sort_by_key(|point| point.position);
         self
@@ -201,7 +201,7 @@ impl GainEnvelope {
     #[inline]
     pub fn stage_lengths(&self, len: u64) -> (u64, u64, u64) {
         let attack = u64::from(self.fade_in.length);
-        let decay = if self.sustain < 1.0 {
+        let decay = if self.sustain < Linear::UNITY {
             u64::from(self.decay.length)
         } else {
             0
@@ -226,17 +226,17 @@ impl GainEnvelope {
 
     /// ADSR gain `elapsed` samples into content of `len` samples.
     #[inline]
-    pub fn fade_gain(&self, elapsed: u64, len: u64) -> f32 {
+    pub fn fade_gain(&self, elapsed: u64, len: u64) -> Linear<f32> {
         let (attack, decay, release) = self.stage_lengths(len);
         let mut gain = if elapsed < attack {
             self.fade_in.gain_at(elapsed as f64 / attack as f64)
         } else if elapsed - attack < decay {
-            shape_segment(
+            Linear::new(shape_segment(
                 SegmentShape::new(self.decay.curve_type, self.decay.tension.get()),
                 1.0,
-                f64::from(self.sustain),
+                f64::from(self.sustain.get()),
                 (elapsed - attack) as f64 / decay as f64,
-            ) as f32
+            ) as f32)
         } else {
             self.sustain
         };
@@ -251,10 +251,10 @@ impl GainEnvelope {
     /// only when `pos` goes backwards, e.g. after a loop wrap. Before the first point the first
     /// gain holds, after the last point the last gain holds, and no points means unity.
     #[inline]
-    pub fn point_gain(&self, pos: u64, cursor: &mut EnvelopeCursor) -> f32 {
+    pub fn point_gain(&self, pos: u64, cursor: &mut EnvelopeCursor) -> Linear<f32> {
         let points = self.points.as_slice();
         let Some(first) = points.first() else {
-            return 1.0;
+            return Linear::UNITY;
         };
 
         let mut idx = cursor.0.min(points.len());
@@ -274,12 +274,12 @@ impl GainEnvelope {
             return from.gain;
         };
         let t = (pos - from.position) as f64 / (to.position - from.position) as f64;
-        shape_segment(
+        Linear::new(shape_segment(
             SegmentShape::new(from.curve_type, from.tension.get()),
-            f64::from(from.gain),
-            f64::from(to.gain),
+            f64::from(from.gain.get()),
+            f64::from(to.gain.get()),
             t,
-        ) as f32
+        ) as f32)
     }
 
     /// Crossfade length usable inside a loop of `loop_len` frames: at most half the loop.
@@ -307,7 +307,7 @@ mod tests {
     fn point(position: u64, gain: f32) -> EnvelopePoint {
         EnvelopePoint {
             position,
-            gain,
+            gain: Linear::new(gain),
             ..EnvelopePoint::default()
         }
     }
@@ -323,8 +323,13 @@ mod tests {
     fn default_envelope_is_identity() {
         let envelope = GainEnvelope::default();
         assert!(envelope.is_identity());
-        assert_eq!(envelope.fade_gain(0, 100), 1.0);
-        assert_eq!(envelope.point_gain(50, &mut EnvelopeCursor::default()), 1.0);
+        assert_eq!(envelope.fade_gain(0, 100).get(), 1.0);
+        assert_eq!(
+            envelope
+                .point_gain(50, &mut EnvelopeCursor::default())
+                .get(),
+            1.0
+        );
     }
 
     #[test]
@@ -334,11 +339,11 @@ mod tests {
             fade_out: linear_fade(20),
             ..GainEnvelope::default()
         };
-        assert_eq!(envelope.fade_gain(0, 100), 0.0);
-        assert!((envelope.fade_gain(5, 100) - 0.5).abs() < 1e-6);
-        assert_eq!(envelope.fade_gain(50, 100), 1.0);
-        assert!((envelope.fade_gain(90, 100) - 0.5).abs() < 1e-6);
-        assert_eq!(envelope.fade_gain(100, 100), 0.0);
+        assert_eq!(envelope.fade_gain(0, 100).get(), 0.0);
+        assert!((envelope.fade_gain(5, 100).get() - 0.5).abs() < 1e-6);
+        assert_eq!(envelope.fade_gain(50, 100).get(), 1.0);
+        assert!((envelope.fade_gain(90, 100).get() - 0.5).abs() < 1e-6);
+        assert_eq!(envelope.fade_gain(100, 100).get(), 0.0);
     }
 
     #[test]
@@ -356,7 +361,7 @@ mod tests {
         GainEnvelope {
             fade_in: linear_fade(attack),
             decay: linear_fade(decay),
-            sustain,
+            sustain: Linear::new(sustain),
             fade_out: linear_fade(release),
             ..GainEnvelope::default()
         }
@@ -365,14 +370,14 @@ mod tests {
     #[test]
     fn adsr_passes_through_every_stage() {
         let envelope = adsr(10, 20, 0.5, 40);
-        assert_eq!(envelope.fade_gain(0, 200), 0.0);
-        assert!((envelope.fade_gain(5, 200) - 0.5).abs() < 1e-6);
-        assert_eq!(envelope.fade_gain(10, 200), 1.0);
-        assert!((envelope.fade_gain(20, 200) - 0.75).abs() < 1e-6);
-        assert_eq!(envelope.fade_gain(30, 200), 0.5);
-        assert_eq!(envelope.fade_gain(100, 200), 0.5);
-        assert!((envelope.fade_gain(180, 200) - 0.25).abs() < 1e-6);
-        assert_eq!(envelope.fade_gain(200, 200), 0.0);
+        assert_eq!(envelope.fade_gain(0, 200).get(), 0.0);
+        assert!((envelope.fade_gain(5, 200).get() - 0.5).abs() < 1e-6);
+        assert_eq!(envelope.fade_gain(10, 200).get(), 1.0);
+        assert!((envelope.fade_gain(20, 200).get() - 0.75).abs() < 1e-6);
+        assert_eq!(envelope.fade_gain(30, 200).get(), 0.5);
+        assert_eq!(envelope.fade_gain(100, 200).get(), 0.5);
+        assert!((envelope.fade_gain(180, 200).get() - 0.25).abs() < 1e-6);
+        assert_eq!(envelope.fade_gain(200, 200).get(), 0.0);
     }
 
     #[test]
@@ -386,21 +391,21 @@ mod tests {
         let envelope = adsr(0, 0, 0.25, 0);
         assert!(envelope.shapes_gain());
         assert!(!envelope.is_identity());
-        assert_eq!(envelope.fade_gain(50, 100), 0.25);
+        assert_eq!(envelope.fade_gain(50, 100).get(), 0.25);
     }
 
     #[test]
     fn scaling_keeps_the_sustain_and_scales_the_decay() {
         let scaled = adsr(10, 20, 0.5, 40).scaled(2.0);
         assert_eq!(scaled.decay.length, 40);
-        assert_eq!(scaled.sustain, 0.5);
+        assert_eq!(scaled.sustain.get(), 0.5);
     }
 
     #[test]
     fn normalized_clamps_the_sustain() {
-        assert_eq!(adsr(0, 0, 3.0, 0).normalized().sustain, 1.0);
-        assert_eq!(adsr(0, 0, -1.0, 0).normalized().sustain, 0.0);
-        assert_eq!(adsr(0, 0, f32::NAN, 0).normalized().sustain, 1.0);
+        assert_eq!(adsr(0, 0, 3.0, 0).normalized().sustain.get(), 1.0);
+        assert_eq!(adsr(0, 0, -1.0, 0).normalized().sustain.get(), 0.0);
+        assert_eq!(adsr(0, 0, f32::NAN, 0).normalized().sustain.get(), 1.0);
     }
 
     #[test]
@@ -439,7 +444,7 @@ mod tests {
                 ..GainEnvelope::default()
             }
         );
-        assert_eq!(decoded.sustain, 1.0);
+        assert_eq!(decoded.sustain.get(), 1.0);
     }
 
     #[test]
@@ -449,10 +454,10 @@ mod tests {
             ..GainEnvelope::default()
         };
         let mut cursor = EnvelopeCursor::default();
-        assert_eq!(envelope.point_gain(0, &mut cursor), 1.0);
-        assert!((envelope.point_gain(150, &mut cursor) - 0.5).abs() < 1e-6);
-        assert!((envelope.point_gain(250, &mut cursor) - 1.0).abs() < 1e-6);
-        assert_eq!(envelope.point_gain(400, &mut cursor), 2.0);
+        assert_eq!(envelope.point_gain(0, &mut cursor).get(), 1.0);
+        assert!((envelope.point_gain(150, &mut cursor).get() - 0.5).abs() < 1e-6);
+        assert!((envelope.point_gain(250, &mut cursor).get() - 1.0).abs() < 1e-6);
+        assert_eq!(envelope.point_gain(400, &mut cursor).get(), 2.0);
     }
 
     #[test]
@@ -462,9 +467,9 @@ mod tests {
             ..GainEnvelope::default()
         };
         let mut cursor = EnvelopeCursor::seek(&envelope, 90);
-        assert!((envelope.point_gain(90, &mut cursor) - 0.9).abs() < 1e-6);
-        assert_eq!(envelope.point_gain(150, &mut cursor), 1.0);
-        assert!((envelope.point_gain(10, &mut cursor) - 0.1).abs() < 1e-6);
+        assert!((envelope.point_gain(90, &mut cursor).get() - 0.9).abs() < 1e-6);
+        assert_eq!(envelope.point_gain(150, &mut cursor).get(), 1.0);
+        assert!((envelope.point_gain(10, &mut cursor).get() - 0.1).abs() < 1e-6);
     }
 
     #[test]
@@ -477,7 +482,7 @@ mod tests {
         let positions: Vec<_> = envelope.points.iter().map(|p| p.position).collect();
         let gains: Vec<_> = envelope.points.iter().map(|p| p.gain).collect();
         assert_eq!(positions, [10, 20, 50]);
-        assert_eq!(gains, [1.0, 0.0, MAX_ENVELOPE_GAIN]);
+        assert_eq!(gains, [Linear::UNITY, Linear::SILENCE, MAX_ENVELOPE_GAIN]);
     }
 
     #[test]

@@ -437,6 +437,7 @@ impl ApplicationState {
 mod tests {
     use super::*;
     use crate::core::project::TrackType;
+    use karbeat_utils::audio::Linear;
 
     /// A project with `count` audio tracks, in order.
     fn project(count: usize) -> (ApplicationState, Vec<TrackId>) {
@@ -550,7 +551,7 @@ mod tests {
         let bus = app.mixer.create_bus("Drums".into());
         let other = app.mixer.create_bus("Reverb".into());
         let send =
-            RoutingConnection::new_send(RoutingNode::Track(t[0]), RoutingNode::Bus(other), 0.5);
+            RoutingConnection::new_send(RoutingNode::Track(t[0]), RoutingNode::Bus(other), Linear::new(0.5));
         app.mixer
             .add_routing(send.clone(), &app.tracks)
             .expect("send");

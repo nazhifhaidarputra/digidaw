@@ -422,7 +422,7 @@ pub fn target_parameter_spec(
     let engine_channel = AudioMixerChannelValues::default();
     match mix_target {
         MixerChannelParamTarget::Volume => channel.map(|c| ParameterSpec {
-            value: f64::from(c.volume.get_base()),
+            value: f64::from(c.volume.get_base().get()),
             ..engine_channel.volume.to_spec()
         }),
         MixerChannelParamTarget::Pan => channel.map(|c| ParameterSpec {

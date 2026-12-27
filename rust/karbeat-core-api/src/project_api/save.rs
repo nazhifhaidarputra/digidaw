@@ -195,6 +195,7 @@ mod tests {
         file_manager::project_loader::load_daw_project, project::plugin::ExternalPluginInstance,
     };
     use karbeat_host::{PluginDescriptor, PluginFormat, PluginIdentity, PluginKind};
+    use karbeat_utils::audio::{Db, Linear};
     use shuttle::{
         scheduler::RandomScheduler,
         thread::{JoinHandle, spawn, yield_now},
@@ -278,8 +279,8 @@ mod tests {
                         AudioFeedback::MixerChannelSnapshot(MixerChannelSnapshot {
                             target,
                             request_id: if stale_only { Some(0) } else { request_id },
-                            magnitude: 0.0,
-                            volume: 0.25,
+                            magnitude: Linear::SILENCE,
+                            volume: Db::new(0.25),
                             pan: 0.5,
                             mute: false,
                             solo: false,
@@ -329,7 +330,7 @@ mod tests {
                         plugin.external.as_ref().unwrap().state.as_ref(),
                         Some(&fresh)
                     );
-                    assert_eq!(loaded.mixer.master_bus.volume.get_base(), 0.25);
+                    assert_eq!(loaded.mixer.master_bus.volume.get_base(), Db::new(0.25));
                 },
                 100,
             );

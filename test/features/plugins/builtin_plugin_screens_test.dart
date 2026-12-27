@@ -9,6 +9,7 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/features/plugins/effects/delay_echo_graph.dart';
 import 'package:karbeat/features/plugins/effects/pitch_ruler.dart';
+import 'package:karbeat/features/plugins/effects/reverb_decay_graph.dart';
 import 'package:karbeat/features/plugins/effects/sidechain_curves.dart';
 import 'package:karbeat/features/plugins/effects/stereo_field.dart';
 import 'package:karbeat/features/plugins/generators/filter_response.dart';
@@ -141,6 +142,13 @@ final List<_Plugin> _plugins = [
     id: SamplerSpecs.id,
     target: _generator,
     specs: SamplerSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'schroeder reverb',
+    id: DigidawSchroederReverbSpecs.id,
+    target: _effect,
+    specs: DigidawSchroederReverbSpecs.allParameters,
     without: const [],
   ),
 ];
@@ -355,6 +363,34 @@ void main() {
         paramId: UiParamId.id(DigidawDelaySpecs.delayDelayMs.id),
       ),
     ).called(1);
+  });
+
+  testWidgets('dragging the reverb tail sets the decay once per edit', (
+    tester,
+  ) async {
+    await pump(tester, _plugins.last);
+
+    await dragOn(tester, graphOf<ReverbDecayPainter>(), const Offset(100, 0));
+
+    // The center of a 5 s timeline is 2.5 s, and the drag goes on from there.
+    const spec = DigidawSchroederReverbSpecs.reverbDecay;
+    expect(sentTo(spec).last, greaterThan(2.5));
+    verify(
+      () => api.crateApiPluginEndPluginParameterEdit(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        paramId: UiParamId.id(spec.id),
+      ),
+    ).called(1);
+  });
+
+  test('the reverb timeline shows the whole tail', () {
+    for (final decay in [0.2, 1.8, 4.5, 8.0]) {
+      expect(reverbWindowSeconds(decay), greaterThan(decay));
+    }
+    expect(reverbLevelDb(1), 0);
+    expect(reverbLevelDb(0.5), closeTo(-6.02, 0.01));
+    expect(reverbLevelDb(0), -60);
   });
 
   testWidgets('the tap controls only work in the MultiTap type', (

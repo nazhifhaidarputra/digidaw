@@ -111,7 +111,6 @@ class MyRetroSynthState extends AbstractPluginScreenState<MyRetroSynth>
   Widget _buildEnvelope(BuildContext context) {
     return PluginSection(
       title: MyRetroSpecs.ampEnvAttack.group,
-      hint: tr('plugins-synth-envelope-hint'),
       child: envelopeEditor(
         context,
         (

@@ -48,7 +48,7 @@ pub struct KarbeatzerV2 {
         default = 0.8,
         step = 0.01
     )]
-    pub gain: f32,
+    pub gain: Linear<f32>,
 
     // Internal Decoupled State (Ignored by Param UI)
     pub active_voices: Vec<SynthVoice>,
@@ -77,15 +77,15 @@ impl Default for KarbeatzerV2 {
 
         // Setup some nice default starting values
         engine.oscillators[0].waveform.set_base(Waveform::Saw);
-        engine.oscillators[0].mix.set_base(1.0);
+        engine.oscillators[0].mix.set_base(Linear::UNITY);
 
         engine.oscillators[1].waveform.set_base(Waveform::Square);
         engine.oscillators[1].detune.set_base(0.1);
-        engine.oscillators[1].mix.set_base(0.5);
+        engine.oscillators[1].mix.set_base(Linear::new(0.5));
 
         engine.oscillators[2].waveform.set_base(Waveform::Sine);
         engine.oscillators[2].detune.set_base(-12.0);
-        engine.oscillators[2].mix.set_base(0.3);
+        engine.oscillators[2].mix.set_base(Linear::new(0.3));
 
         // Init internal state
         engine.active_voices = Vec::with_capacity(16);
@@ -119,7 +119,7 @@ impl KarbeatzerV2 {
         // Extract oscillator parameters
         let mut phase_incs = [0.0; 3];
         let mut wfs = [Waveform::Sine; 3];
-        let mut mixes = [0.0; 3];
+        let mut mixes = [Linear::SILENCE; 3];
         let mut pws = [0.5; 3];
 
         for (i, osc) in oscillators.iter().enumerate() {
@@ -284,7 +284,9 @@ impl KarbeatzerV2 {
                     .filter(|voice| voice.note_id == *note_id)
                 {
                     match expression {
-                        NoteExpressionType::Volume => voice.expressions.volume = value,
+                        NoteExpressionType::Volume => {
+                            voice.expressions.volume = Linear::new(value);
+                        }
                         NoteExpressionType::Pan => voice.expressions.pan = value * 2.0 - 1.0,
                         NoteExpressionType::Tuning => {
                             voice.expressions.tuning_semitones = value * 4.0 - 2.0

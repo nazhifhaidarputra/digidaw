@@ -20,6 +20,7 @@ mod tests {
         core::project::{MixerChannelParams, ModulationSource},
         shared::{PatternId, TrackId},
     };
+    use karbeat_utils::audio::Db;
 
     fn saved_ctx() -> (DawContext, TrackId, TrackId, PatternId) {
         let (mut ctx, audio, midi, pattern) = make_seeded_ctx();
@@ -98,7 +99,7 @@ mod tests {
             mixer_api::set_mixer_channel_param(
                 ctx,
                 MixerChannelTarget::Master,
-                MixerChannelParams::Volume(-6.0),
+                MixerChannelParams::Volume(Db::new(-6.0)),
             );
         });
         assert_dirties("modulation source", |ctx| {

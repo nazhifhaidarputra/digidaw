@@ -157,7 +157,7 @@ pub struct AudioSourceView<'a> {
     /// Sample rate of `samples`, which may differ from the rate the plugin runs at.
     pub sample_rate: u32,
     /// Gain the project plays the source at, such as its normalization.
-    pub gain: f32,
+    pub gain: Linear<f32>,
 }
 
 impl AudioSourceView<'_> {

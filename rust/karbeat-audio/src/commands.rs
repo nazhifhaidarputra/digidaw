@@ -4,7 +4,10 @@ use karbeat_host::retire::{Owner, Retiree};
 use karbeat_plugin_api::types::MidiEvent;
 use karbeat_plugin_api::types::SharedBuffer;
 use karbeat_plugins::registry::PluginFactory;
-use karbeat_utils::types::NormalizedF32;
+use karbeat_utils::{
+    audio::{Db, Linear},
+    types::NormalizedF32,
+};
 
 use crate::{
     engine::{
@@ -550,8 +553,8 @@ pub enum AudioCommand {
 /// state on project load, and written back to AppState during save_project.
 #[derive(Clone, Debug, Default)]
 pub struct MixerChannelSeed {
-    /// Fader gain in decibels.
-    pub volume: f32,
+    /// Fader gain.
+    pub volume: Db<f32>,
     /// Stereo pan in the normalized `[-1, 1]` domain.
     pub pan: f32,
     /// Whether the channel starts muted.
@@ -616,10 +619,10 @@ pub struct MixerChannelSnapshot {
     pub target: MixerChannelTarget,
     /// Optional query correlation identifier; periodic telemetry uses `None`.
     pub request_id: Option<u32>,
-    /// Post-effects, post-fader peak magnitude in linear amplitude.
-    pub magnitude: f32,
-    /// Fader gain in decibels.
-    pub volume: f32,
+    /// Post-effects, post-fader peak.
+    pub magnitude: Linear<f32>,
+    /// Fader gain.
+    pub volume: Db<f32>,
     /// Stereo pan in the normalized `[-1, 1]` domain.
     pub pan: f32,
     /// Current mute state.

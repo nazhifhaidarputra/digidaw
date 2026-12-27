@@ -9,8 +9,7 @@
 )]
 
 use karbeat_macros::{EnumParam, karbeat_plugin};
-use karbeat_plugin_types::EnumParam;
-use karbeat_plugin_types::parameter::SmoothableParam;
+use karbeat_plugin_types::{EnumParam, Linear, SmoothableParam};
 use serde::{Deserialize, Serialize};
 
 const MAX_DELAY_SECONDS: usize = 5;
@@ -163,8 +162,8 @@ impl DelayMode for SimpleDelayMode {
 pub struct DelayFrameParameters {
     pub delay_samples: f64,
     pub feedback: f64,
-    pub dry_mix: f64,
-    pub wet_mix: f64,
+    pub dry_mix: Linear<f64>,
+    pub wet_mix: Linear<f64>,
 }
 
 // ▱▱▱▱▱ DelayDsp — the top-level delay processor ▱▱▱▱▱
@@ -207,7 +206,7 @@ pub struct DelayDsp<T: DelayMode + 'static = SimpleDelayMode> {
         max = 1.0,
         step = 0.001
     )]
-    pub dry_mix: f64,
+    pub dry_mix: Linear<f64>,
 
     /// Linear gain applied to the delayed signal.
     #[param(
@@ -219,7 +218,7 @@ pub struct DelayDsp<T: DelayMode + 'static = SimpleDelayMode> {
         max = 1.0,
         step = 0.001
     )]
-    pub wet_mix: f64,
+    pub wet_mix: Linear<f64>,
 
     /// Mode / routing algorithm of the delay.
     #[param(id = "type", name = "Type", group = "Delay", default = 0.0)]
@@ -326,8 +325,8 @@ impl<T: DelayMode + 'static> DelayDsp<T> {
     fn reset_smoothers(&mut self) {
         self.delay_ms.smoother.reset(self.delay_ms.get());
         self.feedback.smoother.reset(self.feedback.get());
-        self.dry_mix.smoother.reset(self.dry_mix.get());
-        self.wet_mix.smoother.reset(self.wet_mix.get());
+        self.dry_mix.smoother.reset(self.dry_mix.get().get());
+        self.wet_mix.smoother.reset(self.wet_mix.get().get());
         self.tap_decay.smoother.reset(self.tap_decay.get());
     }
 
@@ -352,8 +351,14 @@ impl<T: DelayMode + 'static> DelayDsp<T> {
         DelayFrameParameters {
             delay_samples,
             feedback: self.feedback.next_smoothed().clamp(0.0, 0.95),
-            dry_mix: self.dry_mix.next_smoothed().clamp(0.0, 1.0),
-            wet_mix: self.wet_mix.next_smoothed().clamp(0.0, 1.0),
+            dry_mix: self
+                .dry_mix
+                .next_smoothed()
+                .clamp(Linear::SILENCE, Linear::UNITY),
+            wet_mix: self
+                .wet_mix
+                .next_smoothed()
+                .clamp(Linear::SILENCE, Linear::UNITY),
         }
     }
 
@@ -504,6 +509,70 @@ impl MultiTapDelayDsp {
     }
 }
 
+/// A fixed delay of M samples: `y[n] = x[n - M]`.
+///
+/// A building block for filters such as combs and allpasses. It has no
+/// parameters of its own; use [`DelayDsp`] for a delay the user controls.
+///
+/// For every sample, call [`read`](Self::read) first and then
+/// [`write`](Self::write), because the write replaces the sample just read.
+#[derive(Clone, Debug)]
+pub struct DelayLine {
+    /// The last M samples. Its length is the delay, so it is never empty.
+    buffer: Vec<f64>,
+
+    /// The oldest sample: the next one to read, then to overwrite.
+    position: usize,
+}
+
+impl DelayLine {
+    /// Creates a silent line of `delay_samples`, at least 1.
+    pub fn new(delay_samples: usize) -> Self {
+        Self {
+            buffer: vec![0.0; delay_samples.max(1)],
+            position: 0,
+        }
+    }
+
+    /// Changes the delay and clears the line. Allocates, so never call it
+    /// while processing audio.
+    pub fn prepare(&mut self, delay_samples: usize) {
+        *self = Self::new(delay_samples);
+    }
+
+    /// Clears the line without allocating.
+    pub fn reset(&mut self) {
+        self.buffer.fill(0.0);
+        self.position = 0;
+    }
+
+    /// The delay in samples: M.
+    #[allow(
+        clippy::len_without_is_empty,
+        reason = "a line is never empty, so asking would be pointless"
+    )]
+    pub fn len(&self) -> usize {
+        self.buffer.len()
+    }
+
+    /// The sample written M steps ago.
+    #[inline]
+    pub fn read(&self) -> f64 {
+        self.buffer[self.position]
+    }
+
+    /// Replaces the oldest sample and moves on to the next oldest.
+    #[inline]
+    pub fn write(&mut self, sample: f64) {
+        self.buffer[self.position] = sample;
+
+        self.position += 1;
+        if self.position == self.buffer.len() {
+            self.position = 0;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,8 +588,8 @@ mod tests {
     ) {
         delay.delay_ms.set_base(delay_ms);
         delay.feedback.set_base(feedback);
-        delay.dry_mix.set_base(0.0);
-        delay.wet_mix.set_base(1.0);
+        delay.dry_mix.set_base(Linear::new(0.0));
+        delay.wet_mix.set_base(Linear::new(1.0));
     }
 
     fn assert_close(actual: f64, expected: f64) {
@@ -575,8 +644,8 @@ mod tests {
         let mut delay = FeedbackDelayDsp::default();
         delay.delay.delay_ms.set_base(2.0);
         delay.delay.feedback.set_base(0.0);
-        delay.delay.dry_mix.set_base(0.25);
-        delay.delay.wet_mix.set_base(0.75);
+        delay.delay.dry_mix.set_base(Linear::new(0.25));
+        delay.delay.wet_mix.set_base(Linear::new(0.75));
         delay.prepare(1000, 1);
 
         let mut audio = [1.0, 0.0, 0.0, 0.0];
@@ -759,5 +828,59 @@ mod tests {
                 "tap_decay",
             ]
         );
+    }
+
+    /// Feeds `input` through the line and collects what comes out.
+    fn run_delay_line(line: &mut DelayLine, input: &[f64]) -> Vec<f64> {
+        input
+            .iter()
+            .map(|&sample| {
+                let delayed = line.read();
+                line.write(sample);
+                delayed
+            })
+            .collect()
+    }
+
+    #[test]
+    fn delay_line_outputs_input_after_m_samples() {
+        let mut line = DelayLine::new(3);
+
+        // More than two trips around the buffer, so wrapping is covered.
+        let output = run_delay_line(&mut line, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
+
+        assert_eq!(output, [0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0]);
+    }
+
+    #[test]
+    fn delay_line_prepare_changes_the_delay_and_clears_it() {
+        let mut line = DelayLine::new(5);
+        run_delay_line(&mut line, &[9.0; 4]);
+
+        // The old position, 4, is outside the new buffer.
+        line.prepare(3);
+
+        let output = run_delay_line(&mut line, &[1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(output, [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn delay_line_reset_clears_it_and_keeps_the_delay() {
+        let mut line = DelayLine::new(3);
+        run_delay_line(&mut line, &[9.0; 4]);
+
+        line.reset();
+
+        let output = run_delay_line(&mut line, &[1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(output, [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn delay_line_is_at_least_one_sample_long() {
+        let mut line = DelayLine::new(0);
+
+        let output = run_delay_line(&mut line, &[1.0, 0.0]);
+
+        assert_eq!(output, [0.0, 1.0]);
     }
 }

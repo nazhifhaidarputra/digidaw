@@ -1,6 +1,9 @@
 use std::{any::Any, fmt::Debug};
 
-use karbeat_utils::types::*;
+use karbeat_utils::{
+    audio::{Db, Linear},
+    types::*,
+};
 use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 
@@ -266,6 +269,51 @@ impl ParamType for f64 {
     }
 }
 
+/// Lets a gain type be a parameter by handling its number like the plain float it wraps.
+macro_rules! impl_gain_param_type {
+    ($scale:ident, $float:ty) => {
+        impl ParamType for $scale<$float> {
+            type Smoother = ParameterSmoother;
+
+            fn create_smoother(val: Self) -> Self::Smoother {
+                <$float>::create_smoother(val.get())
+            }
+            fn update_smoother_target(smoother: &mut Self::Smoother, target: Self) {
+                <$float>::update_smoother_target(smoother, target.get());
+            }
+
+            fn from_f64_clamped(val: f64, bounds: &ParamBounds<Self>) -> Self {
+                Self::from_f64(val).clamp_value(bounds)
+            }
+            fn from_f64(val: f64) -> Self {
+                Self::new(<$float>::from_f64(val))
+            }
+            fn to_f64(self) -> f64 {
+                self.get().to_f64()
+            }
+            fn clamp_value(self, bounds: &ParamBounds<Self>) -> Self {
+                let ParamBounds::Continuous { min, max, step } = bounds else {
+                    return self;
+                };
+
+                Self::new(self.get().clamp_value(&ParamBounds::Continuous {
+                    min: min.get(),
+                    max: max.get(),
+                    step: step.get(),
+                }))
+            }
+            fn is_valid(self) -> bool {
+                self.is_finite()
+            }
+        }
+    };
+}
+
+impl_gain_param_type!(Db, f32);
+impl_gain_param_type!(Db, f64);
+impl_gain_param_type!(Linear, f32);
+impl_gain_param_type!(Linear, f64);
+
 impl ParamType for i32 {
     fn from_f64_clamped(val: f64, bounds: &ParamBounds<Self>) -> Self {
         match bounds {
@@ -495,7 +543,11 @@ impl<T: ParamType> Param<T> {
         self.is_automated = false;
     }
 
+    /// Like [`Self::set_base`], for a plain number in the parameter's own unit.
     pub fn set_base_from_f64(&mut self, raw_value: f64) {
+        if raw_value.is_nan() {
+            return;
+        }
         let clamped = T::from_f64_clamped(raw_value, &self.bounds);
         self.base_value = clamped;
 
@@ -624,6 +676,36 @@ impl<T: ParamType> Param<T> {
 
 // In parameter.rs
 
+impl<T: ParamType> Param<T> {
+    /// Creates a parameter that moves freely between `min` and `max`, such as a plain float,
+    /// a [`Db`], or a [`Linear`] gain.
+    pub fn new_continuous(
+        id: u32,
+        name: &str,
+        group: &str,
+        default: T,
+        min: T,
+        max: T,
+        step: T,
+    ) -> Self {
+        let bounds = ParamBounds::Continuous { min, max, step };
+        let default_clamped = default.clamp_value(&bounds);
+
+        Self {
+            id,
+            name: name.to_owned(),
+            group: group.to_owned(),
+            default_value: default_clamped,
+            base_value: default_clamped,
+            current_value: default_clamped,
+            bounds,
+            is_automated: false,
+            manually_overridden: false,
+            smoother: T::create_smoother(default_clamped),
+        }
+    }
+}
+
 impl Param<f32> {
     pub fn new_f32(
         id: u32,
@@ -634,19 +716,7 @@ impl Param<f32> {
         max: f32,
         step: f32,
     ) -> Self {
-        let default_clamped = default.clamp(min, max);
-        Self {
-            id,
-            name: name.to_owned(),
-            group: group.to_owned(),
-            default_value: default_clamped,
-            base_value: default_clamped,
-            current_value: default_clamped,
-            bounds: ParamBounds::Continuous { min, max, step },
-            is_automated: false,
-            manually_overridden: false,
-            smoother: f32::create_smoother(default_clamped),
-        }
+        Self::new_continuous(id, name, group, default, min, max, step)
     }
 }
 
@@ -660,20 +730,7 @@ impl Param<f64> {
         max: f64,
         step: f64,
     ) -> Self {
-        let bounds = ParamBounds::Continuous { min, max, step };
-        let default_clamped = default.clamp_value(&bounds);
-        Self {
-            id,
-            name: name.to_owned(),
-            group: group.to_owned(),
-            default_value: default_clamped,
-            base_value: default_clamped,
-            current_value: default_clamped,
-            bounds,
-            is_automated: false,
-            manually_overridden: false,
-            smoother: f64::create_smoother(default_clamped),
-        }
+        Self::new_continuous(id, name, group, default, min, max, step)
     }
 }
 
@@ -916,36 +973,50 @@ impl ParameterSmoother {
     }
 }
 
+/// A parameter that glides to new values, one step per sample.
 pub trait SmoothableParam {
+    /// The smoothed value, in the parameter's own scale and double precision.
+    type Smoothed;
+
     fn set_smoothing_time(&mut self, time_seconds: f64, sample_rate: f64);
-    fn next_smoothed(&mut self) -> f64;
+
+    /// Advances by one sample and returns the new value.
+    fn next_smoothed(&mut self) -> Self::Smoothed;
+
+    /// The latest value, without advancing.
+    fn smoothed(&self) -> Self::Smoothed;
 }
 
-impl SmoothableParam for Param<f32> {
-    #[inline(always)]
-    fn set_smoothing_time(&mut self, time_seconds: f64, sample_rate: f64) {
-        let coeff = ParameterSmoother::coefficient_from_time(time_seconds, sample_rate);
-        self.smoother.set_coefficient(coeff);
-    }
+macro_rules! impl_smoothable_param {
+    ($param:ty, $smoothed:ty, $wrap:expr) => {
+        impl SmoothableParam for Param<$param> {
+            type Smoothed = $smoothed;
 
-    #[inline(always)]
-    fn next_smoothed(&mut self) -> f64 {
-        self.smoother.next()
-    }
+            #[inline(always)]
+            fn set_smoothing_time(&mut self, time_seconds: f64, sample_rate: f64) {
+                let coeff = ParameterSmoother::coefficient_from_time(time_seconds, sample_rate);
+                self.smoother.set_coefficient(coeff);
+            }
+
+            #[inline(always)]
+            fn next_smoothed(&mut self) -> Self::Smoothed {
+                $wrap(self.smoother.next())
+            }
+
+            #[inline(always)]
+            fn smoothed(&self) -> Self::Smoothed {
+                $wrap(self.smoother.current())
+            }
+        }
+    };
 }
 
-impl SmoothableParam for Param<f64> {
-    #[inline(always)]
-    fn set_smoothing_time(&mut self, time_seconds: f64, sample_rate: f64) {
-        let coeff = ParameterSmoother::coefficient_from_time(time_seconds, sample_rate);
-        self.smoother.set_coefficient(coeff);
-    }
-
-    #[inline(always)]
-    fn next_smoothed(&mut self) -> f64 {
-        self.smoother.next()
-    }
-}
+impl_smoothable_param!(f32, f64, f64::from);
+impl_smoothable_param!(f64, f64, f64::from);
+impl_smoothable_param!(Db<f32>, Db<f64>, Db::new);
+impl_smoothable_param!(Db<f64>, Db<f64>, Db::new);
+impl_smoothable_param!(Linear<f32>, Linear<f64>, Linear::new);
+impl_smoothable_param!(Linear<f64>, Linear<f64>, Linear::new);
 
 #[cfg(test)]
 mod manual_override_tests {
@@ -1026,5 +1097,55 @@ mod host_precision_tests {
         let mut edited = Param::new_f64(1, "Feedback", "", 0.0, 0.0, 0.95, 0.01);
         edited.set_base(0.7);
         assert_eq!(edited.get(), f64::from(0.7_f32));
+    }
+}
+
+#[cfg(test)]
+mod gain_param_tests {
+    use super::*;
+
+    fn fader() -> Param<Db<f32>> {
+        Param::new_continuous(
+            1,
+            "Volume",
+            "",
+            Db::new(0.0),
+            Db::new(-60.0),
+            Db::new(6.0),
+            Db::new(0.1),
+        )
+    }
+
+    #[test]
+    fn gain_parameters_clamp_and_automate_like_plain_floats() {
+        let mut typed = fader();
+        let mut plain = Param::new_f32(1, "Volume", "", 0.0, -60.0, 6.0, 0.1);
+
+        for value in [-90.0, -7.3, 12.0] {
+            typed.set_base_from_f64(value);
+            plain.set_base_from_f64(value);
+            assert_eq!(typed.get().get().to_bits(), plain.get().to_bits());
+        }
+
+        typed.apply_automation_from_f64(0.35);
+        plain.apply_automation_from_f64(0.35);
+        assert_eq!(typed.get().get().to_bits(), plain.get().to_bits());
+    }
+
+    #[test]
+    fn gain_parameters_are_saved_like_plain_floats() {
+        let typed = serde_json::to_string(&fader()).unwrap();
+        let plain = Param::new_f32(1, "Volume", "", 0.0, -60.0, 6.0, 0.1);
+
+        assert_eq!(typed, serde_json::to_string(&plain).unwrap());
+    }
+
+    #[test]
+    fn a_value_that_is_not_a_number_is_ignored() {
+        let mut volume = fader();
+
+        volume.set_base_from_f64(f64::NAN);
+
+        assert_eq!(volume.get(), Db::UNITY);
     }
 }

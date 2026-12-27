@@ -2,7 +2,8 @@
 use crate::{
     effect::{
         delay::DigidawDelay, parametric_eq::DigiParametricEQ, pitch_shifter::PitchShifter,
-        sidechain::DigidawSidechainCompressor, stereo_shaper::DigidawStereoShaper,
+        reverb::DigidawSchroederReverb, sidechain::DigidawSidechainCompressor,
+        stereo_shaper::DigidawStereoShaper,
     },
     generator::{
         karbeatzer_v2::KarbeatzerV2,
@@ -73,6 +74,11 @@ impl PluginRegistry {
                 DigidawSidechainCompressor
             ),
             ("effect_delay", "DigiDAW Delay", DigidawDelay),
+            (
+                "effect_schroeder_reverb",
+                "DigiDAW Schroeder Reverb",
+                DigidawSchroederReverb
+            ),
             (
                 "effect_stereo_shaper",
                 "DigiDAW Stereo Shaper",

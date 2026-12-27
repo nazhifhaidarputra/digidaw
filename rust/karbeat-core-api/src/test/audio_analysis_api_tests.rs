@@ -473,7 +473,7 @@ mod tests {
         assert_eq!(&output[..2], &[-last, last]);
         assert_eq!(&output[output.len() - 2..], &[-0.0, 0.0]);
         let waveform = source(&ctx, id);
-        assert!((waveform.playback_gain() - 1.0 / last).abs() < 1e-4);
+        assert!((waveform.playback_gain().get() - 1.0 / last).abs() < 1e-4);
         assert!(waveform.normalized);
     }
 

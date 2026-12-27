@@ -81,9 +81,6 @@ class DigidawDelayState extends AbstractPluginScreenState<DigidawDelay>
 
     return PluginSection(
       title: tr('plugins-delay-echoes'),
-      hint: settings.type == DelayType.pingPong
-          ? tr('plugins-delay-ping-pong-hint')
-          : tr('plugins-delay-echoes-hint'),
       child: PluginGraph(
         height: 220,
         semanticLabel: tr('plugins-delay-echoes'),

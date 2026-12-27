@@ -32,7 +32,7 @@ use karbeat_core::{
     shared::id::*,
 };
 pub use karbeat_dsp::loudness::LoudnessReading;
-use karbeat_plugin_types::ParameterSpec;
+use karbeat_plugin_types::{Linear, ParameterSpec};
 use karbeat_utils::{color::Color, types::NormalizedF32};
 use std::{mem::take, path::Path};
 
@@ -44,7 +44,7 @@ pub struct SidechainSource {
     /// User-facing track or bus name.
     pub name: String,
     /// Existing send gain, or `None` when this source is available but not connected.
-    pub send_level: Option<f32>,
+    pub send_level: Option<Linear<f32>>,
     /// Tap of the existing send, or the post-fader default when not connected.
     pub tap: RoutingTap,
 }
@@ -647,7 +647,7 @@ pub fn get_sidechain_sources(
         let mut mixer = ctx.app_state.mixer.clone();
         mixer
             .add_routing(
-                RoutingConnection::new_send(source, destination, 1.0),
+                RoutingConnection::new_send(source, destination, Linear::UNITY),
                 &ctx.app_state.tracks,
             )
             .is_ok()
@@ -697,7 +697,7 @@ pub fn set_sidechain_source(
     ctx: &mut DawContext,
     this_plugin: PluginTarget,
     from: RoutingNode,
-    send_level: Option<f32>,
+    send_level: Option<Linear<f32>>,
     tap: RoutingTap,
 ) -> anyhow::Result<()> {
     let sidechain_route = SidechainRoute::from(this_plugin);
@@ -717,8 +717,8 @@ pub fn set_sidechain_source(
         match send_level {
             Some(level) => {
                 anyhow::ensure!(level.is_finite(), "Send level must be a finite number");
-                let mut connection =
-                    RoutingConnection::new_send(from, routing_node_dest, level.clamp(0.0, 1.0));
+                let level = level.clamp(Linear::SILENCE, Linear::UNITY);
+                let mut connection = RoutingConnection::new_send(from, routing_node_dest, level);
                 connection.tap = tap;
                 app.mixer.update_routing(connection, &app.tracks)?;
             }
@@ -927,13 +927,14 @@ fn add_built_in_template_effect(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use karbeat_utils::audio::Db;
 
     #[test]
     fn mixer_user_controls_map_to_the_targets_automation_drives() {
         let track_id = TrackId::from(3);
         let track = MixerChannelTarget::Track(track_id);
         assert_eq!(
-            mixer_automation_target(&track, &MixerChannelParams::Volume(-6.0)),
+            mixer_automation_target(&track, &MixerChannelParams::Volume(Db::new(-6.0))),
             Some(AutomationTarget::Track {
                 track_id,
                 track_target: TrackAutomationTarget::MixerChannel(MixerChannelParamTarget::Volume),
@@ -951,7 +952,7 @@ mod tests {
         assert_eq!(
             mixer_automation_target(
                 &MixerChannelTarget::Bus(bus_id),
-                &MixerChannelParams::Volume(0.0)
+                &MixerChannelParams::Volume(Db::UNITY)
             ),
             Some(AutomationTarget::Bus {
                 bus_id,

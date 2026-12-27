@@ -32,6 +32,7 @@ use karbeat_core::{
 use karbeat_dsp::stretcher::{
     DefaultOfflineStretcher, OfflineStretch, OfflineTimeStretcher, stretch_offline_parallel,
 };
+use karbeat_utils::audio::Linear;
 use memmap2::Mmap;
 use parking_lot::Mutex;
 
@@ -232,7 +233,7 @@ pub struct CompletedRender {
     basis: RenderBasis,
     edits: WaveformEdits,
     buffer: Option<Arc<Mmap>>,
-    gain: f32,
+    gain: Linear<f32>,
 }
 
 fn waveform(ctx: &DawContext, source_id: AudioSourceId) -> anyhow::Result<&Arc<AudioWaveform>> {
@@ -910,7 +911,7 @@ fn reversed(
 struct RenderSink<'a> {
     writer: CachedSamplesWriter,
     invert: bool,
-    peak: f32,
+    peak: Linear<f32>,
     scratch: Vec<f32>,
     error: Option<anyhow::Error>,
     failed: &'a AtomicBool,
@@ -925,10 +926,9 @@ impl RenderSink<'_> {
         self.scratch.clear();
         self.scratch
             .extend(block.iter().map(|sample| sample * sign));
-        self.peak = self
-            .scratch
-            .iter()
-            .fold(self.peak, |peak, sample| peak.max(sample.abs()));
+        self.peak = self.scratch.iter().fold(self.peak, |peak, sample| {
+            peak.max(Linear::new(sample.abs()))
+        });
         if let Err(error) = self.writer.write(&self.scratch) {
             self.error = Some(error);
             self.failed.store(true, Ordering::Release);
@@ -972,7 +972,7 @@ pub fn execute_render(
         let mut sink = RenderSink {
             writer: CachedSamplesWriter::new()?,
             invert: pending.edits.invert,
-            peak: 0.0,
+            peak: Linear::SILENCE,
             scratch: Vec::new(),
             error: None,
             failed: &write_failed,
@@ -1019,14 +1019,14 @@ pub fn execute_render(
         if let Some(error) = sink.error {
             return Err(error);
         }
-        let gain = if pending.edits.normalize && sink.peak > 1e-6 {
-            1.0 / sink.peak
+        let gain = if pending.edits.normalize && sink.peak > Linear::new(1e-6) {
+            Linear::new(1.0 / sink.peak.get())
         } else {
-            1.0
+            Linear::UNITY
         };
         (Some(sink.writer.finish()?), gain)
     } else {
-        (None, 1.0)
+        (None, Linear::UNITY)
     };
     Ok(CompletedRender {
         basis: pending.basis(),

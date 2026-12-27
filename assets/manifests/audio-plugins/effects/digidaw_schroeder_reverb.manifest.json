@@ -1,0 +1,51 @@
+{
+  "id": 4184212393,
+  "id_string": "effect_schroeder_reverb",
+  "name": "DigiDAW Schroeder Reverb",
+  "internal_type": "DigidawSchroederReverb",
+  "is_synth": false,
+  "parameters": [
+    {
+      "id": 294697924,
+      "path": "reverb/decay",
+      "name": "Decay",
+      "group": "Reverb",
+      "value": 1.7999999523162842,
+      "min": 0.2,
+      "max": 8.0,
+      "default_value": 1.8,
+      "step": 0.1,
+      "value_type": "Float",
+      "choices": [],
+      "automatable": true
+    },
+    {
+      "id": 3663719646,
+      "path": "reverb/dry_mix",
+      "name": "Dry",
+      "group": "Reverb",
+      "value": 1.0,
+      "min": 0.0,
+      "max": 1.0,
+      "default_value": 1.0,
+      "step": 0.001,
+      "value_type": "Float",
+      "choices": [],
+      "automatable": true
+    },
+    {
+      "id": 2495625359,
+      "path": "reverb/wet_mix",
+      "name": "Wet",
+      "group": "Reverb",
+      "value": 0.30000001192092896,
+      "min": 0.0,
+      "max": 1.0,
+      "default_value": 0.3,
+      "step": 0.001,
+      "value_type": "Float",
+      "choices": [],
+      "automatable": true
+    }
+  ]
+}

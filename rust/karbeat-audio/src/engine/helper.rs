@@ -2,7 +2,7 @@ use dasp::slice;
 use hashbrown::HashMap;
 use itertools::Itertools;
 use karbeat_plugin_api::types::{AudioBuffers, AudioBusBuffer, ProcessContext};
-use karbeat_utils::math::hermite_interp;
+use karbeat_utils::{audio::Linear, math::hermite_interp};
 use wide::{f32x8, f32x16};
 
 use crate::{
@@ -23,7 +23,7 @@ use std::{
 
 /// Gain of each frame a waveform render produces.
 pub trait FrameGain {
-    /// Gain of the `frame`-th frame rendered by this call, read from source frame `read_pos`.
+    /// Linear gain of the `frame`-th frame rendered by this call, read from source frame `read_pos`.
     /// Called once per frame in rising frame order, except for frames a
     /// [`unity_run`](Self::unity_run) covers.
     fn at(&mut self, frame: u32, read_pos: f64) -> f32;
@@ -69,7 +69,7 @@ pub fn render_audio_waveform(
     is_looping: bool,
     loop_len: f64,
     loop_crossfade: f64,
-    base_volume: f32,
+    base_volume: Linear<f32>,
     mut gain: impl FrameGain,
 ) {
     let bounds = LoopBounds::new(is_looping, loop_len, loop_crossfade);
@@ -118,7 +118,7 @@ struct StereoRuns<'a> {
     bounds: LoopBounds,
     base: f64,
     step: f64,
-    base_volume: f32,
+    base_volume: Linear<f32>,
 }
 
 /// Where the frames of one run read the source: `(base + frame * step) - shift`.
@@ -348,7 +348,7 @@ impl StereoRuns<'_> {
         while frame < end {
             let count = ((end - frame) as usize).min(GAIN_CHUNK);
             let unity = gain.unity_run(frame) as usize >= count;
-            let mut gains = [self.base_volume; GAIN_CHUNK];
+            let mut gains = [self.base_volume.get(); GAIN_CHUNK];
             let mut indices = [0_usize; GAIN_CHUNK];
             let mut alphas = [0.0_f32; GAIN_CHUNK];
             for offset in 0..count {
@@ -445,9 +445,9 @@ fn hermite_x8(frac: f32x8, p0: f32x8, p1: f32x8, p2: f32x8, p3: f32x8) -> f32x8 
 
 /// Adds each mono `source` sample, scaled by `gain`, to both channels of interleaved `out`.
 #[inline(always)]
-fn mix_scaled_mono_to_stereo(out: &mut [f32], source: &[f32], gain: f32) {
+fn mix_scaled_mono_to_stereo(out: &mut [f32], source: &[f32], gain: Linear<f32>) {
     for (out, source) in out.chunks_exact_mut(2).zip(source) {
-        let value = source * gain;
+        let value = *source * gain;
         out[0] += value;
         out[1] += value;
     }
@@ -934,7 +934,7 @@ pub fn resolve_target_mixer_param(
     let (mix_target, val) = match param {
         MixerChannelParams::Volume(v) => (
             Some(MixerChannelParamTarget::Volume),
-            ((*v - (-60.0)) / 66.0).clamp(0.0, 1.0),
+            ((v.get() - (-60.0)) / 66.0).clamp(0.0, 1.0),
         ),
         MixerChannelParams::Pan(v) => (
             Some(MixerChannelParamTarget::Pan),
@@ -1116,7 +1116,7 @@ mod loop_crossfade_tests {
 
 #[cfg(test)]
 mod waveform_run_tests {
-    use super::{FrameGain, LoopBounds, render_audio_waveform};
+    use super::{FrameGain, Linear, LoopBounds, render_audio_waveform};
 
     /// The per-frame renderer the run-based one replaced, kept as the reference.
     #[allow(clippy::too_many_arguments, reason = "mirrors the renderer under test")]
@@ -1129,7 +1129,7 @@ mod waveform_run_tests {
         is_looping: bool,
         loop_len: f64,
         loop_crossfade: f64,
-        base_volume: f32,
+        base_volume: Linear<f32>,
         mut gain: impl FnMut(u32, f64) -> f32,
     ) {
         let bounds = LoopBounds::new(is_looping, loop_len, loop_crossfade);
@@ -1223,7 +1223,7 @@ mod waveform_run_tests {
                                         is_looping,
                                         source_frames as f64,
                                         crossfade,
-                                        0.8,
+                                        Linear::new(0.8),
                                         |frame, _| ramp.value(frame),
                                     );
                                     render_audio_waveform(
@@ -1236,7 +1236,7 @@ mod waveform_run_tests {
                                         is_looping,
                                         source_frames as f64,
                                         crossfade,
-                                        0.8,
+                                        Linear::new(0.8),
                                         EdgeRamp {
                                             frames: frames as u32,
                                             edge,
@@ -1281,7 +1281,7 @@ mod waveform_run_tests {
                 is_looping,
                 300.0,
                 crossfade,
-                1.0,
+                Linear::UNITY,
                 gain,
             );
             render_audio_waveform(
@@ -1294,7 +1294,7 @@ mod waveform_run_tests {
                 is_looping,
                 300.0,
                 crossfade,
-                1.0,
+                Linear::UNITY,
                 gain,
             );
             assert_eq!(rendered, expected, "step {step}, looping {is_looping}");

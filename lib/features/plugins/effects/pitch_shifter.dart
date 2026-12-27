@@ -45,7 +45,7 @@ class DigidawPitchShifterState
         runSpacing: 24,
         children: [
           knob(_cents, format: formatCents, diameter: 68),
-          SizedBox(width: 300, child: _buildFormants(context)),
+          SizedBox(width: 300, child: _buildFormants()),
         ],
       ),
     ]);
@@ -130,14 +130,6 @@ class DigidawPitchShifterState
             onEnd: () => endParameterEdit(_cents.id),
           ),
         ),
-        Text(
-          tr('plugins-pitch-hint'),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 12,
-          ),
-        ),
         _buildSteps(cents),
       ],
     );
@@ -174,19 +166,7 @@ class DigidawPitchShifterState
     return next >= _cents.min && next <= _cents.max;
   }
 
-  Widget _buildFormants(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        toggle(PitchShifterSpecs.enginePreserveFormants),
-        Text(
-          tr('plugins-pitch-formants-hint'),
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontSize: 12,
-          ),
-        ),
-      ],
-    );
+  Widget _buildFormants() {
+    return toggle(PitchShifterSpecs.enginePreserveFormants);
   }
 }

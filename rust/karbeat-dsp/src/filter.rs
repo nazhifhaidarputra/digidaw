@@ -30,7 +30,7 @@
 //! display.
 
 use karbeat_macros::{EnumParam, karbeat_plugin};
-use karbeat_plugin_types::EnumParam;
+use karbeat_plugin_types::{Db, EnumParam};
 use serde::{Deserialize, Serialize};
 use smallvec::{SmallVec, smallvec};
 use std::f32::consts::{LN_10, TAU};
@@ -45,7 +45,7 @@ pub trait FilterMode: Copy + Default + PartialEq + EnumParam {
         &self,
         freq: f32,
         q: f32,
-        gain: f32,
+        gain: Db<f32>,
         sample_rate: f32,
     ) -> BiquadCoefficients;
     fn is_off(&self) -> bool;
@@ -111,7 +111,7 @@ impl FilterMode for SimpleFilterMode {
         *self == Self::Off
     }
 
-    fn get_coefficients(&self, freq: f32, q: f32, _gain: f32, sr: f32) -> BiquadCoefficients {
+    fn get_coefficients(&self, freq: f32, q: f32, _gain: Db<f32>, sr: f32) -> BiquadCoefficients {
         if self.is_off() {
             return BiquadCoefficients::BYPASS;
         }
@@ -148,11 +148,12 @@ impl FilterMode for BiquadFilterType {
         *self == Self::Off
     }
 
-    fn get_coefficients(&self, freq: f32, q: f32, gain: f32, sr: f32) -> BiquadCoefficients {
+    fn get_coefficients(&self, freq: f32, q: f32, gain: Db<f32>, sr: f32) -> BiquadCoefficients {
         if self.is_off() {
             return BiquadCoefficients::BYPASS;
         }
-        let a = (10.0f32).powf(gain / 40.0);
+        // The formulas use the square root of the gain, which is half of it in decibels.
+        let a = (gain / 2.0).to_linear().get();
         let w0 = TAU * freq / sr;
         let alpha = w0.sin() / (2.0 * q);
         let cos_w = w0.cos();
@@ -254,7 +255,7 @@ impl BiquadCoefficients {
     }
 
     /// Scalar magnitude response at one frequency.
-    pub fn magnitude_db_at(&self, freq: f32, sample_rate: f32, num_stages: usize) -> f32 {
+    pub fn magnitude_db_at(&self, freq: f32, sample_rate: f32, num_stages: usize) -> Db<f32> {
         let w = TAU * freq / sample_rate;
         let (sin_w, cos_w) = w.sin_cos();
         let cos_2w = 2.0 * cos_w * cos_w - 1.0; // double-angle, avoids second sin/cos
@@ -265,13 +266,14 @@ impl BiquadCoefficients {
         let den_im = -(self.a1 * sin_w + self.a2 * sin_2w);
         let den_sq = den_re * den_re + den_im * den_im;
         if den_sq < 1e-20 {
-            return 0.0;
+            return Db::UNITY;
         }
+        // The magnitude is squared here, so 10 instead of 20.
         let db = 10.0
             * ((num_re * num_re + num_im * num_im) / den_sq)
                 .max(1e-20)
                 .log10();
-        db * num_stages as f32
+        Db::new(db * num_stages as f32)
     }
 
     /// Vectorized magnitude response over a batch of 8 frequencies at once.
@@ -335,7 +337,9 @@ impl BiquadCoefficients {
         }
         // Scalar tail
         for j in i..freqs.len() {
-            out[j] = self.magnitude_db_at(freqs[j], sample_rate, num_stages);
+            out[j] = self
+                .magnitude_db_at(freqs[j], sample_rate, num_stages)
+                .get();
         }
     }
 }
@@ -598,7 +602,7 @@ pub struct BiquadFilter<T: FilterMode + 'static> {
     )]
     pub freq: f32,
     #[param(id="gain", name="Gain", group="Filter", min=-24.0, max=24.0, default=0.0, step=0.1)]
-    pub gain: f32,
+    pub gain: Db<f32>,
     #[param(
         id = "q",
         name = "Q",
@@ -636,7 +640,7 @@ pub struct BiquadFilter<T: FilterMode + 'static> {
 
     // Parameter change detection cache
     last_freq: f32,
-    last_gain: f32,
+    last_gain: Db<f32>,
     last_q: f32,
     last_cascades: f32,
     last_filter_type: T,
@@ -657,7 +661,7 @@ impl<T: FilterMode + 'static> Default for BiquadFilter<T> {
         f.wide_stage = SingleBiquadFilterStageWide::new(1);
         f.overflow_channels = Vec::new();
         f.last_freq = -1.0;
-        f.last_gain = -100.0;
+        f.last_gain = Db::new(-100.0);
         f.last_q = -1.0;
         f.last_cascades = -1.0;
         f.last_filter_type = T::default();
@@ -719,7 +723,7 @@ impl<T: FilterMode + 'static> BiquadFilter<T> {
         // Skip expensive math if nothing changed
         if self.last_filter_type == ft
             && (self.last_freq - freq).abs() < 0.001
-            && (self.last_gain - gain).abs() < 0.001
+            && (self.last_gain - gain).get().abs() < 0.001
             && (self.last_q - q).abs() < 0.001
             && (self.last_cascades - casc).abs() < 0.001
         {
@@ -776,10 +780,10 @@ impl<T: FilterMode + 'static> BiquadFilter<T> {
         }
     }
 
-    /// Magnitude response in dB at a single frequency.
-    pub fn magnitude_db_at(&self, freq: f32) -> f32 {
+    /// Magnitude response at a single frequency.
+    pub fn magnitude_db_at(&self, freq: f32) -> Db<f32> {
         if !self.active.get() || self.filter_type.get().is_off() {
-            return 0.0;
+            return Db::UNITY;
         }
         let n = self.cascades.get().max(1.0) as usize;
         self.coeff.magnitude_db_at(freq, self.sample_rate, n)
@@ -807,21 +811,22 @@ mod tests {
 
     #[test]
     fn test_biquad_coefficient_math() {
-        let coeffs = BiquadFilterType::LowPass.get_coefficients(1000.0, 0.707, 0.0, 44100.0);
+        let coeffs =
+            BiquadFilterType::LowPass.get_coefficients(1000.0, 0.707, Db::new(0.0), 44100.0);
         assert!(!coeffs.b0.is_nan() && !coeffs.b1.is_nan() && !coeffs.b2.is_nan());
         assert!(!coeffs.a1.is_nan() && !coeffs.a2.is_nan());
-        assert!(coeffs.magnitude_db_at(10.0, 44100.0, 1).abs() < 0.1);
-        assert!(coeffs.magnitude_db_at(10000.0, 44100.0, 1) < -10.0);
+        assert!(coeffs.magnitude_db_at(10.0, 44100.0, 1).get().abs() < 0.1);
+        assert!(coeffs.magnitude_db_at(10000.0, 44100.0, 1) < Db::new(-10.0));
     }
 
     #[test]
     fn test_magnitude_db_batch_matches_scalar() {
-        let coeffs = BiquadFilterType::Peaking.get_coefficients(1000.0, 1.0, 6.0, 44100.0);
+        let coeffs = BiquadFilterType::Peaking.get_coefficients(1000.0, 1.0, Db::new(6.0), 44100.0);
         let freqs: Vec<f32> = (0..32).map(|i| 50.0 * 1.2f32.powi(i)).collect();
         let mut batch_out = vec![0.0f32; freqs.len()];
         coeffs.magnitude_db_batch(&freqs, 44100.0, 2, &mut batch_out);
         for (i, &f) in freqs.iter().enumerate() {
-            let scalar = coeffs.magnitude_db_at(f, 44100.0, 2);
+            let scalar = coeffs.magnitude_db_at(f, 44100.0, 2).get();
             assert!(
                 (batch_out[i] - scalar).abs() < 1e-4,
                 "mismatch at freq {f}: batch={} scalar={scalar}",
@@ -833,7 +838,7 @@ mod tests {
     #[test]
     fn test_df2t_matches_df1_numerically() {
         // DF2T and DF1 are algebraically equivalent; outputs must match to float precision.
-        let c = BiquadFilterType::LowPass.get_coefficients(500.0, 0.707, 0.0, 44100.0);
+        let c = BiquadFilterType::LowPass.get_coefficients(500.0, 0.707, Db::new(0.0), 44100.0);
         let mut df2t = BiquadState::default();
         // Reference DF1 — inline to avoid pulling in old code
         struct Df1 {
@@ -903,7 +908,7 @@ mod tests {
 
     #[test]
     fn test_coeff_wide_splat_matches_scalar() {
-        let c = BiquadFilterType::HighPass.get_coefficients(800.0, 0.9, 0.0, 48000.0);
+        let c = BiquadFilterType::HighPass.get_coefficients(800.0, 0.9, Db::new(0.0), 48000.0);
         let wide = BiquadCoefficientsWide::from_scalar(&c);
         let b0s: [f32; 4] = wide.b0_4.into();
         assert!(b0s.iter().all(|&v| (v - c.b0).abs() < 1e-7));

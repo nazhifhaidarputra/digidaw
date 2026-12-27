@@ -10,6 +10,7 @@
 
 use std::sync::Arc;
 
+use karbeat_utils::audio::Linear;
 use memmap2::{Mmap, MmapOptions};
 
 use super::{Clip, ClipSourceType, ClipTimeUnit, ResizeEdge, SUBTICKS_PER_TICK, TickScale};
@@ -106,7 +107,7 @@ fn shaped_audio_clip() -> Clip {
             crossfade: 240,
             points: vec![EnvelopePoint {
                 position: 3_600,
-                gain: 0.5,
+                gain: Linear::new(0.5),
                 ..EnvelopePoint::default()
             }],
             ..GainEnvelope::default()

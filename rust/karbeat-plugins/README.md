@@ -102,6 +102,7 @@ In DigiDAW, a parameter wraps two distinct values:
 
 The `Param<T>` wrapper supports:
 - `f32` and `f64`: Continuous floating-point parameters (supports smoothing via `ParameterSmoother`).
+- `Db<f32>` and `Linear<f32>` (and their `f64` forms): Continuous levels in decibels and gains that multiply samples. Use them for every gain, level, peak, or threshold, so the two scales cannot be mixed up. `default`, `min`, `max`, and `step` stay plain numbers in the scale of the type.
 - `i32`: Discrete integer values (e.g., Octave `-2..+2`, Filter Poles `1..4`).
 - `bool`: Toggle buttons and on/off switches.
 - Any enum implementing `EnumParam` (Choice parameters with display labels).

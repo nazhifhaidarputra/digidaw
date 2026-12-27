@@ -67,7 +67,7 @@ pub struct WavetableOsc {
         default = 0.0,
         step = 0.1
     )]
-    pub level_db: f64,
+    pub level_db: Db<f64>,
 
     #[param(
         id = "pan",
@@ -254,7 +254,7 @@ pub struct NoiseOsc {
         default = 0.0,
         step = 0.001
     )]
-    pub level: f64,
+    pub level: Linear<f64>,
 
     #[param(
         id = "pan",
@@ -339,7 +339,7 @@ pub struct FilterParams {
         default = 0.0,
         step = 0.01
     )]
-    pub drive_db: f64,
+    pub drive_db: Db<f64>,
 
     #[param(
         id = "mix",
@@ -436,7 +436,7 @@ pub struct MasterParams {
         default = 0.0,
         step = 0.01
     )]
-    pub volume_db: f64,
+    pub volume_db: Db<f64>,
 
     #[param(
         id = "pan",

@@ -1,8 +1,6 @@
 use hashbrown::HashMap;
-use karbeat_plugin_types::Param;
-use karbeat_plugin_types::SmoothableParam;
+use karbeat_plugin_types::{Db, Linear, Param, SmoothableParam};
 use karbeat_utils::hash::hash_str;
-use rodio::math::db_to_linear;
 
 use crate::{
     commands::{MixerChannelSnapshot, MixerChannelTarget},
@@ -13,23 +11,23 @@ use karbeat_core::{
     shared::*,
 };
 
-/// Linear amplitude corresponding to the mixer channel's +6 dB maximum gain.
-pub const MAX_AMPLITUDE: f64 = 1.99526231497;
+/// The mixer channel's +6 dB maximum gain.
+pub const MAX_AMPLITUDE: Linear<f64> = Linear::new(1.99526231497);
 
 // =============================================================================
 // Audio Thread Mixer Channel State
 // =============================================================================
 
 /// DSP parameter values for a single mixer channel, owned exclusively by the
-/// audio thread. Volume is stored in dB (same units as MixerChannel).
+/// audio thread.
 #[derive(Clone, Debug)]
 pub struct AudioMixerChannelValues {
-    /// Smoothed channel gain in decibels.
-    pub volume: Param<f32>,
+    /// Smoothed channel gain.
+    pub volume: Param<Db<f32>>,
     /// Smoothed stereo pan in the inclusive range -1.0 to 1.0.
     pub pan: Param<f32>,
-    /// Smoothed post-fader peak magnitude, expressed as linear amplitude.
-    pub magnitude: f32,
+    /// Smoothed post-fader peak.
+    pub magnitude: Linear<f32>,
     /// Whether channel output is suppressed.
     pub mute: bool,
     /// Whether this channel participates in solo filtering.
@@ -41,18 +39,23 @@ pub struct AudioMixerChannelValues {
     smoothing_sample_rate: u32,
 }
 
+/// The fader of a mixer channel, set to `volume`.
+fn volume_param(volume: Db<f32>) -> Param<Db<f32>> {
+    Param::new_continuous(
+        hash_str("mix_chan_vol"),
+        "Mixer Channel Volume",
+        "",
+        volume,
+        Db::new(-100.0),
+        Db::new(6.0),
+        Db::new(0.1),
+    )
+}
+
 impl Default for AudioMixerChannelValues {
     fn default() -> Self {
         Self {
-            volume: Param::new_f32(
-                hash_str("mix_chan_vol"),
-                "Mixer Channel Volume",
-                "",
-                0.0,
-                -100.0,
-                6.0,
-                0.1,
-            ), // 0 dB = unity gain
+            volume: volume_param(Db::UNITY),
             pan: Param::new_f32(
                 hash_str("mix_chan_pan"),
                 "Mixer Channel Pan",
@@ -62,7 +65,7 @@ impl Default for AudioMixerChannelValues {
                 1.0,
                 0.01,
             ),
-            magnitude: 0.0,
+            magnitude: Linear::SILENCE,
             mute: false,
             solo: false,
             inverted_phase: false,
@@ -74,22 +77,9 @@ impl Default for AudioMixerChannelValues {
 
 impl AudioMixerChannelValues {
     /// Creates audio-thread channel values from serialized mixer parameters and flags.
-    pub fn new(volume: f32, pan: f32, mute: bool, solo: bool, inverted_phase: bool) -> Self {
-        let _initial_vol = if volume <= -100.0 {
-            0.0
-        } else {
-            db_to_linear(volume)
-        };
+    pub fn new(volume: Db<f32>, pan: f32, mute: bool, solo: bool, inverted_phase: bool) -> Self {
         Self {
-            volume: Param::new_f32(
-                hash_str("mix_chan_vol"),
-                "Mixer Channel Volume",
-                "",
-                volume,
-                -100.0,
-                6.0,
-                0.1,
-            ), // 0 dB = unity gain
+            volume: volume_param(volume),
             pan: Param::new_f32(
                 hash_str("mix_chan_pan"),
                 "Mixer Channel Pan",
@@ -99,7 +89,7 @@ impl AudioMixerChannelValues {
                 1.0,
                 0.01,
             ),
-            magnitude: 0.0,
+            magnitude: Linear::SILENCE,
             mute,
             solo,
             inverted_phase,
@@ -154,15 +144,15 @@ impl AudioMixerChannelValues {
     }
 
     /// Raises the meter to `peak`, the loudest finite sample of a processed block.
-    pub fn observe_peak(&mut self, peak: f32) {
+    pub fn observe_peak(&mut self, peak: Linear<f32>) {
         self.magnitude = self.magnitude.max(peak);
     }
 
     /// Applies a clamped per-block release factor to the stored peak meter value.
     pub fn decay_magnitude(&mut self, release_factor: f32) {
-        self.magnitude *= release_factor.clamp(0.0, 1.0);
-        if self.magnitude < 1.0e-6 {
-            self.magnitude = 0.0;
+        self.magnitude *= Linear::new(release_factor.clamp(0.0, 1.0));
+        if self.magnitude < Linear::new(1.0e-6) {
+            self.magnitude = Linear::SILENCE;
         }
     }
 }
@@ -216,8 +206,8 @@ impl AudioMixerState {
         MixerChannelSnapshot {
             target,
             request_id: None,
-            magnitude: values.map_or(0.0, |values| values.magnitude),
-            volume: values.map_or(0.0, |values| values.volume.get()),
+            magnitude: values.map_or(Linear::SILENCE, |values| values.magnitude),
+            volume: values.map_or(Db::UNITY, |values| values.volume.get()),
             pan: values.map_or(0.0, |values| values.pan.get()),
             mute: values.is_some_and(|values| values.mute),
             solo: values.is_some_and(|values| values.solo),
@@ -251,19 +241,19 @@ mod mixer_meter_tests {
         let mut channel = AudioMixerChannelValues::default();
 
         channel.observe_magnitude(&[0.1, -0.75, f32::NAN, 0.5]);
-        assert!((channel.magnitude - 0.75).abs() < f32::EPSILON);
+        assert!((channel.magnitude.get() - 0.75).abs() < f32::EPSILON);
 
         channel.observe_magnitude(&[0.2, -0.1]);
-        assert!((channel.magnitude - 0.75).abs() < f32::EPSILON);
+        assert!((channel.magnitude.get() - 0.75).abs() < f32::EPSILON);
     }
 
     #[test]
     fn channel_magnitude_decays_and_is_included_in_snapshot() {
         let mut mixer = AudioMixerState::default();
-        mixer.master.magnitude = 0.8;
+        mixer.master.magnitude = Linear::new(0.8);
         mixer.master.decay_magnitude(0.5);
 
         let snapshot = mixer.snapshot(MixerChannelTarget::Master);
-        assert!((snapshot.magnitude - 0.4).abs() < f32::EPSILON);
+        assert!((snapshot.magnitude.get() - 0.4).abs() < f32::EPSILON);
     }
 }

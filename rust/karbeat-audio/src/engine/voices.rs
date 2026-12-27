@@ -1,4 +1,5 @@
 use karbeat_plugin_api::types::{MidiEvent, MidiMessage, NoteExpressionType};
+use karbeat_utils::audio::Linear;
 use smallvec::SmallVec;
 use std::{ops::Range, sync::Arc};
 
@@ -201,7 +202,7 @@ fn render_panned(
     is_looping: bool,
     source_frames: f64,
     loop_crossfade: f64,
-    level: f32,
+    level: Linear<f32>,
     mut gain: impl FnMut(u32, f64) -> f32,
     pan: impl Fn(u32) -> f64,
 ) {
@@ -1362,13 +1363,13 @@ pub struct PreviewVoice {
     pub waveform: AudioWaveform,
     pub current_frame: f64,
     pub is_finished: bool,
-    pub volume: f32,
+    pub volume: Linear<f32>,
     pub rendered_frames: u64,
     pub max_rendered_frames: Option<u64>,
 }
 
 impl PreviewVoice {
-    pub fn new(waveform: AudioWaveform, volume: f32) -> Self {
+    pub fn new(waveform: AudioWaveform, volume: Linear<f32>) -> Self {
         Self {
             waveform,
             current_frame: 0.0,
@@ -1379,7 +1380,7 @@ impl PreviewVoice {
         }
     }
 
-    pub fn with_frame_limit(waveform: AudioWaveform, volume: f32, max_frames: u64) -> Self {
+    pub fn with_frame_limit(waveform: AudioWaveform, volume: Linear<f32>, max_frames: u64) -> Self {
         Self {
             max_rendered_frames: Some(max_frames),
             ..Self::new(waveform, volume)
@@ -1724,7 +1725,10 @@ impl VoiceState {
                     return 1.0;
                 }
                 let pos = read_pos as u64;
-                envelope.fade_gain(pos, waveform_frames) * envelope.point_gain(pos, &mut cursor)
+                let gain = envelope.fade_gain(pos, waveform_frames)
+                    * envelope.point_gain(pos, &mut cursor);
+
+                gain.get()
             };
             let level = voice.volume * voice.waveform.playback_gain();
             // A realtime pitch shift plays through a stretcher; when every stretcher is busy it
@@ -2131,7 +2135,9 @@ mod clip_gain_tests {
 
     use memmap2::MmapOptions;
 
-    use super::{ClipSpan, ContentClock, NeighbourCrossfade, VoiceState, render_oneshot_voices};
+    use super::{
+        ClipSpan, ContentClock, Linear, NeighbourCrossfade, VoiceState, render_oneshot_voices,
+    };
     use karbeat_core::core::project::{
         AudioWaveform, ClipLoop, ClipModulation, CurvePoint, EnvelopePoint, Fade, GainEnvelope,
     };
@@ -2161,7 +2167,7 @@ mod clip_gain_tests {
     fn constant(gain: f32) -> GainEnvelope {
         GainEnvelope {
             points: vec![EnvelopePoint {
-                gain,
+                gain: Linear::new(gain),
                 ..EnvelopePoint::default()
             }],
             ..GainEnvelope::default()

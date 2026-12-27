@@ -366,10 +366,10 @@ mod tests {
         assert_eq!(mix(&mut telemetry, 0.5), None);
         telemetry.set_loudness_active(true);
         let reading = mix(&mut telemetry, 0.5).unwrap();
-        assert!((reading.max_peak - 0.5).abs() < f32::EPSILON);
+        assert!((reading.max_peak.get() - 0.5).abs() < f32::EPSILON);
         telemetry.reset_loudness();
         let reading = mix(&mut telemetry, 0.25).unwrap();
-        assert!((reading.max_peak - 0.25).abs() < f32::EPSILON);
+        assert!((reading.max_peak.get() - 0.25).abs() < f32::EPSILON);
     }
 
     #[test]

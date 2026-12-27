@@ -1,5 +1,5 @@
 use hashbrown::{HashMap, HashSet};
-use karbeat_plugin_types::{Param, ParameterSpec};
+use karbeat_plugin_types::{Db, Linear, Param, ParameterSpec};
 use karbeat_plugins::registry::{PluginFactory, PluginRegistry};
 use karbeat_utils::{color::Color, move_element};
 use smallvec::SmallVec;
@@ -177,8 +177,8 @@ pub struct RoutingConnection {
     pub source: RoutingNode,
     /// Node receiving the signal.
     pub destination: RoutingNode,
-    /// Send level (0.0 = no signal, 1.0 = full signal)
-    pub send_level: f32,
+    /// Gain of the signal on this connection.
+    pub send_level: Linear<f32>,
     /// If true, this is an auxiliary send rather than the main output
     pub is_send: bool,
     // TODO here: Add is_bypassed bool flag to indicate whether
@@ -195,14 +195,18 @@ impl RoutingConnection {
         Self {
             source,
             destination,
-            send_level: 1.0,
+            send_level: Linear::UNITY,
             is_send: false,
             tap: RoutingTap::PostFader,
         }
     }
 
     /// Creates an auxiliary send with the supplied gain; validation occurs when it is added.
-    pub fn new_send(source: RoutingNode, destination: RoutingNode, send_level: f32) -> Self {
+    pub fn new_send(
+        source: RoutingNode,
+        destination: RoutingNode,
+        send_level: Linear<f32>,
+    ) -> Self {
         Self {
             source,
             destination,
@@ -338,8 +342,8 @@ impl MixerNotFoundError {
 #[derive(Clone, Copy, Debug, PartialEq)]
 /// One mutable control on a mixer channel.
 pub enum MixerChannelParams {
-    /// Fader gain in decibels.
-    Volume(f32),
+    /// Fader gain.
+    Volume(Db<f32>),
     /// Stereo pan in the inclusive range -1.0 to 1.0.
     Pan(f32),
     /// Mute state.
@@ -569,8 +573,8 @@ impl Default for MixerState {
 #[serde(default)]
 /// Serializable controls and effect chain for one mixer signal path.
 pub struct MixerChannel {
-    /// Fader gain in decibels.
-    pub volume: Param<f32>,
+    /// Fader gain.
+    pub volume: Param<Db<f32>>,
     /// Stereo pan in the inclusive range -1.0 to 1.0.
     pub pan: Param<f32>,
     /// Whether channel output is suppressed.
@@ -587,7 +591,15 @@ pub struct MixerChannel {
 impl Default for MixerChannel {
     fn default() -> Self {
         Self {
-            volume: Param::new_f32(1, "Volume", "MixerChannel", 0.0, -60.0, 6.0, 0.1), // 0 dB = unity gain
+            volume: Param::new_continuous(
+                1,
+                "Volume",
+                "MixerChannel",
+                Db::UNITY,
+                Db::new(-60.0),
+                Db::new(6.0),
+                Db::new(0.1),
+            ),
             pan: Param::new_f32(2, "Pan", "MixerChannel", 0.0, -1.0, 1.0, 0.01),
             mute: false,
             solo: false,
@@ -1453,7 +1465,7 @@ mod tests {
         let mut connection = RoutingConnection::new_send(
             RoutingNode::Bus(BusId::from(1)),
             RoutingNode::PluginSidechain(SidechainRoute::MasterEffect(EffectId::from(3))),
-            0.75,
+            Linear::new(0.75),
         );
         connection.tap = RoutingTap::PreFader;
 

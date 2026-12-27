@@ -18,6 +18,7 @@ mod tests {
         },
         shared::id::{ClipId, TrackId},
     };
+    use karbeat_utils::audio::Linear;
 
     use crate::clip_api::{batch_resize_clips, set_clip_envelope, slice_clip};
     use crate::test::helpers::{add_dc_audio_source, make_ctx};
@@ -173,7 +174,7 @@ mod tests {
         let envelope = GainEnvelope {
             points: vec![EnvelopePoint {
                 position: 1_000 * S,
-                gain: 0.5,
+                gain: Linear::new(0.5),
                 ..EnvelopePoint::default()
             }],
             ..GainEnvelope::default()

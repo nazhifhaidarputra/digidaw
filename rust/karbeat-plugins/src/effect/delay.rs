@@ -29,7 +29,7 @@ pub struct DigidawDelay {
         default = 1.0,
         step = 0.01
     )]
-    pub gain: f64,
+    pub gain: Linear<f64>,
 
     /// Core delay processor instance with dynamic delay mode support.
     #[nested(prefix = "delay/")]
@@ -260,8 +260,8 @@ mod tests {
         // Configure delay
         plugin.delay_dsp_instance.delay_ms.set_base(2.0); // 2 samples at 1000 Hz
         plugin.delay_dsp_instance.feedback.set_base(0.5);
-        plugin.delay_dsp_instance.dry_mix.set_base(0.0);
-        plugin.delay_dsp_instance.wet_mix.set_base(1.0);
+        plugin.delay_dsp_instance.dry_mix.set_base(Linear::SILENCE);
+        plugin.delay_dsp_instance.wet_mix.set_base(Linear::UNITY);
         plugin.reset();
 
         let mut in_l = [1.0f32, 0.0, 0.0, 0.0, 0.0, 0.0];

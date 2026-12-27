@@ -3,6 +3,7 @@
 //! The meter keeps a fixed amount of state, so it can run for hours on the audio thread: the
 //! integrated loudness is gated over a histogram of block loudnesses instead of every block.
 
+use karbeat_plugin_types::{Db, Linear};
 use std::f64::consts::PI;
 
 /// Channels the meter measures; further ones are ignored.
@@ -23,7 +24,7 @@ const BINS_PER_LU: f64 = 10.0;
 /// Bins from the absolute gate to +10 LUFS; louder blocks go in the last one.
 const BINS: usize = 800;
 /// How fast the peak reading falls, in decibels per second.
-const PEAK_FALL_DB: f32 = 20.0;
+const PEAK_FALL: Db<f32> = Db::new(20.0);
 
 /// What the meter reads. Loudness values are `f32::NEG_INFINITY` for silence.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,10 +35,10 @@ pub struct LoudnessReading {
     pub short_term: f32,
     /// Gated loudness since the last reset, in LUFS.
     pub integrated: f32,
-    /// Sample peak of each channel as linear gain, falling after it is reached.
-    pub peak: [f32; METER_CHANNELS],
-    /// Highest sample peak of any channel since the last reset, as linear gain.
-    pub max_peak: f32,
+    /// Sample peak of each channel, falling after it is reached.
+    pub peak: [Linear<f32>; METER_CHANNELS],
+    /// Highest sample peak of any channel since the last reset.
+    pub max_peak: Linear<f32>,
 }
 
 impl Default for LoudnessReading {
@@ -46,8 +47,8 @@ impl Default for LoudnessReading {
             momentary: f32::NEG_INFINITY,
             short_term: f32::NEG_INFINITY,
             integrated: f32::NEG_INFINITY,
-            peak: [0.0; METER_CHANNELS],
-            max_peak: 0.0,
+            peak: [Linear::SILENCE; METER_CHANNELS],
+            max_peak: Linear::SILENCE,
         }
     }
 }
@@ -88,7 +89,7 @@ impl KWeighting {
             0.707_175_236_955_419_6,
         );
         let k = (PI * frequency / sample_rate).tan();
-        let high = 10.0_f64.powf(gain / 20.0);
+        let high: f64 = Db::new(gain).to_linear().get();
         let band = high.powf(0.499_666_774_154_541_6);
         let a0 = 1.0 + k / q + k * k;
         let shelf = Biquad {
@@ -191,7 +192,8 @@ impl LoudnessMeter {
             self.reset();
         }
         let frames = interleaved.len() / channels;
-        let fall = 10.0_f32.powf(-PEAK_FALL_DB / 20.0 * frames as f32 / sample_rate as f32);
+        let seconds = frames as f32 / sample_rate as f32;
+        let fall = (-PEAK_FALL * seconds).to_linear();
         for peak in &mut self.reading.peak {
             *peak *= fall;
         }
@@ -204,7 +206,7 @@ impl LoudnessMeter {
             {
                 // One bad sample would otherwise stay in the filters for good.
                 let sample = if sample.is_finite() { *sample } else { 0.0 };
-                *peak = peak.max(sample.abs());
+                *peak = peak.max(Linear::new(sample.abs()));
                 let weighted = weighting.process(f64::from(sample));
                 self.step_energy += weighted * weighted;
             }
@@ -213,8 +215,9 @@ impl LoudnessMeter {
                 self.finish_step();
             }
         }
-        let highest = self.reading.peak.iter().copied().fold(0.0, f32::max);
-        self.reading.max_peak = self.reading.max_peak.max(highest);
+        for peak in self.reading.peak {
+            self.reading.max_peak = self.reading.max_peak.max(peak);
+        }
     }
 
     /// Adds the filled step to the windows and updates the loudness readings.
@@ -292,7 +295,7 @@ mod tests {
 
     /// `seconds` of a 997 Hz stereo sine peaking at `dbfs`.
     fn sine(sample_rate: u32, dbfs: f32, seconds: f32) -> Vec<f32> {
-        let gain = 10.0_f32.powf(dbfs / 20.0);
+        let gain = Db::new(dbfs).to_linear().get();
         let frames = (sample_rate as f32 * seconds) as usize;
         (0..frames)
             .flat_map(|frame| {
@@ -321,7 +324,7 @@ mod tests {
                     "{value} LUFS at {sample_rate} Hz"
                 );
             }
-            assert!((20.0 * reading.max_peak.log10() + 23.0).abs() < 0.05);
+            assert!((reading.max_peak.to_db(Db::new(-120.0)).get() + 23.0).abs() < 0.05);
         }
     }
 
@@ -346,8 +349,8 @@ mod tests {
         let after = meter.reading();
         assert!((after.integrated - before.integrated).abs() < 0.5);
         assert!(after.momentary < -70.0);
-        assert!(after.peak.iter().all(|peak| *peak < 0.001));
-        assert!((after.max_peak - before.max_peak).abs() < f32::EPSILON);
+        assert!(after.peak.iter().all(|peak| peak.get() < 0.001));
+        assert!((after.max_peak.get() - before.max_peak.get()).abs() < f32::EPSILON);
 
         meter.reset();
         assert_eq!(meter.reading(), LoudnessReading::default());

@@ -46,7 +46,7 @@ pub struct MyRetro {
         default = 0.8,
         step = 0.01
     )]
-    pub gain: f32,
+    pub gain: Linear<f32>,
 
     #[param(
         id = "base_freq",
@@ -78,12 +78,12 @@ impl Default for MyRetro {
         // Override specific nested logic for the two oscillators safely
         let mut osc1 = Oscillator::new("Oscillator 1");
         osc1.waveform.set_base(Waveform::Square);
-        osc1.mix.set_base(1.0);
+        osc1.mix.set_base(Linear::UNITY);
 
         let mut osc2 = Oscillator::new("Oscillator 2");
         osc2.waveform.set_base(Waveform::Square);
         osc2.detune.set_base(-12.0);
-        osc2.mix.set_base(0.8);
+        osc2.mix.set_base(Linear::new(0.8));
 
         engine.oscillators = [osc1, osc2];
 
@@ -355,7 +355,9 @@ impl MyRetro {
                     .filter(|voice| voice.note_id == *note_id)
                 {
                     match expression {
-                        NoteExpressionType::Volume => voice.expressions.volume = value,
+                        NoteExpressionType::Volume => {
+                            voice.expressions.volume = Linear::new(value);
+                        }
                         NoteExpressionType::Pan => voice.expressions.pan = value * 2.0 - 1.0,
                         NoteExpressionType::Tuning => {
                             voice.expressions.tuning_semitones = value * 4.0 - 2.0

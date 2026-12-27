@@ -4,6 +4,7 @@
 mod tests {
     use std::{fmt::Debug, iter::from_fn};
 
+    use karbeat_utils::audio::{Db, Linear};
     use karbeat_utils::types::{NormalizedF32, NormalizedF64};
 
     use crate as api;
@@ -631,7 +632,11 @@ mod tests {
         let bus = mixer_api::create_bus(&mut ctx, "Reverb".into());
         mixer_api::set_routing(
             &mut ctx,
-            RoutingConnection::new_send(RoutingNode::Track(midi), RoutingNode::Bus(bus), 0.5),
+            RoutingConnection::new_send(
+                RoutingNode::Track(midi),
+                RoutingNode::Bus(bus),
+                Linear::new(0.5),
+            ),
         )
         .expect("send");
         let _ = audio;
@@ -875,7 +880,7 @@ mod tests {
                     RoutingConnection::new_send(
                         RoutingNode::Track(audio),
                         RoutingNode::Bus(bus),
-                        0.7,
+                        Linear::new(0.7),
                     ),
                 )
                 .expect("route");
@@ -930,7 +935,7 @@ mod tests {
         let original = volume(&ctx);
         let steps = ctx.history.undo_stack.len();
         for level in [-3.0, -6.0, -9.0] {
-            let param = MixerChannelParams::Volume(level);
+            let param = MixerChannelParams::Volume(Db::new(level));
             mixer_api::set_mixer_channel_param(&mut ctx, target, param);
         }
         mixer_api::set_mixer_channel_param(&mut ctx, target, MixerChannelParams::Mute(true));
@@ -952,7 +957,7 @@ mod tests {
         assert!(moved, "the engine keeps the dragged level");
 
         api::redo(&mut ctx).expect("redo drag");
-        assert_eq!(volume(&ctx), -9.0);
+        assert_eq!(volume(&ctx), Db::new(-9.0));
     }
 
     #[test]

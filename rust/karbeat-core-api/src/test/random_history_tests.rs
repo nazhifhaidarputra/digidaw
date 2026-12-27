@@ -29,7 +29,7 @@ mod tests {
             id::{ClipId, TrackId},
         },
     };
-    use karbeat_utils::types::NormalizedF64;
+    use karbeat_utils::{audio::Db, types::NormalizedF64};
     use serde::Serialize;
     use serde_json::Value;
     use slotmap::{Key, SlotMap};
@@ -616,7 +616,7 @@ mod tests {
             }
             7 => {
                 let param = match random.below(3) {
-                    0 => MixerChannelParams::Volume(-(random.below(40) as f32)),
+                    0 => MixerChannelParams::Volume(Db::new(-(random.below(40) as f32))),
                     1 => MixerChannelParams::Pan(random.below(3) as f32 - 1.0),
                     _ => MixerChannelParams::Mute(random.below(2) == 0),
                 };

@@ -863,6 +863,7 @@ mod tempo_audio_tests {
         AudioWaveform, Clip, ClipLoop, ClipModulation, ClipTimeUnit, DawSource, EnvelopePoint,
         GainEnvelope, SUBTICKS_PER_TICK, TickScale, audio_waveform::AudioSampleMode,
     };
+    use karbeat_utils::audio::Linear;
 
     const S: u64 = SUBTICKS_PER_TICK;
 
@@ -875,7 +876,7 @@ mod tempo_audio_tests {
         GainEnvelope {
             points: vec![EnvelopePoint {
                 position,
-                gain: 0.5,
+                gain: Linear::new(0.5),
                 ..EnvelopePoint::default()
             }],
             ..GainEnvelope::default()

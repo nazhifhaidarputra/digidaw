@@ -8,7 +8,6 @@ class PluginSection extends StatelessWidget {
     required this.title,
     required this.child,
     this.trailing,
-    this.hint,
   });
 
   final String title;
@@ -17,14 +16,10 @@ class PluginSection extends StatelessWidget {
   /// Control on the title row, such as an on/off switch.
   final Widget? trailing;
 
-  /// Explains the section's graph or controls, below them.
-  final String? hint;
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final trailing = this.trailing;
-    final hint = this.hint;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,13 +48,6 @@ class PluginSection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         child,
-        if (hint != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            hint,
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-          ),
-        ],
       ],
     );
   }

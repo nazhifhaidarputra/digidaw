@@ -232,6 +232,7 @@ mod tests {
         context::DawContext as CoreDawContext,
         engine::{AudioEngineTelemetry, MixerTelemetrySnapshot},
     };
+    use karbeat_utils::audio::{Db, Linear};
     use std::sync::{Arc, mpsc::sync_channel};
 
     fn project_name(ctx: &CoreDawContext) -> &str {
@@ -354,8 +355,8 @@ mod tests {
                         master: Some(MixerChannelSnapshot {
                             target: MixerChannelTarget::Master,
                             request_id: None,
-                            magnitude: 0.5,
-                            volume: 0.0,
+                            magnitude: Linear::new(0.5),
+                            volume: Db::UNITY,
                             pan: 0.0,
                             mute: false,
                             solo: false,

@@ -76,7 +76,7 @@ pub struct DigiParametricEQFilterNode {
         default = 0.0,
         step = 0.1
     )]
-    pub gain: f32,
+    pub gain: Db<f32>,
 
     #[param(
         id = "q",
@@ -156,7 +156,7 @@ impl DigiParametricEQFilterNode {
         // to avoid recalculating if nothing actually changed.
         let current_state = (
             self.freq.get().to_bits(),
-            self.gain.get().to_bits(),
+            self.gain.get().get().to_bits(),
             self.q.get().to_bits(),
             self.active.get() as u8,
             self.filter_type.get() as usize,
@@ -206,11 +206,11 @@ impl DigiParametricEQFilterNode {
         }
     }
 
-    /// Returns the magnitude response in dB at the given frequency.
-    /// Returns 0.0 if the band is inactive.
-    pub fn magnitude_db_at(&self, freq: f32, sample_rate: f32) -> f32 {
+    /// Returns the magnitude response at the given frequency.
+    /// Returns 0 dB if the band is inactive.
+    pub fn magnitude_db_at(&self, freq: f32, sample_rate: f32) -> Db<f32> {
         if !self.active.get() {
-            return 0.0;
+            return Db::UNITY;
         }
 
         let num_stages = (self.order.get() as usize) + 1;
@@ -321,7 +321,7 @@ pub struct DigiParametricEQ {
         default = 0.0,
         step = 0.1
     )]
-    pub base_gain: f32,
+    pub base_gain: Db<f32>,
 
     last_sample_rate: f32,
     channels: usize,
@@ -464,7 +464,7 @@ impl DigiParametricEQ {
                 db += node.magnitude_db_at(freq, sr);
             }
             out[i * 2] = freq;
-            out[i * 2 + 1] = db;
+            out[i * 2 + 1] = db.get();
         }
         out
     }
@@ -614,10 +614,10 @@ impl DigiParametricEQ {
 
     fn process_dsp(&mut self, buffers: &mut AudioBuffers) {
         let current_base_gain = self.base_gain.get();
-        let master_linear_gain = if current_base_gain.abs() > 0.01 {
-            (10.0_f32).powf(current_base_gain / 20.0)
+        let master_linear_gain = if current_base_gain.get().abs() > 0.01 {
+            current_base_gain.to_linear()
         } else {
-            1.0
+            Linear::UNITY
         };
 
         let mut active_bands: SmallVec<[&mut DigiParametricEQFilterNode; 8]> = SmallVec::new();

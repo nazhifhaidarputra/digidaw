@@ -3,6 +3,7 @@
 // ============================================================================
 
 use karbeat_macros::karbeat_plugin;
+use karbeat_plugin_types::Linear;
 use serde::{Deserialize, Serialize};
 
 /// A common trait for any envelope settings struct.
@@ -10,12 +11,12 @@ use serde::{Deserialize, Serialize};
 pub trait Envelope {
     fn attack_ms(&self) -> f32;
     fn decay_ms(&self) -> f32;
-    fn sustain_level(&self) -> f32;
+    fn sustain_level(&self) -> Linear<f32>;
     fn release_ms(&self) -> f32;
 
     // Default implementation returns 1.0, but advanced envelopes can override this
-    fn peak_level(&self) -> f32 {
-        1.0
+    fn peak_level(&self) -> Linear<f32> {
+        Linear::UNITY
     }
 }
 
@@ -54,7 +55,7 @@ pub struct EnvelopeSettings {
         default = 0.7,
         step = 0.01
     )]
-    pub sustain_level: f32,
+    pub sustain_level: Linear<f32>,
 
     #[param(
         id = "release",
@@ -93,7 +94,7 @@ impl Envelope for EnvelopeSettings {
     fn decay_ms(&self) -> f32 {
         self.decay_ms.get()
     }
-    fn sustain_level(&self) -> f32 {
+    fn sustain_level(&self) -> Linear<f32> {
         self.sustain_level.get()
     }
     fn release_ms(&self) -> f32 {
@@ -169,7 +170,7 @@ pub struct AdvancedEnvelopeSettings {
         default = 1.0,
         step = 0.01
     )]
-    pub peak_level: f32,
+    pub peak_level: Linear<f32>,
 
     #[param(
         id = "sustain",
@@ -180,7 +181,7 @@ pub struct AdvancedEnvelopeSettings {
         default = 0.7,
         step = 0.01
     )]
-    pub sustain_level: f32,
+    pub sustain_level: Linear<f32>,
 
     #[param(id = "attack_tension", name = "Attack Tension", group = "Envelope", min = -1.0, max = 1.0, default = 0.0, step = 0.01)]
     pub attack_tension: f32,
@@ -232,13 +233,13 @@ impl Envelope for AdvancedEnvelopeSettings {
     fn decay_ms(&self) -> f32 {
         self.decay_ms.get()
     }
-    fn sustain_level(&self) -> f32 {
+    fn sustain_level(&self) -> Linear<f32> {
         self.sustain_level.get()
     }
     fn release_ms(&self) -> f32 {
         self.release_ms.get()
     }
-    fn peak_level(&self) -> f32 {
+    fn peak_level(&self) -> Linear<f32> {
         self.peak_level.get()
     }
 }
@@ -423,8 +424,8 @@ impl AdsrProcessor {
     }
 
     /// Level produced by the latest [`Self::process`] call.
-    pub fn current_level(&self) -> f32 {
-        self.adsr.shared().current_level
+    pub fn current_level(&self) -> Linear<f32> {
+        Linear::new(self.adsr.shared().current_level)
     }
 
     pub fn note_on(&mut self) {
@@ -441,7 +442,8 @@ impl AdsrProcessor {
         };
     }
 
-    pub fn process<T: Envelope>(&mut self, settings: &T) -> f32 {
+    /// Advances by one sample and returns the new level.
+    pub fn process<T: Envelope>(&mut self, settings: &T) -> Linear<f32> {
         let levels = self.adsr.shared_mut();
         levels.phase_time += 1.0 / levels.sample_rate;
 
@@ -452,7 +454,7 @@ impl AdsrProcessor {
             }
             AnyAdsr::Attack(mut adsr) => {
                 let attack_sec = settings.attack_ms() / 1000.0;
-                let peak = settings.peak_level();
+                let peak = settings.peak_level().get();
 
                 adsr.shared.current_level = (adsr.shared.phase_time / attack_sec) * peak;
 
@@ -464,8 +466,8 @@ impl AdsrProcessor {
             }
             AnyAdsr::Decay(mut adsr) => {
                 let decay_sec = settings.decay_ms() / 1000.0;
-                let sustain = settings.sustain_level();
-                let peak = settings.peak_level();
+                let sustain = settings.sustain_level().get();
+                let peak = settings.peak_level().get();
 
                 // Interpolate from peak down to sustain_level
                 let progress = adsr.shared.phase_time / decay_sec;
@@ -478,7 +480,7 @@ impl AdsrProcessor {
                 }
             }
             AnyAdsr::Sustain(mut adsr) => {
-                adsr.shared.current_level = settings.sustain_level();
+                adsr.shared.current_level = settings.sustain_level().get();
                 adsr.into()
             }
             AnyAdsr::Release(mut adsr) => {
@@ -496,6 +498,6 @@ impl AdsrProcessor {
             }
         };
 
-        self.adsr.shared().current_level
+        self.current_level()
     }
 }

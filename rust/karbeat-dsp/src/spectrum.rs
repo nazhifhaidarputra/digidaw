@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use karbeat_plugin_types::{Db, Linear};
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex32};
 
 use crate::windowing::WindowableSlice;
@@ -12,8 +13,8 @@ use crate::windowing::WindowableSlice;
 /// Lowest frequency a spectrum band covers, in Hz.
 pub const SPECTRUM_MIN_HZ: f32 = 20.0;
 
-/// Level mapped to 0 in normalized band output, in dBFS.
-pub const SPECTRUM_FLOOR_DB: f32 = -90.0;
+/// Level mapped to 0 in normalized band output, relative to full scale.
+pub const SPECTRUM_FLOOR: Db<f32> = Db::new(-90.0);
 
 /// Turns a block of mono samples into log-spaced, normalized band levels.
 ///
@@ -50,7 +51,7 @@ impl SpectrumAnalyzer {
     }
 
     /// Writes `bands.len()` levels, log-spaced from [`SPECTRUM_MIN_HZ`] to Nyquist, each mapped
-    /// from [`SPECTRUM_FLOOR_DB`]..0 dBFS to 0..1.
+    /// from [`SPECTRUM_FLOOR`]..0 dBFS to 0..1.
     ///
     /// Uses the last [`Self::size`] of `samples`, zero-padded at the front when shorter. A sine
     /// at full scale reads close to 1.
@@ -102,7 +103,7 @@ impl SpectrumAnalyzer {
                     .copied()
                     .fold(0.0, f32::max)
             };
-            *band = normalize_db(amplitude);
+            *band = normalize_level(Linear::new(amplitude));
         }
     }
 
@@ -115,13 +116,11 @@ impl SpectrumAnalyzer {
     }
 }
 
-/// Maps a linear amplitude to 0..1 over [`SPECTRUM_FLOOR_DB`]..0 dBFS.
-fn normalize_db(amplitude: f32) -> f32 {
-    if amplitude <= 0.0 {
-        return 0.0;
-    }
-    let db = 20.0 * amplitude.log10();
-    ((db - SPECTRUM_FLOOR_DB) / -SPECTRUM_FLOOR_DB).clamp(0.0, 1.0)
+/// Maps a linear amplitude to 0..1 over [`SPECTRUM_FLOOR`]..0 dBFS.
+fn normalize_level(amplitude: Linear<f32>) -> f32 {
+    let above_floor = amplitude.to_db(SPECTRUM_FLOOR) - SPECTRUM_FLOOR;
+
+    (above_floor.get() / -SPECTRUM_FLOOR.get()).min(1.0)
 }
 
 #[cfg(test)]

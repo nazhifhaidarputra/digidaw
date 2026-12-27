@@ -56,7 +56,10 @@ use karbeat_core::{
     shared::{BusId, EffectId, PatternId, TrackId},
 };
 use karbeat_host::{HostInstanceId, HostedProcessor, ProcessingConfig};
-use karbeat_utils::types::NormalizedF32;
+use karbeat_utils::{
+    audio::{Db, Linear},
+    types::NormalizedF32,
+};
 
 /// Largest per-sample difference from a stored render that still passes (-100 dBFS).
 const TOLERANCE: f32 = 1.0e-5;
@@ -246,7 +249,7 @@ fn clip_static() -> Scenario {
     set_mixer(
         &mut engine,
         track_target(track),
-        MixerChannelParams::Volume(-6.0),
+        MixerChannelParams::Volume(Db::new(-6.0)),
     );
     set_mixer(
         &mut engine,
@@ -298,7 +301,7 @@ fn clip_resampled_loop() -> Scenario {
             EnvelopePoint::default(),
             EnvelopePoint {
                 position: 2_000,
-                gain: 0.4,
+                gain: Linear::new(0.4),
                 ..EnvelopePoint::default()
             },
         ],
@@ -421,8 +424,11 @@ fn routing_pdc() -> Scenario {
         "effect_delay",
         &[("delay/delay_ms", 15.0)],
     );
-    let mut send =
-        RoutingConnection::new_send(RoutingNode::Track(lead), RoutingNode::Bus(bus), 0.5);
+    let mut send = RoutingConnection::new_send(
+        RoutingNode::Track(lead),
+        RoutingNode::Bus(bus),
+        Linear::new(0.5),
+    );
     send.tap = RoutingTap::PreFader;
     engine.process_command(AudioCommand::UpdateRouting {
         routing: retiring(
@@ -432,7 +438,7 @@ fn routing_pdc() -> Scenario {
                 RoutingConnection::new_send(
                     RoutingNode::Track(lead),
                     RoutingNode::PluginSidechain(SidechainRoute::TrackEffect(pad, ducker)),
-                    1.0,
+                    Linear::UNITY,
                 ),
                 RoutingConnection::new(RoutingNode::Track(pad), RoutingNode::Bus(bus)),
                 RoutingConnection::new(RoutingNode::Bus(bus), RoutingNode::Master),
@@ -443,7 +449,7 @@ fn routing_pdc() -> Scenario {
     set_mixer(
         &mut engine,
         track_target(lead),
-        MixerChannelParams::Volume(-9.0),
+        MixerChannelParams::Volume(Db::new(-9.0)),
     );
     set_mixer(
         &mut engine,
@@ -462,19 +468,27 @@ fn fader_moves() -> Scenario {
     publish(&mut engine, &app);
     play(&mut engine, 0);
     let moves: [(usize, MixerChannelTarget, MixerChannelParams); 6] = [
-        (300, track_target(track), MixerChannelParams::Volume(-18.0)),
+        (
+            300,
+            track_target(track),
+            MixerChannelParams::Volume(Db::new(-18.0)),
+        ),
         (900, track_target(track), MixerChannelParams::Pan(-0.8)),
-        (1_500, track_target(track), MixerChannelParams::Volume(4.0)),
+        (
+            1_500,
+            track_target(track),
+            MixerChannelParams::Volume(Db::new(4.0)),
+        ),
         (
             2_100,
             MixerChannelTarget::Master,
-            MixerChannelParams::Volume(-12.0),
+            MixerChannelParams::Volume(Db::new(-12.0)),
         ),
         (2_700, track_target(track), MixerChannelParams::Pan(0.9)),
         (
             3_300,
             MixerChannelTarget::Master,
-            MixerChannelParams::Volume(0.0),
+            MixerChannelParams::Volume(Db::new(0.0)),
         ),
     ];
     moves

@@ -14,7 +14,7 @@ The project is desktop-first today: **Linux x64 and Windows x64 are released**. 
 - **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. The Time Rift tool drags empty room open at any point, moving everything after it on every track. Automation regions can be named, copied, saved as templates, and dissolved, and a Clips panel lists every clip and region in the project. Undo and redo are backed by the engine's action history.
 - **Piano roll**: MIDI note drawing and editing, note copy/paste, sustain pedal, pitch bend and CC lanes, and an on-screen MIDI keyboard with velocity, sustain, pitch and mod wheels, and a knob for any controller.
 - **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters. Every effect slot has an automatable wet/dry Mix, a master scope shows the output as a waveform or a spectrum, and a meter shows its loudness (LUFS) and peak.
-- **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Delay, Pitch Shifter, Sidechain Compressor, and Stereo Shaper effects.
+- **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Delay, Schroeder Reverb, Pitch Shifter, Sidechain Compressor, and Stereo Shaper effects.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.
 - **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and Rubber Band for offline renders.
 - **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, a manual tempo for sources the detector gets wrong, and fit-to-tempo for audio sources.
@@ -107,7 +107,7 @@ To keep a limit for every command in a shell session, export it once: `export CA
 - [x] Clip-level manipulation (copy, cut, paste, slice, resize, move, and batch operations) for both audio and MIDI clips
 - [x] Piano roll MIDI note drawing and editing
 - [x] Built-in synthesizers (Karbeatzer V2 and My Retro)
-- [x] Parametric EQ, delay, pitch shifter, and sidechain compressor
+- [x] Parametric EQ, delay, Schroeder reverb, pitch shifter, and sidechain compressor
 - [x] Mixer routing and bus automation lanes
 - [x] Real-time pitch shifting and time stretching (Signalsmith Stretch), with offline renders via Rubber Band
 - [x] Action history (undo/redo)
@@ -141,7 +141,7 @@ To keep a limit for every command in a shell session, export it once: `export CA
 
 - [ ] Wavetable synthesizer (early work in progress)
 - [ ] Sample-based synthesizer for real instruments
-- [ ] More audio effects (reverb, distortion, compressor, multiband compressor, flanger, phaser, chorus)
+- [ ] More audio effects (room and hall reverb, distortion, compressor, multiband compressor, flanger, phaser, chorus)
 - [ ] AU host support (macOS)
 - [ ] macOS version
 - [ ] iOS version

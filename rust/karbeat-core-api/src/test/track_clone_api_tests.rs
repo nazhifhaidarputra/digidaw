@@ -20,7 +20,10 @@ mod tests {
         shared::id::{EffectId, TrackId},
     };
     use karbeat_host::{PluginDescriptor, PluginFormat, PluginIdentity, PluginKind};
-    use karbeat_utils::types::NormalizedF64;
+    use karbeat_utils::{
+        audio::{Db, Linear},
+        types::NormalizedF64,
+    };
 
     fn add_eq(ctx: &mut DawContext, track: TrackId) -> EffectId {
         mixer_api::add_effect_to_mixer_channel_by_id(ctx, track, param_eq_registry_id()).unwrap();
@@ -58,7 +61,7 @@ mod tests {
             &mut ctx.app_state.unrecorded().generator_pool[generator].instance_type;
         plugin.plugin_state = vec![1, 2, 3];
         let channel = &mut ctx.app_state.unrecorded().mixer.channels[midi].channel;
-        channel.volume.set_base(-7.5);
+        channel.volume.set_base(Db::new(-7.5));
         channel.pan.set_base(0.25);
         channel.mute = true;
         channel
@@ -94,7 +97,7 @@ mod tests {
         assert_eq!(plugin_state(&ctx, cloned.track.id), [1, 2, 3]);
 
         let channel = &app.mixer.channels[cloned.track.id].channel;
-        assert_eq!(channel.volume.get_base(), -7.5);
+        assert_eq!(channel.volume.get_base(), Db::new(-7.5));
         assert_eq!(channel.pan.get_base(), 0.25);
         assert!(channel.mute);
         assert_eq!(channel.effects.len(), 1);
@@ -162,7 +165,7 @@ mod tests {
             &mut ctx,
             PluginTarget::TrackEffect(audio, effect),
             RoutingNode::Track(midi),
-            Some(0.5),
+            Some(Linear::new(0.5)),
             RoutingTap::PreFader,
         )
         .unwrap();
@@ -191,7 +194,10 @@ mod tests {
             .find(|connection| connection.destination == sidechain)
             .unwrap();
         assert_eq!(feed.source, RoutingNode::Track(midi));
-        assert_eq!((feed.send_level, feed.tap), (0.5, RoutingTap::PreFader));
+        assert_eq!(
+            (feed.send_level, feed.tap),
+            (Linear::new(0.5), RoutingTap::PreFader)
+        );
     }
 
     #[test]

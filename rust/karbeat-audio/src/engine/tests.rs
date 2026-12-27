@@ -69,6 +69,7 @@ use karbeat_plugins::{
     generator::sampler::{SAMPLER_ID, SET_SOURCE_COMMAND},
     registry::PluginRegistry,
 };
+use karbeat_utils::audio::{Db, Linear};
 use karbeat_utils::color::Color;
 use karbeat_utils::hash::hash_str;
 use karbeat_utils::types::{NormalizedF32, NormalizedF64};
@@ -517,7 +518,7 @@ fn test_automation_lane_applied_to_mixer_volume() {
     });
 
     let mut new_val = AudioMixerChannelValues::default();
-    new_val.volume.set_base(0.5);
+    new_val.volume.set_base(Db::new(0.5));
     engine.mixer_state.track_channels.insert(track_id, new_val);
 
     engine.process_command(AudioCommand::AddModulationSource {
@@ -556,7 +557,7 @@ fn test_automation_lane_applied_to_mixer_volume() {
         .expect("Track channel not found");
     assert_eq!(
         ch.volume.get(),
-        -20.5,
+        Db::new(-20.5),
         "Volume should be automated to -20.5 dB"
     );
 }
@@ -625,7 +626,7 @@ fn manual_mixer_edit_suspends_automation_until_a_transport_seek() {
     });
 
     let mut channel = AudioMixerChannelValues::default();
-    channel.volume.set_base(0.5);
+    channel.volume.set_base(Db::new(0.5));
     engine.mixer_state.track_channels.insert(track_id, channel);
 
     engine.process_command(AudioCommand::AddModulationSource {
@@ -661,7 +662,10 @@ fn manual_mixer_edit_suspends_automation_until_a_transport_seek() {
         .expect("track channel")
         .volume
         .get();
-    assert!((automated - (-20.5)).abs() < 1e-3, "automated: {automated}");
+    assert!(
+        (automated.get() - (-20.5)).abs() < 1e-3,
+        "automated: {automated}"
+    );
 
     // A hand edit takes over while the transport is running. The core API sends this marker
     // before changing a mixer control; the engine owns the resulting suspension.
@@ -670,7 +674,7 @@ fn manual_mixer_edit_suspends_automation_until_a_transport_seek() {
     });
     engine.process_command(AudioCommand::SetMixerChannelParameter {
         target: MixerChannelTarget::Track(track_id),
-        param: MixerChannelParams::Volume(-6.0),
+        param: MixerChannelParams::Volume(Db::new(-6.0)),
     });
     engine.process(&mut block);
     let manual = engine
@@ -680,7 +684,7 @@ fn manual_mixer_edit_suspends_automation_until_a_transport_seek() {
         .expect("track channel")
         .volume
         .get();
-    assert!((manual - (-6.0)).abs() < 1e-3, "manual: {manual}");
+    assert!((manual.get() - (-6.0)).abs() < 1e-3, "manual: {manual}");
 
     // Still playing, so another block must not reapply automation on top of the hand edit.
     engine.process(&mut block);
@@ -692,7 +696,7 @@ fn manual_mixer_edit_suspends_automation_until_a_transport_seek() {
         .volume
         .get();
     assert!(
-        (still_manual - (-6.0)).abs() < 1e-3,
+        (still_manual.get() - (-6.0)).abs() < 1e-3,
         "still manual: {still_manual}"
     );
 
@@ -706,7 +710,7 @@ fn manual_mixer_edit_suspends_automation_until_a_transport_seek() {
         .expect("track channel")
         .volume
         .get();
-    assert!((resumed - (-20.5)).abs() < 1e-3, "resumed: {resumed}");
+    assert!((resumed.get() - (-20.5)).abs() < 1e-3, "resumed: {resumed}");
     assert!(!engine.modulation.suspended_targets.contains(&target));
 
     // Stopping playback releases the manual override as well.
@@ -1142,8 +1146,11 @@ fn render_bus_keyed_sidechain(tap: RoutingTap) -> f32 {
         plugin: retiring_plugin(Box::new(AuxProbe(energy.clone()))),
         telemetry: None,
     });
-    let mut key =
-        RoutingConnection::new_send(RoutingNode::Track(source), RoutingNode::Bus(bus), 1.0);
+    let mut key = RoutingConnection::new_send(
+        RoutingNode::Track(source),
+        RoutingNode::Bus(bus),
+        Linear::UNITY,
+    );
     key.tap = tap;
     engine.process_command(AudioCommand::UpdateRouting {
         routing: retiring(
@@ -1152,7 +1159,7 @@ fn render_bus_keyed_sidechain(tap: RoutingTap) -> f32 {
                 RoutingConnection::new_send(
                     RoutingNode::Bus(bus),
                     RoutingNode::PluginSidechain(SidechainRoute::TrackEffect(keyed, probe)),
-                    1.0,
+                    Linear::UNITY,
                 ),
                 RoutingConnection::new(RoutingNode::Track(keyed), RoutingNode::Master),
             ]
@@ -1160,7 +1167,7 @@ fn render_bus_keyed_sidechain(tap: RoutingTap) -> f32 {
         ),
     });
     let mut source_channel = AudioMixerChannelValues::default();
-    source_channel.volume.set_base(-100.0);
+    source_channel.volume.set_base(Db::new(-100.0));
     engine
         .mixer_state
         .track_channels

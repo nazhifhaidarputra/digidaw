@@ -33,6 +33,7 @@ use karbeat_plugin_api::{
     traits::AudioPlugin,
     types::{AudioSourceView, ParamChange, ProcessContext},
 };
+use karbeat_plugin_types::Linear;
 
 use crate::{
     dsp_engine::{LevelJob, schedule::LevelSchedule},
@@ -86,7 +87,7 @@ enum EdgeTarget {
 struct PlanEdge {
     source: u32,
     tap: RoutingTap,
-    gain: f32,
+    gain: Linear<f32>,
     target: EdgeTarget,
     /// Key of the connection's compensation delay line.
     delay: Option<(RoutingNode, RoutingNode)>,
@@ -374,7 +375,7 @@ impl RenderPlan {
                     PlanEdge {
                         source: input as u32,
                         tap: RoutingTap::PostFader,
-                        gain: 1.0,
+                        gain: Linear::UNITY,
                         target: EdgeTarget::Main,
                         delay: None,
                     },
@@ -1251,7 +1252,7 @@ impl RenderJob<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PlanGraph, PlanNodeKind, RenderPlan};
+    use super::{Linear, PlanGraph, PlanNodeKind, RenderPlan};
     use crate::engine::input::InputSource;
     use hashbrown::HashMap;
     use karbeat_core::{
@@ -1347,7 +1348,11 @@ mod tests {
             &[
                 RoutingConnection::new(key, RoutingNode::Master),
                 RoutingConnection::new(keyed, RoutingNode::Master),
-                RoutingConnection::new_send(key, RoutingNode::PluginSidechain(route), 1.0),
+                RoutingConnection::new_send(
+                    key,
+                    RoutingNode::PluginSidechain(route),
+                    Linear::UNITY,
+                ),
             ],
             &[(route, keyed)],
             &[],

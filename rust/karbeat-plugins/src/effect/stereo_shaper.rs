@@ -95,10 +95,6 @@ impl ImageMatrix {
     }
 }
 
-fn db_to_gain(db: f64) -> f64 {
-    10f64.powf(db / 20.0)
-}
-
 /// Shapes the stereo image: picks or sums the source channels, splits them into mid and side,
 /// and sets width, mid and side level, mono bass, rotation, Haas delay, balance, and polarity.
 #[karbeat_plugin]
@@ -148,7 +144,7 @@ pub struct DigidawStereoShaper {
         max = 12.0,
         step = 0.1
     )]
-    pub mid_db: f64,
+    pub mid_db: Db<f64>,
 
     /// Level of the side (stereo difference) signal in dB.
     #[param(
@@ -160,7 +156,7 @@ pub struct DigidawStereoShaper {
         max = 12.0,
         step = 0.1
     )]
-    pub side_db: f64,
+    pub side_db: Db<f64>,
 
     /// Turns the image toward one side, in degrees; ±45 places the centre hard left or right.
     #[param(
@@ -224,7 +220,7 @@ pub struct DigidawStereoShaper {
         max = 12.0,
         step = 0.1
     )]
-    pub output_db: f64,
+    pub output_db: Db<f64>,
 
     channels: usize,
     sample_rate: f32,
@@ -266,12 +262,12 @@ impl DigidawStereoShaper {
     /// Mid/side to left/right gains for the current parameters.
     fn target_matrix(&self) -> ImageMatrix {
         let width = self.width.get().clamp(0.0, 2.0);
-        let mid = db_to_gain(self.mid_db.get());
-        let side = db_to_gain(self.side_db.get()) * width;
+        let mid = self.mid_db.get().to_linear().get();
+        let side = self.side_db.get().to_linear().get() * width;
         // Positive rotation turns the image to the right.
         let angle = -self.rotation.get().clamp(-45.0, 45.0).to_radians();
         let (sin, cos) = angle.sin_cos();
-        let output = db_to_gain(self.output_db.get());
+        let output = self.output_db.get().to_linear().get();
         let balance = self.balance.get().clamp(-1.0, 1.0);
         let left = output * (1.0 - balance).min(1.0);
         let right = output * (1.0 + balance).min(1.0);
@@ -295,8 +291,12 @@ impl DigidawStereoShaper {
             return;
         }
         self.bass_coefficients_for = freq;
-        self.bass_coefficients =
-            SimpleFilterMode::HighPass.get_coefficients(freq, BUTTERWORTH_Q, 0.0, self.sample_rate);
+        self.bass_coefficients = SimpleFilterMode::HighPass.get_coefficients(
+            freq,
+            BUTTERWORTH_Q,
+            Db::UNITY,
+            self.sample_rate,
+        );
     }
 
     /// Reads `line` `delay` samples behind the write position, interpolating between samples.
@@ -436,14 +436,14 @@ impl AudioPlugin for DigidawStereoShaper {
             let (left, rest) = output.channel_data.split_at_mut(1);
             self.process_stereo(left[0], rest[0]);
             // Channels past the stereo pair only follow the output level.
-            let gain = db_to_gain(self.output_db.get()) as f32;
+            let gain = self.output_db.get().to_linear().to_f32();
             for channel in rest.iter_mut().skip(1) {
                 channel.iter_mut().for_each(|sample| *sample *= gain);
             }
         } else {
             // A mono input has no image to shape: polarity and output level still apply.
             let sign = if self.invert_left.get() { -1.0 } else { 1.0 };
-            let gain = db_to_gain(self.output_db.get()) as f32 * sign;
+            let gain = self.output_db.get().to_linear().to_f32().get() * sign;
             output.channel_data[0]
                 .iter_mut()
                 .for_each(|sample| *sample *= gain);
@@ -610,9 +610,9 @@ mod tests {
     fn a_parameter_change_ramps_instead_of_jumping() {
         let mut plugin = settled();
         plugin.settle_parameters();
-        plugin.output_db.set_base(-24.0);
+        plugin.output_db.set_base(Db::new(-24.0));
         let (l, _) = run(&mut plugin, &[1.0; 4], &[1.0; 4]);
-        let target = db_to_gain(-24.0) as f32;
+        let target = Db::new(-24.0).to_linear().get();
         // The first sample is still near unity; the block ends on the new level.
         assert!(l[0] > 0.7, "{l:?}");
         assert!((l[3] - target).abs() < 1e-4, "{l:?}");

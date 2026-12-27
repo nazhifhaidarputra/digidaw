@@ -284,6 +284,7 @@ mod tests {
         core::project::{RoutingConnection, RoutingNode, SidechainRoute},
         shared::{BusId, EffectId, TrackId},
     };
+    use karbeat_utils::audio::Linear;
     use std::iter::repeat_n;
 
     fn track(id: u32) -> RoutingNode {
@@ -333,7 +334,11 @@ mod tests {
         let routes = [
             RoutingConnection::new(key, RoutingNode::Master),
             RoutingConnection::new(keyed, RoutingNode::Master),
-            RoutingConnection::new_send(key, RoutingNode::PluginSidechain(sidechain), 1.0),
+            RoutingConnection::new_send(
+                key,
+                RoutingNode::PluginSidechain(sidechain),
+                Linear::UNITY,
+            ),
         ];
         let plan = plan_latency(
             &[key, keyed, RoutingNode::Master],
@@ -360,7 +365,11 @@ mod tests {
         let sidechain = SidechainRoute::TrackEffect(TrackId::from(2), EffectId::from(7));
         let routes = [
             RoutingConnection::new(key, RoutingNode::Master),
-            RoutingConnection::new_send(key, RoutingNode::PluginSidechain(sidechain), 1.0),
+            RoutingConnection::new_send(
+                key,
+                RoutingNode::PluginSidechain(sidechain),
+                Linear::UNITY,
+            ),
         ];
         let plan = plan_latency(
             &[key, keyed, RoutingNode::Master],

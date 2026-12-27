@@ -14,7 +14,7 @@ mod tests {
     };
     use karbeat_core::core::project::plugin::{ExternalPluginInstance, PluginInstance};
     use karbeat_host::{PluginDescriptor, PluginFormat, PluginIdentity, PluginKind};
-    use karbeat_utils::types::NormalizedF64;
+    use karbeat_utils::{audio::Linear, types::NormalizedF64};
 
     use crate::{
         redo,
@@ -484,7 +484,7 @@ mod tests {
             source: RoutingNode::Track(audio_id),
             destination: RoutingNode::Bus(bus_id),
             is_send: true,
-            send_level: 1.0,
+            send_level: Linear::UNITY,
             tap: RoutingTap::PostFader,
         };
         let result = mixer_api::set_routing(&mut ctx, conn);
@@ -840,7 +840,7 @@ mod tests {
             &mut ctx,
             target,
             RoutingNode::Track(source_track),
-            Some(0.5),
+            Some(Linear::new(0.5)),
             RoutingTap::PostFader,
         )
         .unwrap();
@@ -849,13 +849,13 @@ mod tests {
             .iter()
             .find(|item| item.source == RoutingNode::Track(source_track))
             .unwrap();
-        assert_eq!(source.send_level, Some(0.5));
+        assert_eq!(source.send_level, Some(Linear::new(0.5)));
 
         mixer_api::set_sidechain_source(
             &mut ctx,
             target,
             RoutingNode::Track(source_track),
-            Some(0.25),
+            Some(Linear::new(0.25)),
             RoutingTap::PreFader,
         )
         .unwrap();
@@ -870,7 +870,7 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert_eq!(matching_routes.len(), 1);
-        assert_eq!(matching_routes[0].send_level, 0.25);
+        assert_eq!(matching_routes[0].send_level, Linear::new(0.25));
         assert_eq!(matching_routes[0].tap, RoutingTap::PreFader);
         let sources = mixer_api::get_sidechain_sources(&ctx, target);
         assert!(sources.iter().any(|source| {
@@ -913,7 +913,7 @@ mod tests {
                 &mut ctx,
                 target,
                 RoutingNode::Track(target_track),
-                Some(1.0),
+                Some(Linear::UNITY),
                 RoutingTap::PostFader,
             )
             .is_err()
@@ -925,7 +925,7 @@ mod tests {
             RoutingConnection::new_send(
                 RoutingNode::Track(target_track),
                 RoutingNode::Bus(bus_id),
-                1.0,
+                Linear::UNITY,
             ),
         )
         .unwrap();
@@ -940,7 +940,7 @@ mod tests {
                 &mut ctx,
                 target,
                 RoutingNode::Bus(bus_id),
-                Some(1.0),
+                Some(Linear::UNITY),
                 RoutingTap::PostFader,
             )
             .is_err()

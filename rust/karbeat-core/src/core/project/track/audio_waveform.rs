@@ -1,3 +1,4 @@
+use karbeat_utils::audio::Linear;
 use serde::{Deserialize, Serialize};
 
 use crate::core::project::envelope::GainEnvelope;
@@ -123,8 +124,8 @@ impl WaveformEdits {
     }
 }
 
-fn unity_gain() -> f32 {
-    1.0
+fn unity_gain() -> Linear<f32> {
+    Linear::UNITY
 }
 
 /// Beats detected in a waveform, in seconds from the start of the original audio.
@@ -155,7 +156,7 @@ pub struct EditedWaveform {
     pub buffer: Option<Arc<Mmap>>,
     /// Playback gain of the render: `1 / peak` when normalizing, else 1.0.
     #[serde(skip, default = "unity_gain")]
-    pub gain: f32,
+    pub gain: Linear<f32>,
 }
 
 impl Default for EditedWaveform {
@@ -163,7 +164,7 @@ impl Default for EditedWaveform {
         Self {
             edits: WaveformEdits::default(),
             buffer: None,
-            gain: 1.0,
+            gain: Linear::UNITY,
         }
     }
 }
@@ -342,10 +343,10 @@ impl AudioWaveform {
     }
 
     /// Gain to play the active buffer at: the render's normalization gain, else 1.0.
-    pub fn playback_gain(&self) -> f32 {
+    pub fn playback_gain(&self) -> Linear<f32> {
         match (&self.edited, self.rendered_buffer()) {
             (Some(edited), Some(_)) => edited.gain,
-            _ => 1.0,
+            _ => Linear::UNITY,
         }
     }
 
@@ -508,7 +509,7 @@ mod tests {
 
     use memmap2::{Mmap, MmapOptions};
 
-    use super::{AudioSampleMode, AudioWaveform, EditedWaveform, WaveformEdits};
+    use super::{AudioSampleMode, AudioWaveform, EditedWaveform, Linear, WaveformEdits};
 
     fn mono(frames: usize) -> Arc<Mmap> {
         let samples: Vec<f32> = (0..frames).map(|frame| frame as f32).collect();
@@ -536,7 +537,7 @@ mod tests {
                     ..WaveformEdits::default()
                 },
                 buffer: rendered.map(mono),
-                gain: 1.0,
+                gain: Linear::UNITY,
             }),
             ..waveform(frames)
         }

@@ -396,6 +396,7 @@ mod test {
         },
         shared::id::ClipId,
     };
+    use karbeat_utils::audio::Linear;
     use std::{
         fs::{create_dir, read, read_dir, remove_file, write},
         io::{Read, Write},
@@ -913,7 +914,7 @@ mod test {
         let clip_envelope = GainEnvelope {
             points: vec![EnvelopePoint {
                 position: 100,
-                gain: 0.5,
+                gain: Linear::new(0.5),
                 ..EnvelopePoint::default()
             }],
             ..GainEnvelope::default()

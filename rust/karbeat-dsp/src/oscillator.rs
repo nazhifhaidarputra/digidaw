@@ -9,6 +9,7 @@ use std::f64::consts::TAU;
 
 // Import your universal parameter types and macros
 use karbeat_macros::{EnumParam, karbeat_plugin};
+use karbeat_plugin_types::Linear;
 
 // ============================================================================
 // WAVEFORM ENUM
@@ -79,7 +80,7 @@ pub struct Oscillator {
         default = 1.0,
         step = 0.01
     )]
-    pub mix: f32,
+    pub mix: Linear<f32>,
 
     #[param(
         id = "pulse_width",
@@ -128,7 +129,7 @@ impl Oscillator {
         filter_state: &mut f64,
     ) {
         let current_mix = self.mix.get();
-        if current_mix <= 0.0 || out_block.is_empty() {
+        if current_mix <= Linear::SILENCE || out_block.is_empty() {
             return;
         }
 
@@ -153,7 +154,7 @@ impl Oscillator {
             // Apply the anti-aliasing safety net filter
             *filter_state = a0 * raw_sample + b1 * (*filter_state);
 
-            let final_sample = (*filter_state * (current_mix as f64)) as f32;
+            let final_sample = (*filter_state * Linear::<f64>::from(current_mix)) as f32;
 
             // Apply the sample to every channel in the frame (Mono = 1 loop, Stereo = 2 loops)
             for ch in frame.iter_mut() {
@@ -181,7 +182,7 @@ impl Oscillator {
         filter_state: &mut f64,
     ) {
         let current_mix = self.mix.get();
-        if current_mix <= 0.0 || out_block.is_empty() {
+        if current_mix <= Linear::SILENCE || out_block.is_empty() {
             return;
         }
 
@@ -216,7 +217,7 @@ impl Oscillator {
             // Apply the anti-aliasing safety net filter
             *filter_state = a0 * raw_sample + b1 * (*filter_state);
 
-            let final_sample = (*filter_state * (current_mix as f64)) as f32;
+            let final_sample = (*filter_state * Linear::<f64>::from(current_mix)) as f32;
 
             // Apply to all channels in the frame
             for ch in out_frame.iter_mut() {

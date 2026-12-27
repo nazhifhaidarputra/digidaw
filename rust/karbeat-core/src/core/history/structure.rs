@@ -6,7 +6,7 @@
 
 use std::mem::{replace, swap, take};
 
-use karbeat_utils::color::Color;
+use karbeat_utils::{audio::Db, color::Color};
 
 use super::{
     EngineSync, HistoryError, PluginSync,
@@ -98,7 +98,7 @@ impl InParts for GeneratorInstance {
 /// Fader, pan, and switches of a channel.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ChannelValues {
-    volume: f32,
+    volume: Db<f32>,
     pan: f32,
     mute: bool,
     solo: bool,

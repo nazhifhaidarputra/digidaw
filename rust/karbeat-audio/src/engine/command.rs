@@ -20,6 +20,7 @@ use hashbrown::{HashMap, HashSet};
 use karbeat_core::core::project::clip::ClipTimeUnit;
 use karbeat_core::core::project::*;
 use karbeat_plugin_api::types::ProcessingMode;
+use karbeat_utils::audio::Linear;
 use std::mem::swap;
 
 impl AudioEngine {
@@ -82,7 +83,7 @@ impl AudioEngine {
                 self.voices.preview_voices.clear();
                 self.voices
                     .preview_voices
-                    .push(PreviewVoice::new(waveform, 1.0));
+                    .push(PreviewVoice::new(waveform, Linear::UNITY));
             }
             AudioCommand::PlayPreview {
                 waveform,
@@ -91,7 +92,11 @@ impl AudioEngine {
                 self.voices.preview_voices.clear();
                 self.voices
                     .preview_voices
-                    .push(PreviewVoice::with_frame_limit(waveform, 1.0, max_frames));
+                    .push(PreviewVoice::with_frame_limit(
+                        waveform,
+                        Linear::UNITY,
+                        max_frames,
+                    ));
             }
             AudioCommand::StopAllPreviews => self.voices.preview_voices.clear(),
             AudioCommand::SetPlaying(val) => {

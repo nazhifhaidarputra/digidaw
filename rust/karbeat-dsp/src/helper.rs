@@ -3,36 +3,8 @@
 //! This module provides common, highly-optimized helper functions for audio synthesis,
 //! effects processing, and general digital signal processing (DSP) tasks.
 
+use karbeat_plugin_types::Db;
 use std::f64::consts::FRAC_PI_2;
-
-// ============================================================================
-// Amplitude & Power Conversions
-// ============================================================================
-
-/// Converts a linear amplitude value to decibels (dB).
-/// Clamps the input to `1e-6` to prevent `log10(0)` undefined behavior.
-#[inline]
-pub fn linear_to_db(linear: f64) -> f64 {
-    20.0 * linear.max(1e-6).log10()
-}
-
-/// Converts a linear amplitude value to decibels (dB) for `f32`.
-#[inline]
-pub fn linear_to_db_f32(linear: f32) -> f32 {
-    20.0 * linear.max(1e-6).log10()
-}
-
-/// Converts a decibel (dB) value to linear amplitude.
-#[inline]
-pub fn db_to_linear(db: f64) -> f64 {
-    10.0_f64.powf(db / 20.0)
-}
-
-/// Converts a decibel (dB) value to linear amplitude for `f32`.
-#[inline]
-pub fn db_to_linear_f32(db: f32) -> f32 {
-    10.0_f32.powf(db / 20.0)
-}
 
 // ============================================================================
 // Frequency & Pitch Conversions
@@ -97,33 +69,38 @@ pub fn soft_clip_poly(sample: f64) -> f64 {
 // Dynamics & Compression
 // ============================================================================
 
-/// Calculates the gain reduction (in dB) for a compressor.
-/// Returns a positive dB value representing how much to attenuate the signal.
+/// How much a compressor turns a signal down: 0 dB or a positive amount.
 ///
-/// - `level_db`: Current input level in dB
-/// - `threshold_db`: Compression threshold in dB
-/// - `ratio`: Compression ratio (e.g., 4.0 for 4:1)
-/// - `knee_db`: Width of the soft knee in dB (use 0.0 for hard knee)
+/// - `level`: current input level
+/// - `threshold`: level compression starts at
+/// - `ratio`: compression ratio (e.g., 4.0 for 4:1)
+/// - `knee`: width of the soft knee (use 0 dB for a hard knee)
 #[inline]
 pub fn compressor_gain_reduction(
-    level_db: f64,
-    threshold_db: f64,
+    level: Db<f64>,
+    threshold: Db<f64>,
     ratio: f64,
-    knee_db: f64,
-) -> f64 {
-    let half_knee = knee_db / 2.0;
-    let knee_start = threshold_db - half_knee;
-    let knee_end = threshold_db + half_knee;
+    knee: Db<f64>,
+) -> Db<f64> {
+    knee_overshoot(level - threshold, knee) * (1.0 - 1.0 / ratio)
+}
 
-    if level_db <= knee_start {
-        0.0 // No compression
-    } else if level_db >= knee_end {
-        // Hard knee compression above the knee
-        (level_db - threshold_db) * (1.0 - 1.0 / ratio)
+/// How far a level counts as past a threshold, given its plain `distance` past it.
+///
+/// The knee bends the corner: it starts half its width early, so the overshoot grows
+/// gradually instead of all at once.
+#[inline]
+pub fn knee_overshoot(distance: Db<f64>, knee: Db<f64>) -> Db<f64> {
+    let half_knee = knee / 2.0;
+
+    if distance <= -half_knee {
+        Db::UNITY
+    } else if distance >= half_knee {
+        distance
     } else {
-        // Soft knee quadratic curve
-        let x = level_db - threshold_db + half_knee;
-        (x * x) / (2.0 * knee_db) * (1.0 - 1.0 / ratio)
+        let into_knee = (distance + half_knee).get();
+
+        Db::new(into_knee * into_knee / (2.0 * knee.get()))
     }
 }
 
@@ -194,11 +171,22 @@ mod tests {
     use std::f64::consts::SQRT_2;
 
     #[test]
-    fn test_db_conversions() {
-        assert!((linear_to_db(1.0) - 0.0).abs() < 1e-5);
-        assert!((linear_to_db(0.5) - (-6.0205)).abs() < 1e-3);
-        assert!((db_to_linear(0.0) - 1.0).abs() < 1e-5);
-        assert!((db_to_linear(-6.0205) - 0.5).abs() < 1e-3);
+    fn gain_reduction_follows_the_ratio_above_the_threshold() {
+        let reduction =
+            |level| compressor_gain_reduction(Db::new(level), Db::new(-20.0), 4.0, Db::UNITY).get();
+
+        // 10 dB over at 4:1 leaves 2.5 dB over, so 7.5 dB are taken away.
+        assert!((reduction(-10.0) - 7.5).abs() < 1e-12);
+        assert!(reduction(-30.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_soft_knee_joins_both_sides_smoothly() {
+        let overshoot = |distance| knee_overshoot(Db::new(distance), Db::new(6.0)).get();
+
+        assert!(overshoot(-3.0).abs() < 1e-12);
+        assert!((overshoot(0.0) - 0.75).abs() < 1e-12);
+        assert!((overshoot(3.0) - 3.0).abs() < 1e-12);
     }
 
     #[test]

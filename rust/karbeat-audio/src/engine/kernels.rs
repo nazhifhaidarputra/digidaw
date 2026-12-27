@@ -1,14 +1,13 @@
 //! Sample loops of the block pipeline: eight lanes at a time with scalar remainders.
 
-use karbeat_plugin_types::{Param, SmoothableParam};
-use rodio::math::db_to_linear;
+use karbeat_plugin_types::{Db, Linear, Param, SmoothableParam};
 use std::f32::consts::LN_10;
 use wide::f32x8;
 
 /// Adds `src * gain` to `dst`.
 #[inline]
-pub fn mix_gain(dst: &mut [f32], src: &[f32], gain: f32) {
-    let gain_v = f32x8::splat(gain);
+pub fn mix_gain(dst: &mut [f32], src: &[f32], gain: Linear<f32>) {
+    let gain_v = f32x8::splat(gain.get());
     let (dst_chunks, dst_rest) = dst.as_chunks_mut::<8>();
     let (src_chunks, src_rest) = src.as_chunks::<8>();
     for (dst, src) in dst_chunks.iter_mut().zip(src_chunks) {
@@ -21,21 +20,25 @@ pub fn mix_gain(dst: &mut [f32], src: &[f32], gain: f32) {
 
 /// Largest absolute value among the finite samples of `buffer`.
 #[inline]
-pub fn finite_peak(buffer: &[f32]) -> f32 {
+pub fn finite_peak(buffer: &[f32]) -> Linear<f32> {
     let (chunks, rest) = buffer.as_chunks::<8>();
     let mut peak_v = f32x8::ZERO;
     for chunk in chunks {
         peak_v = peak_v.fast_max(finite_abs(f32x8::new(*chunk)));
     }
-    rest.iter()
-        .fold(reduce_max(peak_v), |peak, sample| fold_peak(peak, *sample))
+    let peak = rest
+        .iter()
+        .fold(reduce_max(peak_v), |peak, sample| fold_peak(peak, *sample));
+
+    Linear::new(peak)
 }
 
 /// Scales interleaved stereo `buffer` by one gain per channel and returns the largest
 /// absolute value among the finite results.
 #[inline]
-pub fn scale_stereo_peak(buffer: &mut [f32], left: f32, right: f32) -> f32 {
-    let gains = f32x8::new([left, right, left, right, left, right, left, right]);
+pub fn scale_stereo_peak(buffer: &mut [f32], left: Linear<f32>, right: Linear<f32>) -> Linear<f32> {
+    let (l, r) = (left.get(), right.get());
+    let gains = f32x8::new([l, r, l, r, l, r, l, r]);
     let (chunks, rest) = buffer.as_chunks_mut::<8>();
     let mut peak_v = f32x8::ZERO;
     for chunk in chunks {
@@ -49,32 +52,32 @@ pub fn scale_stereo_peak(buffer: &mut [f32], left: f32, right: f32) -> f32 {
         *right_sample *= right;
         peak = fold_peak(fold_peak(peak, *left_sample), *right_sample);
     }
-    peak
+    Linear::new(peak)
 }
 
 /// Applies a fader and equal-power pan to interleaved `buffer` and returns the largest
 /// absolute value among the finite results.
 ///
-/// A settled fader is one multiply per sample. While volume (in decibels) or pan is still
+/// A settled fader is one multiply per sample. While volume or pan is still
 /// smoothing, both advance every frame; stereo converts them to channel gains eight frames
 /// at a time. Other channel counts apply volume to the first channel of each frame only.
 #[inline]
 pub fn apply_fader(
     buffer: &mut [f32],
     channels: usize,
-    volume: &mut Param<f32>,
+    volume: &mut Param<Db<f32>>,
     pan: &mut Param<f32>,
-) -> f32 {
+) -> Linear<f32> {
     if channels != 2 {
         for frame in buffer.chunks_exact_mut(channels.max(1)) {
             if let Some(sample) = frame.first_mut() {
-                *sample *= linear_gain(volume.next_smoothed());
+                *sample *= fader_gain(volume.next_smoothed());
             }
         }
         return finite_peak(buffer);
     }
     if volume.smoother.is_settled() && pan.smoother.is_settled() {
-        let (left, right) = stereo_gains(volume.smoother.current(), pan.smoother.current());
+        let (left, right) = stereo_gains(volume.smoothed(), pan.smoothed());
         return scale_stereo_peak(buffer, left, right);
     }
 
@@ -90,8 +93,8 @@ pub fn apply_fader(
             decibels.iter_mut().zip(&mut audible).zip(&mut position)
         {
             let level = volume.next_smoothed();
-            *decibels = level as f32;
-            if level <= -100.0 {
+            *decibels = level.to_f32().get();
+            if level <= FADER_SILENCE {
                 *audible = 0.0;
             }
             *position = (pan.next_smoothed() as f32 + 1.0) * 0.5;
@@ -117,25 +120,32 @@ pub fn apply_fader(
         *right_sample *= right;
         peak = fold_peak(fold_peak(peak, *left_sample), *right_sample);
     }
-    peak
+    Linear::new(peak)
 }
 
-/// Linear gain of a fader level in decibels; -100 dB and below is silence.
+/// Fader level from which on down a channel is silent.
+const FADER_SILENCE: Db<f64> = Db::new(-100.0);
+
+/// Gain of a fader at `level`, which is silent at the bottom of its range.
 #[inline(always)]
-fn linear_gain(decibels: f64) -> f32 {
-    if decibels <= -100.0 {
-        0.0
+fn fader_gain(level: Db<f64>) -> Linear<f32> {
+    if level <= FADER_SILENCE {
+        Linear::SILENCE
     } else {
-        db_to_linear(decibels as f32)
+        level.to_f32().to_linear()
     }
 }
 
-/// Equal-power channel gains for a fader level in decibels and a pan in -1.0..=1.0.
+/// Equal-power channel gains for a fader level and a pan in -1.0..=1.0.
 #[inline(always)]
-fn stereo_gains(decibels: f64, pan: f64) -> (f32, f32) {
-    let gain = linear_gain(decibels);
+fn stereo_gains(level: Db<f64>, pan: f64) -> (Linear<f32>, Linear<f32>) {
+    let gain = fader_gain(level);
     let position = (pan as f32 + 1.0) * 0.5;
-    ((1.0 - position).sqrt() * gain, position.sqrt() * gain)
+
+    (
+        Linear::new((1.0 - position).sqrt()) * gain,
+        Linear::new(position.sqrt()) * gain,
+    )
 }
 
 #[inline(always)]
@@ -178,12 +188,20 @@ mod tests {
     }
 
     /// Fader the way a mixer channel builds it, moving from `from` toward `to`.
-    fn fader(from: (f32, f32), to: (f32, f32)) -> (Param<f32>, Param<f32>) {
-        let mut volume = Param::new_f32(1, "Volume", "", from.0, -100.0, 6.0, 0.1);
+    fn fader(from: (f32, f32), to: (f32, f32)) -> (Param<Db<f32>>, Param<f32>) {
+        let mut volume = Param::new_continuous(
+            1,
+            "Volume",
+            "",
+            Db::new(from.0),
+            Db::new(-100.0),
+            Db::new(6.0),
+            Db::new(0.1),
+        );
         let mut pan = Param::new_f32(2, "Pan", "", from.1, -1.0, 1.0, 0.01);
         volume.set_smoothing_time(0.015, 48_000.0);
         pan.set_smoothing_time(0.015, 48_000.0);
-        volume.set_base(to.0);
+        volume.set_base(Db::new(to.0));
         pan.set_base(to.1);
         (volume, pan)
     }
@@ -196,7 +214,7 @@ mod tests {
             let start = random.samples(length);
 
             let mut mixed = start.clone();
-            mix_gain(&mut mixed, &source, 0.37);
+            mix_gain(&mut mixed, &source, Linear::new(0.37));
             let expected: Vec<f32> = start
                 .iter()
                 .zip(&source)
@@ -223,7 +241,7 @@ mod tests {
                 .iter()
                 .filter(|sample| sample.is_finite())
                 .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
-            assert_eq!(finite_peak(&buffer), expected, "length {length}");
+            assert_eq!(finite_peak(&buffer).get(), expected, "length {length}");
         }
     }
 
@@ -233,7 +251,7 @@ mod tests {
         for frames in 0..=33 {
             let start = random.samples(frames * 2);
             let (mut volume, mut pan) = fader((-6.0, 0.3), (-6.0, 0.3));
-            let (left, right) = stereo_gains(-6.0, f64::from(0.3_f32));
+            let (left, right) = stereo_gains(Db::new(-6.0), f64::from(0.3_f32));
             let mut buffer = start.clone();
             let peak = apply_fader(&mut buffer, 2, &mut volume, &mut pan);
             let expected: Vec<f32> = start
@@ -290,8 +308,8 @@ mod tests {
         let (mut volume, mut pan) = fader((-6.0, 0.5), (-6.0, 0.5));
         let mut buffer = vec![1.0_f32; 9];
         let peak = apply_fader(&mut buffer, 3, &mut volume, &mut pan);
-        let gain = linear_gain(-6.0);
+        let gain = fader_gain(Db::new(-6.0)).get();
         assert_eq!(buffer, [gain, 1.0, 1.0, gain, 1.0, 1.0, gain, 1.0, 1.0]);
-        assert_eq!(peak, 1.0);
+        assert_eq!(peak, Linear::UNITY);
     }
 }

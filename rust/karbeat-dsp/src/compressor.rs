@@ -10,7 +10,25 @@
 )]
 
 use karbeat_macros::{EnumParam, karbeat_plugin};
+use karbeat_plugin_types::{Db, Linear};
 use serde::{Deserialize, Serialize};
+
+use crate::helper::{compressor_gain_reduction, knee_overshoot};
+
+/// Level the detectors read silence as.
+const DETECTOR_FLOOR: Db<f64> = Db::new(-120.0);
+
+/// Peak level of one detector sample.
+#[inline(always)]
+fn detect_level(sample: f64) -> Db<f64> {
+    Linear::new(sample.abs()).to_db(DETECTOR_FLOOR)
+}
+
+/// Moves a gain reduction towards `target`, keeping `coefficient` of the old one.
+#[inline(always)]
+fn smooth_reduction(current: Db<f64>, target: Db<f64>, coefficient: f64) -> Db<f64> {
+    current * coefficient + target * (1.0 - coefficient)
+}
 
 /// Standard compressor DSP Module with lookahead delay
 #[derive(Clone)]
@@ -40,10 +58,11 @@ pub struct Compressor {
         id = "threshold",
         name = "Threshold",
         default = 0.0,
+        min = -80.0,
         max = 24.0,
         step = 0.1
     )]
-    pub threshold: f64, // In dB
+    pub threshold: Db<f64>,
     #[param(
         id = "delay",
         name = "Delay",
@@ -54,7 +73,7 @@ pub struct Compressor {
     )]
     pub delay_ms: i32, // Lookahead delay
     #[param(id = "knee", name = "Knee", default = 0.0, max = 24.0, step = 0.1)]
-    pub knee: f64, // In dB
+    pub knee: Db<f64>,
     #[param(
         id = "makeup_gain",
         name = "MakeUp Gain",
@@ -62,9 +81,9 @@ pub struct Compressor {
         max = 24.0,
         step = 0.1
     )]
-    pub makeup_gain_db: f64, // In dB
+    pub makeup_gain_db: Db<f64>,
     #[param(id = "wet_mix", name = "Wet Mix", default = 0.0, max = 1.0, step = 0.1)]
-    pub wet_mix: f64, // 0.0 to 1.0
+    pub wet_mix: Linear<f64>,
 
     #[param(
         id = "dry_mix",
@@ -74,10 +93,10 @@ pub struct Compressor {
         max = 1.0,
         step = 0.01
     )]
-    pub dry_mix: f64, // 0.0 to 1.0
+    pub dry_mix: Linear<f64>,
 
     sample_rate: f64,
-    envelope_db: f64,       // Tracks the smoothed gain reduction
+    envelope_db: Db<f64>,   // Tracks the smoothed gain reduction
     delay_buffer: Vec<f64>, // Ring buffer for lookahead
     delay_index: usize,
 }
@@ -85,7 +104,7 @@ pub struct Compressor {
 impl Compressor {
     pub fn prepare(&mut self, sample_rate: f64) {
         self.sample_rate = sample_rate;
-        self.envelope_db = 0.0;
+        self.envelope_db = Db::UNITY;
         self.update_delay_buffer();
     }
 
@@ -121,28 +140,9 @@ impl Compressor {
         let wet_mix = self.wet_mix.get();
         let dry_mix = self.dry_mix.get();
 
-        let input_abs = input_f64.abs();
-        let input_db = if input_abs > 1e-6 {
-            20.0 * input_abs.log10()
-        } else {
-            -120.0
-        };
+        let input_db = detect_level(input_f64);
 
-        let overshoot = if knee > 0.0
-            && input_db > (threshold - knee / 2.0)
-            && input_db < (threshold + knee / 2.0)
-        {
-            // Inside the soft knee region (quadratic interpolation)
-            (input_db - threshold + knee / 2.0).powi(2) / (2.0 * knee)
-        } else if input_db > threshold {
-            // Above the knee
-            input_db - threshold
-        } else {
-            // Below the threshold
-            0.0
-        };
-
-        let gain_reduction_target_db = overshoot * (1.0 - 1.0 / ratio);
+        let gain_reduction_target_db = compressor_gain_reduction(input_db, threshold, ratio, knee);
 
         let attack_coef = (-1.0 / (attack_ms * 0.001 * self.sample_rate)).exp();
         let release_coef = (-1.0 / (release_ms * 0.001 * self.sample_rate)).exp();
@@ -150,11 +150,11 @@ impl Compressor {
         if gain_reduction_target_db > self.envelope_db {
             // Attack phase (compressing more)
             self.envelope_db =
-                attack_coef * self.envelope_db + (1.0 - attack_coef) * gain_reduction_target_db;
+                smooth_reduction(self.envelope_db, gain_reduction_target_db, attack_coef);
         } else {
             // Release phase (compressing less)
             self.envelope_db =
-                release_coef * self.envelope_db + (1.0 - release_coef) * gain_reduction_target_db;
+                smooth_reduction(self.envelope_db, gain_reduction_target_db, release_coef);
         }
 
         let delayed_sample = if self.delay_buffer.is_empty() {
@@ -166,8 +166,8 @@ impl Compressor {
             out
         };
 
-        let linear_gain = 10.0_f64.powf((-self.envelope_db + makeup_gain) / 20.0);
-        let out = delayed_sample * (dry_mix + (wet_mix * linear_gain));
+        let linear_gain = (makeup_gain - self.envelope_db).to_linear();
+        let out = delayed_sample * dry_mix + delayed_sample * (wet_mix * linear_gain);
 
         out as f32
     }
@@ -209,7 +209,7 @@ pub struct SidechainCompressor {
     pub ratio: f64,
 
     #[param(id = "threshold", name = "Threshold", default = -18.0, min = -60.0, max = 0.0, step = 0.1)]
-    pub threshold: f64, // In dB
+    pub threshold: Db<f64>,
 
     #[param(
         id = "delay",
@@ -229,7 +229,7 @@ pub struct SidechainCompressor {
         max = 24.0,
         step = 0.1
     )]
-    pub knee: f64, // In dB
+    pub knee: Db<f64>,
 
     #[param(
         id = "makeup_gain",
@@ -239,7 +239,7 @@ pub struct SidechainCompressor {
         max = 24.0,
         step = 0.1,
     )]
-    pub makeup_gain_db: f64, // In dB
+    pub makeup_gain_db: Db<f64>,
 
     #[param(
         id = "wet_mix",
@@ -249,7 +249,7 @@ pub struct SidechainCompressor {
         max = 1.0,
         step = 0.01
     )]
-    pub wet_mix: f64, // 0.0 to 1.0
+    pub wet_mix: Linear<f64>,
 
     #[param(
         id = "dry_mix",
@@ -259,10 +259,10 @@ pub struct SidechainCompressor {
         max = 1.0,
         step = 0.01
     )]
-    pub dry_mix: f64, // 0.0 to 1.0
+    pub dry_mix: Linear<f64>,
 
     sample_rate: f64,
-    envelope_db: f64,       // Tracks the smoothed gain reduction
+    envelope_db: Db<f64>,   // Tracks the smoothed gain reduction
     delay_buffer: Vec<f64>, // Ring buffer for lookahead (stores main input)
     delay_index: usize,
     delay_samples: usize,
@@ -282,7 +282,7 @@ impl Default for SidechainCompressor {
 impl SidechainCompressor {
     pub fn prepare(&mut self, sample_rate: f64) {
         self.sample_rate = sample_rate;
-        self.envelope_db = 0.0;
+        self.envelope_db = Db::UNITY;
         self.cached_attack_ms = 0;
         self.cached_release_ms = 0;
         self.cached_delay_ms = -1;
@@ -335,37 +335,26 @@ impl SidechainCompressor {
         let dry_mix = self.dry_mix.get();
 
         // Level Detection (Peak) -> DRIVEN BY SIDECHAIN INPUT
-        let sc_abs = sc_f64.abs();
-        let sc_db = if sc_abs > 1e-6 {
-            20.0 * sc_abs.log10()
-        } else {
-            -120.0
-        };
+        let sc_db = detect_level(sc_f64);
 
         // Gain Computer (Soft Knee)
-        let overshoot =
-            if knee > 0.0 && sc_db > (threshold - knee / 2.0) && sc_db < (threshold + knee / 2.0) {
-                // Inside the soft knee region (quadratic interpolation)
-                (sc_db - threshold + knee / 2.0).powi(2) / (2.0 * knee)
-            } else if sc_db > threshold {
-                // Above the knee
-                sc_db - threshold
-            } else {
-                // Below the threshold
-                0.0
-            };
-
-        let gain_reduction_target_db = overshoot * (1.0 - 1.0 / ratio);
+        let gain_reduction_target_db = compressor_gain_reduction(sc_db, threshold, ratio, knee);
 
         // Envelope Smoothing (Ballistics)
         if gain_reduction_target_db > self.envelope_db {
             // Attack phase (compressing more)
-            self.envelope_db = self.attack_coefficient * self.envelope_db
-                + (1.0 - self.attack_coefficient) * gain_reduction_target_db;
+            self.envelope_db = smooth_reduction(
+                self.envelope_db,
+                gain_reduction_target_db,
+                self.attack_coefficient,
+            );
         } else {
             // Release phase (compressing less)
-            self.envelope_db = self.release_coefficient * self.envelope_db
-                + (1.0 - self.release_coefficient) * gain_reduction_target_db;
+            self.envelope_db = smooth_reduction(
+                self.envelope_db,
+                gain_reduction_target_db,
+                self.release_coefficient,
+            );
         }
 
         // Lookahead Delay Line -> APPLIED TO MAIN INPUT
@@ -380,7 +369,7 @@ impl SidechainCompressor {
 
         // Parallel dry/wet mix. With the defaults (dry = 0, wet = 1), a
         // silent sidechain is transparent instead of doubling the signal.
-        let linear_gain = 10.0_f64.powf((-self.envelope_db + makeup_gain) / 20.0);
+        let linear_gain = (makeup_gain - self.envelope_db).to_linear();
         let dry_signal = delayed_main_sample * dry_mix;
         let wet_signal = delayed_main_sample * linear_gain * wet_mix;
         let out = dry_signal + wet_signal;
@@ -431,7 +420,7 @@ pub struct DynamicsProcessor {
     )]
     pub ratio: f64,
     #[param(id = "threshold", name = "Threshold", default = 0.0, min = -80.0, max = 24.0, step = 0.1)]
-    pub threshold: f64, // In dB
+    pub threshold: Db<f64>,
     #[param(
         id = "delay",
         name = "Delay",
@@ -449,9 +438,9 @@ pub struct DynamicsProcessor {
         max = 24.0,
         step = 0.1
     )]
-    pub knee: f64, // In dB
+    pub knee: Db<f64>,
     #[param(id = "makeup_gain", name = "MakeUp Gain", default = 0.0, min = -24.0, max = 24.0, step = 0.1)]
-    pub makeup_gain_db: f64, // In dB
+    pub makeup_gain_db: Db<f64>,
     #[param(
         id = "wet_mix",
         name = "Wet Mix",
@@ -460,7 +449,7 @@ pub struct DynamicsProcessor {
         max = 1.0,
         step = 0.01
     )]
-    pub wet_mix: f64, // 0.0 to 1.0
+    pub wet_mix: Linear<f64>,
 
     #[param(
         id = "dry_mix",
@@ -470,10 +459,10 @@ pub struct DynamicsProcessor {
         max = 1.0,
         step = 0.01
     )]
-    pub dry_mix: f64, // 0.0 to 1.0
+    pub dry_mix: Linear<f64>,
 
     sample_rate: f64,
-    envelope_db: f64, // Tracks the smoothed gain reduction (positive value = reduction)
+    envelope_db: Db<f64>, // Tracks the smoothed gain reduction (positive value = reduction)
     delay_buffer: Vec<f64>, // Ring buffer for lookahead (stores main input)
     delay_index: usize,
 }
@@ -481,7 +470,7 @@ pub struct DynamicsProcessor {
 impl DynamicsProcessor {
     pub fn prepare(&mut self, sample_rate: f64) {
         self.sample_rate = sample_rate;
-        self.envelope_db = 0.0;
+        self.envelope_db = Db::UNITY;
         self.update_delay_buffer();
     }
 
@@ -519,50 +508,17 @@ impl DynamicsProcessor {
         let mode = self.mode.get();
 
         // Level Detection (Peak)
-        let det_abs = det_f64.abs();
-        let det_db = if det_abs > 1e-6 {
-            20.0 * det_abs.log10()
-        } else {
-            -120.0
-        };
+        let det_db = detect_level(det_f64);
 
         // Gain Computer
-        let lower_knee = threshold - knee / 2.0;
-        let upper_knee = threshold + knee / 2.0;
-
         let gain_reduction_target_db = match mode {
-            DynamicsMode::Compressor => {
-                let overshoot = if knee > 0.0 && det_db > lower_knee && det_db < upper_knee {
-                    (det_db - lower_knee).powi(2) / (2.0 * knee)
-                } else if det_db > threshold {
-                    det_db - threshold
-                } else {
-                    0.0
-                };
-                overshoot * (1.0 - 1.0 / ratio)
-            }
+            DynamicsMode::Compressor => compressor_gain_reduction(det_db, threshold, ratio, knee),
+            // Ratio 2.0 pushes each dB below the threshold down an EXTRA 1 dB.
             DynamicsMode::DownwardExpander => {
-                let undershoot = if knee > 0.0 && det_db < upper_knee && det_db > lower_knee {
-                    (upper_knee - det_db).powi(2) / (2.0 * knee)
-                } else if det_db < threshold {
-                    threshold - det_db
-                } else {
-                    0.0
-                };
-                // Example: Ratio 2.0 means for every 1dB below threshold, we push it down an EXTRA 1dB.
-                undershoot * (ratio - 1.0)
+                knee_overshoot(threshold - det_db, knee) * (ratio - 1.0)
             }
-            DynamicsMode::NoiseGate => {
-                let undershoot = if knee > 0.0 && det_db < upper_knee && det_db > lower_knee {
-                    (upper_knee - det_db).powi(2) / (2.0 * knee)
-                } else if det_db < threshold {
-                    threshold - det_db
-                } else {
-                    0.0
-                };
-                // A gate is basically an expander with a massive ratio (e.g., 100:1)
-                undershoot * 100.0
-            }
+            // A gate is basically an expander with a massive ratio (e.g., 100:1)
+            DynamicsMode::NoiseGate => knee_overshoot(threshold - det_db, knee) * 100.0,
         };
 
         // Envelope Smoothing (Ballistics)
@@ -572,11 +528,11 @@ impl DynamicsProcessor {
         if gain_reduction_target_db > self.envelope_db {
             // Attack phase: The envelope is catching up to a higher reduction target
             self.envelope_db =
-                attack_coef * self.envelope_db + (1.0 - attack_coef) * gain_reduction_target_db;
+                smooth_reduction(self.envelope_db, gain_reduction_target_db, attack_coef);
         } else {
             // Release phase: The envelope is dropping back down to a lower reduction target
             self.envelope_db =
-                release_coef * self.envelope_db + (1.0 - release_coef) * gain_reduction_target_db;
+                smooth_reduction(self.envelope_db, gain_reduction_target_db, release_coef);
         }
 
         // Lookahead Delay Line (Applied ONLY to the main signal)
@@ -589,8 +545,8 @@ impl DynamicsProcessor {
             out
         };
 
-        let linear_gain = 10.0_f64.powf((-self.envelope_db + makeup_gain) / 20.0);
-        let out = delayed_main_sample * (dry_mix + (wet_mix * linear_gain));
+        let linear_gain = (makeup_gain - self.envelope_db).to_linear();
+        let out = delayed_main_sample * dry_mix + delayed_main_sample * (wet_mix * linear_gain);
 
         out as f32
     }

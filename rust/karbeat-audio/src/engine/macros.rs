@@ -4,7 +4,7 @@ macro_rules! apply_mix_param {
         match $mix_target {
             MixerChannelParamTarget::Volume => {
                 if let Some(ch) = $channel {
-                    ch.volume.apply_automation($final_value);
+                    ch.volume.apply_automation_from_f64(f64::from($final_value));
                 }
             }
             MixerChannelParamTarget::Pan => {

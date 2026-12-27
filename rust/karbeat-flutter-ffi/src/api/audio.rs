@@ -254,7 +254,7 @@ impl From<AudioFeedback> for UiAudioFeedback {
                     target_track_id,
                     target_bus_id,
                     is_master,
-                    volume: s.volume,
+                    volume: s.volume.get(),
                     pan: s.pan,
                     mute: s.mute,
                     solo: s.solo,

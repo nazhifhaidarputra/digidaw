@@ -238,7 +238,6 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen>
   Widget _buildEnvelope(BuildContext context) {
     return PluginSection(
       title: SamplerSpecs.ampEnvAttack.group,
-      hint: tr('plugins-synth-envelope-hint'),
       child: envelopeEditor(context, (
         attack: SamplerSpecs.ampEnvAttack,
         decay: SamplerSpecs.ampEnvDecay,
@@ -286,11 +285,6 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen>
           Text(
             '${tr('source-format-value', {'rate': sample.sampleRate, 'channels': sample.channels})}'
             ' · ${tr('source-duration-value', {'seconds': sample.seconds.toStringAsFixed(2)})}',
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-          ),
-        if (sourceId == null)
-          Text(
-            tr('plugins-sampler-built-in-tone-hint'),
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
           ),
         const SizedBox(width: 8),

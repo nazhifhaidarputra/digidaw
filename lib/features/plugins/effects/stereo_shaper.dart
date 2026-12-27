@@ -70,7 +70,6 @@ class DigidawStereoShaperState
 
     return PluginSection(
       title: tr('plugins-section-stereo-field'),
-      hint: tr('plugins-stereo-field-hint'),
       child: PluginGraph(
         height: 340,
         semanticLabel: tr('plugins-section-stereo-field'),
