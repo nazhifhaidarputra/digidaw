@@ -506,6 +506,13 @@ impl<T: ParamType> Param<T> {
         }
     }
 
+    /// Gives this parameter its own factory default and starts from it. For plugins that share
+    /// a block of parameters, but not its defaults.
+    pub fn set_default(&mut self, value: T) {
+        self.set_base(value);
+        self.default_value = self.base_value;
+    }
+
     /// Sets the base value from a user edit and suspends automation for this parameter.
     pub fn set_base_manual(&mut self, value: T) {
         self.manually_overridden = true;
@@ -1021,6 +1028,17 @@ impl_smoothable_param!(Linear<f64>, Linear<f64>, Linear::new);
 #[cfg(test)]
 mod manual_override_tests {
     use super::*;
+
+    #[test]
+    fn a_new_default_is_also_the_value_to_start_from() {
+        let mut decay = Param::new_f32(1, "Decay", "", 1.0, 0.1, 20.0, 0.1);
+
+        decay.set_default(2.5);
+        assert_eq!(decay.get(), 2.5);
+
+        decay.set_base(8.0);
+        assert_eq!(decay.to_spec().default_value, 2.5);
+    }
 
     #[test]
     fn user_changes_suspend_automation_until_the_override_is_cleared() {

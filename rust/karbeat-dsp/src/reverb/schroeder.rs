@@ -10,7 +10,8 @@
 //!          └─ comb 43.7 ms ─┘
 //! ```
 //!
-//! - The [`FeedbackComb`]s make the sound *fade*: each repeats it, quieter every time.
+//! - The [`FeedbackComb`]s make the sound *fade*: each repeats it, quieter and duller every
+//!   time.
 //! - The [`SchroederAllpass`]es make it *dense*: each turns one echo into many, without
 //!   changing the balance of low and high frequencies in the long run.
 
@@ -24,8 +25,12 @@
 )]
 
 use karbeat_macros::karbeat_plugin;
-use karbeat_plugin_types::{Db, Linear, SmoothableParam};
+use karbeat_plugin_types::{Linear, SmoothableParam};
 
+use super::{
+    filters::{OnePole, gain_per_trip},
+    next_prime,
+};
 use crate::delay::DelayLine;
 
 /// Comb delays from Schroeder's design, long enough to be heard as a room's reflections.
@@ -40,23 +45,27 @@ const ALLPASS_GAIN: Linear<f64> = Linear::new(0.7);
 /// Extra delay of each further channel, so left and right differ and sound wide.
 const STEREO_SPREAD_SAMPLES: usize = 23;
 
-/// How far the reverb falls within the decay time. This is what "RT60" means.
-const DECAY_AMOUNT: Db<f64> = Db::new(-60.0);
-
 const PARAMETER_SMOOTHING_SECONDS: f64 = 0.01;
 
-// ▱▱▱▱▱ Building blocks ▱▱▱▱▱
+// =====================================
+// Building blocks
+// =====================================
 
 /// An echo that repeats forever, quieter each time: `y[n] = x[n] + g * y[n - M]`.
 ///
 /// With M = 1 this is the plain one-pole filter. A longer delay spreads its decay out into
 /// separate echoes, M samples apart.
+///
+/// A low-pass filter in the loop makes every echo duller than the one before, as air and walls
+/// do. Without it the highs ring on as long as the lows, which sounds like metal.
 #[derive(Clone, Debug)]
 pub struct FeedbackComb {
     delay: DelayLine,
 
     /// Gain of one trip around the loop. It has to stay below 1.0, or the echoes grow.
     gain: Linear<f64>,
+
+    low_pass: OnePole,
 }
 
 impl FeedbackComb {
@@ -65,6 +74,7 @@ impl FeedbackComb {
         Self {
             delay: DelayLine::new(delay_samples),
             gain: Linear::SILENCE,
+            low_pass: OnePole::default(),
         }
     }
 
@@ -73,15 +83,22 @@ impl FeedbackComb {
     /// One trip around the loop takes M samples, so it has to lose `M / decay_samples` of the
     /// 60 dB. A longer comb therefore gets a lower gain, and all combs fade together.
     pub fn set_decay(&mut self, decay_samples: f64) {
-        let loss_per_trip = DECAY_AMOUNT * (self.delay.len() as f64 / decay_samples);
+        self.gain = gain_per_trip(self.delay.len() as f64, decay_samples);
+    }
 
-        self.gain = loss_per_trip.to_linear();
+    /// Makes the echoes fade twice as fast at `hertz`, and faster still above it. Call it after
+    /// [`Self::set_decay`], which it depends on. [`MAX_DAMPING_HZ`] switches it off.
+    ///
+    /// [`MAX_DAMPING_HZ`]: super::MAX_DAMPING_HZ
+    pub fn set_damping(&mut self, hertz: f64, sample_rate: f64) {
+        self.low_pass.set_damping(hertz, self.gain, sample_rate);
     }
 
     /// Filters one sample.
     #[inline]
     pub fn process(&mut self, input: f64) -> f64 {
-        let output = input + self.delay.read() * self.gain;
+        let echo = self.low_pass.process(self.delay.read());
+        let output = input + echo * self.gain;
 
         // The output goes back in, not the input: that is what makes an echo echo again.
         self.delay.write(output);
@@ -92,6 +109,7 @@ impl FeedbackComb {
     /// Clears the echoes without allocating.
     pub fn reset(&mut self) {
         self.delay.reset();
+        self.low_pass.reset();
     }
 }
 
@@ -118,6 +136,11 @@ impl SchroederAllpass {
         }
     }
 
+    /// Changes how dense the echoes get. It has to stay below 1.0.
+    pub fn set_gain(&mut self, gain: Linear<f64>) {
+        self.gain = gain;
+    }
+
     /// Filters one sample.
     #[inline]
     pub fn process(&mut self, input: f64) -> f64 {
@@ -135,7 +158,9 @@ impl SchroederAllpass {
     }
 }
 
-// ▱▱▱▱▱ One channel ▱▱▱▱▱
+// =====================================
+// One channel
+// =====================================
 
 /// The complete reverb of one channel: four combs side by side, then two allpasses in a row.
 #[derive(Clone, Debug)]
@@ -160,9 +185,10 @@ impl SchroederChannel {
         }
     }
 
-    fn set_decay(&mut self, decay_samples: f64) {
+    fn set_decay(&mut self, settings: AppliedDecay, sample_rate: f64) {
         for comb in &mut self.combs {
-            comb.set_decay(decay_samples);
+            comb.set_decay(settings.seconds * sample_rate);
+            comb.set_damping(settings.damping_hz, sample_rate);
         }
     }
 
@@ -184,21 +210,9 @@ impl SchroederChannel {
     }
 }
 
-/// The first prime number from `length` upwards.
-///
-/// Two delays that share a divisor put some of their echoes on the same sample, which is heard
-/// as a ringing tone. Different primes share none.
-fn next_prime(length: usize) -> usize {
-    let is_prime = |number: &usize| {
-        (2..)
-            .take_while(|divisor| divisor * divisor <= *number)
-            .all(|divisor| !number.is_multiple_of(divisor))
-    };
-
-    (length.max(2)..).find(is_prime).unwrap_or(length)
-}
-
-// ============== The reverb with its parameters =============
+// =====================================
+// The reverb with its parameters
+// =====================================
 
 /// Dry and wet gain of one frame.
 #[derive(Clone, Copy, Debug)]
@@ -222,6 +236,18 @@ pub struct SchroederReverb {
         step = 0.1
     )]
     pub decay_seconds: f64,
+
+    /// Frequency at which the reverb fades twice as fast. Off at its highest value.
+    #[param(
+        id = "damping",
+        name = "Damping",
+        group = "Reverb",
+        default = 5000.0,
+        min = 500.0,
+        max = 20000.0,
+        step = 10.0
+    )]
+    pub damping_hz: f64,
 
     /// Gain of the input.
     #[param(
@@ -250,8 +276,15 @@ pub struct SchroederReverb {
     sample_rate: f64,
     channels: Vec<SchroederChannel>,
 
-    /// Decay time the combs are set to.
-    applied_decay_seconds: f64,
+    /// What the combs are set to.
+    applied: AppliedDecay,
+}
+
+/// How the combs fade.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct AppliedDecay {
+    seconds: f64,
+    damping_hz: f64,
 }
 
 impl Default for SchroederReverb {
@@ -294,19 +327,25 @@ impl SchroederReverb {
         self.decay_seconds.get() * self.sample_rate * 1.5
     }
 
-    /// Takes over a changed decay time. Call once per block, before its samples.
+    /// Takes over a changed decay time or damping. Call once per block, before its samples.
     pub fn update_parameters(&mut self) {
-        if self.applied_decay_seconds.to_bits() != self.decay_seconds.get().to_bits() {
+        if self.applied != self.wanted_decay() {
             self.apply_decay();
         }
     }
 
+    fn wanted_decay(&self) -> AppliedDecay {
+        AppliedDecay {
+            seconds: self.decay_seconds.get(),
+            damping_hz: self.damping_hz.get(),
+        }
+    }
+
     fn apply_decay(&mut self) {
-        self.applied_decay_seconds = self.decay_seconds.get();
-        let decay_samples = self.applied_decay_seconds * self.sample_rate;
+        self.applied = self.wanted_decay();
 
         for channel in &mut self.channels {
-            channel.set_decay(decay_samples);
+            channel.set_decay(self.applied, self.sample_rate);
         }
     }
 
@@ -331,12 +370,11 @@ impl SchroederReverb {
     }
 }
 
-/// A Room reverb DSP Module
-pub struct RoomReverbModule {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::reverb::MAX_DAMPING_HZ;
+    use karbeat_plugin_types::Db;
 
     const SAMPLE_RATE: f64 = 48_000.0;
 
@@ -351,10 +389,11 @@ mod tests {
         samples.iter().map(|sample| sample * sample).sum()
     }
 
-    /// The reverb alone, without the dry signal.
+    /// The reverb alone, without the dry signal and the damping.
     fn wet_reverb(decay_seconds: f64) -> SchroederReverb {
         let mut reverb = SchroederReverb::default();
         reverb.decay_seconds.set_base(decay_seconds);
+        reverb.damping_hz.set_base(MAX_DAMPING_HZ);
         reverb.dry_mix.set_base(Linear::SILENCE);
         reverb.wet_mix.set_base(Linear::UNITY);
         reverb.prepare(SAMPLE_RATE, 2);
@@ -461,9 +500,19 @@ mod tests {
     }
 
     #[test]
-    fn delay_lengths_share_no_divisors() {
-        assert_eq!(next_prime(1_426), 1_427);
-        assert_eq!(next_prime(1_427), 1_427);
-        assert_eq!(next_prime(0), 2);
+    fn damping_makes_the_highs_fade_before_the_lows() {
+        // What changes from one sample to the next is mostly highs.
+        let brightness_late = |damping_hz: f64| {
+            let mut reverb = wet_reverb(2.0);
+            reverb.damping_hz.set_base(damping_hz);
+            reverb.update_parameters();
+
+            let response = reverb_response(&mut reverb, 0, 1.0);
+            let late = &response[24_000..];
+            let changes: Vec<f64> = late.windows(2).map(|pair| pair[1] - pair[0]).collect();
+            energy(&changes) / energy(late)
+        };
+
+        assert!(brightness_late(3_000.0) < brightness_late(MAX_DAMPING_HZ) * 0.1);
     }
 }

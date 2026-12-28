@@ -9,6 +9,15 @@ String formatHz(double hz) => hz >= 1000
     ? '${(hz / 1000).toStringAsFixed(2)} kHz'
     : '${hz.toStringAsFixed(0)} Hz';
 
+/// A slow rate, such as that of a modulation.
+String formatSlowHz(double hz) => '${hz.toStringAsFixed(2)} Hz';
+
+/// A time below a few milliseconds.
+String formatFineMs(double ms) => '${ms.toStringAsFixed(2)} ms';
+
+/// How many times another value something is.
+String formatMultiple(double factor) => '× ${factor.toStringAsFixed(2)}';
+
 String formatPercent(double share) => '${(share * 100).toStringAsFixed(0)} %';
 
 String formatFinePercent(double share) =>

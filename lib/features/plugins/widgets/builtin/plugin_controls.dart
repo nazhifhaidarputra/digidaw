@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/core/widgets/fine_grained_input.dart';
 import 'package:karbeat/core/widgets/plugin_parameter_widget.dart';
@@ -92,6 +93,20 @@ mixin PluginControls<T extends AbstractPluginScreen>
         DawParamStyle(label: spec.name, format: format, taper: taper),
         diameter: diameter,
       ),
+    );
+  }
+
+  /// Knob for the frequency above which a reverb fades faster. The engine
+  /// switches the damping off at the highest one.
+  Widget dampingKnob(
+    plugin_api.UiPluginParameter spec, {
+    double diameter = 52,
+  }) {
+    return knob(
+      spec,
+      format: (hz) => hz >= spec.max ? tr('common-off') : formatHz(hz),
+      taper: KnobTaper.logarithmic,
+      diameter: diameter,
     );
   }
 

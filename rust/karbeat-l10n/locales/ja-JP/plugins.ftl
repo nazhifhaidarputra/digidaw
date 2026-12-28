@@ -39,6 +39,7 @@ plugins-delay-echoes = エコー
 plugins-delay-note-lengths = { $bpm } BPM での音符の長さ
 plugins-delay-taps-inactive = タップを使うのは MultiTap タイプだけです。
 plugins-reverb-tail = リバーブテール
+plugins-reverb-decay-spectrum = 周波数ごとの減衰時間
 plugins-pitch-example = C4 が { $note } で鳴ります
 plugins-pitch-reset = ピッチをリセット
 plugins-synth-pulse-inactive = パルス幅は Square 波形でだけ使われます。

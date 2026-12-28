@@ -23,6 +23,20 @@ class DigidawSchroederReverbSpecs {
     choices: [],
   );
 
+  static const UiPluginParameter reverbDamping = UiPluginParameter(
+    id: 2181401288,
+    path: 'reverb/damping',
+    name: 'Damping',
+    group: 'Reverb',
+    value: 5000.0,
+    min: 500.0,
+    max: 20000.0,
+    defaultValue: 5000.0,
+    step: 10.0,
+    paramType: UiParameterType.float,
+    choices: [],
+  );
+
   static const UiPluginParameter reverbDryMix = UiPluginParameter(
     id: 3663719646,
     path: 'reverb/dry_mix',
@@ -51,5 +65,5 @@ class DigidawSchroederReverbSpecs {
     choices: [],
   );
 
-  static const List<UiPluginParameter> allParameters = [reverbDecay, reverbDryMix, reverbWetMix];
+  static const List<UiPluginParameter> allParameters = [reverbDecay, reverbDamping, reverbDryMix, reverbWetMix];
 }

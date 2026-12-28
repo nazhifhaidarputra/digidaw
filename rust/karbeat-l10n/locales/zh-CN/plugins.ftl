@@ -39,6 +39,7 @@ plugins-delay-echoes = 回声
 plugins-delay-note-lengths = { $bpm } BPM 下的音符长度
 plugins-delay-taps-inactive = 只有 MultiTap 类型会用到 Tap。
 plugins-reverb-tail = 混响尾音
+plugins-reverb-decay-spectrum = 各频率的衰减时间
 plugins-pitch-example = C4 听起来是 { $note }
 plugins-pitch-reset = 重置音高
 plugins-synth-pulse-inactive = 只有 Square 波形会用到脉冲宽度。

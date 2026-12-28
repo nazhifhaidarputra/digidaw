@@ -12,6 +12,8 @@ use karbeat_macros::{EnumParam, karbeat_plugin};
 use karbeat_plugin_types::{EnumParam, Linear, SmoothableParam};
 use serde::{Deserialize, Serialize};
 
+use crate::interpolation::hermite_interp_f64;
+
 const MAX_DELAY_SECONDS: usize = 5;
 const PARAMETER_SMOOTHING_SECONDS: f64 = 0.01;
 
@@ -573,6 +575,81 @@ impl DelayLine {
     }
 }
 
+/// A delay whose length may change at any time, also between samples: `y[n] = x[n - d]`.
+///
+/// Like [`DelayLine`], call [`read`](Self::read) first and then [`write`](Self::write) for
+/// every sample. Reading interpolates, and is never louder than what was written, so the line
+/// is safe inside a feedback loop.
+#[derive(Clone, Debug)]
+pub struct ModulatedDelayLine {
+    /// A ring of samples, followed by a copy of its first few. Thanks to the copy, the
+    /// neighbours that interpolation needs always lie next to each other.
+    buffer: Vec<f64>,
+
+    /// Length of the ring minus one. The length is a power of two, so this wraps an index.
+    mask: usize,
+
+    /// Where the next sample is written.
+    position: usize,
+
+    max_delay: f64,
+}
+
+impl ModulatedDelayLine {
+    /// Interpolation needs a sample newer than the one read, so shorter delays do not exist.
+    const MIN_DELAY: f64 = 2.0;
+
+    /// Samples that interpolation reads: one newer than the delay, and two older.
+    const NEIGHBOURS: usize = 4;
+
+    /// Creates a silent line for delays of up to `max_delay` samples.
+    pub fn new(max_delay: f64) -> Self {
+        let max_delay = max_delay.max(Self::MIN_DELAY);
+        let ring = (max_delay.ceil() as usize + Self::NEIGHBOURS).next_power_of_two();
+
+        Self {
+            buffer: vec![0.0; ring + Self::NEIGHBOURS - 1],
+            mask: ring - 1,
+            position: 0,
+            max_delay,
+        }
+    }
+
+    /// Clears the line without allocating.
+    pub fn reset(&mut self) {
+        self.buffer.fill(0.0);
+        self.position = 0;
+    }
+
+    /// The signal `delay` samples ago, at least 2 and at most the longest delay.
+    #[inline]
+    pub fn read(&self, delay: f64) -> f64 {
+        let delay = delay.max(Self::MIN_DELAY).min(self.max_delay);
+        // Processors convert to and from 32 bits much faster than 64.
+        let whole = delay as u32;
+        let oldest = self.position.wrapping_sub(whole as usize + 2) & self.mask;
+        let neighbours = &self.buffer[oldest..oldest + Self::NEIGHBOURS];
+
+        hermite_interp_f64(
+            delay - f64::from(whole),
+            neighbours[3],
+            neighbours[2],
+            neighbours[1],
+            neighbours[0],
+        )
+    }
+
+    #[inline]
+    pub fn write(&mut self, sample: f64) {
+        self.buffer[self.position] = sample;
+        if self.position < Self::NEIGHBOURS - 1 {
+            self.buffer[self.mask + 1 + self.position] = sample;
+        }
+
+        self.position = (self.position + 1) & self.mask;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -882,5 +959,32 @@ mod tests {
         let output = run_delay_line(&mut line, &[1.0, 0.0]);
 
         assert_eq!(output, [0.0, 1.0]);
+    }
+
+    #[test]
+    fn modulated_line_reads_whole_and_fractional_delays() {
+        let mut line = ModulatedDelayLine::new(20.0);
+        for index in 0..100 {
+            line.write(f64::from(index));
+        }
+
+        // The next sample would be 100. Interpolating a ramp is exact.
+        for delay in [2.0, 7.0, 7.25, 19.5, 20.0] {
+            assert_close(line.read(delay), 100.0 - delay);
+        }
+        assert_close(line.read(0.0), 98.0);
+        assert_close(line.read(500.0), 80.0);
+    }
+
+    #[test]
+    fn reset_silences_a_modulated_line() {
+        let mut line = ModulatedDelayLine::new(20.0);
+        for _ in 0..30 {
+            line.write(1.0);
+        }
+
+        line.reset();
+
+        assert_close(line.read(10.5), 0.0);
     }
 }

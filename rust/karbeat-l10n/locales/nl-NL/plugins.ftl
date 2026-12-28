@@ -39,6 +39,7 @@ plugins-delay-echoes = Echo’s
 plugins-delay-note-lengths = Nootlengte bij { $bpm } BPM
 plugins-delay-taps-inactive = Taps werken alleen met het type MultiTap.
 plugins-reverb-tail = Galmstaart
+plugins-reverb-decay-spectrum = Uitklinktijd per frequentie
 plugins-pitch-example = C4 wordt { $note }
 plugins-pitch-reset = Toonhoogte herstellen
 plugins-synth-pulse-inactive = De pulsbreedte werkt alleen bij de golfvorm Square.

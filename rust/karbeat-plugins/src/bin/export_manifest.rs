@@ -1,8 +1,10 @@
 use karbeat_plugin_api::manifest::Manifestable;
 use karbeat_plugins::{
     effect::{
-        pitch_shifter::PitchShifter, reverb::DigidawSchroederReverb,
-        sidechain::DigidawSidechainCompressor, stereo_shaper::DigidawStereoShaper,
+        pitch_shifter::PitchShifter,
+        reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
+        sidechain::DigidawSidechainCompressor,
+        stereo_shaper::DigidawStereoShaper,
     },
     plugins::*,
 };
@@ -40,6 +42,8 @@ fn main() {
         DigidawSidechainCompressor,
         DigidawDelay,
         DigidawSchroederReverb,
+        DigidawRoomReverb,
+        DigidawHallReverb,
         DigidawStereoShaper,
         Sampler
     );

@@ -10,8 +10,8 @@ import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_section.dart';
 import 'package:karbeat/generated/plugins/schroeder_reverb.dart';
 
-/// Schroeder reverb: how the tail of a hit dies away, with the decay time and
-/// the mix below.
+/// Schroeder reverb: how the tail of a hit dies away, with the decay time,
+/// the damping, and the mix below.
 class DigidawSchroederReverb extends AbstractPluginScreen {
   const DigidawSchroederReverb({super.key, required super.target});
 
@@ -80,11 +80,18 @@ class DigidawSchroederReverbState
   Widget _buildDecay() {
     return PluginSection(
       title: DigidawSchroederReverbSpecs.reverbDecay.group,
-      child: knob(
-        DigidawSchroederReverbSpecs.reverbDecay,
-        format: (seconds) => formatMs(seconds * 1000),
-        taper: KnobTaper.logarithmic,
-        diameter: 76,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 16,
+        children: [
+          knob(
+            DigidawSchroederReverbSpecs.reverbDecay,
+            format: (seconds) => formatMs(seconds * 1000),
+            taper: KnobTaper.logarithmic,
+            diameter: 76,
+          ),
+          dampingKnob(DigidawSchroederReverbSpecs.reverbDamping, diameter: 76),
+        ],
       ),
     );
   }

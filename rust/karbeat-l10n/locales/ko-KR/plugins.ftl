@@ -39,6 +39,7 @@ plugins-delay-echoes = 에코
 plugins-delay-note-lengths = { $bpm } BPM에서의 음표 길이
 plugins-delay-taps-inactive = 탭은 MultiTap 유형에서만 쓰입니다.
 plugins-reverb-tail = 리버브 테일
+plugins-reverb-decay-spectrum = 주파수별 감쇠 시간
 plugins-pitch-example = C4를 누르면 { $note } 소리가 납니다
 plugins-pitch-reset = 피치 초기화
 plugins-synth-pulse-inactive = 펄스 폭은 Square 파형에서만 쓰입니다.

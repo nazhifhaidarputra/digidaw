@@ -2,6 +2,8 @@ export 'pitcher.dart';
 export 'stereo_shaper.dart';
 export 'pitch_shifter.dart';
 export 'schroeder_reverb.dart';
+export 'room_reverb.dart';
+export 'hall_reverb.dart';
 export 'param_eq.dart';
 export 'delay.dart';
 export 'digidaw_sidechain_comp.dart';

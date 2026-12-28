@@ -1,8 +1,11 @@
 // src/core/plugin/registry.rs
 use crate::{
     effect::{
-        delay::DigidawDelay, parametric_eq::DigiParametricEQ, pitch_shifter::PitchShifter,
-        reverb::DigidawSchroederReverb, sidechain::DigidawSidechainCompressor,
+        delay::DigidawDelay,
+        parametric_eq::DigiParametricEQ,
+        pitch_shifter::PitchShifter,
+        reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
+        sidechain::DigidawSidechainCompressor,
         stereo_shaper::DigidawStereoShaper,
     },
     generator::{
@@ -78,6 +81,16 @@ impl PluginRegistry {
                 "effect_schroeder_reverb",
                 "DigiDAW Schroeder Reverb",
                 DigidawSchroederReverb
+            ),
+            (
+                "effect_room_reverb",
+                "DigiDAW Room Reverb",
+                DigidawRoomReverb
+            ),
+            (
+                "effect_hall_reverb",
+                "DigiDAW Hall Reverb",
+                DigidawHallReverb
             ),
             (
                 "effect_stereo_shaper",

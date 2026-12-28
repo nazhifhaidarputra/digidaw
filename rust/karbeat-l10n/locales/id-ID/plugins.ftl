@@ -39,6 +39,7 @@ plugins-delay-echoes = Echo
 plugins-delay-note-lengths = Panjang not pada { $bpm } BPM
 plugins-delay-taps-inactive = Tap hanya dipakai di tipe MultiTap.
 plugins-reverb-tail = Ekor reverb
+plugins-reverb-decay-spectrum = Waktu peluruhan per frekuensi
 plugins-pitch-example = C4 berbunyi { $note }
 plugins-pitch-reset = Reset pitch
 plugins-synth-pulse-inactive = Pulse width hanya berpengaruh di waveform Square.

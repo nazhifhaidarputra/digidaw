@@ -30,6 +30,10 @@ class PluginRegistryFlutter {
         DigidawDelay(target: target),
     DigidawSchroederReverbSpecs.id: (target, pluginId) =>
         DigidawSchroederReverb(target: target),
+    DigidawRoomReverbSpecs.id: (target, pluginId) =>
+        DigidawRoomReverb(target: target),
+    DigidawHallReverbSpecs.id: (target, pluginId) =>
+        DigidawHallReverb(target: target),
     DigidawStereoShaperSpecs.id: (target, pluginId) =>
         DigidawStereoShaper(target: target),
   };

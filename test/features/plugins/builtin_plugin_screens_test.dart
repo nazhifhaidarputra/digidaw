@@ -10,6 +10,7 @@ import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/features/plugins/effects/delay_echo_graph.dart';
 import 'package:karbeat/features/plugins/effects/pitch_ruler.dart';
 import 'package:karbeat/features/plugins/effects/reverb_decay_graph.dart';
+import 'package:karbeat/features/plugins/effects/reverb_decay_spectrum.dart';
 import 'package:karbeat/features/plugins/effects/sidechain_curves.dart';
 import 'package:karbeat/features/plugins/effects/stereo_field.dart';
 import 'package:karbeat/features/plugins/generators/filter_response.dart';
@@ -142,6 +143,20 @@ final List<_Plugin> _plugins = [
     id: SamplerSpecs.id,
     target: _generator,
     specs: SamplerSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'room reverb',
+    id: DigidawRoomReverbSpecs.id,
+    target: _effect,
+    specs: DigidawRoomReverbSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'hall reverb',
+    id: DigidawHallReverbSpecs.id,
+    target: _effect,
+    specs: DigidawHallReverbSpecs.allParameters,
     without: const [],
   ),
   (
@@ -384,8 +399,59 @@ void main() {
     ).called(1);
   });
 
+  testWidgets('dragging the decay spectrum moves the closest handle', (
+    tester,
+  ) async {
+    final hall = _plugins.firstWhere((plugin) => plugin.name == 'hall reverb');
+    await pump(tester, hall);
+
+    // The middle of the scale, 632 Hz, is closest to the bass at 250 Hz.
+    await dragOn(
+      tester,
+      graphOf<DecaySpectrumPainter>(),
+      const Offset(-20, -40),
+    );
+
+    expect(
+      sentTo(DigidawHallReverbSpecs.reverbDecayBass).last,
+      greaterThan(1.25),
+    );
+    expect(
+      sentTo(DigidawHallReverbSpecs.reverbDecayCrossover).last,
+      inInclusiveRange(250, 632),
+    );
+    verifyNever(
+      () => api.crateApiPluginSetPluginParameter(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        paramId: UiParamId.id(DigidawHallReverbSpecs.reverbDecayDamping.id),
+        value: any(named: 'value'),
+      ),
+    );
+  });
+
+  test('bass and highs fade at their own rate', () {
+    const DecaySpectrum spectrum = (
+      decaySeconds: 2,
+      bass: 1.5,
+      crossoverHz: 250,
+      dampingHz: 5000,
+    );
+    expect(decayShareAt(spectrum, 20), closeTo(1.5, 0.01));
+    expect(decayShareAt(spectrum, 1000), closeTo(1, 0.05));
+    expect(decayShareAt(spectrum, 5000), closeTo(0.5, 0.01));
+
+    const DecaySpectrum undamped = (
+      decaySeconds: 2,
+      bass: 1,
+      crossoverHz: 250,
+      dampingHz: null,
+    );
+    expect(decayShareAt(undamped, 20000), 1);
+  });
+
   test('the reverb timeline shows the whole tail', () {
-    for (final decay in [0.2, 1.8, 4.5, 8.0]) {
+    for (final decay in [0.2, 1.8, 4.5, 8.0, 20.0]) {
       expect(reverbWindowSeconds(decay), greaterThan(decay));
     }
     expect(reverbLevelDb(1), 0);

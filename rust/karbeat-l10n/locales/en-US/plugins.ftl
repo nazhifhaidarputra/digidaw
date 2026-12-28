@@ -40,6 +40,7 @@ plugins-delay-echoes = Echoes
 plugins-delay-note-lengths = Note length at { $bpm } BPM
 plugins-delay-taps-inactive = Only the MultiTap type uses taps.
 plugins-reverb-tail = Reverb tail
+plugins-reverb-decay-spectrum = Decay time by frequency
 plugins-pitch-example = C4 plays as { $note }
 plugins-pitch-reset = Reset pitch
 plugins-synth-pulse-inactive = Only the Square waveform uses the pulse width.

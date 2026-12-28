@@ -39,6 +39,7 @@ plugins-delay-echoes = Ecos
 plugins-delay-note-lengths = Duración de nota a { $bpm } BPM
 plugins-delay-taps-inactive = Los taps solo se usan con el tipo MultiTap.
 plugins-reverb-tail = Cola de reverberación
+plugins-reverb-decay-spectrum = Tiempo de caída por frecuencia
 plugins-pitch-example = C4 suena como { $note }
 plugins-pitch-reset = Restablecer tono
 plugins-synth-pulse-inactive = El ancho de pulso solo afecta a la forma de onda Square.
