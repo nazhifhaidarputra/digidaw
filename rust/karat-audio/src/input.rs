@@ -2,7 +2,7 @@
 //!
 //! The device's callback queues its samples. Once per block the audio thread takes what the
 //! block needs and resamples it. The input device runs on its own clock, which drifts from the
-//! output clock that paces the app. A [`DriftController`] watches how much input is waiting and
+//! output clock that paces the app. A `DriftController` watches how much input is waiting and
 //! nudges the resampling ratio, so the backlog, and with it the input latency, stays constant.
 
 use rtrb::Consumer;

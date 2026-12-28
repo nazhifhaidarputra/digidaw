@@ -27,13 +27,10 @@ file:
   [Symphonia](https://github.com/pdeljanov/Symphonia)) are decoded two seconds ahead, on a thread
   of their own. Opus is not supported.
 
-Damaged files play as far as possible. Wrong extensions, wrong lengths, junk between the frames,
-cut-off downloads, and joined files are fine; parts that cannot be decoded are silent.
-
 If another program shortens a mapped file while it plays, Unix systems end your process. Choose
 `FileAccess::Buffered` for files that may change.
 
-## Render audio yourself
+## Render an audio
 
 ```no_run
 use karat_audio::{AudioStream, BlockTime, InputBlock};
@@ -86,7 +83,7 @@ crate never starts a JACK server.
 Changing only the input leaves the output playing. A device that hardly asks for audio any more is
 closed for a few seconds and opened again, and the state says so (`AudioError::Stalled`).
 
-### Linux: a sound card that goes silent
+### Linux Pipewire Issue where the sound card goes silent
 
 PipeWire can be set to allow several sample rates. When another program makes it change the card's
 rate just as a stream opens, the card can fail and stay silent for every program until nothing has
@@ -136,10 +133,6 @@ while let Some(message) = visuals.heard() {
 }
 # Ok::<(), karat_audio::AudioError>(())
 ```
-
-There is no UI code in here: draw the numbers with what you like. `heard` returns data only once
-its sound is heard, so pictures match the audio. In your own processor, create the two halves
-with `Visuals::new`, and write each block to the `VisualTap`.
 
 ## Features
 
