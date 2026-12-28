@@ -3,9 +3,8 @@
 Audio output and input that keeps running when devices change, for players, instruments, and
 audio workstations. Built on [CPAL](https://github.com/RustAudio/cpal).
 
-Opening a device is the easy part. This crate takes care of what comes after: devices that are
-unplugged, busy, or missing, drivers that switch the sample rate, two clocks that drift apart,
-and knowing which sample is heard right now.
+It handles devices that are unplugged, busy, or missing, drivers that switch the sample rate, and
+input and output clocks that drift apart. It also tells you which sample is heard right now.
 
 ## Play a file
 
@@ -19,8 +18,7 @@ player.wait();
 ```
 
 `Player` pauses, seeks to the exact sample, repeats a part without a gap, changes the volume
-smoothly, and tells the position that is heard. It needs little memory, whatever the size of the
-file:
+smoothly, and reports the position you hear. It needs little memory, even for large files:
 
 - Uncompressed WAV files, also beyond 4 GiB, are mapped into memory and read in place.
 - Other formats (MP3, FLAC, Ogg Vorbis, AAC, ALAC, and more, through
@@ -30,7 +28,7 @@ file:
 If another program shortens a mapped file while it plays, Unix systems end your process. Choose
 `FileAccess::Buffered` for files that may change.
 
-## Render an audio
+## Render your own audio
 
 ```no_run
 use karat_audio::{AudioStream, BlockTime, InputBlock};
@@ -49,45 +47,45 @@ let stream = AudioStream::builder().start(|| {
 # Ok::<(), karat_audio::AudioError>(())
 ```
 
-Implement `AudioProcessor` instead of a closure to learn about format changes. The processor
-outlives every device: when headphones are unplugged, it carries on with the next sample on the
-speakers.
+To be told about format changes, implement `AudioProcessor` instead of passing a closure. The
+processor is kept when the device changes. If headphones are unplugged, it continues with the next
+sample on the speakers.
 
 ### Settings
 
-`StreamConfig` holds them all, and `stream.configure(|config| …)` changes them while the stream
-runs.
+The settings are in `StreamConfig`. Change them while the stream runs with
+`stream.configure(|config| …)`.
 
 | Setting | Choices |
 | --- | --- |
 | `outputs` | Devices in order of preference |
 | `channels` | `Device`, `Exact(n)`, or `AtMost(n)`, for output and input |
-| `channel_map` | Which channel of yours each device channel plays |
-| `sample_rate` | The device's, or a fixed one that is resampled |
+| `channel_map` | Which of your channels each device channel plays |
+| `sample_rate` | The device's rate, or a fixed rate that is resampled |
 | `block_frames` | Frames you render at a time |
 | `latency` | `Balanced`, `Low`, or a number of frames |
 | `input` | Devices to record from, resampled and kept in step with the output |
-| `retry` | How patiently failing devices are tried again |
+| `retry` | When and how often failing devices are tried again |
 
 ### When devices fail
 
-A device that is missing is skipped, a busy one is tried a few times, and then the next in the
-list plays. `stream.info()` and `on_state` tell what was wanted, what plays, and why. The stream
-stays on the fallback until you call `retry_devices`, so the sound does not jump around on its
-own.
+Missing devices are skipped. A busy device is tried a few times before the stream moves on to the
+next one in the list. `stream.info()` and `on_state` report which device you asked for, which one
+plays, and why. The stream stays on the fallback until you call `retry_devices`, so the sound does
+not switch back on its own.
 
-With JACK, another program can hold the device at a rate other than the server reports. The stream
-measures the output and the input on their own, and follows the real rates without reopening. This
+With JACK, another program can hold the device at a different rate from the one the server reports.
+The stream measures the output and input rates separately and follows them without reopening. This
 crate never starts a JACK server.
 
-Changing only the input leaves the output playing. A device that hardly asks for audio any more is
-closed for a few seconds and opened again, and the state says so (`AudioError::Stalled`).
+Changing only the input leaves the output playing. If a device almost stops asking for audio, the
+stream reports `AudioError::Stalled`, closes the device for a few seconds, and opens it again.
 
-### Linux Pipewire Issue where the sound card goes silent
+### Linux: PipeWire can leave the sound card silent
 
-PipeWire can be set to allow several sample rates. When another program makes it change the card's
-rate just as a stream opens, the card can fail and stay silent for every program until nothing has
-used it for about five seconds. This is a fault in PipeWire, and it happens with JACK and ALSA.
+PipeWire can be set to allow several sample rates. If another program makes it change the card's
+rate just as a stream opens, the card can fail. It then stays silent for every program until nothing
+has used it for about five seconds. This is a fault in PipeWire, and it happens with JACK and ALSA.
 
 The stream reports `AudioError::Stalled`, waits, and opens the device again. That cannot help while
 another program keeps playing, so show the message to your users. The times are `stall_timeout` and
@@ -145,7 +143,7 @@ while let Some(message) = visuals.heard() {
 | `jack` | no | The JACK host |
 | `asio` | no | The ASIO host on Windows, which needs its SDK to build |
 
-Without any, only the `Db` and `Linear` types remain.
+With no features enabled, only the `Db` and `Linear` types are left.
 
 ## Examples
 

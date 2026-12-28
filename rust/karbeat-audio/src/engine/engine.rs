@@ -61,7 +61,7 @@ pub struct AudioEngine {
 
     // ======================================
     // Graph State (owned by audio thread)
-    // Updated exclusively via ring-buffer commands — no triple-buffer
+    // Updated only by ring-buffer commands, without a triple buffer
     // ======================================
     pub(super) current_state: AudioRenderState,
 

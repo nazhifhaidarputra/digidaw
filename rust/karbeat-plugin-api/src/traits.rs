@@ -156,7 +156,7 @@ pub trait AudioPlugin: Any + Send {
     }
 
     /// Called when the user starts touching a parameter in the UI.
-    /// Crucial for the host to draw automation curves correctly.
+    /// The host needs this to draw automation curves correctly.
     fn begin_parameter_edit(&mut self, _id: u32) {}
 
     /// Called when the user releases the parameter.

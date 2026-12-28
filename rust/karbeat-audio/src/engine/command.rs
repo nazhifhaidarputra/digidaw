@@ -659,8 +659,8 @@ impl AudioEngine {
                 tracing::info!("[AudioEngine] Removed bus {:?}", bus_id);
             }
             AudioCommand::UpdateRouting { mut routing } => {
-                // Routing is now directly owned by the audio thread — update and
-                // recompute the cached order immediately.
+                // The audio thread owns the routing, so update it and recompute the
+                // cached order immediately.
                 let bus_ids = self.workspace.bus_buffers.keys().copied();
                 self.routing.cached_order =
                     compute_routing_order(&self.current_state.graph.tracks, bus_ids, &routing);

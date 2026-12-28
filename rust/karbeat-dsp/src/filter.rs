@@ -1,4 +1,4 @@
-//! Biquad filter building block — SIMD-optimized edition.
+//! SIMD biquad filter.
 //!
 //! ## Optimization strategy
 //!
@@ -17,7 +17,7 @@
 
 //! ### 3. `f32x8` cascade-parallel SIMD (`BiquadStateWide8`)
 //! All 8 cascade stages for ONE channel are held in a single `f32x8`
-//! register pair. One `f32x8` multiply-add sweeps all stages in parallel —
+//! register pair. One `f32x8` multiply-add sweeps all stages in parallel,
 //! but only after the sequential recurrence is resolved (see note in code).
 //! In practice this layout keeps state hot in registers across the sample loop.
 //!
@@ -313,7 +313,7 @@ impl BiquadCoefficients {
                 freqs[i + 6] * scale,
                 freqs[i + 7] * scale,
             ]);
-            // cos/sin via wide — these lower to SVML or libm depending on target
+            // cos/sin via wide, which lower to SVML or libm depending on target
             let cos_w = w.cos();
             let sin_w = w.sin();
             let cos_2w = cos_w * cos_w * f32x8::splat(2.0) - f32x8::splat(1.0);
@@ -440,7 +440,7 @@ impl BiquadStateWide {
 /// a single `f32x8`.  Lane `k` holds the state for cascade stage `k`.
 ///
 /// ### Why this works for cascades
-/// Cascades are serially dependent — stage k+1 reads stage k's output — so
+/// Cascades are serially dependent (stage k+1 reads stage k's output), so
 /// we cannot naïvely SIMD across the time dimension.  Instead we exploit the
 /// observation that `b0` dominates and the feedback terms (a1,a2) converge
 /// quickly.  In our layout the SIMD vector is used purely as a compact store:
@@ -490,10 +490,10 @@ impl BiquadStateCascadeWide {
 /// which fit entirely in L1 cache.
 #[derive(Clone, Debug)]
 pub struct SingleBiquadFilterStageWide {
-    /// DF2T states: `s1[ch][stage]` — channel-major layout for stride-1 access
+    /// DF2T states: `s1[ch][stage]`, a channel-major layout for stride-1 access
     /// when processing a frame (iterate channels, not stages, in the frame loop).
     s1: [[f32; DEFAULT_CASCADES]; 4],
-    /// DF2T states: `s1[ch][stage]` — channel-major layout for stride-1 access
+    /// DF2T states: `s1[ch][stage]`, a channel-major layout for stride-1 access
     /// when processing a frame (iterate channels, not stages, in the frame loop).
     s2: [[f32; DEFAULT_CASCADES]; 4],
     pub num_cascades: usize,
@@ -586,7 +586,7 @@ impl SingleBiquadFilterStage {
     }
 }
 
-// ▱▱▱▱ BiquadFilter — the top-level plugin-facing type ▱▱▱▱
+// ▱▱▱▱ BiquadFilter: the type plugins use ▱▱▱▱
 
 #[derive(Clone, Debug)]
 #[karbeat_plugin]
@@ -631,11 +631,10 @@ pub struct BiquadFilter<T: FilterMode + 'static> {
     num_of_channels: u8,
     sample_rate: f32,
 
-    /// Scalar coefficients — source of truth, updated once per block.
+    /// Scalar coefficients, updated once per block.
     pub coeff: BiquadCoefficients,
 
-    /// Pre-splatted wide coefficients — derived from `coeff`, used in hot loop.
-    /// Rebuilt whenever `coeff` changes — zero runtime cost in the sample loop.
+    /// Wide copy of `coeff` for the sample loop, rebuilt whenever `coeff` changes.
     coeff_wide: BiquadCoefficientsWide,
 
     // Parameter change detection cache
@@ -840,7 +839,7 @@ mod tests {
         // DF2T and DF1 are algebraically equivalent; outputs must match to float precision.
         let c = BiquadFilterType::LowPass.get_coefficients(500.0, 0.707, Db::new(0.0), 44100.0);
         let mut df2t = BiquadState::default();
-        // Reference DF1 — inline to avoid pulling in old code
+        // Reference DF1, defined here so the test does not need the old code
         struct Df1 {
             x1: f32,
             x2: f32,

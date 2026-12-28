@@ -1,6 +1,6 @@
 //! Shared test helpers and fixtures for karbeat-core API tests.
 //!
-//! The `DawContext::new()` used here intentionally has no audio thread —
+//! The `DawContext::new()` used here intentionally has no audio thread:
 //! all ring-buffer fields are `None`, so `broadcast_*` and `send_audio_command`
 //! calls silently no-op, keeping tests fast and deterministic.
 

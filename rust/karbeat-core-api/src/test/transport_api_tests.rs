@@ -47,7 +47,7 @@ mod tests {
 
     #[test]
     fn set_bpm_negative_is_accepted_no_panic() {
-        // No validation in the API layer — passes through
+        // The API layer does not validate this and passes it through
         let mut ctx = make_ctx();
         transport_api::set_bpm(&mut ctx, -10.0).unwrap();
         assert_eq!(ctx.app_state.transport.bpm, -10.0);

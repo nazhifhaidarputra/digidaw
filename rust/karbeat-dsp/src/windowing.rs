@@ -164,7 +164,7 @@ impl Windowing {
         }
     }
 
-    /// Generates a pre-computed array of weights for blazing fast application
+    /// Computes the window's weights once, so applying them is a single multiply per sample
     pub fn precompute(&self, size: usize) -> PrecomputedWindow {
         match self {
             Windowing::Hann => PrecomputedWindow::new_hann(size),

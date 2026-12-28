@@ -684,7 +684,7 @@ pub enum AudioFeedback {
 }
 
 // ============================================================
-// Telemetry consumer registration — dedicated mpsc channel
+// Telemetry consumer registration, on its own mpsc channel
 // ============================================================
 
 /// Messages sent from the audio thread to `DawContext` via a dedicated
@@ -694,19 +694,19 @@ pub enum AudioFeedback {
 /// `AudioFeedback` can remain `Clone + Debug` and be processed on the
 /// background feedback-stream thread without issue.
 pub enum TelemetryRegistration {
-    /// A plugin was added — hand the UI-side consumer over to `DawContext`.
+    /// A plugin was added. Hands the UI-side consumer over to `DawContext`.
     Registered {
         /// Plugin associated with the telemetry consumer.
         target: PluginTarget,
         /// UI-side triple-buffer output receiving published snapshots.
         consumer: Box<triple_buffer::Output<PluginTelemetrySnapshot>>,
     },
-    /// A plugin was removed — `DawContext` should drop the corresponding consumer.
+    /// A plugin was removed. `DawContext` should drop the corresponding consumer.
     Removed {
         /// Plugin whose telemetry consumer should be dropped.
         target: PluginTarget,
     },
-    /// `HydratePlugin` completed — replace **all** consumers at once.
+    /// `HydratePlugin` completed. Replaces all consumers at once.
     BatchRegistered {
         /// Complete replacement map produced during project hydration.
         consumers: HashMap<PluginTarget, Box<triple_buffer::Output<PluginTelemetrySnapshot>>>,

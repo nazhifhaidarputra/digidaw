@@ -1,15 +1,11 @@
 # Overview
 
-`karbeat-dsp` is a building block collection of common
-operation in Digital Audio Signal Processing.
-This crate provides implementation for generally used DSP
-such as Oscillator, Filter, Pitch Shifting, Time Stretcher, etc
+`karbeat-dsp` has the common building blocks of digital audio signal
+processing, such as oscillators, filters, pitch shifters, and time stretchers.
 
-# Examples
+# Example
 
-For an example of a use case, you can consider this example,
-where you want to use Oscillator struct to do heavy-lifting
-for your audio synthesis:
+Generating a wave with `Oscillator`:
 
 ```rust
 import karbeat_dsp::prelude::*

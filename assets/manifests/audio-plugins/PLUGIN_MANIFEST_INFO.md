@@ -1,10 +1,10 @@
-# Audio Plugin Manifest Info
+# Audio plugin manifest
 
-## Detail of parameters
+## Fields
 
-- `id`: Integer; id of the plugin
-- `name` : String: name of the plugin
-- `author`: Author of the plugin. can be a person or organization
-- `is_synth`: Whether this plugin is synth or not (the other is effect)
-- `host`: The host API where this plugin compatible is. "native" means that it run directly with Karbeat Ecosytem without host API or adapter interface. for VST3 plugins, write it as `vst3`, LV2 as `lv2`, CLAP as `clap`, Audio Unit as `au`, etc.
-- `parameters` : The parameter specs of the plugin
+- `id`: Plugin ID, an integer.
+- `name`: Plugin name, a string.
+- `author`: Person or organization that made the plugin.
+- `is_synth`: `true` for a synth, `false` for an effect.
+- `host`: Host API the plugin uses. `native` plugins run directly in Karbeat, without a host API or adapter. Use `vst3` for VST3 plugins, `lv2` for LV2, `clap` for CLAP, `au` for Audio Unit, and so on.
+- `parameters`: Parameter specs of the plugin.

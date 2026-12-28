@@ -21,7 +21,7 @@ use crate::{
 pub struct DeviceInfo {
     /// Stays the same between runs; use it in a [`DeviceChoice`].
     pub id: String,
-    /// Name to show to people.
+    /// Name to show to the user.
     pub name: String,
     /// Whether it is its host's default.
     pub is_default: bool,

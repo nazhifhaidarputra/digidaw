@@ -2,13 +2,13 @@
 
 This crate defines the core traits, lifecycle interfaces, and context objects for audio plugins in the DigiDAW (Karbeat) engine.
 
-👉 **For the comprehensive developer guide with macros and full examples, see: [karbeat-plugins README](../karbeat-plugins/README.md)**
+For the full developer guide, with the macros and complete examples, see the [karbeat-plugins README](../karbeat-plugins/README.md).
 
 ---
 
 ## Overview
 
-In the modern Karbeat plugin architecture, both **Effects** and **Synthesizers/Generators** implement the unified [`AudioPlugin`](./src/traits.rs) trait. The category is declared via `plugin.category()`:
+Effects and synthesizers (generators) both implement the [`AudioPlugin`](./src/traits.rs) trait. `plugin.category()` tells them apart:
 
 - `PluginCategory::Effect`: Processes existing audio from input buses into output buses.
 - `PluginCategory::Instrument`: Generates sound into output buses (e.g. synths, samplers).
@@ -81,7 +81,7 @@ pub trait AudioPlugin: DynClone + Send + Sync {
 
 ## 2. Parameter System & Macro Automation
 
-Rather than implementing all parameter methods manually, combine [`karbeat_macros`](../karbeat-macros/) and [`karbeat_plugin_types`](../karbeat-plugin-types/):
+You don't have to write the parameter methods by hand. Combine [`karbeat_macros`](../karbeat-macros/) and [`karbeat_plugin_types`](../karbeat-plugin-types/):
 
 1. Decorate your struct with `#[karbeat_plugin]`:
    - Annotate fields with `#[param(id = "...", name = "...", min = ..., max = ..., default = ...)]`.
@@ -89,8 +89,8 @@ Rather than implementing all parameter methods manually, combine [`karbeat_macro
    - Generates `base_default()` and the `AutoParams` trait reflection.
 
 2. Decorate your `AudioPlugin` implementation with `#[auto_param]`:
-   - Automatically fulfills: `set_parameter`, `get_parameter`, `get_current_parameter`, `apply_automation`, `clear_automation`, `default_parameters`, `get_parameter_specs`, `static_parameter_specs`, and `as_any`.
-   - Optionally trigger callbacks on parameter change: `#[auto_param(on_change = "self.recompute()")]`.
+   - Implements `set_parameter`, `get_parameter`, `get_current_parameter`, `apply_automation`, `clear_automation`, `default_parameters`, `get_parameter_specs`, `static_parameter_specs`, and `as_any`.
+   - Can run code when a parameter changes: `#[auto_param(on_change = "self.recompute()")]`.
 
 ### Minimal Example
 
@@ -169,6 +169,6 @@ impl Manifestable for SimpleGain {
 
 ## 3. Supporting Traits
 
-- **`AudioPluginBuilder`**: Factory trait for instantiation (`fn build() -> Self`).
-- **`Manifestable`**: Exports plugin schema to JSON for Flutter UI synchronization via `export_manifest(&dir)`.
-- **`PluginEditor`**: Interface for hosting native or platform window GUI views.
+- **`AudioPluginBuilder`**: Creates the plugin (`fn build() -> Self`).
+- **`Manifestable`**: Exports the plugin's parameters to JSON for the Flutter UI with `export_manifest(&dir)`.
+- **`PluginEditor`**: Hosts the plugin's native window.

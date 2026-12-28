@@ -74,7 +74,7 @@ class _SplitTrackViewState extends ConsumerState<_SplitTrackView> {
   bool _isAltPressed = false;
 
   // Range selection state is now managed by rangeSelectProvider.
-  // No local state needed here — the per-track TrackRangeSelectOverlay
+  // No local state is needed here: the per-track TrackRangeSelectOverlay
   // widget renders the rect directly in each track's coordinate space.
 
   // ==========================================================================

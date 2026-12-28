@@ -1,9 +1,9 @@
 //! Compressed files, decoded while they are read.
 //!
-//! Many files in the wild are damaged: converters write wrong headers, downloads stop halfway,
-//! and the name promises another format than the content has. Such a file has to play anyway. So
-//! the extension is not trusted, a broken packet is replaced by silence of the same length, and
-//! reading only ends when the file does.
+//! Many files are damaged: converters write wrong headers, downloads stop halfway, and the
+//! extension does not match the content. They have to play anyway, so the extension is not
+//! trusted, a broken packet is replaced with silence of the same length, and reading only ends
+//! when the file does.
 
 use std::{
     fs::File,
@@ -30,12 +30,12 @@ use super::{AudioSource, SourceFormat};
 use crate::error::AudioError;
 
 /// Errors in a row, without a packet in between, after which a file is given up. Some readers
-/// report the same error for ever.
+/// report the same error forever.
 const MAX_ERRORS: u32 = 1_000;
 /// Broken packets in a row after which a new decoder is tried. A decoder can insist on the format
 /// it started with, although the file has moved on to another one.
 const MAX_FAILURES: u32 = 4;
-/// Longest silence that replaces missing audio, in frames; longer ones come from nonsense.
+/// Longest silence that replaces missing audio, in frames; longer ones come from wrong data.
 const MAX_GAP_FRAMES: u64 = 1 << 18;
 
 pub(super) struct CompressedFile {
@@ -64,8 +64,8 @@ impl CompressedFile {
     pub fn open(path: &Path) -> Result<Self, AudioError> {
         let file = contain_panics(|| Self::open_file(path, true));
 
-        // Trimming the padding that encoders add needs numbers from the header, and nonsense
-        // there can break it.
+        // Trimming the padding that encoders add needs numbers from the header, and wrong
+        // ones can break it.
         file.or_else(|error| contain_panics(|| Self::open_file(path, false)).map_err(|_| error))
     }
 
@@ -96,7 +96,7 @@ impl CompressedFile {
             expected: None,
             skip: 0,
         };
-        // Headers can lie or say nothing; the first packet that decodes knows better.
+        // Headers can be wrong or empty, so the first packet that decodes sets the format.
         file.decode_more()?;
         if !file.settled {
             return Err(AudioError::UnsupportedFile("it holds no audio".into()));
@@ -314,8 +314,7 @@ impl AudioSource for CompressedFile {
     }
 }
 
-/// Decoders are complex, and files can be anything. One that makes them panic must not take the
-/// app down.
+/// A damaged file can make a decoder panic. That must not crash the app.
 fn contain_panics<T>(work: impl FnOnce() -> Result<T, AudioError>) -> Result<T, AudioError> {
     catch_unwind(AssertUnwindSafe(work))
         .unwrap_or_else(|_| Err(AudioError::UnsupportedFile("decoding it failed".into())))

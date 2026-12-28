@@ -223,7 +223,7 @@ impl Reader {
     }
 
     fn start_over(&mut self, start: u64) {
-        // A part that holds nothing would repeat for ever without a sound.
+        // An empty part would repeat forever without a sound.
         if self.position <= start {
             return self.finish();
         }

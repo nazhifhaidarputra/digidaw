@@ -542,7 +542,7 @@ fn test_automation_lane_applied_to_mixer_volume() {
         lane: retiring(automation_lane.into()),
     });
 
-    // Let's set playhead to 0 and playback mode
+    // Set the playhead to 0 and the playback mode
     engine.process_command(AudioCommand::SetPlayhead(0));
 
     // Run one process block

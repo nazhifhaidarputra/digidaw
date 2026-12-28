@@ -166,7 +166,7 @@ pub struct DelayFrameParameters {
     pub wet_mix: Linear<f64>,
 }
 
-// ▱▱▱▱▱ DelayDsp — the top-level delay processor ▱▱▱▱▱
+// ▱▱▱▱▱ DelayDsp: the top-level delay processor ▱▱▱▱▱
 
 /// Parameters and delay-line storage for delay processors.
 #[derive(Clone, Debug)]

@@ -4,9 +4,9 @@
 
 # DigiDAW
 
-DigiDAW (formerly "Karbeat") is a clean, simple, and minimal Digital Audio Workstation (DAW). It pairs a Flutter frontend with a Rust audio engine, so the interface stays flexible while the real-time audio path stays predictable.
+DigiDAW (formerly "Karbeat") is a minimal Digital Audio Workstation (DAW) with a Flutter interface and a real-time audio engine written in Rust.
 
-The project is desktop-first today: **Linux x64 and Windows x64 are released**. Android can be built from source, but is not released yet. macOS and iOS are not supported yet. Mobile is the long-term target, and the UI will be reworked for touch before mobile releases.
+It is released for **Linux x64 and Windows x64**. Android can be built from source, but is not released yet. macOS and iOS are not supported yet. The long-term target is mobile, and the UI will be reworked for touch before then.
 
 ## Features
 
@@ -28,7 +28,7 @@ The project is desktop-first today: **Linux x64 and Windows x64 are released**. 
 
 ## Installation
 
-Released builds are published on the [GitHub releases page](https://github.com/nazhifhaidarputra/digidaw/releases). The current release targets **Linux x64 and Windows x64**.
+Download DigiDAW for Linux x64 or Windows x64 from the [GitHub releases page](https://github.com/nazhifhaidarputra/digidaw/releases).
 
 See [INSTALLATION.md](INSTALLATION.md) for installation, uninstallation, prerequisites, and building from source.
 
@@ -41,7 +41,7 @@ flutter pub get
 flutter run -d linux
 ```
 
-Building a release bundle is handled by `./scripts/builder/build_linux.sh`. Windows and Android build scripts live in `scripts/builder/` as well.
+To build a release bundle, run `./scripts/builder/build_linux.sh`. The Windows and Android scripts are in `scripts/builder/` too.
 
 ### Linux: sound stops when switching between JACK and ALSA
 
@@ -77,7 +77,7 @@ pw-metadata -n settings 0 clock.allowed-rates '[ 48000 ]'
 
 ### Building with a limited number of jobs
 
-By default every build tool uses all CPU cores, which can freeze a slow machine or run it out of memory while the Rust engine compiles. To cap the build at `N` parallel jobs, choose `N` and pass it to each tool. Below, `N=4` is only an example; any positive whole number works.
+By default every build tool uses all CPU cores, which can freeze a slow machine or run it out of memory while the Rust engine compiles. To cap the build at `N` parallel jobs, pass it to each tool. The examples use `N=4`, but any positive whole number works.
 
 The Rust engine is compiled by Cargo, which `flutter run` and `flutter build` start through cargokit. Cargo reads its limit from `CARGO_BUILD_JOBS`.
 
@@ -180,7 +180,7 @@ To keep a limit for every command in a shell session, export it once: `export CA
 - [ ] macOS version
 - [ ] iOS version
 - [ ] UI refactor for better UX and responsiveness on mobile
-- [ ] Comprehensive user and developer documentation (WIP)
+- [ ] User and developer documentation (WIP)
 
 ## Tech Stack
 
@@ -190,17 +190,17 @@ To keep a limit for every command in a shell session, export it once: `export CA
 - **Bridge**: [Flutter Rust Bridge](https://fzyzcjy.github.io/flutter_rust_bridge/)
 - **Plugin hosting**: VST3, CLAP, and LV2
 
-## 👥 Contributors
+## Contributors
 
-A huge thanks to the developers who made this project possible:
+Thanks to the developers who made this project possible:
 
 | <a href="https://github.com/nazhifhaidarputra"><img src="https://github.com/nazhifhaidarputra.png?size=160" width="80px;" alt=""/></a><br /><sub><b>[nazhifhaidarputra](https://github.com/nazhifhaidarputra)</b></sub> |
 | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 |                                                                                    **Creator of Digidaw**                                                                                    |
 
-_(Want to contribute? Check out our developer notes below!)_
+Want to contribute? See the developer notes below.
 
-## 📚 References & Documentation
+## Documentation
 
 - [INSTALLATION.md](INSTALLATION.md): installation, uninstallation, and building from source
 - [CONTRIBUTING.md](CONTRIBUTING.md): project structure, conventions, audio-thread rules, and validation commands
@@ -209,17 +209,15 @@ _(Want to contribute? Check out our developer notes below!)_
 - [Audio Plugin Manifest Info](assets/manifests/audio-plugins/PLUGIN_MANIFEST_INFO.md): how first-party plugin manifests are written
 - [Translating DigiDAW](rust/karbeat-l10n/README.md): how to translate the app, add messages, and add a language
 
-Comprehensive user and developer documentation is still being drafted.
+Full user and developer documentation is still being written.
 
-## 👨‍💻 Note for Developers
+## Notes for developers
 
-Thank you for your interest in DigiDAW! Here are a few things to keep in mind:
-
-- **Current Focus**: **Linux** is the primary development platform. Linux and Windows are released; Android builds from source, but needs more testing before it is released.
-- **Future Platforms**: macOS and iOS support will follow after the desktop core and mobile UI are ready. The UI needs a dedicated touch-first pass before mobile releases.
-- **Plugin Host Support**: VST3 and CLAP are hosted on Windows and Linux, and LV2 on Linux. AU support is planned for macOS. Android plugin hosting is still being explored.
-- **Plugin Development**: First-party plugins live in `rust/karbeat-plugins` and implement the `AudioPlugin` trait from the Karbeat Plugin API. Their manifests live in `assets/manifests/audio-plugins/`, and the generated Flutter bindings come from those manifests.
-- **Internal naming**: The project is DigiDAW, but packages, crates, and imports still use the internal name `karbeat`.
+- Linux is the main development platform. Android needs more testing before it is released.
+- macOS and iOS support will follow once the desktop core and the mobile UI are ready.
+- AU hosting is planned for macOS. Plugin hosting on Android is still being explored.
+- First-party plugins live in `rust/karbeat-plugins` and implement the `AudioPlugin` trait from the Karbeat Plugin API. Their manifests live in `assets/manifests/audio-plugins/`, and the generated Flutter bindings come from those manifests.
+- Packages, crates, and imports still use the project's old name, `karbeat`.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the Rust engine, the Flutter state layer, or the FFI boundary.
 
@@ -227,7 +225,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the Rust engine, the Flu
 
 ## Licensing
 
-This project uses a split-licensing model to support both open-source collaboration and proprietary plugin development:
+The parts of this project have different licenses, so that it stays open source while you can still write proprietary plugins for it:
 
 - **Framework & API Crates** (`karbeat-plugin-api`, `karbeat-plugin-types`, `karbeat-macros`, `karbeat-utils`, `karbeat-host`, `karbeat-host-api`): Licensed under **Apache-2.0 OR MIT**. 
 - **Audio streaming** (`karat-audio`): Licensed under **MIT**. 
@@ -237,12 +235,10 @@ This project uses a split-licensing model to support both open-source collaborat
 
 See [LICENSE.txt](LICENSE.txt) for the full license text.
 
-## Regarding the Future of the Project
+## The future of the project
 
-The project was renamed from Karbeat to DigiDAW. The internal name `karbeat` remains in package names, crate names, and imports, so you will still see it throughout the codebase.
+macOS, iOS, and a touch interface for mobile are on the roadmap. Supporting many plugin formats on the desktop is a priority, which is why VST3, CLAP, and LV2 hosting came before the mobile releases.
 
-Today the desktop application is built with Flutter and Rust, with Linux x64 and Windows x64 as the released platforms. Android support is buildable from source, and macOS/iOS support plus a touch-first mobile interface remain on the roadmap. The desktop app keeps broad plugin-format support as a priority, which is why VST3, CLAP, and LV2 hosting landed before mobile releases.
+## Supporting this project
 
-## Supporting this Project
-
-To support this project, you can donate to my Ko-Fi [here](https://ko-fi.com/haidarwibowo)
+If you want to support this project, you can donate on [my Ko-fi](https://ko-fi.com/haidarwibowo).

@@ -1,4 +1,4 @@
-//! What to play on, in which format, and how patiently to recover.
+//! Which devices to use, in which format, and when to try failing ones again.
 
 use std::time::Duration;
 
@@ -76,8 +76,8 @@ pub enum SampleRate {
     Fixed(u32),
 }
 
-/// How much rendered audio waits for the device. More of it survives longer hiccups; less of it
-/// reacts faster.
+/// How much rendered audio waits for the device. A longer queue survives longer hiccups; a
+/// shorter one reacts faster.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum Latency {

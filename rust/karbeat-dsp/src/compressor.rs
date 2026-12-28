@@ -108,7 +108,7 @@ impl Compressor {
         self.update_delay_buffer();
     }
 
-    /// Resizes the delay buffer gracefully if the user changes the delay time
+    /// Resizes the delay buffer when the user changes the delay time
     #[inline(always)]
     fn update_delay_buffer(&mut self) {
         let delay_samples =
@@ -474,7 +474,7 @@ impl DynamicsProcessor {
         self.update_delay_buffer();
     }
 
-    /// Resizes the delay buffer gracefully if the user changes the delay time
+    /// Resizes the delay buffer when the user changes the delay time
     #[inline(always)]
     fn update_delay_buffer(&mut self) {
         let delay_samples =

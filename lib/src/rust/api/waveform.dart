@@ -24,8 +24,8 @@ WaveformHandle? getWaveformHandle({
 /// given track. Returns an empty map if the track does not exist, is not an
 /// audio track, or contains no audio clips.
 ///
-/// This is a sync call — it only reads Arc pointers from the app state, so
-/// there is no blocking I/O and no buffer copying.
+/// This is a sync call that only reads Arc pointers from the app state, without
+/// blocking I/O or copying buffers.
 Map<int, WaveformHandle> getWaveformHandlesForTrack({
   required DawContext ctx,
   required int trackId,

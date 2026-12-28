@@ -1,12 +1,12 @@
 # Karbeat Plugin System (`karbeat-plugins`, `karbeat-macros`, `karbeat-plugin-api`, `karbeat-plugin-types`)
 
-Welcome to the **Karbeat Audio Plugin Architecture** documentation. This guide explains how audio plugins (Synthesizers and Audio Effects) are authored, structured, automated, and integrated into the DigiDAW audio engine and Flutter UI.
+This guide explains how to write a synthesizer or audio effect for DigiDAW, automate its parameters, and connect it to the audio engine and the Flutter UI.
 
 ---
 
 ## Architecture Overview
 
-The plugin architecture is split into modular crates with clear responsibilities:
+The plugin system is split into these crates:
 
 ```
                       ┌───────────────────────────────┐
@@ -32,41 +32,39 @@ The plugin architecture is split into modular crates with clear responsibilities
 ### Crate Breakdown
 
 1. **`karbeat-plugin-types`** (License: Apache-2.0 / MIT)
-   - Fundamental types for DSP parameters: `Param<T>`, `ParamBounds<T>`, `NormalizedF64`.
+   - Types for DSP parameters: `Param<T>`, `ParamBounds<T>`, `NormalizedF64`.
    - Parameter metadata structures (`ParameterSpec`, `ParameterValueType`).
-   - The `AutoParams` trait for hierarchical parameter traversal and reflection.
-   - Safe dual-value architecture: separates user UI values (`base_value`) from automation-modulated values (`current_value`).
+   - The `AutoParams` trait, which walks through nested parameters.
+   - Separate values for what the user set (`base_value`) and what automation makes of it (`current_value`).
 
 2. **`karbeat-plugin-api`** (License: Apache-2.0 / MIT)
-   - Defines the universal `AudioPlugin` trait (replacing legacy `KarbeatEffect`/`KarbeatGenerator`).
-   - Non-interleaved channel buffers (`AudioBuffers`), high-precision transport, and sample-accurate automation contexts (`ProcessContext`).
+   - The `AudioPlugin` trait, which replaces the old `KarbeatEffect` and `KarbeatGenerator`.
+   - Non-interleaved channel buffers (`AudioBuffers`), and the transport and sample-accurate automation (`ProcessContext`).
    - Project audio for plugins that play it: a plugin names a source with `audio_source()`, and the engine lends that source's samples through `ProcessContext::audio_source` on every process call, so the audio stays owned by the project and the plugin state only keeps the handle.
    - Plugin Delay Compensation (PDC) hooks (`latency_samples()`, `tail_samples()`, `has_latency_changed()`).
    - Factory trait `AudioPluginBuilder` and JSON export trait `Manifestable`.
 
 3. **`karbeat-macros`** (License: Apache-2.0 / MIT)
-   - Procedural macros that eliminate boilerplate for parameter registration, reflection, automation, and trait implementations:
+   - Procedural macros that write the parameter code for you:
      - `#[karbeat_plugin]`: Rewrites struct fields into `Param<T>`, assigns stable hashed 32-bit IDs, checks for ID collisions at compile-time, and implements `AutoParams` & `base_default()`.
      - `#[auto_param]`: Implements standard `AudioPlugin` parameter getters/setters/specs with optional `on_change` hooks.
      - `#[derive(EnumParam)]`: Enables Rust enums to be used directly as choice parameters.
      - `#[derive(AutoParams)]`: Allows sub-components to expose `Param<T>` fields recursively.
 
 4. **`karbeat-plugins`** (License: GPL-3.0 with Linking Exception)
-   - Contains concrete first-party plugins:
+   - The first-party plugins:
      - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `DigiWavetable`, `Sampler` (plays one project audio source, realtime pitch shifted per note).
      - **Effects**: `DigiParametricEQ`, `Pitcher` (real-time pitch shifting), `DigidawSidechainCompressor`, `PeakController`.
-   - `PluginRegistry`: Central factory registering plugins and instantiating them by `u32` ID.
+   - `PluginRegistry`: Registers plugins and creates them by `u32` ID.
    - `export_manifest`: CLI binary that exports JSON parameter schemas for the Flutter frontend.
 
 ---
 
-## 1. Parameters in Depth (`karbeat-plugin-types`)
+## 1. Parameters (`karbeat-plugin-types`)
 
-Audio plugins require parameter handling that is both **thread-safe** and **automation-aware**. 
+### `base_value` and `current_value`
 
-### The Dual-Value Architecture: `base_value` vs `current_value`
-
-In DigiDAW, a parameter wraps two distinct values:
+A parameter holds two values:
 - **`base_value`**: The value set by the user via the UI knob/slider.
 - **`current_value`**: The effective value used by the audio DSP thread.
 
@@ -84,9 +82,8 @@ In DigiDAW, a parameter wraps two distinct values:
                                      param.get() (Audio DSP)
 ```
 
-- When automation is active, `current_value` is continuously modulated by the timeline automation curve.
-- The user's `base_value` remains untouched.
-- When automation ends or is cleared (`clear_automation()`), `current_value` snaps back to `base_value`.
+- While automation is active, `current_value` follows the automation curve and `base_value` keeps the user's setting.
+- When automation ends or is cleared (`clear_automation()`), `current_value` returns to `base_value`.
 - A user edit (`set_base_manual` / `set_base_manual_from_f64`, used by the generated
   `set_parameter`) sets `manually_overridden`. Automation and modulation then leave the parameter
   alone until the engine calls the generated `clear_parameter_overrides()` on transport seek or
@@ -94,7 +91,7 @@ In DigiDAW, a parameter wraps two distinct values:
 - Hosted external plugins have the equivalent per-parameter flag in
   `karbeat-host-api/src/exchange.rs`; the VST3, CLAP, and LV2 wrappers read it so edits made in a
   plugin's native editor also take precedence until the transport resets.
-- **Latest Feature — `get_current_parameter` vs `get_parameter`**:
+- `get_parameter` and `get_current_parameter` read different values:
   - `get_parameter(id)`: Returns `base_value` (used when saving project presets or updating static UI controls).
   - `get_current_parameter(id)`: Returns the live `current_value` (used by UI meters, visual knobs during automation playback, and engine telemetry).
 
@@ -111,7 +108,7 @@ The `Param<T>` wrapper supports:
 
 ## 2. Macro System (`karbeat-macros`)
 
-Writing parameter getters, setters, serialization bounds, and automation handlers manually is error-prone. `karbeat-macros` automates this entirely.
+`karbeat-macros` generates the parameter getters, setters, bounds, and automation handlers, which are easy to get wrong by hand.
 
 ### `#[derive(EnumParam)]`
 
@@ -130,7 +127,7 @@ pub enum FilterMode {
 }
 ```
 
-The macro automatically generates index conversion (`to_index`, `from_index`) and UI string slices (`variants()`).
+The macro generates index conversion (`to_index`, `from_index`) and UI string slices (`variants()`).
 
 ### `#[karbeat_plugin]`
 
@@ -190,7 +187,7 @@ pub struct StereoChorus {
 }
 ```
 
-#### What `#[karbeat_plugin]` Does Under the Hood:
+#### What `#[karbeat_plugin]` does
 1. **Field Rewriting**: Rewrites raw types (`rate: f32`) into typed wrappers (`rate: Param<f32>`).
 2. **Compile-time Collision Detection**: Verifies that all parameter `id` strings in the struct are unique.
 3. **ParamId Enum Generation**: Generates `StereoChorusParamIds` with stable compile-time FNV hashes.
@@ -198,17 +195,17 @@ pub struct StereoChorus {
 5. **`AutoParams` Trait Implementation**: Implements recursive reflection:
    - `auto_set_parameter(prefix_hash, id, value)`
    - `auto_get_parameter(prefix_hash, id)`
-   - `auto_get_current_parameter(prefix_hash, id)` *(Latest feature)*
+   - `auto_get_current_parameter(prefix_hash, id)` 
    - `auto_apply_automation(prefix_hash, id, value)`
    - `auto_clear_automation(prefix_hash, id)`
    - `auto_get_parameter_specs(prefix_hash, prefix_str)`
 
 ### `#[nested(prefix = "...")]`
 
-Allows composing complex plugins from smaller DSP blocks:
+Builds a plugin from smaller DSP blocks:
 - The child struct must implement `AutoParams` (using `#[karbeat_plugin]` or `#[derive(AutoParams)]`).
 - Supports single structs (`filter: BiquadFilter`) or arrays/iterables (`oscillators: [Oscillator; 3]`).
-- Hierarchical parameter paths are created automatically (e.g., `osc0/frequency`, `filter/cutoff`).
+- Parameter paths include the prefix (e.g., `osc0/frequency`, `filter/cutoff`).
 
 ### `#[auto_param]`
 
@@ -246,7 +243,7 @@ impl AudioPlugin for StereoChorus {
 }
 ```
 
-#### What `#[auto_param]` Automatically Generates:
+#### What `#[auto_param]` generates
 - `set_parameter(id, value)` -> delegates to `auto_set_parameter`.
 - `get_parameter(id)` -> delegates to `auto_get_parameter`.
 - `get_current_parameter(id)` -> delegates to `auto_get_current_parameter`.
@@ -271,7 +268,7 @@ impl AudioPlugin for StereoChorus {
 
 ## 3. The `AudioPlugin` Trait (`karbeat-plugin-api`)
 
-The `AudioPlugin` trait in `karbeat-plugin-api` is the unified interface powering both synths and effects:
+The `AudioPlugin` trait in `karbeat-plugin-api` is the interface of both synths and effects:
 
 ```rust
 pub trait AudioPlugin: DynClone + Send + Sync {
@@ -312,7 +309,7 @@ pub trait AudioPlugin: DynClone + Send + Sync {
 
 ### Real-time Audio Rules for `process()`
 
-In accordance with [`AGENTS.md`](file:///home/the_great_anoa/Projects/digidaw/AGENTS.md) and [`CONTRIBUTING.md`](file:///home/the_great_anoa/Projects/digidaw/CONTRIBUTING.md), the real-time audio thread has strict constraints:
+In accordance with [`AGENTS.md`](file:///home/the_great_anoa/Projects/digidaw/AGENTS.md) and [`CONTRIBUTING.md`](file:///home/the_great_anoa/Projects/digidaw/CONTRIBUTING.md), code on the real-time audio thread follows these rules:
 - **No Heap Allocations**: Never call `Vec::new()`, `Box::new()`, `String`, or grow collections in `process()`.
 - **No Blocking / Locks**: Never acquire mutex locks, sleep, or perform filesystem or network I/O.
 - **Pre-allocate Buffers**: Allocate and resize delay lines, tables, and scratch buffers inside `prepare()` or `set_io_layout()`.
@@ -320,9 +317,9 @@ In accordance with [`AGENTS.md`](file:///home/the_great_anoa/Projects/digidaw/AG
 
 ---
 
-## 4. Complete Walkthrough: Building a Plugin
+## 4. Example: a tremolo plugin
 
-Here is a full, working example of a Stereo Gain / Tremolo effect:
+A complete stereo gain and tremolo effect:
 
 ```rust
 use karbeat_macros::{auto_param, karbeat_plugin};
@@ -453,9 +450,9 @@ impl Manifestable for TremoloEffect {
 
 ---
 
-## 5. Plugin Registration & Flutter Integration Pipeline
+## 5. Adding the plugin to DigiDAW
 
-Once a plugin is implemented, follow these 3 steps to make it available in DigiDAW and generate its Flutter UI controls:
+Three steps make the plugin available in DigiDAW and generate its Flutter controls.
 
 ### Step 1: Register in `PluginRegistry`
 
@@ -495,7 +492,7 @@ Run the manifest extractor:
 ```sh
 PLUGIN_MANIFEST_DIR="../assets/manifests/audio-plugins/" cargo run --bin export_manifest
 ```
-This generates a clean JSON specification in `assets/manifests/audio-plugins/effects/tremolo_effect.manifest.json`.
+This writes the JSON manifest to `assets/manifests/audio-plugins/effects/tremolo_effect.manifest.json`.
 
 ### Step 3: Generate Typed Dart Plugin Classes
 
@@ -503,15 +500,11 @@ Run the Dart generator from the repository root:
 ```sh
 dart run lib/tool/generate_plugin_manifests.dart
 ```
-This automatically produces a strongly-typed Dart parameter specification in `lib/generated/plugins/tremolo.dart` and exports it in `lib/generated/plugins/plugins.dart`.
-
-The Flutter UI can now dynamically render sliders, knobs, and automation curves matching your Rust parameters with zero manual wiring!
+This writes the typed Dart parameter specs to `lib/generated/plugins/tremolo.dart` and exports them in `lib/generated/plugins/plugins.dart`. The Flutter UI then shows sliders, knobs, and automation for your parameters without further code.
 
 ---
 
 ## 6. Testing & Validation
-
-To test and verify plugin crates:
 
 ```sh
 # Run tests across all plugin crates

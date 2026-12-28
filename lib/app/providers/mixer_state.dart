@@ -296,14 +296,14 @@ class MixerNotifier extends Notifier<MixerEditorState> {
   // Touch tracking
   // ------------------------------------------------------------------
 
-  /// Mark a param as actively being dragged — suppresses snapshot overrides.
+  /// Marks a param as being dragged, so snapshots do not override it.
   void markParamTouched(int channelId, String paramName) {
     state = state.copyWith(
       touchedParams: state.touchedParams.add((channelId, paramName)),
     );
   }
 
-  /// Mark a param as released — resumes accepting snapshot updates.
+  /// Marks a param as released, so snapshots update it again.
   void markParamReleased(int channelId, String paramName) {
     state = state.copyWith(
       touchedParams: state.touchedParams.remove((channelId, paramName)),

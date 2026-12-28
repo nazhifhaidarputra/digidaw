@@ -183,7 +183,7 @@ class _StudioFaderThumbShape extends SliderComponentShape {
 
 /// Same footprint as the visible fader cap, used purely so
 /// SliderInteraction.slideThumb has a non-zero hit area to test against.
-/// Paints nothing — no glow/ripple.
+/// Paints no glow or ripple.
 class _StudioFaderOverlayShape extends SliderComponentShape {
   final double thumbWidth;
   final double thumbHeight;
@@ -212,7 +212,7 @@ class _StudioFaderOverlayShape extends SliderComponentShape {
     required double textScaleFactor,
     required Size sizeWithOverflow,
   }) {
-    // Intentionally empty — this shape exists only to size the hit-test
+    // Intentionally empty: this shape exists only to size the hit-test
     // rect used by SliderInteraction.slideThumb.
   }
 }

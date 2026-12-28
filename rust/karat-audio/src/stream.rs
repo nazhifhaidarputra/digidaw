@@ -1,4 +1,4 @@
-//! Stream mode: the app renders audio block by block, and the stream takes care of the device.
+//! Streams: the app renders audio block by block, and the stream manages the device.
 
 use std::{
     ops::Deref,
@@ -27,10 +27,10 @@ use crate::{
 
 // ▱▱▱▱▱ What the app implements ▱▱▱▱▱
 
-/// Renders audio. It is built on the audio thread, never leaves it, and outlives every change of
-/// device, so it needs neither `Send` nor locks.
+/// Renders audio. It is built on the audio thread, stays there, and is kept when the device
+/// changes, so it needs neither `Send` nor locks.
 ///
-/// Closures of the shape of [`process`](Self::process) are processors too:
+/// A closure with the same arguments as [`process`](Self::process) is a processor too:
 ///
 /// ```no_run
 /// use karat_audio::{AudioStream, BlockTime, InputBlock};
@@ -119,7 +119,7 @@ pub enum StreamState {
     Stopped,
 }
 
-/// Why a stream plays on another device than the one it should.
+/// Why a stream does not play on its first choice.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fallback {
     /// The first choice.
@@ -280,7 +280,7 @@ impl Drop for AudioStream {
     }
 }
 
-/// Settles what a stream plays and on what. Everything has a sensible default.
+/// Sets up a stream. Every setting has a default.
 #[derive(Default)]
 pub struct AudioStreamBuilder {
     config: StreamConfig,
@@ -343,7 +343,7 @@ impl AudioStreamBuilder {
     /// Starts the stream. `processor` runs once, on the audio thread, to build the processor.
     ///
     /// Returns before a device is open. A missing device is no error: the stream keeps looking
-    /// for one, and [`StreamController::info`] tells how it goes.
+    /// for one, and [`StreamController::info`] reports the progress.
     pub fn start<P, F>(self, processor: F) -> Result<AudioStream, AudioError>
     where
         P: AudioProcessor + 'static,

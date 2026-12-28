@@ -18,7 +18,7 @@ pub struct SourceFormat {
     pub frames: Option<u64>,
 }
 
-/// Audio that can be read piece by piece. It is read on a thread of its own, so it may block.
+/// Audio that can be read piece by piece. It is read on a separate thread, so it may block.
 pub trait AudioSource: Send {
     /// Stays the same for as long as the source lives.
     fn format(&self) -> SourceFormat;
@@ -45,7 +45,7 @@ pub enum FileAccess {
     Buffered,
 }
 
-/// Opens an audio file. What it holds decides how it is read, not what its name ends in.
+/// Opens an audio file. Its content decides how it is read, not its extension.
 ///
 /// Uncompressed WAV files are read in place. With the `decode` feature, others are decoded while
 /// they play. Damaged ones play as far as possible: parts that cannot be decoded are silent.

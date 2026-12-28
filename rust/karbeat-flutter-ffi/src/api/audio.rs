@@ -76,7 +76,7 @@ impl From<TransportFeedback> for UiTransportFeedback {
 }
 
 // ============================================================================
-// Unified AudioFeedback DTO — replaces all per-domain polling streams
+// Unified AudioFeedback DTO, which replaces all per-domain polling streams
 // ============================================================================
 
 /// Unified DTO for all audio-thread → Flutter feedback messages.
@@ -310,7 +310,7 @@ impl From<AudioFeedback> for UiAudioFeedback {
 /// Opens a long-lived stream that forwards **all** `AudioFeedback` messages from
 /// the audio thread to Flutter as `UiAudioFeedback` variants.
 ///
-/// Flutter dispatches by variant on the Dart side — no per-domain polling
+/// Flutter dispatches by variant on the Dart side, so no per-domain polling
 /// threads are needed. This stream replaces `create_mixer_snapshot_stream`,
 /// `create_plugin_message_stream`, and `create_zero_copy_buffer_stream`.
 ///
@@ -348,7 +348,7 @@ pub fn create_feedback_stream(
                     return;
                 }
             }
-            // ~60 fps poll interval — matches the transport position stream
+            // About 60 polls per second, like the transport position stream
             sleep(Duration::from_millis(16));
         }
     });

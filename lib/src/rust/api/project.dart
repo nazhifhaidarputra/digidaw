@@ -145,7 +145,7 @@ Future<int> addAudioSource({
   filePath: filePath,
 );
 
-/// Add new track to the track list. Throws an error, so it must handled gracefully
+/// Adds a new track to the track list.
 Future<UiTrack> addNewAudioTrack({required DawContext ctx}) =>
     RustLib.instance.api.crateApiProjectAddNewAudioTrack(ctx: ctx);
 

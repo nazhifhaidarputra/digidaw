@@ -125,7 +125,7 @@ impl AudioMixerChannelValues {
         self.smoothing_sample_rate = sample_rate;
     }
     /// Construct a temporary MixerChannel for use in existing DSP functions.
-    /// The returned channel has no effects — only volume/pan/flags are set.
+    /// The returned channel has no effects; only volume, pan, and flags are set.
     pub fn to_mixer_channel(&self) -> MixerChannel {
         let mut ch = MixerChannel::default();
         ch.volume.set_base(self.volume.get());

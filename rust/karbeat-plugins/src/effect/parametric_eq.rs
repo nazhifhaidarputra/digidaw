@@ -24,7 +24,7 @@ use std::{
 };
 
 const FFT_SIZE: usize = 4096;
-/// 20.0 / ln(10.0) — used for fast dB conversion: dB = FAST_DB_SCALE * ln(x)
+/// 20.0 / ln(10.0), for fast dB conversion: dB = FAST_DB_SCALE * ln(x)
 const FAST_DB_SCALE: f32 = 8.685_889_6; // 20.0 / LN_10
 // const LN_10: f32 = std::f32::consts::LN_10;
 
@@ -340,7 +340,7 @@ pub struct DigiParametricEQ {
     /// `Option` so we can lazy-init without a dummy sample_rate.
     tables: Option<Box<AnalyzerTables>>,
 
-    /// Reusable scratch buffers — never allocate in `compute_and_update_spectrum`.
+    /// Reusable scratch buffers, so nothing is allocated in `compute_and_update_spectrum`.
     #[serde(skip)]
     scratch: Box<AnalyzerScratch>,
 
@@ -441,14 +441,10 @@ impl DigiParametricEQ {
     /// Computes the combined EQ magnitude curve over `num_points` log-spaced
     /// frequencies.  Returns a flat `[freq, db, freq, db, …]` `Vec<f32>`.
     ///
-    /// ### Key optimizations vs original
-    /// 1. **Single frequency sweep, all nodes at once** — iterates over points
-    ///    once; each node's `magnitude_db_at` is called once per point.
-    ///    The original also did this, but the `(f32, f32)` tuple indirection
-    ///    forced an extra heap allocation + two iterator passes.
-    /// 2. **Pre-allocated flat output** — no intermediate `Vec<(f32,f32)>` +
-    ///    `flat_map` — writes directly into the output vector.
-    /// 3. **exp2 instead of powf(10.0, …)** for the frequency table.
+    /// Goes over the points once and calls each node's `magnitude_db_at` once
+    /// per point. Writes straight into the output, without a `Vec<(f32, f32)>`
+    /// in between, and uses `exp2` instead of `powf(10.0, …)` for the
+    /// frequencies.
     pub fn compute_magnitude_response_flat(&self, num_points: usize) -> Vec<f32> {
         let log2_min = (20.0f32).log2();
         let log2_max = (20000.0f32).log2();
@@ -476,31 +472,17 @@ impl DigiParametricEQ {
 
     /// Runs the FFT analyzer and updates `spectrum_buffer`.
     ///
-    /// ### Optimizations vs original
+    /// This runs every ~33 ms, so it avoids work where it can:
     ///
-    /// **1. Precomputed Hann window**
-    /// The original called `Windowing::Hann.apply_single_sample(s, i, FFT_SIZE)`
-    /// 4 096 times per call, which computed `cos(2π·i/N)` each time.
-    /// Now it's a single multiply: `sample * self.tables.hann[i]`.
-    ///
-    /// **2. Fast dB conversion in the magnitude loop**
-    /// `20.0 * mag.log10()` → `FAST_DB_SCALE * mag.ln()`
-    /// Both return the same value; `ln` maps to a single x87/SSE instruction
-    /// while `log10` is computed as `ln(x) / ln(10)` internally anyway.
-    ///
-    /// **3. Reused scratch buffers — zero allocations per call**
-    /// `fft_buf`, `raw_db`, and `flat` are all reused.
-    /// The original allocated a new `Vec` + `Box` + `Arc` every ~33 ms.
-    ///
-    /// **4. exp2 in frequency→bin mapping**
-    /// The 300 `powf(10.0, …)` calls in the point loop are replaced with
-    /// `exp2` using the precomputed `tables.bins` slice — the loop just indexes.
-    ///
-    /// **5. Branchless lerp in the normal-radius path**
-    /// The original had a nested `if pool_radius < 1 { lerp } else { max-pool }`.
-    /// Restructured to: compute lerp always (no branch), then decide max-pool
-    /// only when `pool_radius >= 1`.  Max-pool uses `Iterator::fold` which
-    /// the compiler can auto-vectorize.
+    /// - The Hann window is precomputed in `tables.hann`, which saves a cosine
+    ///   per sample.
+    /// - Decibels are `FAST_DB_SCALE * mag.ln()`, the same value as
+    ///   `20.0 * mag.log10()`.
+    /// - `fft_buf`, `raw_db`, and `flat` are reused, so nothing is allocated.
+    /// - The bin of each point is precomputed in `tables.bins`.
+    /// - The interpolated value is always computed, and max-pooling only runs
+    ///   when `pool_radius >= 1`. It uses `Iterator::fold`, which the compiler
+    ///   can vectorize.
     fn compute_and_update_spectrum(&mut self) {
         // Ensure tables are initialized
         if let Some(tables) = &mut self.tables {
@@ -534,7 +516,7 @@ impl DigiParametricEQ {
             }
         }
 
-        // 2. Real-to-complex FFT — output length is FFT_SIZE/2 + 1
+        // 2. Real-to-complex FFT; the output length is FFT_SIZE/2 + 1
         if let Some(plan) = &self.fft_plan {
             // process_with_scratch requires mutable scratch; we split borrows carefully.
             let (fft_in, fft_out) = {

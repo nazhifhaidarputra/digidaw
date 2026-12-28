@@ -1,4 +1,4 @@
-//! The mel spectrogram: a spectrum whose bands are as wide as we hear them.
+//! The mel spectrogram: a spectrum whose bands are spaced the way we hear pitch.
 
 use std::{f32::consts::TAU, sync::Arc};
 

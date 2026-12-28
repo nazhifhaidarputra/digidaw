@@ -190,7 +190,7 @@ impl Supervisor {
             }
         }
 
-        // Hanging up is what ends the audio thread.
+        // Dropping the sender ends the audio thread.
         let AudioThread { commands, thread } = self.audio;
         drop(commands);
         if thread.join().is_err() {
@@ -590,8 +590,8 @@ impl Supervisor {
         });
     }
 
-    /// Waits before the next attempt. Ends early, with `true`, when the user wants something
-    /// else, and breaks when that is to stop.
+    /// Waits before the next attempt. Returns early with `true` when the user changes something,
+    /// and breaks when the stream is stopped.
     fn pause(&self, duration: Duration) -> ControlFlow<(), bool> {
         let until = Instant::now() + duration;
         loop {

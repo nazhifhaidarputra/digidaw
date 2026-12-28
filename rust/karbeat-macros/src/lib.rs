@@ -145,7 +145,7 @@ fn parse_numeric_expr(expr: &syn::Expr) -> Result<f64, syn::Error> {
 /// # How to Use
 ///
 /// Put attribute macro on labelled parameters using `#[nested]` if
-/// it is a non-primitive type, or in other words "custom type".
+/// it is a custom type.
 /// Else, just use the `#[param(id=your_id, name=your_name, group=your_group, min=your_min_value
 /// max=your_max_value, default=your_default_value, step=your_step_value)]`.
 /// A gain or level is a `Db<f32>` or a `Linear<f32>` (or `f64`), never a plain float; its

@@ -389,7 +389,7 @@ pub struct Clip {
     pub id: ClipId,
     /// Source of the clip
     pub source: Option<DawSource>,
-    /// Timeline position and length — explicit units via enum
+    /// Timeline position and length, with the unit given by the enum
     pub time: ClipTimeUnit,
     /// Per-clip gain envelope for audio clips, stacked on top of the waveform envelope.
     /// `None` leaves the audio untouched. Shared behind an `Arc` so clip copies stay cheap.

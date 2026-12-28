@@ -241,7 +241,7 @@ class _ClipRenderer extends ConsumerWidget {
             overrideOffset ??
             clip.offsetStartInTicks(tempo, projectSampleRate).toDouble();
 
-        // getSampleRate() and tempoRate() are sync opaque calls — zero FFI
+        // getSampleRate() and tempoRate() are sync opaque calls without FFI
         // overhead. A tempo-following source plays faster or slower than 1:1, so
         // a stretched clip shows its whole stretched audio.
         final sourceSamplesPerTick =

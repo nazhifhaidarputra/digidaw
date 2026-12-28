@@ -1,6 +1,6 @@
 # Contributing to DigiDAW
 
-Welcome to the DigiDAW codebase! Building a low-latency Digital Audio Workstation takes discipline across both the Flutter frontend and the Rust audio engine. This guide describes how the project is organized, the conventions we follow, and what we expect from every change, so that the app stays fast, predictable, and maintainable.
+This guide describes how DigiDAW is organized, the conventions we follow, and what we expect from every change.
 
 DigiDAW is a Flutter app with a Rust audio engine, connected through [Flutter Rust Bridge](https://cjycode.com/flutter_rust_bridge/). Internally the project is still named `karbeat`, so you will see that name in packages, crates, and imports.
 
@@ -18,7 +18,7 @@ DigiDAW is a Flutter app with a Rust audio engine, connected through [Flutter Ru
 
 ## Project Structure
 
-DigiDAW follows a feature-driven modular structure. Keep domain logic, UI screens, and FFI bridges separated by feature, and do not create monolithic "God" folders.
+DigiDAW follows a feature-driven modular structure. Keep domain logic, UI screens, and FFI bridges separated by feature, and do not collect unrelated code in one folder.
 
 ### Flutter (`lib/`)
 
@@ -123,7 +123,7 @@ Run only the command that matches the source you changed.
 
 ### State and data
 
-* **Freezed is a must.** Every immutable state data class uses Freezed. Don't hand-write equality, `copyWith`, or `toString`; let Freezed do the heavy lifting.
+* **Freezed is a must.** Every immutable state data class uses Freezed. Don't hand-write equality, `copyWith`, or `toString`; Freezed generates them.
 * Use `copyWith` for state transitions.
 * **Strict immutability.** Never mutate standard `List`, `Map`, or `Set` inside application state. Use `fast_immutable_collections` (`IList`, `IMap`, `ISet`), and `IListConst`, `IMapConst`, `ISetConst` for defaults in Freezed models. Convert external collections at the boundary, then publish immutable state.
 * **`projectProvider` is the central, serialized project truth.** Feature notifiers coordinate with it rather than keeping their own copies of the full project.

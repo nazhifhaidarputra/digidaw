@@ -46,7 +46,7 @@ use karbeat_core_api::{
 // MixerChannelTarget DTO
 // ======================================
 
-/// UI-facing mixer channel target — identifies which channel to address.
+/// Identifies the mixer channel that a UI call is for.
 #[frb]
 #[derive(Clone, Debug)]
 pub enum UiMixerChannelTarget {
@@ -515,7 +515,7 @@ impl From<&ParameterSpec> for ParameterSpecDTO {
 }
 
 // ======================================
-// SETTERS — Command-Based
+// SETTERS (command-based)
 // ======================================
 
 /// Set a single DSP parameter on a mixer channel.
@@ -621,7 +621,7 @@ pub fn get_master_channel_specs(ctx: &DawContext) -> Vec<ParameterSpecDTO> {
 }
 
 // ======================================
-// Effect Chain (structural — AppState backed)
+// Effect Chain (structural, kept in AppState)
 // ======================================
 
 /// Add an effect to a mixer channel by its registry ID (preferred method).

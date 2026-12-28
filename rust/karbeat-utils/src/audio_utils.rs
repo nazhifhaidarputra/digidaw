@@ -11,8 +11,7 @@ use crate::error::AudioResamplingError;
 
 const CHUNK_SIZE: usize = 8192;
 
-/// Robust Stereo Downsampling (Min-Max Binning) with Dasp.
-/// Supports generic Mono (1) or Stereo (2) channel counts safely.
+/// Downsamples mono or stereo audio to the lowest and highest sample of each bin.
 ///
 /// Output Format per bin: [Left_Min, Left_Max, Right_Min, Right_Max]
 pub fn downsample(buffer: &[f32], channels: usize, target_bins: usize) -> Vec<f32> {

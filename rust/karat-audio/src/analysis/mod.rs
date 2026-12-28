@@ -1,6 +1,6 @@
-//! Live waveform and mel spectrogram data, to draw with whatever UI you have.
+//! Live waveform and mel spectrogram data, for drawing in any UI.
 //!
-//! The audio thread only copies its samples into a queue. A thread of its own computes messages
+//! The audio thread only copies its samples into a queue. A separate thread computes messages
 //! from them, and [`Visuals`] hands those out as numbers, each with the frame it belongs to. If
 //! that thread cannot keep up, pictures lose a few frames, never the sound.
 

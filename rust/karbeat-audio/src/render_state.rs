@@ -414,10 +414,10 @@ pub struct AudioGraphState {
     pub tracks: Box<[AudioTrack]>,
     pub clips: HashMap<ClipId, Clip>,
     pub patterns: HashMap<PatternId, Pattern>,
-    /// Routing connections — owned and mutated directly by the audio thread
+    /// Routing connections, owned and changed directly by the audio thread
     /// via the UpdateRouting ring-buffer command.
     pub routing: Box<[RoutingConnection]>,
-    /// IDs of all active buses — used for buffer allocation in PreparePlugin.
+    /// IDs of all active buses, used for buffer allocation in PreparePlugin.
     pub bus_ids: Vec<BusId>,
     pub asset_library: AssetLibrary,
     /// Automation lanes for real-time parameter modulation

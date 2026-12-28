@@ -38,7 +38,7 @@ pub enum AudioError {
 }
 
 impl AudioError {
-    /// Whether the device is simply not there, so trying it again soon is pointless.
+    /// Whether the device is missing, so trying it again soon will not help.
     pub fn is_missing_device(&self) -> bool {
         matches!(
             self,

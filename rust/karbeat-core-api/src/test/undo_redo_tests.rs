@@ -87,7 +87,7 @@ mod tests {
     fn batch_undo_reverses_actions_in_correct_order() {
         let (mut ctx, _audio_id, _midi_id, pattern_id) = make_seeded_ctx();
 
-        // Add 3 notes at once using batch — produces a Batch history entry
+        // Adding 3 notes in a batch produces one Batch history entry
         note_api::add_notes_batch(
             &mut ctx,
             pattern_id,

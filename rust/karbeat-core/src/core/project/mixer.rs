@@ -88,7 +88,7 @@ impl SidechainRoute {
             SidechainRoute::BusEffect(bus_id, _) => Some(RoutingNode::Bus(*bus_id)),
             SidechainRoute::MasterEffect(_) => Some(RoutingNode::Master),
             SidechainRoute::Generator(gen_id) => {
-                // A generator has no routing identity of its own — it's audio
+                // A generator has no routing identity of its own: it's audio
                 // that gets summed into whatever track hosts it. Needs a
                 // generator -> owning track lookup
                 find_track_hosting_generator(tracks, *gen_id).map(RoutingNode::Track)
@@ -958,8 +958,8 @@ impl MixerState {
                 "A sidechain slot cannot be a routing source"
             ));
         }
-        // Sidechain taps are always sends — there's no "main output" concept
-        // for a sidechain slot; it just sums whatever's routed to it.
+        // Sidechain taps are always sends. A sidechain slot has no main output;
+        // it sums whatever's routed to it.
         if matches!(connection.destination, RoutingNode::PluginSidechain(_)) && !connection.is_send
         {
             return Err(anyhow::anyhow!(
@@ -1037,7 +1037,7 @@ impl MixerState {
                 other => Some(other),
             };
             // A source that is itself a PluginSidechain doesn't make sense
-            // (sidechain destinations aren't audio sources) — skip defensively.
+            // (sidechain destinations aren't audio sources), so skip it.
             let src = match conn.source {
                 RoutingNode::PluginSidechain(_) => None,
                 other => Some(other),

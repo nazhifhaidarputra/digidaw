@@ -40,7 +40,7 @@ Float32List createPlayableWaveformView(WaveformHandle handle) {
 }
 
 // =============================================================================
-// 1. StereoWaveformPainter  (Overview — Audio Properties screen)
+// 1. StereoWaveformPainter  (overview on the Audio Properties screen)
 // =============================================================================
 
 class StereoWaveformPainter extends CustomPainter {
@@ -169,7 +169,7 @@ class StereoWaveformPainter extends CustomPainter {
   }
 }
 // =============================================================================
-// 3. StereoWaveformClipPainter  (Timeline Clips — main optimization target)
+// 3. StereoWaveformClipPainter  (timeline clips, the main optimization target)
 // =============================================================================
 
 class StereoWaveformClipPainter extends CustomPainter {

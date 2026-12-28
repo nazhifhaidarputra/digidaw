@@ -346,7 +346,7 @@ mod tests {
     fn get_master_channel_specs_always_returns() {
         let ctx = make_ctx();
         let specs: Vec<u32> = mixer_api::get_master_channel_specs(&ctx, |s| s.id);
-        // Master bus always exists — may have 0 specs if no effects, but call succeeds
+        // The master bus always exists. Without effects it may have 0 specs, but the call succeeds
         let _ = specs; // no panic = success
     }
 

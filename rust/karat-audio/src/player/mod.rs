@@ -1,8 +1,8 @@
-//! Full mode: plays a whole file, whatever its size, with little memory.
+//! Plays whole files of any size with little memory.
 //!
-//! A thread of its own reads a few seconds ahead, decodes them where needed, and queues them for
-//! the audio thread. So disks may be slow, and neither the file nor its decoded samples ever have
-//! to fit into memory.
+//! A separate thread reads a few seconds ahead, decodes them if needed, and queues them for the
+//! audio thread. Slow disks are fine, and neither the file nor its decoded samples have to fit
+//! into memory.
 
 mod position;
 mod reader;
@@ -171,7 +171,7 @@ impl Player {
         self.format
     }
 
-    /// The stream the player uses, to change devices and to ask how it goes.
+    /// The stream the player uses, for changing devices and reading its state.
     pub fn stream(&self) -> &StreamController {
         &self.stream
     }
@@ -206,7 +206,7 @@ impl Player {
     }
 }
 
-/// Settles how a [`Player`] reads and where it plays.
+/// Sets how a [`Player`] reads and where it plays.
 pub struct PlayerBuilder {
     stream: AudioStreamBuilder,
     config: StreamConfig,
@@ -246,7 +246,7 @@ impl PlayerBuilder {
         self
     }
 
-    /// How much audio to keep ready. More of it survives slower disks, and takes more memory:
+    /// How much audio to keep ready. More of it copes with slower disks but takes more memory:
     /// about 350 kB per second in CD quality.
     pub fn read_ahead(mut self, time: Duration) -> Self {
         self.read_ahead = time;
@@ -270,7 +270,7 @@ impl PlayerBuilder {
         self.start(source)
     }
 
-    /// Plays audio of your own making instead of a file.
+    /// Plays your own [`AudioSource`] instead of a file.
     pub fn start(self, source: Box<dyn AudioSource>) -> Result<Player, AudioError> {
         self.start_on(CpalBackend, source)
     }

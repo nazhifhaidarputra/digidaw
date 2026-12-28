@@ -74,7 +74,7 @@ class _DigidawParameterKnobState extends State<DigidawParameterKnob> {
   }
 
   void _applyDelta(double dyDelta) {
-    // Hold Shift for fine control — standard DAW knob behavior.
+    // Hold Shift for fine control, as in other DAWs.
     final fine = HardwareKeyboard.instance.isShiftPressed ? 0.2 : 1.0;
     final delta = -(dyDelta / widget.sensitivity) * fine;
     _dragPosition = (_dragPosition + delta).clamp(0.0, 1.0);
@@ -201,7 +201,7 @@ class _StudioKnobPainter extends CustomPainter {
   /// Ring drawn while the knob has keyboard focus.
   final Color? focusColor;
 
-  // 270° sweep, leaving a 90° gap at the bottom — standard hardware-knob geometry.
+  // 270° sweep, leaving a 90° gap at the bottom like a hardware knob.
   static const double _startAngle = 0.75 * math.pi; // 135°
   static const double _sweepAngle = 1.5 * math.pi; // 270°
 
@@ -277,7 +277,7 @@ class _StudioKnobPainter extends CustomPainter {
       );
     }
 
-    // Knob cap — same 3D dome gradient as the fader thumb
+    // Knob cap, with the same dome gradient as the fader thumb
     final capRadius = trackRadius - 6;
     final capRect = Rect.fromCircle(center: center, radius: capRadius);
     final capPaint = Paint()
@@ -304,7 +304,7 @@ class _StudioKnobPainter extends CustomPainter {
         ..strokeWidth = 1.5,
     );
 
-    // Pointer indicator — shows current rotation
+    // Pointer showing the current rotation
     final pointerAngle = _startAngle + _sweepAngle * t;
     final dir = Offset(math.cos(pointerAngle), math.sin(pointerAngle));
     canvas.drawLine(

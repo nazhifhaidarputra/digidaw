@@ -33,9 +33,9 @@ pub fn promote_current_thread(block_frames: usize, sample_rate: u32) -> Option<R
     }
 }
 
-/// Keeps a real-time thread from running a whole [`REALTIME_SLICE`] without blocking, which
-/// the kernel punishes once it exceeds `RLIMIT_RTTIME`. Spinning and yielding do not count;
-/// parking or sleeping does.
+/// Keeps a real-time thread from running a whole [`REALTIME_SLICE`] without blocking, because the
+/// kernel kills the process once that exceeds `RLIMIT_RTTIME`. Spinning and yielding do not count as
+/// blocking; parking or sleeping does.
 pub struct RealtimeSlice {
     slice: Duration,
     since: Instant,

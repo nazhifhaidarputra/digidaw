@@ -1,4 +1,4 @@
-//! The thread that renders. It owns the processor and outlives every device.
+//! The thread that renders. It owns the processor and keeps running when the device changes.
 
 use std::{
     sync::{
@@ -327,8 +327,8 @@ impl<P: AudioProcessor> Renderer<P> {
     }
 }
 
-/// Replaces NaN and infinity by silence. The resampler panics on them, and even one would spoil
-/// everything after it.
+/// Replaces NaN and infinity with silence. The resampler panics on them, and a single one would
+/// spoil everything after it.
 fn silence_invalid_samples(block: &mut [f32]) {
     for sample in block {
         if !sample.is_finite() {

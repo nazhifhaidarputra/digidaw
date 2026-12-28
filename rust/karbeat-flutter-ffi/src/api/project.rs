@@ -1161,7 +1161,7 @@ pub async fn add_audio_source(ctx: &DawContext, file_path: &str) -> Result<u64, 
     .await
 }
 
-/// Add new track to the track list. Throws an error, so it must handled gracefully
+/// Adds a new track to the track list.
 pub fn add_new_audio_track(ctx: &DawContext) -> UiTrack {
     let mut ctx = ctx.project_write();
     let track = track_api::add_new_audio_track(&mut ctx);

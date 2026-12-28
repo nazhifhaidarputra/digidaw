@@ -22,7 +22,7 @@ part 'audio.freezed.dart';
 /// Opens a long-lived stream that forwards **all** `AudioFeedback` messages from
 /// the audio thread to Flutter as `UiAudioFeedback` variants.
 ///
-/// Flutter dispatches by variant on the Dart side — no per-domain polling
+/// Flutter dispatches by variant on the Dart side, so no per-domain polling
 /// threads are needed. This stream replaces `create_mixer_snapshot_stream`,
 /// `create_plugin_message_stream`, and `create_zero_copy_buffer_stream`.
 ///

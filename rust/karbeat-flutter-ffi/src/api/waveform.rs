@@ -17,8 +17,8 @@ use serde::Serialize;
 /// WaveformHandle
 /// An opaque handle that keeps a reference-counted pointer to an AudioWaveform
 /// living entirely in Rust memory. Dart obtains a raw pointer and length via
-/// sync methods to build a zero-copy Float32List view — no FFI serialization
-/// of the audio buffer is performed.
+/// sync methods to build a zero-copy Float32List view, so the audio buffer is
+/// never serialized over FFI.
 /// ======================================
 #[derive(Debug, Serialize, Clone)]
 #[frb(opaque)]
@@ -98,8 +98,8 @@ pub fn get_waveform_handle(ctx: &DawContext, source_id: u64) -> Option<WaveformH
 /// given track. Returns an empty map if the track does not exist, is not an
 /// audio track, or contains no audio clips.
 ///
-/// This is a sync call — it only reads Arc pointers from the app state, so
-/// there is no blocking I/O and no buffer copying.
+/// This is a sync call that only reads Arc pointers from the app state, without
+/// blocking I/O or copying buffers.
 #[frb(sync)]
 pub fn get_waveform_handles_for_track(
     ctx: &DawContext,
@@ -123,7 +123,7 @@ pub fn get_waveform_handles_for_track(
             continue;
         };
         if let Some(DawSource::Audio(source_id)) = clip.source {
-            // Skip duplicates — a source may appear in multiple clips
+            // Skip duplicates: a source may appear in multiple clips
             if map.contains_key(&source_id.to_u64()) {
                 continue;
             }

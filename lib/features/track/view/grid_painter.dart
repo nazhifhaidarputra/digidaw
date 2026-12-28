@@ -11,7 +11,7 @@ class GridPainter extends CustomPainter {
   final Color barLineColor;
 
   /// The pixel width of the visible viewport, passed from the widget's
-  /// LayoutBuilder so it is always correct — even on the very first paint
+  /// LayoutBuilder so it is correct even on the very first paint
   /// and after a window resize (before the scroll controller reports a
   /// valid viewportDimension).
   final double viewportWidth;

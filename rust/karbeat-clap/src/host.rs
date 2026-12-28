@@ -72,10 +72,8 @@ impl HostHandlers for ClapHostHandlers {
 
 /// The Karbeat struct which implement SharedHandler trait
 ///
-/// SharedHandler is responsible for shared host implementation. which requires the
-/// host to implement Send and Sync. even though the current system achieves thread
-/// affinity (where editor and processor lives in separate thread), we need to
-/// implement it
+/// The host callbacks a plugin may call from any thread, so this has to be `Send` and
+/// `Sync`, even though the editor and the processor each stay on their own thread here.
 pub(crate) struct ClapHostSharedHandler {
     owner: ThreadId,
     /// Plugin name, prefixed to the messages it logs.

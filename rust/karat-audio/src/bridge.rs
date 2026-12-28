@@ -9,10 +9,10 @@ const MAX_RELATIVE_RATIO: f64 = 1.02;
 
 /// Converts audio between the app's sample rate and the one the device runs at.
 ///
-/// The two are independent: the app chooses its own, and the device or its driver decides the
-/// other. When they are equal the audio passes through untouched and without delay. Otherwise an
-/// FFT resampler converts it, because the error of linear interpolation is audible as distortion
-/// in quiet and decaying sounds.
+/// The app chooses its own rate, and the device or its driver decides the other. When they are
+/// equal the audio passes through unchanged and without delay. Otherwise an FFT
+/// resampler converts it, because the error of linear interpolation is audible as distortion in
+/// quiet and decaying sounds.
 pub struct DeviceRateBridge {
     /// Resampler of the bridge. `None` means the rates match exactly: passthrough, no resampler needed.
     resampler: Option<Box<dyn Resampler<f32> + Send>>,
@@ -259,10 +259,9 @@ mod tests {
         let input = vec![0.25; 441 * 2];
         let mut output_frames = 0usize;
         // Run for a full simulated second's worth of 44.1kHz input (100 blocks
-        // of 441 frames). The Fft resampler has a small fixed startup delay
-        // (unlike the old interpolator, which had none), so we allow a
-        // generous tolerance that comfortably absorbs that one-time offset
-        // while still catching any gross ratio error.
+        // of 441 frames). The FFT resampler has a small fixed startup delay, so
+        // the tolerance is wide enough for that offset, but still catches a
+        // wrong ratio.
         for _ in 0..100 {
             output_frames += bridge.process(&input).len() / 2;
         }

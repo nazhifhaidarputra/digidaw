@@ -86,7 +86,7 @@ abstract class FloatingMidiKeyboardFieldState
 // State data class
 // ============================================================
 
-/// Immutable state for workspace-level UI — the active view, selected tool,
+/// Immutable state for workspace-level UI: the active view, selected tool,
 /// toolbar context, interaction panel, grid settings, zoom level, and the
 /// export panel visibility.
 ///

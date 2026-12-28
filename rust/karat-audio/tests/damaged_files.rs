@@ -1,4 +1,4 @@
-//! Files as they come from careless converters and broken downloads have to play.
+//! Files damaged by bad converters and broken downloads have to play.
 //!
 //! The fixtures hold a second and a half of a 440 Hz tone on the left and 660 Hz on the right,
 //! at 44100 Hz. The tests damage copies of them.
