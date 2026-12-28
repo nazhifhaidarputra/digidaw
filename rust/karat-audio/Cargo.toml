@@ -1,0 +1,70 @@
+[package]
+name = "karat-audio"
+version = "0.1.0"
+edition.workspace = true
+license = "MIT"
+description = "Audio streaming that survives device changes: device fallback, resampling, playback timing, a file player, and live waveform and mel data"
+repository = "https://github.com/nazhifhaidarputra/digidaw"
+readme = "README.md"
+keywords = ["audio", "cpal", "player", "spectrogram", "stream"]
+categories = ["multimedia::audio"]
+
+[features]
+default = ["device", "decode", "analysis"]
+# Audio devices, streams, and the player for WAV files and samples in memory.
+device = [
+    "dep:cpal",
+    "dep:rtrb",
+    "dep:rubato",
+    "dep:audio_thread_priority",
+    "dep:parking_lot",
+    "dep:thiserror",
+    "dep:tracing",
+    "dep:memmap2",
+]
+# Compressed files for the player: MP3, FLAC, Ogg Vorbis, AAC, ALAC, and more.
+decode = ["device", "dep:symphonia"]
+# Live waveform and mel spectrogram data.
+analysis = ["device", "dep:realfft"]
+# Serialization of gains, device choices, and stream settings.
+serde = ["dep:serde"]
+# The JACK host. Needs the JACK library at run time.
+jack = ["device", "cpal/jack"]
+# The ASIO host on Windows. Needs the ASIO SDK to build.
+asio = ["device", "cpal/asio"]
+
+[dependencies]
+num-traits.workspace = true
+serde = { workspace = true, optional = true }
+cpal = { workspace = true, optional = true }
+rtrb = { workspace = true, optional = true }
+rubato = { workspace = true, optional = true }
+audio_thread_priority = { workspace = true, optional = true }
+parking_lot = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+memmap2 = { workspace = true, optional = true }
+realfft = { version = "3.5.0", optional = true }
+symphonia = { version = "0.5.5", default-features = false, features = ["all-codecs", "all-formats"], optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[package.metadata.docs.rs]
+features = ["device", "decode", "analysis", "serde"]
+
+[[example]]
+name = "play_file"
+required-features = ["decode"]
+
+[[example]]
+name = "mic_monitor"
+required-features = ["device"]
+
+[[example]]
+name = "spectrogram"
+required-features = ["decode", "analysis"]
+
+[lints]
+workspace = true

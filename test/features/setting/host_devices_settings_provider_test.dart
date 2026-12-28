@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/setting/services/audio_discovery_service.dart';
 import 'package:karbeat/features/setting/services/audio_input_preferences_service.dart';
 import 'package:karbeat/features/setting/services/audio_output_preferences_service.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
+import 'package:karbeat/features/setting/view/host_devices_settings_page.dart';
 import 'package:karbeat/src/rust/api/audio_settings.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:mocktail/mocktail.dart';
@@ -41,6 +44,18 @@ class _FakeAudioDiscoveryService extends AudioDiscoveryService {
   ]);
   ({bool enabled, String? deviceId})? appliedInput;
   Exception? inputApplyError;
+  final runtimeUpdates = StreamController<UiAudioRuntimeSettings>.broadcast();
+  int retries = 0;
+
+  @override
+  Stream<UiAudioRuntimeSettings> watchRuntimeSettings(DawContext context) =>
+      runtimeUpdates.stream;
+
+  @override
+  Future<Result<void>> retryOutputDevice(DawContext context) async {
+    retries++;
+    return Result.ok(null);
+  }
 
   @override
   Future<Result<IList<UiInputDeviceInfo>>> listInputDevices(
@@ -347,5 +362,98 @@ void main() {
     expect((await initialization).isOk(), isTrue);
 
     expect(service.appliedInput, (enabled: true, deviceId: null));
+  });
+
+  testWidgets('tells when another device plays and offers a new attempt', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final service = _FakeAudioDiscoveryService();
+    final container = ProviderContainer(
+      overrides: [
+        audioDiscoveryServiceProvider.overrideWithValue(service),
+        audioOutputPreferencesServiceProvider.overrideWithValue(
+          _FakeOutputPreferencesService(),
+        ),
+        audioInputPreferencesServiceProvider.overrideWithValue(
+          _FakeInputPreferencesService(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(service.runtimeUpdates.close);
+    final notifier = container.read(hostDevicesSettingsProvider.notifier);
+    service.deviceRequests[null] = Completer()
+      ..complete(Result.ok(_devices('Speakers')));
+    await notifier.initialize(_MockDawContext());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: HostDevicesSettingsPage()),
+        ),
+      ),
+    );
+    final retry = find.widgetWithText(
+      TextButton,
+      'Try the selected output again',
+    );
+    int notices() {
+      final queue = container.read(notificationProvider);
+      return queue.pendingCount + (queue.current == null ? 0 : 1);
+    }
+
+    Future<void> report(UiAudioRuntimeSettings settings) async {
+      service.runtimeUpdates.add(settings);
+      await tester.pumpAndSettle();
+    }
+
+    expect(retry, findsNothing);
+    expect(notices(), 0);
+
+    final replaced = _settings('JACK', null).copyWith(
+      actualStream: const UiActualDeviceStreamConfig(
+        hostName: 'ALSA',
+        deviceId: 'speakers',
+        deviceName: 'Built-in speakers',
+        sampleRate: 48000,
+        channels: 2,
+        callbackBufferSize: 512,
+      ),
+      outputFallback: 'the server is not running',
+      streamStatus: const UiDeviceStreamStatus.running(),
+    );
+    await report(replaced);
+    // The same news again, such as with a new input device, is not repeated.
+    await report(replaced.copyWith(actualInput: null));
+
+    expect(notices(), 1);
+    expect(
+      find.textContaining('Built-in speakers', findRichText: true),
+      findsWidgets,
+    );
+    expect(find.textContaining('the server is not running'), findsOneWidget);
+    await tester.tap(retry);
+    expect(service.retries, 1);
+
+    await report(
+      replaced.copyWith(streamStatus: const UiDeviceStreamStatus.starting()),
+    );
+    expect(tester.widget<TextButton>(retry).onPressed, isNull);
+
+    await report(replaced);
+    expect(tester.widget<TextButton>(retry).onPressed, isNotNull);
+    expect(notices(), 2);
+
+    // An answer to a change must not hide what the stream reported.
+    await notifier.selectOutputDevice('Speakers');
+    await tester.pumpAndSettle();
+    expect(retry, findsOneWidget);
+
+    await report(replaced.copyWith(outputFallback: null));
+    expect(retry, findsNothing);
+    expect(notices(), 2);
   });
 }

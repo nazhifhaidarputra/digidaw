@@ -53,4 +53,14 @@ class AudioDiscoveryService {
       ),
     );
   }
+
+  /// Reports what the engine runs with now, and whenever the device stream
+  /// changes, such as when another device takes over.
+  Stream<audio_settings_api.UiAudioRuntimeSettings> watchRuntimeSettings(
+    DawContext context,
+  ) => audio_settings_api.subscribeAudioRuntimeSettings(ctx: context);
+
+  /// Tries the selected output again after another device took its place.
+  Future<Result<void>> retryOutputDevice(DawContext context) =>
+      attemptAsync(() => audio_settings_api.retryOutputDevice(ctx: context));
 }

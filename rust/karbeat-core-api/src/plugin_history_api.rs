@@ -195,7 +195,7 @@ struct CapturedState {
 /// Collects the plugins that changed and have been quiet since. `None` when there are none, and
 /// while playing.
 pub fn begin_state_checks(ctx: &mut DawContext, now: Instant) -> Option<PendingStateChecks> {
-    if ctx.output_clock.is_playing() || !ctx.plugin_controls.hosted.has_checks() {
+    if ctx.heard_transport.is_playing() || !ctx.plugin_controls.hosted.has_checks() {
         return None;
     }
     let settled = now.checked_sub(SETTLE_TIME)?;
@@ -208,7 +208,7 @@ pub fn begin_state_checks_before_undo(
     ctx: &mut DawContext,
     now: Instant,
 ) -> Option<PendingStateChecks> {
-    if ctx.output_clock.is_playing() {
+    if ctx.heard_transport.is_playing() {
         return None;
     }
     take_state_checks(ctx, now)

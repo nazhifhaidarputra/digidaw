@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/utils/logger.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/setting/models/host_devices_settings_state.dart';
 import 'package:karbeat/features/setting/services/audio_discovery_service.dart';
@@ -29,9 +32,15 @@ class HostDevicesSettingsNotifier extends Notifier<HostDevicesSettingsState> {
   int _deviceRequestGeneration = 0;
   int _inputRequestGeneration = 0;
   DawContext? _dawContext;
+  StreamSubscription<UiAudioRuntimeSettings>? _runtimeUpdates;
+  bool _followsStream = false;
+  bool _fallbackAnnounced = false;
 
   @override
-  HostDevicesSettingsState build() => const HostDevicesSettingsState();
+  HostDevicesSettingsState build() {
+    ref.onDispose(() => unawaited(_runtimeUpdates?.cancel()));
+    return const HostDevicesSettingsState();
+  }
 
   Future<Result<void>> initialize([DawContext? context]) async {
     if (_initializationStarted) return Result.ok(null);
@@ -120,9 +129,66 @@ class HostDevicesSettingsNotifier extends Notifier<HostDevicesSettingsState> {
     await reloadInputDevices();
     _dropMissingInputDevice();
     if (context == null) return Result.ok(null);
+    _watchRuntimeSettings(context);
     final applied = await _applySelection();
     if (applied.isErr()) return applied;
     return _applyInputSelection();
+  }
+
+  /// Follows the device stream, which can move to another device on its own.
+  void _watchRuntimeSettings(DawContext context) {
+    if (_runtimeUpdates != null) return;
+    _runtimeUpdates = ref
+        .read(audioDiscoveryServiceProvider)
+        .watchRuntimeSettings(context)
+        .listen(
+          _showRuntimeSettings,
+          onError: (Object error) =>
+              AppLogger.warn('Audio stream updates are unavailable: $error'),
+          onDone: () => _followsStream = false,
+        );
+  }
+
+  /// The settings to show after a change answered with [applied]. The stream
+  /// reports by itself, and may already have told something newer.
+  UiAudioRuntimeSettings? _latest(UiAudioRuntimeSettings applied) =>
+      _followsStream ? state.runtimeSettings : applied;
+
+  void _showRuntimeSettings(UiAudioRuntimeSettings settings) {
+    _followsStream = true;
+    state = state.copyWith(runtimeSettings: settings);
+    if (settings.outputFallback == null ||
+        settings.streamStatus is! UiDeviceStreamStatus_Running) {
+      _fallbackAnnounced = false;
+      return;
+    }
+    if (_fallbackAnnounced) return;
+    _fallbackAnnounced = true;
+    ref
+        .read(notificationProvider.notifier)
+        .warn(
+          tr('settings-host-output-replaced-message', {
+            'device': settings.actualStream?.deviceName ?? '',
+          }),
+          title: tr('settings-host-output-replaced-title'),
+        );
+  }
+
+  /// Tries the selected output again while another device plays in its place.
+  Future<Result<void>> retryOutputDevice() async {
+    final context = _dawContext;
+    if (context == null) return Result.ok(null);
+    final retried = await ref
+        .read(audioDiscoveryServiceProvider)
+        .retryOutputDevice(context);
+    if (!ref.mounted) return Result.ok(null);
+    if (retried case Error<void>(error: final error)) {
+      return ref.notifyErrorResult(
+        error,
+        title: tr('settings-host-output-replaced-retry-failed'),
+      );
+    }
+    return Result.ok(null);
   }
 
   /// Turns the device input on or off.
@@ -219,7 +285,7 @@ class HostDevicesSettingsNotifier extends Notifier<HostDevicesSettingsState> {
       );
     }
     state = state.copyWith(
-      runtimeSettings: applied.ok(),
+      runtimeSettings: _latest(applied.ok()),
       isApplyingInput: false,
     );
     final saved = await ref.read(audioInputPreferencesServiceProvider).save((
@@ -318,7 +384,7 @@ class HostDevicesSettingsNotifier extends Notifier<HostDevicesSettingsState> {
       );
     }
     state = state.copyWith(
-      runtimeSettings: applied.ok(),
+      runtimeSettings: _latest(applied.ok()),
       isApplyingSelection: false,
     );
     final saved = await ref.read(audioOutputPreferencesServiceProvider).save((

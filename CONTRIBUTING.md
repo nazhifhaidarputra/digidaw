@@ -40,7 +40,8 @@ DigiDAW follows a feature-driven modular structure. Keep domain logic, UI screen
 | Crate | Purpose |
 | --- | --- |
 | `karbeat-core` | Persisted project model, file management, history, mitigation, shared IDs, and domain utilities. No real-time audio engine. |
-| `karbeat-audio` | DSP audio engine, device stream/backend, render state, plugin hosting, telemetry, export writers, and the audio control plane (`commands`, `context`, `init`, `message`). |
+| `karat-audio` | Audio devices, streams that survive device changes, a file player, and live waveform and mel data. Published on its own under MIT, so it depends on no `karbeat-*` crate and knows nothing about DigiDAW. |
+| `karbeat-audio` | DSP audio engine, its connection to `karat-audio`, render state, plugin hosting, telemetry, export writers, and the audio control plane (`commands`, `context`, `init`, `message`). |
 | `karbeat-core-api` | UI-independent API layer between the core modules and UI bridges: modules → core API → FFI. |
 | `karbeat-dsp` | DSP primitives. Keep this crate generic and reusable. Time stretching and pitch shifting go through the traits in `stretcher/backend.rs`; the `Default*` aliases in `stretcher/mod.rs` pick the algorithm. |
 | `karbeat-analysis` | Offline music analysis: tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, without a neural network. |
@@ -60,7 +61,7 @@ Within the Rust workspace, respect crate boundaries:
 * Project domain state goes in `karbeat-core/src/core/project`.
 * Change the project only through `DawContext::edit` and its variants, which record the undo step and update the audio engine. `app_state.unrecorded()` skips both; use it only for what is not an edit, such as loading a project.
 * Audio callback logic goes in `karbeat-audio/src/engine`.
-* Device stream, sample-rate bridging, and stream supervision live in `karbeat-audio/src/backend.rs` and `rate_bridge.rs`.
+* Device access, sample-rate bridging, fallbacks, and stream supervision live in `karat-audio`. `karbeat-audio/src/backend.rs` only connects the engine and the project's settings with it. No other crate uses CPAL directly.
 * The audio control plane (`commands`, `context`, `init`, `message`) lives in `karbeat-audio`; `karbeat-core` must not depend on `karbeat-audio`.
 * Generic DSP goes in `karbeat-dsp`.
 * Rubber Band FFI goes in `karbeat-rb`, and Signalsmith Stretch FFI in `karbeat-signalsmith`. Everything else reaches them through the `karbeat-dsp` stretch and pitch traits.
@@ -139,7 +140,7 @@ Run only the command that matches the source you changed.
 * Keep serialization changes compatible with project load and save. Add round-trip tests when you change persisted project structs or file manager code.
 * Prefer composing small traits and helper types over deep abstraction layers.
 * **Encode invariants in types.** A value that must stay inside a range or satisfy a rule (a mix from 0.0 to 1.0, a normalized or bipolar amount, a non-zero count) is a newtype, not a raw primitive. Reuse the bounded types in `karbeat-utils/src/types.rs` (`NormalizedF32`, `BipolarF64`, …) or add one with the same macros. Convert raw numbers once at the boundary (FFI, file load) and pass the newtype everywhere else.
-* **Levels and gains carry their scale.** A gain, level, peak, or threshold is `Db<f32>` or `Linear<f32>` (from `karbeat-utils/src/audio.rs`), never a raw float. Convert explicitly with `to_linear()` and `to_db(floor)`. Audio samples, 0.0 to 1.0 amounts such as pan or feedback, and FFI structs stay plain numbers.
+* **Levels and gains carry their scale.** A gain, level, peak, or threshold is `Db<f32>` or `Linear<f32>` (from `karat-audio/src/level.rs`, re-exported by `karbeat-utils`), never a raw float. Convert explicitly with `to_linear()` and `to_db(floor)`. Audio samples, 0.0 to 1.0 amounts such as pan or feedback, and FFI structs stay plain numbers.
 * **Automatable parameters use `Param<T>`.** Anything automation or modulation can drive keeps its value in the built-in `Param<T>` (from `karbeat-plugin-types`), which carries its bounds, base value, automated value, and manual override. Don't track those by hand with raw fields.
 * If you want to make a complex finite state machine on your code, use the existing `typestate!` macro so that we can reduce boilerplate when making a state machine.
 

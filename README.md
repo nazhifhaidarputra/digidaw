@@ -32,6 +32,8 @@ Released builds are published on the [GitHub releases page](https://github.com/n
 
 See [INSTALLATION.md](INSTALLATION.md) for installation, uninstallation, prerequisites, and building from source.
 
+On Linux with JACK or PipeWire, also read [Sound stops when switching between JACK and ALSA](#linux-sound-stops-when-switching-between-jack-and-alsa).
+
 For development on Linux, the short version is:
 
 ```sh
@@ -40,6 +42,38 @@ flutter run -d linux
 ```
 
 Building a release bundle is handled by `./scripts/builder/build_linux.sh`. Windows and Android build scripts live in `scripts/builder/` as well.
+
+### Linux: sound stops when switching between JACK and ALSA
+
+On PipeWire, the sound card can go silent for every program when DigiDAW opens its audio while another program, such as Spotify, makes PipeWire change the card's sample rate. It can happen with both JACK and ALSA, but only if PipeWire is set to allow more than one rate.
+
+**If it happens:** pause every other program that plays sound for about 10 seconds. The card resets, and DigiDAW reconnects on its own.
+
+**To prevent it**, keep the card at one rate:
+
+1. List the allowed rates. If only one is shown, there is nothing to change.
+
+   ```sh
+   pw-metadata -n settings | grep allowed-rates
+   ```
+
+2. Find the file that sets them:
+
+   ```sh
+   grep -rn "allowed-rates" ~/.config/pipewire /etc/pipewire
+   ```
+
+3. In that file, leave only 48000 in the list, then log out and back in:
+
+   ```
+   default.clock.allowed-rates = [ 48000 ]
+   ```
+
+Audio at other rates, such as 44.1 kHz music, is then resampled to 48 kHz. To try the setting first, this applies it until PipeWire restarts:
+
+```sh
+pw-metadata -n settings 0 clock.allowed-rates '[ 48000 ]'
+```
 
 ### Building with a limited number of jobs
 
@@ -196,6 +230,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the Rust engine, the Flu
 This project uses a split-licensing model to support both open-source collaboration and proprietary plugin development:
 
 - **Framework & API Crates** (`karbeat-plugin-api`, `karbeat-plugin-types`, `karbeat-macros`, `karbeat-utils`, `karbeat-host`, `karbeat-host-api`): Licensed under **Apache-2.0 OR MIT**. You can freely use these to build closed-source or proprietary audio plugins.
+- **Audio streaming** (`karat-audio`): Licensed under **MIT**. You can use it in any application.
 - **DSP and analysis crates** (`karbeat-dsp`, `karbeat-rb`, `karbeat-signalsmith`, `karbeat-analysis`): Licensed under **GPLv3**. If you use these in an audio plugin implementation, you should also open-source your plugin.
 - **Plugin format executors** (`karbeat-vst3`, `karbeat-clap`, `karbeat-lv2`): Licensed under **GPLv3**.
 - **Core Application** (`karbeat-core`, `karbeat-core-api`, `karbeat-audio`, `karbeat-flutter-ffi`, Flutter UI) and **First-Party Plugins** (`karbeat-plugins`): Licensed under **GPLv3 with a Linking Exception**. This allows you to dynamically link and run closed-source, proprietary plugins inside the DigiDAW audio engine. See [LICENSE-EXCEPTION.txt](LICENSE-EXCEPTION.txt).

@@ -794,7 +794,7 @@ as String,
 /// @nodoc
 mixin _$UiAudioRuntimeSettings {
 
- UiRequestedOutputConfig get requestedOutput; UiRequestedDspConfig get requestedDsp; UiRequestedInputConfig get requestedInput; UiActualDeviceStreamConfig? get actualStream; UiActualInputStreamConfig? get actualInput; UiDeviceStreamStatus get streamStatus;
+ UiRequestedOutputConfig get requestedOutput; UiRequestedDspConfig get requestedDsp; UiRequestedInputConfig get requestedInput; UiActualDeviceStreamConfig? get actualStream; UiActualInputStreamConfig? get actualInput; String? get outputFallback; UiDeviceStreamStatus get streamStatus;
 /// Create a copy of UiAudioRuntimeSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -805,16 +805,16 @@ $UiAudioRuntimeSettingsCopyWith<UiAudioRuntimeSettings> get copyWith => _$UiAudi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiAudioRuntimeSettings&&(identical(other.requestedOutput, requestedOutput) || other.requestedOutput == requestedOutput)&&(identical(other.requestedDsp, requestedDsp) || other.requestedDsp == requestedDsp)&&(identical(other.requestedInput, requestedInput) || other.requestedInput == requestedInput)&&(identical(other.actualStream, actualStream) || other.actualStream == actualStream)&&(identical(other.actualInput, actualInput) || other.actualInput == actualInput)&&(identical(other.streamStatus, streamStatus) || other.streamStatus == streamStatus));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiAudioRuntimeSettings&&(identical(other.requestedOutput, requestedOutput) || other.requestedOutput == requestedOutput)&&(identical(other.requestedDsp, requestedDsp) || other.requestedDsp == requestedDsp)&&(identical(other.requestedInput, requestedInput) || other.requestedInput == requestedInput)&&(identical(other.actualStream, actualStream) || other.actualStream == actualStream)&&(identical(other.actualInput, actualInput) || other.actualInput == actualInput)&&(identical(other.outputFallback, outputFallback) || other.outputFallback == outputFallback)&&(identical(other.streamStatus, streamStatus) || other.streamStatus == streamStatus));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,requestedOutput,requestedDsp,requestedInput,actualStream,actualInput,streamStatus);
+int get hashCode => Object.hash(runtimeType,requestedOutput,requestedDsp,requestedInput,actualStream,actualInput,outputFallback,streamStatus);
 
 @override
 String toString() {
-  return 'UiAudioRuntimeSettings(requestedOutput: $requestedOutput, requestedDsp: $requestedDsp, requestedInput: $requestedInput, actualStream: $actualStream, actualInput: $actualInput, streamStatus: $streamStatus)';
+  return 'UiAudioRuntimeSettings(requestedOutput: $requestedOutput, requestedDsp: $requestedDsp, requestedInput: $requestedInput, actualStream: $actualStream, actualInput: $actualInput, outputFallback: $outputFallback, streamStatus: $streamStatus)';
 }
 
 
@@ -825,7 +825,7 @@ abstract mixin class $UiAudioRuntimeSettingsCopyWith<$Res>  {
   factory $UiAudioRuntimeSettingsCopyWith(UiAudioRuntimeSettings value, $Res Function(UiAudioRuntimeSettings) _then) = _$UiAudioRuntimeSettingsCopyWithImpl;
 @useResult
 $Res call({
- UiRequestedOutputConfig requestedOutput, UiRequestedDspConfig requestedDsp, UiRequestedInputConfig requestedInput, UiActualDeviceStreamConfig? actualStream, UiActualInputStreamConfig? actualInput, UiDeviceStreamStatus streamStatus
+ UiRequestedOutputConfig requestedOutput, UiRequestedDspConfig requestedDsp, UiRequestedInputConfig requestedInput, UiActualDeviceStreamConfig? actualStream, UiActualInputStreamConfig? actualInput, String? outputFallback, UiDeviceStreamStatus streamStatus
 });
 
 
@@ -842,14 +842,15 @@ class _$UiAudioRuntimeSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UiAudioRuntimeSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? requestedOutput = null,Object? requestedDsp = null,Object? requestedInput = null,Object? actualStream = freezed,Object? actualInput = freezed,Object? streamStatus = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? requestedOutput = null,Object? requestedDsp = null,Object? requestedInput = null,Object? actualStream = freezed,Object? actualInput = freezed,Object? outputFallback = freezed,Object? streamStatus = null,}) {
   return _then(_self.copyWith(
 requestedOutput: null == requestedOutput ? _self.requestedOutput : requestedOutput // ignore: cast_nullable_to_non_nullable
 as UiRequestedOutputConfig,requestedDsp: null == requestedDsp ? _self.requestedDsp : requestedDsp // ignore: cast_nullable_to_non_nullable
 as UiRequestedDspConfig,requestedInput: null == requestedInput ? _self.requestedInput : requestedInput // ignore: cast_nullable_to_non_nullable
 as UiRequestedInputConfig,actualStream: freezed == actualStream ? _self.actualStream : actualStream // ignore: cast_nullable_to_non_nullable
 as UiActualDeviceStreamConfig?,actualInput: freezed == actualInput ? _self.actualInput : actualInput // ignore: cast_nullable_to_non_nullable
-as UiActualInputStreamConfig?,streamStatus: null == streamStatus ? _self.streamStatus : streamStatus // ignore: cast_nullable_to_non_nullable
+as UiActualInputStreamConfig?,outputFallback: freezed == outputFallback ? _self.outputFallback : outputFallback // ignore: cast_nullable_to_non_nullable
+as String?,streamStatus: null == streamStatus ? _self.streamStatus : streamStatus // ignore: cast_nullable_to_non_nullable
 as UiDeviceStreamStatus,
   ));
 }
@@ -992,10 +993,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiRequestedOutputConfig requestedOutput,  UiRequestedDspConfig requestedDsp,  UiRequestedInputConfig requestedInput,  UiActualDeviceStreamConfig? actualStream,  UiActualInputStreamConfig? actualInput,  UiDeviceStreamStatus streamStatus)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiRequestedOutputConfig requestedOutput,  UiRequestedDspConfig requestedDsp,  UiRequestedInputConfig requestedInput,  UiActualDeviceStreamConfig? actualStream,  UiActualInputStreamConfig? actualInput,  String? outputFallback,  UiDeviceStreamStatus streamStatus)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiAudioRuntimeSettings() when $default != null:
-return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_that.actualStream,_that.actualInput,_that.streamStatus);case _:
+return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_that.actualStream,_that.actualInput,_that.outputFallback,_that.streamStatus);case _:
   return orElse();
 
 }
@@ -1013,10 +1014,10 @@ return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiRequestedOutputConfig requestedOutput,  UiRequestedDspConfig requestedDsp,  UiRequestedInputConfig requestedInput,  UiActualDeviceStreamConfig? actualStream,  UiActualInputStreamConfig? actualInput,  UiDeviceStreamStatus streamStatus)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiRequestedOutputConfig requestedOutput,  UiRequestedDspConfig requestedDsp,  UiRequestedInputConfig requestedInput,  UiActualDeviceStreamConfig? actualStream,  UiActualInputStreamConfig? actualInput,  String? outputFallback,  UiDeviceStreamStatus streamStatus)  $default,) {final _that = this;
 switch (_that) {
 case _UiAudioRuntimeSettings():
-return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_that.actualStream,_that.actualInput,_that.streamStatus);}
+return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_that.actualStream,_that.actualInput,_that.outputFallback,_that.streamStatus);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -1030,10 +1031,10 @@ return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiRequestedOutputConfig requestedOutput,  UiRequestedDspConfig requestedDsp,  UiRequestedInputConfig requestedInput,  UiActualDeviceStreamConfig? actualStream,  UiActualInputStreamConfig? actualInput,  UiDeviceStreamStatus streamStatus)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiRequestedOutputConfig requestedOutput,  UiRequestedDspConfig requestedDsp,  UiRequestedInputConfig requestedInput,  UiActualDeviceStreamConfig? actualStream,  UiActualInputStreamConfig? actualInput,  String? outputFallback,  UiDeviceStreamStatus streamStatus)?  $default,) {final _that = this;
 switch (_that) {
 case _UiAudioRuntimeSettings() when $default != null:
-return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_that.actualStream,_that.actualInput,_that.streamStatus);case _:
+return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_that.actualStream,_that.actualInput,_that.outputFallback,_that.streamStatus);case _:
   return null;
 
 }
@@ -1045,7 +1046,7 @@ return $default(_that.requestedOutput,_that.requestedDsp,_that.requestedInput,_t
 
 
 class _UiAudioRuntimeSettings implements UiAudioRuntimeSettings {
-  const _UiAudioRuntimeSettings({required this.requestedOutput, required this.requestedDsp, required this.requestedInput, this.actualStream, this.actualInput, required this.streamStatus});
+  const _UiAudioRuntimeSettings({required this.requestedOutput, required this.requestedDsp, required this.requestedInput, this.actualStream, this.actualInput, this.outputFallback, required this.streamStatus});
   
 
 @override final  UiRequestedOutputConfig requestedOutput;
@@ -1053,6 +1054,7 @@ class _UiAudioRuntimeSettings implements UiAudioRuntimeSettings {
 @override final  UiRequestedInputConfig requestedInput;
 @override final  UiActualDeviceStreamConfig? actualStream;
 @override final  UiActualInputStreamConfig? actualInput;
+@override final  String? outputFallback;
 @override final  UiDeviceStreamStatus streamStatus;
 
 /// Create a copy of UiAudioRuntimeSettings
@@ -1065,16 +1067,16 @@ _$UiAudioRuntimeSettingsCopyWith<_UiAudioRuntimeSettings> get copyWith => __$UiA
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiAudioRuntimeSettings&&(identical(other.requestedOutput, requestedOutput) || other.requestedOutput == requestedOutput)&&(identical(other.requestedDsp, requestedDsp) || other.requestedDsp == requestedDsp)&&(identical(other.requestedInput, requestedInput) || other.requestedInput == requestedInput)&&(identical(other.actualStream, actualStream) || other.actualStream == actualStream)&&(identical(other.actualInput, actualInput) || other.actualInput == actualInput)&&(identical(other.streamStatus, streamStatus) || other.streamStatus == streamStatus));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiAudioRuntimeSettings&&(identical(other.requestedOutput, requestedOutput) || other.requestedOutput == requestedOutput)&&(identical(other.requestedDsp, requestedDsp) || other.requestedDsp == requestedDsp)&&(identical(other.requestedInput, requestedInput) || other.requestedInput == requestedInput)&&(identical(other.actualStream, actualStream) || other.actualStream == actualStream)&&(identical(other.actualInput, actualInput) || other.actualInput == actualInput)&&(identical(other.outputFallback, outputFallback) || other.outputFallback == outputFallback)&&(identical(other.streamStatus, streamStatus) || other.streamStatus == streamStatus));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,requestedOutput,requestedDsp,requestedInput,actualStream,actualInput,streamStatus);
+int get hashCode => Object.hash(runtimeType,requestedOutput,requestedDsp,requestedInput,actualStream,actualInput,outputFallback,streamStatus);
 
 @override
 String toString() {
-  return 'UiAudioRuntimeSettings(requestedOutput: $requestedOutput, requestedDsp: $requestedDsp, requestedInput: $requestedInput, actualStream: $actualStream, actualInput: $actualInput, streamStatus: $streamStatus)';
+  return 'UiAudioRuntimeSettings(requestedOutput: $requestedOutput, requestedDsp: $requestedDsp, requestedInput: $requestedInput, actualStream: $actualStream, actualInput: $actualInput, outputFallback: $outputFallback, streamStatus: $streamStatus)';
 }
 
 
@@ -1085,7 +1087,7 @@ abstract mixin class _$UiAudioRuntimeSettingsCopyWith<$Res> implements $UiAudioR
   factory _$UiAudioRuntimeSettingsCopyWith(_UiAudioRuntimeSettings value, $Res Function(_UiAudioRuntimeSettings) _then) = __$UiAudioRuntimeSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- UiRequestedOutputConfig requestedOutput, UiRequestedDspConfig requestedDsp, UiRequestedInputConfig requestedInput, UiActualDeviceStreamConfig? actualStream, UiActualInputStreamConfig? actualInput, UiDeviceStreamStatus streamStatus
+ UiRequestedOutputConfig requestedOutput, UiRequestedDspConfig requestedDsp, UiRequestedInputConfig requestedInput, UiActualDeviceStreamConfig? actualStream, UiActualInputStreamConfig? actualInput, String? outputFallback, UiDeviceStreamStatus streamStatus
 });
 
 
@@ -1102,14 +1104,15 @@ class __$UiAudioRuntimeSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UiAudioRuntimeSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? requestedOutput = null,Object? requestedDsp = null,Object? requestedInput = null,Object? actualStream = freezed,Object? actualInput = freezed,Object? streamStatus = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? requestedOutput = null,Object? requestedDsp = null,Object? requestedInput = null,Object? actualStream = freezed,Object? actualInput = freezed,Object? outputFallback = freezed,Object? streamStatus = null,}) {
   return _then(_UiAudioRuntimeSettings(
 requestedOutput: null == requestedOutput ? _self.requestedOutput : requestedOutput // ignore: cast_nullable_to_non_nullable
 as UiRequestedOutputConfig,requestedDsp: null == requestedDsp ? _self.requestedDsp : requestedDsp // ignore: cast_nullable_to_non_nullable
 as UiRequestedDspConfig,requestedInput: null == requestedInput ? _self.requestedInput : requestedInput // ignore: cast_nullable_to_non_nullable
 as UiRequestedInputConfig,actualStream: freezed == actualStream ? _self.actualStream : actualStream // ignore: cast_nullable_to_non_nullable
 as UiActualDeviceStreamConfig?,actualInput: freezed == actualInput ? _self.actualInput : actualInput // ignore: cast_nullable_to_non_nullable
-as UiActualInputStreamConfig?,streamStatus: null == streamStatus ? _self.streamStatus : streamStatus // ignore: cast_nullable_to_non_nullable
+as UiActualInputStreamConfig?,outputFallback: freezed == outputFallback ? _self.outputFallback : outputFallback // ignore: cast_nullable_to_non_nullable
+as String?,streamStatus: null == streamStatus ? _self.streamStatus : streamStatus // ignore: cast_nullable_to_non_nullable
 as UiDeviceStreamStatus,
   ));
 }

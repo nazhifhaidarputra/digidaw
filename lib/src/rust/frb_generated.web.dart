@@ -253,6 +253,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<UiAudioRuntimeSettings>
+  dco_decode_StreamSink_ui_audio_runtime_settings_Sse(dynamic raw);
+
+  @protected
   RustStreamSink<UiJobEvent> dco_decode_StreamSink_ui_job_event_Sse(
     dynamic raw,
   );
@@ -1736,6 +1740,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<UiAudioFeedback> sse_decode_StreamSink_ui_audio_feedback_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<UiAudioRuntimeSettings>
+  sse_decode_StreamSink_ui_audio_runtime_settings_Sse(
     SseDeserializer deserializer,
   );
 
@@ -3580,6 +3590,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_StreamSink_ui_audio_feedback_Sse(
     RustStreamSink<UiAudioFeedback> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_ui_audio_runtime_settings_Sse(
+    RustStreamSink<UiAudioRuntimeSettings> self,
     SseSerializer serializer,
   );
 

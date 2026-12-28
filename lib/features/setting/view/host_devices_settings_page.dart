@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/features/setting/services/host_devices_settings_provider.dart';
 import 'package:karbeat/features/setting/view/midi_controllers_section.dart';
+import 'package:karbeat/src/rust/api/audio_settings.dart';
 
 class HostDevicesSettingsPage extends ConsumerWidget {
   const HostDevicesSettingsPage({super.key});
@@ -231,6 +232,20 @@ class HostDevicesSettingsPage extends ConsumerWidget {
                   ),
                 ),
               ],
+              if (state.runtimeSettings case UiAudioRuntimeSettings(
+                :final actualStream?,
+                :final outputFallback?,
+                :final streamStatus,
+              )) ...[
+                const SizedBox(height: 16),
+                _ReplacedOutputCard(
+                  deviceName: actualStream.deviceName,
+                  reason: outputFallback,
+                  onRetry: streamStatus is UiDeviceStreamStatus_Running
+                      ? () => unawaited(notifier.retryOutputDevice())
+                      : null,
+                ),
+              ],
               if (state.runtimeSettings?.actualStream case final actual?) ...[
                 const SizedBox(height: 24),
                 Text(
@@ -247,6 +262,57 @@ class HostDevicesSettingsPage extends ConsumerWidget {
                   }),
                 ),
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tells that another device plays than the selected one.
+class _ReplacedOutputCard extends StatelessWidget {
+  const _ReplacedOutputCard({
+    required this.deviceName,
+    required this.reason,
+    required this.onRetry,
+  });
+
+  final String deviceName;
+  final String reason;
+
+  /// `null` while a device is being opened.
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('settings-host-output-replaced-title'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                tr('settings-host-output-replaced-message', {
+                  'device': deviceName,
+                }),
+              ),
+              Text(
+                tr('settings-host-output-replaced-reason', {'reason': reason}),
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label: Text(tr('settings-host-output-replaced-retry')),
+              ),
             ],
           ),
         ),

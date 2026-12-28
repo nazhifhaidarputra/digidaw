@@ -1,387 +1,58 @@
+//! Connects the engine with the audio device.
+//!
+//! [`karat_audio`] owns the device: it opens it, resamples, recovers from failures, and falls
+//! back to another one. This module describes what the user asked for in its terms, renders the
+//! engine for it, and keeps [`AudioRuntimeSettings`] up to date with what it reports.
+
 use std::{
     mem::replace,
-    str::FromStr,
     sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-        mpsc::{SyncSender, TryRecvError, sync_channel},
+        Arc, OnceLock,
+        mpsc::{SyncSender, sync_channel},
     },
-    thread::{sleep, spawn},
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, anyhow};
-use cpal::{
-    DeviceId, FromSample, OutputCallbackInfo, SizedSample,
-    traits::{DeviceTrait, HostTrait, StreamTrait},
+use anyhow::Result;
+use karat_audio::{
+    AudioError, AudioProcessor, AudioStream, BlockTime, Channels, DeviceChoice, InputBlock,
+    InputConfig, SampleRate, StreamConfig, StreamFormat, StreamInfo, StreamState,
+    devices::{self, DeviceInfo},
+    stream::{ActiveDevice, StreamStats},
 };
 use karbeat_host::retire::{RetirementService, mark_realtime_thread, report_leaks};
 use karbeat_utils::typestate::InvalidState;
-use parking_lot::Mutex;
+use parking_lot::{Mutex, RwLock};
 use rtrb::{Consumer, Producer, RingBuffer};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     commands::{AudioCommand, AudioFeedback, TelemetryRegistration},
     context::DawContext,
-    dsp_engine::{REALTIME_SLICE, RealtimeSlice, auto_worker_count, promote_current_thread},
-    engine::{
-        AudioEngine, AudioEngineTelemetry, InputCapture, record_dsp_load, record_stream_load,
-    },
+    dsp_engine::auto_worker_count,
+    engine::{AudioEngine, AudioEngineTelemetry, record_dsp_load},
     event::TransportFeedback,
-    playback_sync::{InputClock, OutputEpoch},
-    rate_bridge::DeviceRateBridge,
 };
 
-static OUTPUT_UNDERRUN_SAMPLES: AtomicU64 = AtomicU64::new(0);
-static INPUT_OVERRUN_FRAMES: AtomicU64 = AtomicU64::new(0);
-const OUTPUT_CHANNELS: usize = 2;
+const OUTPUT_CHANNELS: u16 = 2;
+/// Frames per device callback asked for when the user has no preference.
+const DEVICE_BUFFER_FRAMES: u32 = 1_024;
 /// How long engine teardown waits for everything the engine owned to be destroyed.
 const TEARDOWN_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
-const OUTPUT_CHANNELS_U16: u16 = 2;
-const OUTPUT_CHANNELS_U64: u64 = 2;
-type OutputFrame = [f32; OUTPUT_CHANNELS];
+
+/// Health counters of the application's stream.
+static STREAM_STATS: OnceLock<Mutex<Arc<StreamStats>>> = OnceLock::new();
+
+fn stream_stats() -> &'static Mutex<Arc<StreamStats>> {
+    STREAM_STATS.get_or_init(Mutex::default)
+}
 
 /// Returns the cumulative number of device output samples replaced with silence after underruns.
 pub fn output_underrun_samples() -> u64 {
-    OUTPUT_UNDERRUN_SAMPLES.load(Ordering::Relaxed)
+    stream_stats().lock().underrun_samples()
 }
 
-#[inline(always)]
-fn sanitize_output_sample(sample: f32) -> f32 {
-    if sample.is_finite() {
-        sample.clamp(-1.0, 1.0)
-    } else {
-        0.0
-    }
-}
-
-/// Returns the cumulative number of device input frames dropped because the engine fell behind.
-pub fn input_overrun_frames() -> u64 {
-    INPUT_OVERRUN_FRAMES.load(Ordering::Relaxed)
-}
-
-/// Queues a device input buffer for the engine and returns how many frames it queued. A buffer
-/// that does not fit is dropped whole, so the queue never holds half a frame.
-#[inline]
-fn read_input_data<T>(data: &[T], device_channels: usize, producer: &mut Producer<f32>) -> usize
-where
-    T: SizedSample,
-    f32: FromSample<T>,
-{
-    let frames = data.len() / device_channels.max(1);
-    let samples = frames * device_channels;
-    match producer.write_chunk_uninit(samples) {
-        Ok(chunk) => {
-            chunk.fill_from_iter(
-                data[..samples]
-                    .iter()
-                    .map(|sample| <f32 as FromSample<T>>::from_sample_(*sample)),
-            );
-            frames
-        }
-        Err(_) => {
-            INPUT_OVERRUN_FRAMES.fetch_add(frames as u64, Ordering::Relaxed);
-            0
-        }
-    }
-}
-
-/// Fills a device buffer from the engine queue and returns how many engine frames it used.
-#[inline]
-fn write_output_data<T>(
-    data: &mut [T],
-    device_channels: usize,
-    consumer: &mut Consumer<OutputFrame>,
-) -> usize
-where
-    T: SizedSample + FromSample<f32>,
-{
-    debug_assert!(device_channels >= OUTPUT_CHANNELS);
-    let mut output_frames = data.chunks_exact_mut(device_channels);
-    let wanted = output_frames.len();
-    // One bulk read instead of a queue operation per frame.
-    let available = consumer.slots().min(wanted);
-    let mut consumed = 0;
-    if let Ok(chunk) = consumer.read_chunk(available) {
-        consumed = available;
-        let (first, second) = chunk.as_slices();
-        for (output_frame, engine_frame) in (&mut output_frames).zip(first.iter().chain(second)) {
-            write_output_frame(output_frame, *engine_frame);
-        }
-        chunk.commit_all();
-    }
-    // Whatever the engine has not rendered yet plays as silence.
-    for output_frame in &mut output_frames {
-        OUTPUT_UNDERRUN_SAMPLES.fetch_add(OUTPUT_CHANNELS_U64, Ordering::Relaxed);
-        write_output_frame(output_frame, [0.0; OUTPUT_CHANNELS]);
-    }
-
-    // A valid stereo CPAL callback is frame-aligned. Keep any malformed tail
-    // silent without consuming half of the next engine frame.
-    for output in output_frames.into_remainder() {
-        *output = T::from_sample(0.0);
-    }
-    consumed
-}
-
-/// Writes one engine frame to the first two channels of a device frame and silences the rest.
-#[inline(always)]
-fn write_output_frame<T>(output_frame: &mut [T], engine_frame: OutputFrame)
-where
-    T: SizedSample + FromSample<f32>,
-{
-    for output in output_frame.iter_mut() {
-        *output = T::from_sample(0.0);
-    }
-    if let [left, right, ..] = output_frame {
-        *left = T::from_sample(sanitize_output_sample(engine_frame[0]));
-        *right = T::from_sample(sanitize_output_sample(engine_frame[1]));
-    }
-}
-
-/// Queues interleaved stereo `samples` as whole frames with one bulk write. Returns `false`
-/// when `samples` is not frame-aligned or the queue could not take every frame; the frames
-/// that fit are still queued.
-#[inline]
-fn push_output_frames(producer: &mut Producer<OutputFrame>, samples: &[f32]) -> bool {
-    let (frames, incomplete) = samples.as_chunks::<OUTPUT_CHANNELS>();
-    if !incomplete.is_empty() {
-        return false;
-    }
-    let Ok(chunk) = producer.write_chunk_uninit(producer.slots().min(frames.len())) else {
-        return false;
-    };
-    chunk.fill_from_iter(frames.iter().copied()) == frames.len()
-}
-
-enum RestartReason {
-    StreamError,
-    ConfigurationChanged,
-    DefaultDeviceChanged,
-}
-
-/// Macro to generate the stream building logic
-/// $device: cpal device
-/// $config: cpal config
-/// $ctx: The AudioContext (moved into the closure)
-/// $consumer: The RingBuffer consumer (moved into the closure)
-/// $clock: The output clock the callback reports its playback position to
-/// $sample_type: The primitive type (f32, i16, etc)
-macro_rules! run_stream {
-    (
-        $device:expr,
-        $config:expr,
-        $consumer:expr,
-        $clock:expr,
-        $sample_type:ty,
-        $err_fn:expr
-    ) => {{
-        let mut consumer = $consumer;
-        let clock = Arc::clone(&$clock);
-        let device_channels = usize::from($config.channels);
-
-        $device.build_output_stream(
-            $config,
-            move |data: &mut [$sample_type], info: &OutputCallbackInfo| {
-                let now = Instant::now();
-                let frames = write_output_data(data, device_channels, &mut consumer);
-                let timestamp = info.timestamp();
-                let playback_delay = timestamp
-                    .playback
-                    .duration_since(timestamp.callback);
-                clock.record_callback(now, frames, playback_delay);
-            },
-            $err_fn,
-            None,
-        )
-    }};
-}
-macro_rules! run_input_stream {
-    (
-        $device:expr,
-        $config:expr,
-        $producer:expr,
-        $clock:expr,
-        $sample_type:ty,
-        $err_fn:expr
-    ) => {{
-        let mut producer = $producer;
-        let clock = Arc::clone(&$clock);
-        let device_channels = usize::from($config.channels);
-
-        $device.build_input_stream(
-            $config,
-            move |data: &[$sample_type], info: &cpal::InputCallbackInfo| {
-                let now = Instant::now();
-                let frames = read_input_data(data, device_channels, &mut producer);
-                let timestamp = info.timestamp();
-                let capture_delay = timestamp
-                    .callback
-                    .duration_since(timestamp.capture);
-                clock.record_callback(now, frames, capture_delay);
-            },
-            $err_fn,
-            None,
-        )
-    }};
-}
-
-/// Device input handed to the DSP thread with a stream attach.
-struct InputAttach {
-    consumer: Consumer<f32>,
-    device_rate: u32,
-    device_channels: usize,
-    /// The opened stream, as reported in the runtime settings.
-    actual: ActualInputStreamConfig,
-}
-
-/// Builds and starts the input stream that feeds level −1 of the graph. Not real-time safe.
-fn start_input_stream(
-    host: &cpal::Host,
-    request: &RequestedInputConfig,
-    clock: &Arc<InputClock>,
-) -> Result<(cpal::Stream, InputAttach)> {
-    let device = match &request.device_id {
-        Some(requested) => {
-            let requested = DeviceId::from_str(requested)
-                .map_err(|error| anyhow!("invalid input device id '{requested}': {error}"))?;
-            host.input_devices()?
-                .find(|device| device.id().is_ok_and(|id| id == requested))
-                .context("requested input device not found")?
-        }
-        None => host
-            .default_input_device()
-            .context("no audio input device available")?,
-    };
-    let supported = device
-        .default_input_config()
-        .context("no default input config available")?;
-    let sample_format = supported.sample_format();
-    let config: cpal::StreamConfig = supported.config();
-    let device_channels = usize::from(config.channels);
-    // Half a second of input absorbs any scheduling hiccup of the DSP thread.
-    let capacity = (config.sample_rate as usize / 2).max(4_096) * device_channels;
-    let (producer, consumer) = RingBuffer::<f32>::new(capacity);
-    clock.reset(config.sample_rate);
-    let err_fn = |error: cpal::Error| tracing::warn!("Audio input stream error: {error}");
-    let stream = match sample_format {
-        cpal::SampleFormat::I8 => run_input_stream!(device, config, producer, clock, i8, err_fn),
-        cpal::SampleFormat::I16 => run_input_stream!(device, config, producer, clock, i16, err_fn),
-        cpal::SampleFormat::I24 => {
-            run_input_stream!(device, config, producer, clock, cpal::I24, err_fn)
-        }
-        cpal::SampleFormat::I32 => run_input_stream!(device, config, producer, clock, i32, err_fn),
-        cpal::SampleFormat::I64 => run_input_stream!(device, config, producer, clock, i64, err_fn),
-        cpal::SampleFormat::U8 => run_input_stream!(device, config, producer, clock, u8, err_fn),
-        cpal::SampleFormat::U16 => run_input_stream!(device, config, producer, clock, u16, err_fn),
-        cpal::SampleFormat::U24 => {
-            run_input_stream!(device, config, producer, clock, cpal::U24, err_fn)
-        }
-        cpal::SampleFormat::U32 => run_input_stream!(device, config, producer, clock, u32, err_fn),
-        cpal::SampleFormat::U64 => run_input_stream!(device, config, producer, clock, u64, err_fn),
-        cpal::SampleFormat::F32 => run_input_stream!(device, config, producer, clock, f32, err_fn),
-        cpal::SampleFormat::F64 => run_input_stream!(device, config, producer, clock, f64, err_fn),
-        _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)),
-    }?;
-    stream.play()?;
-    let actual = ActualInputStreamConfig {
-        device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
-        device_name: device
-            .description()
-            .map(|description| description.to_string())
-            .unwrap_or_default(),
-        sample_rate: config.sample_rate,
-        channels: config.channels,
-    };
-    Ok((
-        stream,
-        InputAttach {
-            consumer,
-            device_rate: config.sample_rate,
-            device_channels,
-            actual,
-        },
-    ))
-}
-
-/// Resolve the automatic host.
-///
-/// CPAL's platform default is deliberately used here because it is the host
-/// intended to coexist with ordinary desktop applications. Low-latency hosts
-/// such as ASIO and JACK can take exclusive ownership of an endpoint (or depend
-/// on a separately configured server), so choosing them merely because they can
-/// enumerate a device makes startup fail while applications such as Spotify are
-/// already playing. They remain available through an explicit `host_name`.
-fn automatic_host() -> cpal::Host {
-    let host = cpal::default_host();
-    tracing::info!("Connected to automatic audio Host: {}", host.id().name());
-    host
-}
-
-const INITIAL_RETRY_DELAY: Duration = Duration::from_secs(2);
-const MAX_RETRY_DELAY: Duration = Duration::from_secs(10);
-const STABLE_STREAM_DURATION: Duration = Duration::from_secs(10);
-
-fn next_retry_delay(delay: Duration) -> Duration {
-    delay.saturating_mul(2).min(MAX_RETRY_DELAY)
-}
-
-fn output_sample_format_priority(format: cpal::SampleFormat) -> u8 {
-    match format {
-        // The engine renders f32. Keeping that representation all the way to
-        // the device avoids integer quantization of quiet signals.
-        cpal::SampleFormat::F32 => 10,
-        cpal::SampleFormat::F64 => 9,
-        cpal::SampleFormat::I64 | cpal::SampleFormat::U64 => 8,
-        cpal::SampleFormat::I32 | cpal::SampleFormat::U32 => 7,
-        cpal::SampleFormat::I24 | cpal::SampleFormat::U24 => 6,
-        cpal::SampleFormat::I16 | cpal::SampleFormat::U16 => 5,
-        cpal::SampleFormat::I8 | cpal::SampleFormat::U8 => 4,
-        _ => 0,
-    }
-}
-
-fn select_output_config(
-    configs: impl IntoIterator<Item = cpal::SupportedStreamConfigRange>,
-    target_sample_rate: u32,
-    native_sample_rate: u32,
-) -> Option<(cpal::SupportedStreamConfig, bool)> {
-    let supported_configs = configs
-        .into_iter()
-        .filter(|config| usize::from(config.channels()) >= OUTPUT_CHANNELS)
-        .filter(|config| output_sample_format_priority(config.sample_format()) > 0)
-        .collect::<Vec<_>>();
-
-    let preferred_channels = supported_configs
-        .iter()
-        .map(cpal::SupportedStreamConfigRange::channels)
-        .min_by_key(|channels| (*channels != OUTPUT_CHANNELS_U16, *channels))?;
-    let preferred_configs = supported_configs
-        .iter()
-        .filter(|config| config.channels() == preferred_channels)
-        .collect::<Vec<_>>();
-
-    if let Some(config) = preferred_configs
-        .iter()
-        .filter(|config| {
-            config.min_sample_rate() <= target_sample_rate
-                && config.max_sample_rate() >= target_sample_rate
-        })
-        .max_by_key(|config| output_sample_format_priority(config.sample_format()))
-    {
-        return Some((config.with_sample_rate(target_sample_rate), false));
-    }
-
-    preferred_configs
-        .iter()
-        .max_by_key(|config| output_sample_format_priority(config.sample_format()))
-        .map(|config| {
-            let sample_rate =
-                native_sample_rate.clamp(config.min_sample_rate(), config.max_sample_rate());
-            ((*config).clone().with_sample_rate(sample_rate), true)
-        })
-}
+// ▱▱▱▱▱ Settings ▱▱▱▱▱
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 /// Legacy user-selected device configuration, with absent values requesting backend defaults.
@@ -484,9 +155,9 @@ pub enum DeviceStreamStatus {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-/// Concrete configuration negotiated for the active CPAL stream.
+/// Concrete configuration negotiated for the active stream.
 pub struct ActualDeviceStreamConfig {
-    /// Name of the CPAL host backing the stream.
+    /// Name of the audio host backing the stream.
     pub host_name: String,
     /// Backend-specific identifier of the opened device.
     pub device_id: String,
@@ -528,6 +199,9 @@ pub struct AudioRuntimeSettings {
     /// The open input stream, while one runs.
     #[serde(default)]
     pub actual_input: Option<ActualInputStreamConfig>,
+    /// Why another device plays than the requested one, while that is so.
+    #[serde(default)]
+    pub output_fallback: Option<String>,
     /// Current stream startup or recovery state.
     pub stream_status: DeviceStreamStatus,
 }
@@ -544,7 +218,7 @@ karbeat_utils::typestate! {
             Unavailable as UnavailableStream { reason: String }
         }
         transitions {
-            // The monitor rebuilds the stream after every outcome and settings changes can
+            // The stream is rebuilt after every outcome and settings changes can
             // arrive at any time, so each state is reachable from all of them.
             Starting | Running | Retrying | Unavailable => Starting: fn restart(shared, state) {
                 Starting {}
@@ -670,6 +344,7 @@ impl Default for AudioRuntimeSettings {
             requested_input: RequestedInputConfig::default(),
             actual_stream: None,
             actual_input: None,
+            output_fallback: None,
             stream_status: DeviceStreamStatus::Starting,
         }
     }
@@ -686,974 +361,513 @@ impl Default for AudioDeviceConfig {
         }
     }
 }
-// The monitor never owns AudioEngine. It only asks the persistent DSP thread
-// to attach/detach a device-output ring for each CPAL stream incarnation.
-enum DspControl {
-    Attach {
-        dsp_config: RequestedDspConfig,
-        device_sample_rate: u32,
-        ready_tx: SyncSender<Result<Consumer<OutputFrame>, String>>,
-        input: Option<InputAttach>,
-    },
-    Detach,
-}
+// ▱▱▱▱▱ Devices ▱▱▱▱▱
 
-/// Finds an available CPAL host by name.
-///
-/// CPAL names its hosts after their identifiers (`Asio`, `Jack`, `Wasapi`), so matching ignores
-/// case to keep the conventional spellings and previously saved selections resolving.
-fn find_host_id(host_name: &str) -> Option<cpal::HostId> {
-    cpal::available_hosts()
-        .into_iter()
-        .find(|host_id| host_id.name().eq_ignore_ascii_case(host_name))
-}
-
-/// Resolve the host based on user preference or OS defaults
-fn resolve_host(preferred_host: Option<&str>) -> cpal::Host {
-    if let Some(host_name) = preferred_host {
-        if let Some(host_id) = find_host_id(host_name) {
-            if let Ok(host) = cpal::host_from_id(host_id) {
-                tracing::info!("Connected to user-selected Host: {}", host_name);
-                return host;
-            }
+impl From<DeviceInfo> for AudioDeviceInfo {
+    fn from(device: DeviceInfo) -> Self {
+        Self {
+            id: device.id,
+            name: device.name,
+            is_default: device.is_default,
         }
-        tracing::warn!(
-            "Requested host '{}' not found or failed to load. Falling back...",
-            host_name
-        );
     }
-
-    automatic_host()
 }
 
 /// Returns a list of available host names on the current OS
 pub fn get_available_hosts() -> Vec<String> {
-    cpal::available_hosts()
-        .into_iter()
-        .filter(|h| !h.name().eq_ignore_ascii_case("ASIO") || cfg!(feature = "asio"))
-        .map(|h| h.name().to_string())
-        .collect()
+    devices::hosts()
+}
+
+/// Name of the host used when none is chosen.
+pub fn default_host_name() -> String {
+    devices::default_host()
 }
 
 /// Returns the available output devices for a specific host
-pub fn get_output_devices(host_name: Option<&str>) -> Result<Vec<AudioDeviceInfo>, anyhow::Error> {
-    let host = match host_name {
-        None => cpal::default_host(),
-        Some(name) => {
-            let host_id =
-                find_host_id(name).ok_or_else(|| anyhow!("Audio host '{name}' is unavailable"))?;
-            cpal::host_from_id(host_id)?
-        }
-    };
-    let default_id = host
-        .default_output_device()
-        .and_then(|device| device.id().ok())
-        .map(|id| id.to_string());
-    let mut devices = vec![];
+pub fn get_output_devices(host_name: Option<&str>) -> Result<Vec<AudioDeviceInfo>> {
+    let devices = devices::outputs(host_name)?;
 
-    for dev in host.output_devices()? {
-        if let (Ok(id), Ok(desc)) = (dev.id(), dev.description()) {
-            let id = id.to_string();
-            devices.push(AudioDeviceInfo {
-                is_default: default_id.as_deref() == Some(id.as_str()),
-                id,
-                name: desc.to_string(),
-            });
-        }
-    }
-
-    Ok(devices)
+    Ok(devices.into_iter().map(Into::into).collect())
 }
 
 /// Lists the input devices of a named host, or of the system default host.
-pub fn get_input_devices(host_name: Option<&str>) -> Result<Vec<AudioDeviceInfo>, anyhow::Error> {
-    let host = match host_name {
-        None => cpal::default_host(),
-        Some(name) => {
-            let host_id =
-                find_host_id(name).ok_or_else(|| anyhow!("Audio host '{name}' is unavailable"))?;
-            cpal::host_from_id(host_id)?
-        }
-    };
-    let default_id = host
-        .default_input_device()
-        .and_then(|device| device.id().ok())
-        .map(|id| id.to_string());
-    let mut devices = vec![];
+pub fn get_input_devices(host_name: Option<&str>) -> Result<Vec<AudioDeviceInfo>> {
+    let devices = devices::inputs(host_name)?;
 
-    for dev in host.input_devices()? {
-        if let (Ok(id), Ok(desc)) = (dev.id(), dev.description()) {
-            let id = id.to_string();
-            devices.push(AudioDeviceInfo {
-                is_default: default_id.as_deref() == Some(id.as_str()),
-                id,
-                name: desc.to_string(),
-            });
-        }
-    }
-
-    Ok(devices)
+    Ok(devices.into_iter().map(Into::into).collect())
 }
 
 /// Returns the supported sample rates for a specific device on a specific host
-pub fn get_device_sample_rates(
-    host_name: String,
-    device_id: String,
-) -> Result<Vec<u32>, anyhow::Error> {
-    let host_id = find_host_id(&host_name).unwrap_or_else(|| cpal::default_host().id());
-
-    let host = cpal::host_from_id(host_id)?;
-    let device = host
-        .output_devices()?
-        .find(|d| {
-            let Ok(id) = d.id() else {
-                return false;
-            };
-
-            id.to_string() == device_id
-        })
-        .ok_or_else(|| anyhow::anyhow!("Device not found"))?;
-
-    let mut rates = vec![];
-    for config in device.supported_output_configs()? {
-        rates.push(config.min_sample_rate());
-        rates.push(config.max_sample_rate());
-    }
-
-    rates.sort();
-    rates.dedup();
-    Ok(rates)
+pub fn get_device_sample_rates(host_name: String, device_id: String) -> Result<Vec<u32>> {
+    Ok(devices::output_sample_rates(Some(&host_name), &device_id)?)
 }
 
-/// Helper to dry up the code and fetch the device repeatedly during restarts
-fn get_device_and_config(
-    config_pref: &AudioDeviceConfig,
-) -> Result<(cpal::Device, cpal::StreamConfig, cpal::SampleFormat)> {
-    let host = resolve_host(config_pref.host_name.as_deref());
+// ▱▱▱▱▱ The stream ▱▱▱▱▱
 
-    let device = if let Some(dev_id) = &config_pref.device_id {
-        // Try to load the user's specifically saved device
-        host.output_devices()?
-            .find(|d| {
-                if let Ok(id_str) = d.id() {
-                    let Ok(device_id) = DeviceId::from_str(dev_id.as_str()) else {
-                        return false;
-                    };
-                    return id_str == device_id;
-                }
-                false
-            })
-            .ok_or_else(|| anyhow!("Requested device '{}' not found", dev_id))?
-    } else if host.id().name().eq_ignore_ascii_case("ASIO") {
-        if let Some(default) = host.default_output_device() {
-            default
-        } else {
-            let mut first = None;
-            let mut flex_asio = None;
-            for device in host.output_devices()? {
-                let is_flex_asio = device
-                    .description()
-                    .is_ok_and(|description| description.to_string().contains("FlexASIO"))
-                    || device
-                        .id()
-                        .is_ok_and(|id| id.to_string().contains("FlexASIO"));
-                if is_flex_asio {
-                    flex_asio = Some(device);
-                    break;
-                }
-                if first.is_none() {
-                    first = Some(device);
-                }
-            }
-            flex_asio
-                .or(first)
-                .context("no ASIO output device available")?
-        }
+/// What the audio stream should do for the user's settings.
+fn stream_config(device: &AudioDeviceConfig, runtime: &AudioRuntimeSettings) -> StreamConfig {
+    let wanted = DeviceChoice {
+        host: device.host_name.clone(),
+        device: device.device_id.clone(),
+    };
+    let system_default = DeviceChoice::system_default();
+    let outputs = if wanted == system_default {
+        vec![system_default]
     } else {
-        host.default_output_device()
-            .context("no audio output device available")?
+        vec![wanted, system_default]
     };
 
-    let default_config = device
-        .default_output_config()
-        .context("no default output config available")?;
-    let native_sample_rate = default_config.sample_rate();
+    StreamConfig {
+        outputs,
+        channels: Channels::Exact(OUTPUT_CHANNELS),
+        device_buffer: Some(device.buffer_size.unwrap_or(DEVICE_BUFFER_FRAMES)),
+        input: runtime.requested_input.enabled.then(|| InputConfig {
+            // Without a host, the input opens on the output's.
+            devices: vec![DeviceChoice {
+                host: None,
+                device: runtime.requested_input.device_id.clone(),
+            }],
+            channels: Channels::Device,
+        }),
+        sample_rate: SampleRate::Fixed(runtime.requested_dsp.sample_rate),
+        block_frames: runtime.requested_dsp.block_size as usize,
+        ..StreamConfig::default()
+    }
+}
 
-    let target_sample_rate = config_pref.sample_rate.unwrap_or(native_sample_rate);
-
-    let supported_configs = device
-        .supported_output_configs()
-        .map_err(|e| anyhow!("error querying configs: {e}"))?
-        .collect::<Vec<_>>();
-
-    let (supported_config, used_fallback_rate) =
-        select_output_config(supported_configs, target_sample_rate, native_sample_rate)
-            .context("device does not support output with at least 2 channels")?;
-
-    if used_fallback_rate {
-        tracing::warn!("Requested sample rate unsupported by device, falling back");
+/// Moves the running stream to the current settings. Nothing happens when they are what it
+/// already runs with. Call without holding the settings locks.
+pub fn apply_stream_settings(ctx: &DawContext) {
+    let device = ctx.active_audio_config.read().clone();
+    let config = stream_config(&device, &ctx.audio_runtime_settings.read());
+    let Some(stream) = &ctx.audio_stream else {
+        return;
+    };
+    if stream.config() == config {
+        return;
     }
 
-    // Yield to the Server's globally locked buffer size if using JACK to prevent crash loop
-    let buffer_size = if host.id().name().eq_ignore_ascii_case("JACK") {
-        cpal::BufferSize::Default
-    } else {
-        match supported_config.buffer_size() {
-            cpal::SupportedBufferSize::Range { min, max } => {
-                let desired = config_pref.buffer_size.unwrap_or(1024);
-                cpal::BufferSize::Fixed(desired.clamp(*min, *max))
-            }
-            cpal::SupportedBufferSize::Unknown => cpal::BufferSize::Default,
-        }
-    };
-
-    let config = cpal::StreamConfig {
-        channels: supported_config.channels(),
-        sample_rate: supported_config.sample_rate(),
-        buffer_size,
-    };
-
-    Ok((device, config, supported_config.sample_format()))
+    // Before the change: the stream reports its own progress from then on.
+    ctx.audio_runtime_settings.write().stream_restarting();
+    if let Err(error) = stream.configure(|current| *current = config) {
+        tracing::error!("Cannot change the audio stream: {error}");
+        ctx.audio_runtime_settings
+            .write()
+            .stream_unavailable(error.to_string());
+    }
 }
-/// Start the audio stream by initializing the Command Queue and Audio Engine
-/// and then spawning the Monitor Thread to handle stream failures.
+
+/// Tries the requested output device again after another one took its place.
+pub fn retry_output_device(ctx: &DawContext) -> Result<()> {
+    if let Some(stream) = &ctx.audio_stream {
+        stream.retry_devices()?;
+    }
+
+    Ok(())
+}
+
+/// Starts the engine on its own thread and the device stream that plays it.
+///
+/// Returns before a device is open. Without any device the engine still runs its thread, and
+/// the stream plays as soon as one appears.
 pub fn start_audio_stream(
     ctx: &mut DawContext,
     command_consumer: Consumer<AudioCommand>,
-    config_pref: AudioDeviceConfig,
+    device_config: AudioDeviceConfig,
 ) -> Result<()> {
-    // Sync the passed config into the context's active_audio_config.
-    {
-        let mut active_cfg = ctx.active_audio_config.write();
-        *active_cfg = config_pref.clone();
-    }
-
-    let active_config_arc = Arc::clone(&ctx.active_audio_config);
-    let runtime_settings_arc = Arc::clone(&ctx.audio_runtime_settings);
-
-    // Resolve once on the caller thread only to initialize the public/runtime state.
-    // AudioEngine itself is intentionally NOT created here.
-    let (device, config, sample_format) = get_device_and_config(&config_pref)?;
-
-    let device_sample_rate = config.sample_rate;
-    let channels = config.channels as usize;
-    let device_buffer_size = match config.buffer_size {
-        cpal::BufferSize::Fixed(size) => size as usize,
-        cpal::BufferSize::Default => config_pref.buffer_size.unwrap_or(1024) as usize,
-    };
-
-    {
-        let mut runtime = runtime_settings_arc.write();
-        runtime.requested_output = RequestedOutputConfig {
-            host: config_pref
-                .host_name
-                .clone()
-                .map(OutputHostSelection::Named)
-                .unwrap_or(OutputHostSelection::SystemDefault),
-            device: match (&config_pref.device_id, &config_pref.device_name) {
-                (Some(id), Some(name)) => OutputDeviceSelection::Specific {
-                    id: id.clone(),
-                    name: name.clone(),
-                },
-                (Some(id), None) => OutputDeviceSelection::Specific {
-                    id: id.clone(),
-                    name: id.clone(),
-                },
-                _ => OutputDeviceSelection::SystemDefault,
-            },
-        };
-        runtime.actual_stream = Some(actual_stream_config(
-            &device,
-            &config,
-            config_pref.host_name.as_deref(),
-            device_buffer_size as u32,
-        ));
+    *ctx.active_audio_config.write() = device_config.clone();
+    let config = {
+        let mut runtime = ctx.audio_runtime_settings.write();
+        runtime.requested_output = requested_output(&device_config);
         runtime.stream_restarting();
-    }
+        stream_config(&device_config, &runtime)
+    };
+    note_audio_config(ctx, &config);
 
-    {
-        let mut active_cfg = active_config_arc.write();
-        active_cfg.sample_rate = Some(device_sample_rate);
-        active_cfg.buffer_size = Some(device_buffer_size as u32);
-        active_cfg.host_name = config_pref.host_name;
-        active_cfg.device_id = config_pref.device_id;
-    }
-
-    tracing::info!(
-        "Initial Stream Config: {:?} Hz, {} Channels",
-        device_sample_rate,
-        channels
+    let engine = engine_factory(ctx, command_consumer);
+    let listener = settings_listener(
+        Arc::clone(&ctx.audio_runtime_settings),
+        Arc::clone(&ctx.audio_settings_listener),
     );
-    tracing::info!("Initial Sample format: {:?}", sample_format);
+    let stream = AudioStream::builder()
+        .config(config)
+        .clocks(Arc::clone(&ctx.output_clock), Arc::clone(&ctx.input_clock))
+        .on_state(listener)
+        .start(engine)?;
 
-    let initial_dsp_config = runtime_settings_arc.read().requested_dsp;
-    ctx.app_state.unrecorded().audio_config.sample_rate = initial_dsp_config.sample_rate;
-    ctx.app_state.unrecorded().audio_config.buffer_size = initial_dsp_config.block_size;
-    ctx.app_state.unrecorded().audio_config.selected_output_device = device
-        .id()
-        .map(|id| id.to_string())
-        .unwrap_or_else(|_| "Unknown".into());
+    *stream_stats().lock() = Arc::clone(stream.stats());
+    ctx.audio_stream = Some(stream);
 
-    let (pos_producer, pos_consumer) = RingBuffer::<TransportFeedback>::new(100);
-    ctx.position_consumer = Arc::new(Mutex::new(Some(pos_consumer)));
-    let dsp_output_clock = Arc::clone(&ctx.output_clock);
-    let output_clock = Arc::clone(&ctx.output_clock);
-    let input_clock = Arc::clone(&ctx.input_clock);
+    tracing::info!("Started the audio engine and its device stream");
+    Ok(())
+}
 
-    let (feedback_producer, feedback_consumer) = RingBuffer::<AudioFeedback>::new(512);
+fn requested_output(device: &AudioDeviceConfig) -> RequestedOutputConfig {
+    RequestedOutputConfig {
+        host: device
+            .host_name
+            .clone()
+            .map_or(OutputHostSelection::SystemDefault, |name| {
+                OutputHostSelection::Named(name)
+            }),
+        device: device
+            .device_id
+            .clone()
+            .map_or(OutputDeviceSelection::SystemDefault, |id| {
+                OutputDeviceSelection::Specific {
+                    name: device.device_name.clone().unwrap_or_else(|| id.clone()),
+                    id,
+                }
+            }),
+    }
+}
+
+/// Notes in the project's settings what the engine starts with.
+fn note_audio_config(ctx: &mut DawContext, config: &StreamConfig) {
+    let dsp = ctx.audio_runtime_settings.read().requested_dsp;
+    let device = config
+        .outputs
+        .iter()
+        .find_map(|choice| devices::find_output(choice).ok());
+    let state = ctx.app_state.unrecorded();
+    let audio_config = &mut state.audio_config;
+
+    audio_config.sample_rate = dsp.sample_rate;
+    audio_config.buffer_size = dsp.block_size;
+    audio_config.selected_output_device = device.map_or_else(|| "Unknown".into(), |found| found.id);
+}
+
+/// Connects a new engine with the context, and returns what builds it on the audio thread.
+fn engine_factory(
+    ctx: &mut DawContext,
+    commands: Consumer<AudioCommand>,
+) -> impl FnOnce() -> EngineProcessor + Send + 'static {
+    let (positions, position_consumer) = RingBuffer::<TransportFeedback>::new(100);
+    ctx.position_consumer = Arc::new(Mutex::new(Some(position_consumer)));
+
+    let (feedback, feedback_consumer) = RingBuffer::<AudioFeedback>::new(512);
     ctx.feedback_consumer = Arc::new(Mutex::new(Some(feedback_consumer)));
 
-    let initial_bpm = ctx.app_state.transport.bpm;
+    let (telemetry, telemetry_consumers) = AudioEngineTelemetry::new();
+    let (registrations, registration_receiver) = sync_channel::<TelemetryRegistration>(64);
+    ctx.telemetry
+        .attach(telemetry_consumers, registration_receiver);
 
-    let (engine_telemetry, telemetry_consumers) = AudioEngineTelemetry::new();
-    let (telemetry_reg_sender, telemetry_reg_receiver) = sync_channel::<TelemetryRegistration>(64);
+    let midi = ctx.midi_input.take_receiver();
+    let tempo = ctx.app_state.transport.bpm;
+    let settings = Arc::clone(&ctx.audio_runtime_settings);
 
-    ctx.telemetry.attach(telemetry_consumers, telemetry_reg_receiver);
-
-    let midi_receiver = ctx.midi_input.take_receiver();
-    let (dsp_control_tx, dsp_control_rx) = sync_channel::<DspControl>(1);
-
-    // Persistent DSP thread. AudioEngine is constructed, used, and dropped only here.
-    spawn(move || {
-        let mut engine = AudioEngine::new(
-            command_consumer,
-            pos_producer,
-            feedback_producer,
-            initial_dsp_config.sample_rate,
-            OUTPUT_CHANNELS_U16,
-            initial_bpm,
-            initial_dsp_config.block_size as usize,
-            engine_telemetry,
-            telemetry_reg_sender,
-        );
-        if let Some(receiver) = midi_receiver {
+    move || {
+        let parts = EngineParts {
+            commands,
+            positions,
+            feedback,
+            telemetry,
+            registrations,
+        };
+        let mut engine = parts.build(settings.read().requested_dsp, tempo);
+        if let Some(receiver) = midi {
             engine.attach_midi(receiver);
         }
         // Leaks on this thread are counted without logging.
         mark_realtime_thread();
 
-        let mut _priority = None;
-        let mut realtime_slice = RealtimeSlice::new(REALTIME_SLICE);
-        'dsp_lifetime: loop {
-            let attach = match dsp_control_rx.recv() {
-                Ok(DspControl::Attach {
-                    dsp_config,
-                    device_sample_rate,
-                    ready_tx,
-                    input,
-                }) => (dsp_config, device_sample_rate, ready_tx, input),
-                Ok(DspControl::Detach) => continue,
-                Err(_) => break,
-            };
-
-            let (dsp_config, device_sample_rate, ready_tx, input) = attach;
-            let block_frames = dsp_config.block_size as usize;
-
-            engine.process_command(AudioCommand::UpdateAudioConfig {
-                sample_rate: Some(dsp_config.sample_rate),
-                buffer_size: Some(block_frames),
-            });
-            if _priority.is_none() {
-                _priority = promote_current_thread(block_frames, dsp_config.sample_rate);
-            }
-            engine.set_dsp_workers(dsp_config.dsp_workers.unwrap_or_else(auto_worker_count));
-            let previous_input = match input {
-                Some(input) => match InputCapture::new(
-                    input.consumer,
-                    input.device_channels,
-                    input.device_rate,
-                    dsp_config.sample_rate,
-                    block_frames,
-                ) {
-                    Ok(capture) => engine.attach_input(capture),
-                    Err(error) => {
-                        tracing::warn!("Audio input is unavailable: {error}");
-                        engine.detach_input()
-                    }
-                },
-                None => engine.detach_input(),
-            };
-            drop(previous_input);
-
-            let mut rate_bridge = match DeviceRateBridge::new(
-                dsp_config.sample_rate,
-                device_sample_rate,
-                OUTPUT_CHANNELS,
-                dsp_config.block_size as usize,
-            ) {
-                Ok(bridge) => bridge,
-                Err(error) => {
-                    let _ = ready_tx.send(Err(error.to_string()));
-                    continue;
-                }
-            };
-
-            // The stream's first device frame carries the next engine frame rendered.
-            dsp_output_clock.attach(OutputEpoch {
-                engine_frame: engine.rendered_frames(),
-                dsp_rate: dsp_config.sample_rate,
-                device_rate: device_sample_rate,
-                bridge_delay_frames: rate_bridge.output_delay_frames() as u64,
-            });
-
-            let maximum_device_frames = rate_bridge.maximum_output_samples() / OUTPUT_CHANNELS;
-            let ring_buffer_capacity = (maximum_device_frames * 8).next_power_of_two().max(4_096);
-            let (mut producer, consumer) = RingBuffer::<OutputFrame>::new(ring_buffer_capacity);
-            let mut staging_buffer = vec![0.0; dsp_config.block_size as usize * OUTPUT_CHANNELS];
-
-            // Build the latency cushion before the CPAL stream is started.
-            let prefill_blocks = ((ring_buffer_capacity / 2) / maximum_device_frames).max(1);
-            realtime_slice.blocked();
-            for _ in 0..prefill_blocks {
-                realtime_slice.yield_if_due();
-                engine.process(&mut staging_buffer);
-                let queued =
-                    push_output_frames(&mut producer, rate_bridge.process(&staging_buffer));
-                debug_assert!(queued, "pre-filled output must fit in the ring buffer");
-            }
-
-            if ready_tx.send(Ok(consumer)).is_err() {
-                // The monitor abandoned this attach attempt.
-                dsp_output_clock.detach();
-                continue;
-            }
-
-            // Render until the monitor detaches this device stream. The engine itself
-            // never crosses the thread boundary and survives all device restarts.
-            loop {
-                match dsp_control_rx.try_recv() {
-                    Ok(DspControl::Detach) => break,
-                    Ok(DspControl::Attach { ready_tx, .. }) => {
-                        let _ = ready_tx.send(Err(
-                            "DSP output was attached before the previous stream detached".into(),
-                        ));
-                        break;
-                    }
-                    Err(TryRecvError::Disconnected) => {
-                        break 'dsp_lifetime;
-                    }
-                    Err(TryRecvError::Empty) => {}
-                }
-
-                // With an input stream, a block waits for its input unless the output is
-                // about to run dry, which would be the worse dropout.
-                let output_low = producer.slots() >= ring_buffer_capacity / 4 * 3;
-                if producer.slots() >= maximum_device_frames
-                    && (output_low || engine.input_ready(block_frames))
-                {
-                    realtime_slice.yield_if_due();
-                    let render_started = Instant::now();
-                    engine.process(&mut staging_buffer);
-                    let render_elapsed = render_started.elapsed().as_secs_f32();
-                    let bridge_started = Instant::now();
-                    let queued =
-                        push_output_frames(&mut producer, rate_bridge.process(&staging_buffer));
-                    debug_assert!(queued, "rendered output must fit in the ring buffer");
-                    let bridge_elapsed = bridge_started.elapsed().as_secs_f32();
-                    record_dsp_load(
-                        render_elapsed,
-                        dsp_config.block_size as usize,
-                        dsp_config.sample_rate,
-                    );
-                    record_stream_load(
-                        render_elapsed + bridge_elapsed,
-                        dsp_config.block_size as usize,
-                        dsp_config.sample_rate,
-                    );
-                } else {
-                    sleep(Duration::from_millis(1));
-                    realtime_slice.blocked();
-                }
-            }
-            dsp_output_clock.detach();
-            let input_drift_ppm = engine.input_drift_ppm();
-            if let Some(input) = engine.detach_input() {
-                tracing::info!(
-                    "Audio input detached; its clock ran {input_drift_ppm:.0} ppm from the output's"
-                );
-                drop(input);
-            }
+        EngineProcessor {
+            engine: Some(engine),
+            settings,
         }
+    }
+}
 
+/// The engine's ends of its queues.
+struct EngineParts {
+    commands: Consumer<AudioCommand>,
+    positions: Producer<TransportFeedback>,
+    feedback: Producer<AudioFeedback>,
+    telemetry: AudioEngineTelemetry,
+    registrations: SyncSender<TelemetryRegistration>,
+}
+
+impl EngineParts {
+    fn build(self, dsp: RequestedDspConfig, tempo: f32) -> AudioEngine {
+        AudioEngine::new(
+            self.commands,
+            self.positions,
+            self.feedback,
+            dsp.sample_rate,
+            OUTPUT_CHANNELS,
+            tempo,
+            dsp.block_size as usize,
+            self.telemetry,
+            self.registrations,
+        )
+    }
+}
+
+/// Renders the engine for the audio stream, on the DSP thread.
+struct EngineProcessor {
+    /// Empty only while the processor is dropped.
+    engine: Option<AudioEngine>,
+    settings: Arc<RwLock<AudioRuntimeSettings>>,
+}
+
+impl AudioProcessor for EngineProcessor {
+    fn prepare(&mut self, format: &StreamFormat) {
+        let Some(engine) = &mut self.engine else {
+            return;
+        };
+        let workers = self.settings.read().requested_dsp.dsp_workers;
+
+        engine.process_command(AudioCommand::UpdateAudioConfig {
+            sample_rate: Some(format.sample_rate),
+            buffer_size: Some(format.block_frames),
+        });
+        engine.set_dsp_workers(workers.unwrap_or_else(auto_worker_count));
+        engine.prepare_input(format.input_channels, format.block_frames);
+    }
+
+    fn process(&mut self, input: InputBlock<'_>, output: &mut [f32], time: BlockTime) {
+        let Some(engine) = &mut self.engine else {
+            return;
+        };
+        // The output clock maps heard audio to the stream's frames, and the playhead reads them
+        // as the engine's.
+        debug_assert_eq!(engine.rendered_frames(), time.frame);
+
+        let started = Instant::now();
+        engine.set_input(input);
+        engine.process(output);
+        if !time.prefill {
+            let frames = output.len() / time.channels.max(1);
+            record_dsp_load(started.elapsed().as_secs_f32(), frames, time.sample_rate);
+        }
+    }
+}
+
+impl Drop for EngineProcessor {
+    fn drop(&mut self) {
         // Dropping the engine on its own thread retires everything it owns; the teardown
         // barrier then waits until all of it is destroyed and reports any leak once.
-        drop(engine);
+        self.engine = None;
         if !RetirementService::global().drain_all(TEARDOWN_DRAIN_TIMEOUT) {
             tracing::warn!("Engine teardown left values waiting for retirement");
         }
         report_leaks();
         tracing::info!("DSP thread shut down; AudioEngine dropped on DSP thread.");
-    });
-
-    // Spawn the device monitor thread. This thread never contains AudioEngine.
-    spawn(move || {
-        let mut retry_delay = INITIAL_RETRY_DELAY;
-
-        loop {
-            tracing::info!("Monitor: Attempting to build and start audio stream...");
-
-            let mut current_config_pref = active_config_arc.read().clone();
-            let current_dsp_config = runtime_settings_arc.read().requested_dsp;
-
-            let (device, config, sample_format) = match get_device_and_config(&current_config_pref)
-            {
-                Ok(res) => res,
-                Err(e) => {
-                    runtime_settings_arc.write().stream_retrying(e.to_string());
-                    tracing::error!(
-                        "Monitor: Failed to resolve audio device: {}. Retrying in {:?}...",
-                        e,
-                        retry_delay
-                    );
-                    sleep(retry_delay);
-                    retry_delay = next_retry_delay(retry_delay);
-                    continue;
-                }
-            };
-
-            let device_sample_rate = config.sample_rate;
-            let device_buffer_size = match config.buffer_size {
-                cpal::BufferSize::Fixed(size) => size as usize,
-                cpal::BufferSize::Default => {
-                    current_config_pref.buffer_size.unwrap_or(1024) as usize
-                }
-            };
-
-            let playing_device_id = device.id().ok();
-            let current_host = resolve_host(current_config_pref.host_name.as_deref());
-            let actual_config = actual_stream_config(
-                &device,
-                &config,
-                current_config_pref.host_name.as_deref(),
-                device_buffer_size as u32,
-            );
-
-            {
-                let mut cfg = active_config_arc.write();
-                cfg.sample_rate = Some(device_sample_rate);
-                cfg.buffer_size = Some(device_buffer_size as u32);
-                current_config_pref = cfg.clone();
-            }
-
-            // The input stream starts first, so its ring is filling by the time the DSP thread
-            // renders; without it, output still plays.
-            let current_input = runtime_settings_arc.read().requested_input.clone();
-            let (input_stream, input_attach) = if current_input.enabled {
-                match start_input_stream(&current_host, &current_input, &input_clock) {
-                    Ok((stream, attach)) => (Some(stream), Some(attach)),
-                    Err(error) => {
-                        tracing::warn!("Monitor: Could not open the audio input: {error}");
-                        (None, None)
-                    }
-                }
-            } else {
-                (None, None)
-            };
-            let actual_input = input_attach.as_ref().map(|attach| attach.actual.clone());
-
-            // Ask the DSP thread to create the rate bridge + output ring. The returned
-            // Consumer is the only DSP-owned data path that crosses into the monitor.
-            let (ready_tx, ready_rx) = sync_channel::<Result<Consumer<OutputFrame>, String>>(1);
-
-            if dsp_control_tx
-                .send(DspControl::Attach {
-                    dsp_config: current_dsp_config,
-                    device_sample_rate,
-                    ready_tx,
-                    input: input_attach,
-                })
-                .is_err()
-            {
-                tracing::error!("DSP thread exited; audio monitor cannot continue.");
-                return;
-            }
-
-            let consumer = match ready_rx.recv() {
-                Ok(Ok(consumer)) => consumer,
-                Ok(Err(error)) => {
-                    runtime_settings_arc
-                        .write()
-                        .stream_unavailable(error.clone());
-                    tracing::error!("Could not configure DSP output path: {error}");
-                    sleep(retry_delay);
-                    retry_delay = next_retry_delay(retry_delay);
-                    continue;
-                }
-                Err(error) => {
-                    tracing::error!("DSP thread exited while attaching output: {error}");
-                    return;
-                }
-            };
-
-            let (restart_tx, restart_rx) = sync_channel::<()>(1);
-            let tx_clone = restart_tx.clone();
-
-            let err_fn = move |err: cpal::Error| match err.kind() {
-                cpal::ErrorKind::Xrun => {
-                    tracing::warn!(
-                        "Audio glitch (buffer xrun) detected due to CPU lag. Recovering naturally..."
-                    );
-                }
-                cpal::ErrorKind::DeviceChanged => {
-                    tracing::info!("Audio route changed; the stream followed it: {err}");
-                }
-                cpal::ErrorKind::RealtimeDenied => {
-                    tracing::warn!("Real-time scheduling was refused for the audio thread: {err}");
-                }
-                cpal::ErrorKind::DeviceNotAvailable => {
-                    tracing::error!("Audio device disconnected: {err}. Triggering restart...");
-                    let _ = tx_clone.try_send(());
-                }
-                cpal::ErrorKind::StreamInvalidated => {
-                    tracing::error!("Audio stream invalidated by the OS: {err}. Triggering restart...");
-                    let _ = tx_clone.try_send(());
-                }
-                _ => {
-                    tracing::error!("Audio stream backend error: {err}. Triggering restart...");
-                    let _ = tx_clone.try_send(());
-                }
-            };
-
-            let stream_result = match sample_format {
-                cpal::SampleFormat::I8 => {
-                    run_stream!(device, config, consumer, output_clock, i8, err_fn)
-                }
-                cpal::SampleFormat::I16 => {
-                    run_stream!(device, config, consumer, output_clock, i16, err_fn)
-                }
-                cpal::SampleFormat::I24 => {
-                    run_stream!(device, config, consumer, output_clock, cpal::I24, err_fn)
-                }
-                cpal::SampleFormat::I32 => {
-                    run_stream!(device, config, consumer, output_clock, i32, err_fn)
-                }
-                cpal::SampleFormat::I64 => {
-                    run_stream!(device, config, consumer, output_clock, i64, err_fn)
-                }
-                cpal::SampleFormat::U8 => {
-                    run_stream!(device, config, consumer, output_clock, u8, err_fn)
-                }
-                cpal::SampleFormat::U16 => {
-                    run_stream!(device, config, consumer, output_clock, u16, err_fn)
-                }
-                cpal::SampleFormat::U24 => {
-                    run_stream!(device, config, consumer, output_clock, cpal::U24, err_fn)
-                }
-                cpal::SampleFormat::U32 => {
-                    run_stream!(device, config, consumer, output_clock, u32, err_fn)
-                }
-                cpal::SampleFormat::U64 => {
-                    run_stream!(device, config, consumer, output_clock, u64, err_fn)
-                }
-                cpal::SampleFormat::F32 => {
-                    run_stream!(device, config, consumer, output_clock, f32, err_fn)
-                }
-                cpal::SampleFormat::F64 => {
-                    run_stream!(device, config, consumer, output_clock, f64, err_fn)
-                }
-                _ => Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig)),
-            };
-
-            let stream = match stream_result {
-                Ok(stream) => stream,
-                Err(e) => {
-                    let _ = dsp_control_tx.send(DspControl::Detach);
-                    tracing::error!(
-                        "Monitor: Failed to build stream: {}. Retrying in {:?}...",
-                        e,
-                        retry_delay
-                    );
-                    sleep(retry_delay);
-                    retry_delay = next_retry_delay(retry_delay);
-                    continue;
-                }
-            };
-
-            if let Err(e) = stream.play() {
-                drop(stream);
-                let _ = dsp_control_tx.send(DspControl::Detach);
-
-                runtime_settings_arc.write().stream_retrying(e.to_string());
-                tracing::error!(
-                    "Monitor: Failed to play stream: {}. Retrying in {:?}...",
-                    e,
-                    retry_delay
-                );
-                sleep(retry_delay);
-                retry_delay = next_retry_delay(retry_delay);
-                continue;
-            }
-
-            {
-                let mut runtime = runtime_settings_arc.write();
-                runtime.actual_stream = Some(actual_config);
-                runtime.actual_input = actual_input;
-                runtime.stream_started();
-            }
-
-            tracing::info!("Monitor: Audio stream is successfully running.");
-            let stream_started_at = Instant::now();
-
-            let restart_reason = loop {
-                if restart_rx.try_recv().is_ok() {
-                    tracing::info!("Monitor: Restart signal received from CPAL callback.");
-                    break RestartReason::StreamError;
-                }
-
-                let latest_config = active_config_arc.read().clone();
-                let (latest_dsp_config, latest_input) = {
-                    let runtime = runtime_settings_arc.read();
-                    (runtime.requested_dsp, runtime.requested_input.clone())
-                };
-
-                if latest_config != current_config_pref
-                    || latest_dsp_config != current_dsp_config
-                    || latest_input != current_input
-                {
-                    tracing::info!(
-                        "Monitor: Audio configuration changed by user. Restarting stream..."
-                    );
-                    break RestartReason::ConfigurationChanged;
-                }
-
-                if latest_config.device_id.is_none() {
-                    if let Some(default_dev) = current_host.default_output_device() {
-                        if let Ok(ref default_id) = default_dev.id() {
-                            if let Some(ref playing_device_id_some) = playing_device_id {
-                                if default_id != playing_device_id_some {
-                                    tracing::info!(
-                                        "Monitor: OS Default device changed from '{}' to '{}'. Restarting stream...",
-                                        playing_device_id_some,
-                                        default_id
-                                    );
-                                    break RestartReason::DefaultDeviceChanged;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                sleep(Duration::from_millis(100));
-            };
-
-            // Stop the callback first so it no longer consumes from this ring, then
-            // detach the producer/rate bridge on the DSP thread.
-            drop(stream);
-            drop(input_stream);
-            if dsp_control_tx.send(DspControl::Detach).is_err() {
-                tracing::error!("DSP thread exited during stream cleanup.");
-                return;
-            }
-
-            match restart_reason {
-                RestartReason::StreamError
-                    if stream_started_at.elapsed() < STABLE_STREAM_DURATION =>
-                {
-                    tracing::warn!(
-                        "Audio stream failed shortly after startup. Retrying in {:?}...",
-                        retry_delay
-                    );
-                    sleep(retry_delay);
-                    retry_delay = next_retry_delay(retry_delay);
-                }
-                _ => {
-                    retry_delay = INITIAL_RETRY_DELAY;
-                    sleep(Duration::from_millis(500));
-                }
-            }
-        }
-    });
-
-    tracing::info!("Successfully initialized Audio backend, DSP thread, and Monitor thread");
-    Ok(())
+    }
 }
 
-fn actual_stream_config(
-    device: &cpal::Device,
-    config: &cpal::StreamConfig,
-    requested_host_name: Option<&str>,
-    callback_buffer_size: u32,
-) -> ActualDeviceStreamConfig {
-    let host_name = requested_host_name
-        .map(str::to_string)
-        .unwrap_or_else(|| cpal::default_host().id().name().to_string());
-    let device_id = device
-        .id()
-        .map(|id| id.to_string())
-        .unwrap_or_else(|_| "Unavailable".to_string());
-    let device_name = device
-        .description()
-        .map(|description| description.to_string())
-        .unwrap_or_else(|_| device_id.clone());
-    ActualDeviceStreamConfig {
-        host_name,
-        device_id,
-        device_name,
-        sample_rate: config.sample_rate,
-        callback_buffer_size,
-        channels: config.channels,
+// ▱▱▱▱▱ Reporting ▱▱▱▱▱
+
+/// Keeps the runtime settings up to date with what the stream does.
+fn settings_listener(
+    settings: Arc<RwLock<AudioRuntimeSettings>>,
+    listener: AudioSettingsListenerSlot,
+) -> impl FnMut(&StreamInfo) + Send + 'static {
+    move |info| {
+        let mut slot = listener.lock();
+        let current = {
+            let mut settings = settings.write();
+            settings.follow_stream(info);
+            settings.clone()
+        };
+        slot.take_if(|listener| !listener(current));
+    }
+}
+
+/// Called with the runtime settings whenever the stream changes them. Returns whether it wants
+/// to hear about the next change.
+pub type AudioSettingsListener = Box<dyn FnMut(AudioRuntimeSettings) -> bool + Send>;
+
+/// Holds the listener that shows the stream's state, if there is one.
+pub type AudioSettingsListenerSlot = Arc<Mutex<Option<AudioSettingsListener>>>;
+
+/// Reports the runtime settings now, and after every change of the stream. A new listener
+/// replaces the old one.
+pub fn watch_runtime_settings(ctx: &DawContext, mut listener: AudioSettingsListener) {
+    // Held throughout, so that no change is missed or overtaken.
+    let mut slot = ctx.audio_settings_listener.lock();
+    let settings = ctx.audio_runtime_settings.read().clone();
+    *slot = listener(settings).then_some(listener);
+}
+
+impl AudioRuntimeSettings {
+    fn follow_stream(&mut self, info: &StreamInfo) {
+        match &info.state {
+            StreamState::Starting => self.stream_restarting(),
+            StreamState::Running => {
+                self.actual_stream = info.output.as_ref().map(Into::into);
+                self.actual_input = info.input.as_ref().map(Into::into);
+                self.output_fallback = info
+                    .fallback
+                    .as_ref()
+                    .map(|fallback| fallback.reason.to_string());
+                self.stream_started();
+            }
+            StreamState::Retrying { reason } => self.stream_retrying(reason.to_string()),
+            StreamState::Stopped => self.stream_unavailable(AudioError::Stopped.to_string()),
+        }
+    }
+}
+
+impl From<&ActiveDevice> for ActualDeviceStreamConfig {
+    fn from(device: &ActiveDevice) -> Self {
+        Self {
+            host_name: device.host.clone(),
+            device_id: device.id.clone(),
+            device_name: device.name.clone(),
+            sample_rate: device.sample_rate,
+            callback_buffer_size: device.buffer_frames,
+            channels: device.channels,
+        }
+    }
+}
+
+impl From<&ActiveDevice> for ActualInputStreamConfig {
+    fn from(device: &ActiveDevice) -> Self {
+        Self {
+            device_id: device.id.clone(),
+            device_name: device.name.clone(),
+            sample_rate: device.sample_rate,
+            channels: device.channels,
+        }
     }
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    reason = "backend tests fail immediately when deterministic fixtures violate their invariants"
-)]
 mod tests {
-    use super::{
-        INITIAL_RETRY_DELAY, MAX_RETRY_DELAY, automatic_host, find_host_id, get_available_hosts,
-        next_retry_delay, push_output_frames, select_output_config, write_output_data,
-    };
-    use cpal::{SampleFormat, SupportedBufferSize, SupportedStreamConfigRange};
-    use rtrb::RingBuffer;
+    use super::*;
+    use karat_audio::stream::Fallback;
 
-    #[test]
-    fn automatic_host_is_the_cpal_platform_default() {
-        assert_eq!(automatic_host().id(), cpal::default_host().id());
-    }
-
-    #[test]
-    fn listed_hosts_resolve_by_name_in_any_case() {
-        for name in get_available_hosts() {
-            let host_id = find_host_id(&name).unwrap();
-            assert_eq!(find_host_id(&name.to_uppercase()), Some(host_id));
-            assert_eq!(find_host_id(&name.to_lowercase()), Some(host_id));
+    fn choice(host: Option<&str>, device: Option<&str>) -> AudioDeviceConfig {
+        AudioDeviceConfig {
+            host_name: host.map(Into::into),
+            device_id: device.map(Into::into),
+            ..AudioDeviceConfig::default()
         }
-        assert_eq!(find_host_id("not-a-real-host"), None);
     }
 
     #[test]
-    fn stream_retry_delay_is_capped() {
-        let mut delay = INITIAL_RETRY_DELAY;
+    fn a_chosen_output_falls_back_to_the_system_default() {
+        let runtime = AudioRuntimeSettings::default();
 
-        delay = next_retry_delay(delay);
-        assert_eq!(delay.as_secs(), 4);
-        delay = next_retry_delay(delay);
-        assert_eq!(delay.as_secs(), 8);
-        delay = next_retry_delay(delay);
-        assert_eq!(delay, MAX_RETRY_DELAY);
-        assert_eq!(next_retry_delay(delay), MAX_RETRY_DELAY);
+        let chosen = stream_config(&choice(Some("JACK"), None), &runtime);
+        let default = stream_config(&choice(None, None), &runtime);
+
+        assert_eq!(
+            chosen.outputs,
+            [
+                DeviceChoice::on_host("JACK"),
+                DeviceChoice::system_default()
+            ]
+        );
+        assert_eq!(default.outputs, [DeviceChoice::system_default()]);
     }
 
     #[test]
-    fn device_output_is_finite_and_in_cpals_nominal_range() {
-        let (mut producer, mut consumer) = RingBuffer::new(1);
-        producer.push([f32::NAN, 2.0]).unwrap();
+    fn the_stream_renders_at_the_dsp_settings_whatever_the_device() {
+        let mut runtime = AudioRuntimeSettings::default();
+        runtime.requested_dsp.sample_rate = 96_000;
+        runtime.requested_dsp.block_size = 256;
 
-        let mut output = [42.0_f32; 2];
-        write_output_data(&mut output, 2, &mut consumer);
+        let config = stream_config(&choice(None, None), &runtime);
 
-        assert_eq!(output, [0.0, 1.0]);
+        assert_eq!(config.sample_rate, SampleRate::Fixed(96_000));
+        assert_eq!(config.block_frames, 256);
+        assert_eq!(config.channels, Channels::Exact(2));
+        assert_eq!(config.device_rate, None);
+        assert_eq!(config.device_buffer, Some(1_024));
     }
 
     #[test]
-    fn quiet_float_samples_are_not_quantized_or_gated() {
-        let (mut producer, mut consumer) = RingBuffer::new(1);
-        producer.push([1.0e-6, -1.0e-6]).unwrap();
+    fn the_input_opens_only_when_enabled() {
+        let mut runtime = AudioRuntimeSettings::default();
+        assert_eq!(stream_config(&choice(None, None), &runtime).input, None);
 
-        let mut output = [0.0_f32; 2];
-        write_output_data(&mut output, 2, &mut consumer);
+        runtime.requested_input = RequestedInputConfig {
+            enabled: true,
+            device_id: Some("microphone".into()),
+        };
+        let input = stream_config(&choice(None, None), &runtime).input;
 
-        assert_eq!(output, [1.0e-6, -1.0e-6]);
+        assert_eq!(
+            input.map(|input| input.devices),
+            Some(vec![DeviceChoice::device("microphone")])
+        );
     }
 
     #[test]
-    fn stream_config_prefers_f32_over_enumeration_order() {
-        let configs = [
-            supported_config(2, SampleFormat::U8, 44_100, 96_000),
-            supported_config(2, SampleFormat::I16, 44_100, 96_000),
-            supported_config(2, SampleFormat::F32, 44_100, 96_000),
-        ];
+    fn a_fallback_is_reported_until_the_wanted_device_plays() {
+        let speakers = ActiveDevice {
+            host: "ALSA".into(),
+            id: "alsa:default".into(),
+            name: "Speakers".into(),
+            sample_rate: 44_100,
+            channels: 2,
+            buffer_frames: 512,
+        };
+        let mut info = StreamInfo {
+            state: StreamState::Running,
+            output: Some(speakers),
+            input: None,
+            input_error: None,
+            fallback: Some(Fallback {
+                wanted: DeviceChoice::on_host("JACK"),
+                reason: AudioError::NoDevice("output"),
+            }),
+            format: None,
+        };
+        let mut runtime = AudioRuntimeSettings::default();
 
-        let (selected, used_fallback_rate) = select_output_config(configs, 48_000, 48_000).unwrap();
+        runtime.follow_stream(&info);
+        assert_eq!(runtime.stream_status, DeviceStreamStatus::Running);
+        assert!(runtime.output_fallback.is_some());
 
-        assert_eq!(selected.sample_format(), SampleFormat::F32);
-        assert_eq!(selected.sample_rate(), 48_000);
-        assert!(!used_fallback_rate);
+        info.fallback = None;
+        runtime.follow_stream(&info);
+        assert_eq!(runtime.output_fallback, None);
     }
 
     #[test]
-    fn stream_config_keeps_high_precision_when_rate_falls_back() {
-        let configs = [
-            supported_config(2, SampleFormat::I16, 44_100, 96_000),
-            supported_config(2, SampleFormat::F32, 44_100, 96_000),
-        ];
+    fn a_listener_hears_every_change_until_it_declines() {
+        let ctx = DawContext::new();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        watch_runtime_settings(&ctx, {
+            let heard = Arc::clone(&heard);
+            Box::new(move |settings| {
+                heard.lock().push(settings.stream_status);
+                heard.lock().len() < 2
+            })
+        });
+        let mut listener = settings_listener(
+            Arc::clone(&ctx.audio_runtime_settings),
+            Arc::clone(&ctx.audio_settings_listener),
+        );
+        let mut info = StreamInfo {
+            state: StreamState::Retrying {
+                reason: AudioError::NoDevice("output"),
+            },
+            output: None,
+            input: None,
+            input_error: None,
+            fallback: None,
+            format: None,
+        };
 
-        let (selected, used_fallback_rate) =
-            select_output_config(configs, 192_000, 48_000).unwrap();
+        listener(&info);
+        info.state = StreamState::Running;
+        listener(&info);
 
-        assert_eq!(selected.sample_format(), SampleFormat::F32);
-        assert_eq!(selected.sample_rate(), 48_000);
-        assert!(used_fallback_rate);
-    }
-
-    fn supported_config(
-        channels: u16,
-        sample_format: SampleFormat,
-        min_sample_rate: u32,
-        max_sample_rate: u32,
-    ) -> SupportedStreamConfigRange {
-        SupportedStreamConfigRange::new(
-            channels,
-            min_sample_rate,
-            max_sample_rate,
-            SupportedBufferSize::Unknown,
-            sample_format,
-        )
-    }
-
-    #[test]
-    fn malformed_callback_tail_does_not_shift_stereo_frames() {
-        let (mut producer, mut consumer) = RingBuffer::new(2);
-        producer.push([0.25, -0.25]).unwrap();
-        producer.push([0.5, -0.5]).unwrap();
-
-        let mut malformed_output = [1.0_f32; 1];
-        write_output_data(&mut malformed_output, 2, &mut consumer);
-        assert_eq!(malformed_output, [0.0]);
-
-        let mut aligned_output = [0.0_f32; 4];
-        write_output_data(&mut aligned_output, 2, &mut consumer);
-        assert_eq!(aligned_output, [0.25, -0.25, 0.5, -0.5]);
-    }
-
-    #[test]
-    fn stream_config_prefers_stereo_then_smallest_multichannel_layout() {
-        let configs = [
-            supported_config(8, SampleFormat::F32, 44_100, 96_000),
-            supported_config(4, SampleFormat::F32, 44_100, 96_000),
-            supported_config(2, SampleFormat::I16, 44_100, 96_000),
-        ];
-        let (selected, _) = select_output_config(configs, 48_000, 48_000).unwrap();
-        assert_eq!(selected.channels(), 2);
-
-        let multichannel = [
-            supported_config(8, SampleFormat::F32, 44_100, 96_000),
-            supported_config(4, SampleFormat::I16, 44_100, 96_000),
-        ];
-        let (selected, _) = select_output_config(multichannel, 48_000, 48_000).unwrap();
-        assert_eq!(selected.channels(), 4);
-    }
-
-    #[test]
-    fn device_adapter_writes_stereo_to_first_two_channels_and_silences_the_rest() {
-        let (mut producer, mut consumer) = RingBuffer::new(1);
-        producer.push([0.25, -0.5]).unwrap();
-
-        let mut output = [1.0_f32; 6];
-        write_output_data(&mut output, 6, &mut consumer);
-
-        assert_eq!(output, [0.25, -0.5, 0.0, 0.0, 0.0, 0.0]);
-    }
-
-    #[test]
-    fn engine_output_is_queued_as_complete_frames() {
-        let (mut producer, mut consumer) = RingBuffer::new(2);
-
-        assert!(push_output_frames(&mut producer, &[0.25, -0.25, 0.5, -0.5]));
-        assert_eq!(consumer.pop().unwrap(), [0.25, -0.25]);
-        assert_eq!(consumer.pop().unwrap(), [0.5, -0.5]);
-        assert!(!push_output_frames(&mut producer, &[0.25]));
+        let heard = heard.lock();
+        assert_eq!(heard.first(), Some(&DeviceStreamStatus::Starting));
+        assert!(matches!(
+            heard.get(1),
+            Some(DeviceStreamStatus::Retrying { .. })
+        ));
+        assert_eq!(heard.len(), 2, "it declined");
+        assert_eq!(
+            ctx.audio_runtime_settings.read().stream_status,
+            DeviceStreamStatus::Running
+        );
     }
 }

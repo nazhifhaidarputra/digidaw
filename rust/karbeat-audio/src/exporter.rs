@@ -6,10 +6,10 @@ use crate::{
     context::{ControlHandles, DawContext, HostedTargetState},
     engine::{AudioEngine, AudioExportSnapshot, PlaybackMode},
     event::{PluginTarget, TransportFeedback},
-    rate_bridge::DeviceRateBridge,
     writer::{AudioExportConfig, AudioWriter, create_writer, metadata::AudioMetadata},
 };
 use futures_lite::future::block_on;
+use karat_audio::bridge::DeviceRateBridge;
 use karbeat_core::core::project::{ApplicationState, ClipTimeUnit, GeneratorInstanceType};
 use karbeat_plugins::registry::PluginRegistry;
 use std::{

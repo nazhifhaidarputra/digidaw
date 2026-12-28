@@ -1,5 +1,6 @@
 use crate::api::context::{DawContext, read_ctx, runtime_ctx};
 use crate::api::jobs::run_job;
+use crate::frb_generated::StreamSink;
 use flutter_rust_bridge::frb;
 use karbeat_audio::backend::{
     ActualDeviceStreamConfig, ActualInputStreamConfig, AudioDeviceInfo, AudioRuntimeSettings,
@@ -110,12 +111,14 @@ pub struct UiAudioRuntimeSettings {
     pub requested_input: UiRequestedInputConfig,
     pub actual_stream: Option<UiActualDeviceStreamConfig>,
     pub actual_input: Option<UiActualInputStreamConfig>,
+    /// Why another device plays than the requested one, while that is so.
+    pub output_fallback: Option<String>,
     pub stream_status: UiDeviceStreamStatus,
 }
 
 pub fn list_output_hosts() -> Vec<UiAudioHostInfo> {
     let hosts = audio_settings_api::available_output_hosts();
-    let default_name = cpal_default_host_name();
+    let default_name = audio_settings_api::default_output_host();
     let mut result = Vec::with_capacity(hosts.len() + 1);
     result.push(UiAudioHostInfo {
         host_name: None,
@@ -175,6 +178,24 @@ pub fn set_input_selection(
 pub fn get_audio_runtime_settings(ctx: &DawContext) -> UiAudioRuntimeSettings {
     read_ctx!(ctx);
     audio_settings_api::runtime_settings(ctx).into()
+}
+
+/// Streams the runtime settings: right now, then whenever the device stream changes them. A new
+/// subscription replaces the old one.
+pub fn subscribe_audio_runtime_settings(
+    ctx: &DawContext,
+    sink: StreamSink<UiAudioRuntimeSettings>,
+) {
+    read_ctx!(ctx);
+    audio_settings_api::watch_runtime_settings(ctx, move |settings| {
+        sink.add(settings.into()).is_ok()
+    });
+}
+
+/// Tries the requested output device again after another one took its place.
+pub fn retry_output_device(ctx: &DawContext) -> Result<(), String> {
+    read_ctx!(ctx);
+    audio_settings_api::retry_output(ctx).map_err(|error| error.to_string())
 }
 
 pub fn get_output_underrun_samples() -> u64 {
@@ -242,10 +263,6 @@ pub fn supported_dsp_sample_rates() -> Vec<u32> {
 
 pub fn supported_dsp_block_sizes() -> Vec<u32> {
     audio_settings_api::SUPPORTED_DSP_BLOCK_SIZES.to_vec()
-}
-
-fn cpal_default_host_name() -> String {
-    cpal::default_host().id().name().to_string()
 }
 
 impl From<AudioDeviceInfo> for UiOutputDeviceInfo {
@@ -346,6 +363,7 @@ impl From<AudioRuntimeSettings> for UiAudioRuntimeSettings {
             requested_input: value.requested_input.into(),
             actual_stream: value.actual_stream.map(Into::into),
             actual_input: value.actual_input.map(Into::into),
+            output_fallback: value.output_fallback,
             stream_status: value.stream_status.into(),
         }
     }

@@ -32,7 +32,7 @@ mod workspace;
 pub use buffer::*;
 pub use effect_mix::EffectMix;
 pub use engine::*;
-pub use input::{InputCapture, InputSource};
+pub use input::InputSource;
 pub use metronome::*;
 pub use modulation::{LiveLfo, LiveModulationSource};
 pub use record::{MAX_RECORD_TAKES, MidiTakeItem, RecordTake, TakeShared, TakeStart};

@@ -59,7 +59,6 @@ pub mod plugin_controls;
 /// Project-state save feedback routed through the audio feedback channel.
 pub mod project_state;
 /// FFT device-rate bridge between the DSP engine and the negotiated device rate.
-pub mod rate_bridge;
 /// Writers that turn recorded takes into WAV files off the audio thread.
 pub mod recording;
 /// Audio-thread-owned render state and plugin snapshots.

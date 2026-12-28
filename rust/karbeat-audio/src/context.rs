@@ -14,6 +14,7 @@ use std::{
 };
 
 use hashbrown::HashMap;
+use karat_audio::AudioStream;
 use karbeat_host::{ExternalPluginInstanceHandle, HostClient, HostStateCapture};
 use karbeat_plugins::{
     generator::sampler::SET_SOURCE_COMMAND,
@@ -24,13 +25,13 @@ use rtrb::{Consumer, Producer};
 use serde_json::json;
 
 use crate::{
-    backend::{AudioDeviceConfig, AudioRuntimeSettings},
+    backend::{AudioDeviceConfig, AudioRuntimeSettings, AudioSettingsListenerSlot},
     builtin_plugin::prepare_builtin_plugin,
     commands::{AudioCommand, AudioFeedback, PreparedPluginTelemetry, retiring},
     event::{PluginTarget, TransportFeedback},
     message::TelemetryHub,
     midi::MidiInputManager,
-    playback_sync::{InputClock, OutputClock},
+    playback_sync::{HeardTransport, InputClock, OutputClock},
     plugin_catalog::PluginCatalog,
     plugin_controls::{HostedRequest, PluginControls},
     project_state::ProjectStateFeedback,
@@ -85,13 +86,15 @@ pub struct DawContext {
     /// Save replies intercepted by the control worker that owns the feedback consumer.
     pub project_state_feedback: Arc<Mutex<ProjectStateFeedback>>,
 
-    /// Audio stream handle
-    pub stream_guard: Option<cpal::Stream>,
+    /// The running device stream; it renders the engine and survives device changes.
+    pub audio_stream: Option<AudioStream>,
 
     /// Playback position ring buffer consumer
     pub position_consumer: Arc<Mutex<Option<rtrb::Consumer<TransportFeedback>>>>,
     /// Device playback clock that delays position feedback until its audio is heard.
     pub output_clock: Arc<OutputClock>,
+    /// Whether playback is heard, as the position relay last saw it.
+    pub heard_transport: Arc<HeardTransport>,
     /// When device input was captured, for placing recordings on the timeline.
     pub input_clock: Arc<InputClock>,
     /// Takes being recorded and their file writers.
@@ -122,6 +125,8 @@ pub struct DawContext {
 
     /// Requested and active stream/DSP settings shared with the backend supervisor.
     pub audio_runtime_settings: Arc<RwLock<AudioRuntimeSettings>>,
+    /// Told about every change the stream makes to them.
+    pub audio_settings_listener: AudioSettingsListenerSlot,
 
     /// Telemetry consumers, shared with the FFI session so that reading telemetry never takes
     /// the core lock. Created here and never replaced; engines attach to it.
@@ -227,10 +232,11 @@ impl DawContext {
             command_sender: Arc::new(Mutex::new(None)),
             feedback_consumer: Arc::new(Mutex::new(None)),
             project_state_feedback: Arc::new(Mutex::new(Default::default())),
-            stream_guard: None,
+            audio_stream: None,
             position_consumer: Arc::new(Mutex::new(None)),
             midi_input: Arc::new(MidiInputManager::new(Arc::clone(&output_clock))),
             output_clock,
+            heard_transport: Arc::default(),
             input_clock: Arc::new(InputClock::new()),
             recordings: Arc::default(),
             plugin_registry,
@@ -241,6 +247,7 @@ impl DawContext {
             hosted_targets: HashMap::new(),
             active_audio_config: Arc::new(RwLock::new(AudioDeviceConfig::default())),
             audio_runtime_settings: Arc::new(RwLock::new(AudioRuntimeSettings::default())),
+            audio_settings_listener: Arc::default(),
             telemetry: Arc::new(TelemetryHub::new()),
         }
     }

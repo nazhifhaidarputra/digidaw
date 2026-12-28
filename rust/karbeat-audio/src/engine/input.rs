@@ -1,18 +1,11 @@
 //! Device input captured for level −1 of the render graph.
 //!
-//! The device's input callback queues interleaved samples on a ring. Once per engine block the
-//! DSP thread converts them to the engine rate and keeps one block of every device channel;
-//! level −1 nodes then pick the channels each monitored track listens to, and recording takes
-//! copy the channels they record.
-//!
-//! The input device runs on its own clock, which drifts from the output clock that paces the
-//! engine. A [`DriftController`] watches how much input waits on the ring and nudges the
-//! resampling ratio so the backlog, and with it the input latency, stays constant.
+//! The audio stream brings the device's input to the engine rate, one block at a time. The engine
+//! keeps the current block of every device channel; level −1 nodes then pick the channels each
+//! monitored track listens to, and recording takes copy the channels they record.
 
+use karat_audio::InputBlock;
 use karbeat_core::core::project::TrackInputSettings;
-use rtrb::Consumer;
-
-use crate::rate_bridge::DeviceRateBridge;
 
 /// Channels of the input device a track listens to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -32,271 +25,63 @@ impl From<&TrackInputSettings> for InputSource {
     }
 }
 
-/// Input stream of one device, handed to the engine when the stream starts.
-pub struct InputCapture {
-    consumer: Consumer<f32>,
+/// Input state of the engine: the current block of device input.
+pub(super) struct InputState {
+    /// Every device channel of the current block at the engine rate, interleaved.
+    block: Vec<f32>,
     device_channels: usize,
-    device_rate: u32,
-    dsp_rate: u32,
-    bridge: DeviceRateBridge,
-    drift: DriftController,
-    /// One bridge call worth of device samples.
-    staging: Vec<f32>,
-    /// Converted samples at the engine rate not yet taken by a block.
-    pending: Vec<f32>,
-    pending_len: usize,
-    /// Device frames read from the ring since the stream started.
-    consumed_frames: u64,
+    /// Frames of `block` already handed to render passes.
+    cursor: usize,
+    /// Whether `block` holds captured input rather than a dropout.
+    live: bool,
+    /// Device frame the current block's first frame was captured as.
+    block_input_frame: u64,
+    /// Device frames per engine frame at the nominal rates.
+    device_per_engine_frame: f64,
 }
 
-impl InputCapture {
-    /// Prepares to convert `device_channels` channels from `device_rate` to `dsp_rate` in
-    /// blocks of up to `block_frames`. Allocates; call when the stream starts.
-    pub fn new(
-        consumer: Consumer<f32>,
-        device_channels: usize,
-        device_rate: u32,
-        dsp_rate: u32,
-        block_frames: usize,
-    ) -> anyhow::Result<Self> {
-        let bridge = DeviceRateBridge::adjustable_fixed_output(
-            device_rate,
-            dsp_rate,
-            device_channels,
-            block_frames,
-        )?;
-        let staging = vec![0.0; bridge.maximum_input_frames() * device_channels];
-        let pending =
-            vec![0.0; (block_frames * 2) * device_channels + bridge.maximum_output_samples()];
-        Ok(Self {
-            consumer,
-            device_channels,
-            device_rate,
-            dsp_rate,
-            bridge,
-            drift: DriftController::default(),
-            staging,
-            pending,
-            pending_len: 0,
-            consumed_frames: 0,
-        })
+impl Default for InputState {
+    fn default() -> Self {
+        Self {
+            block: Vec::new(),
+            device_channels: 0,
+            cursor: 0,
+            live: false,
+            block_input_frame: 0,
+            device_per_engine_frame: 1.0,
+        }
+    }
+}
+
+impl InputState {
+    /// Makes room for blocks of up to `block_frames` from a device with `device_channels`.
+    /// Allocates.
+    pub fn prepare(&mut self, device_channels: usize, block_frames: usize) {
+        *self = Self {
+            block: vec![0.0; block_frames * device_channels],
+            ..Self::default()
+        };
+    }
+
+    /// Takes the input of the next engine block. Real-time safe.
+    pub fn set(&mut self, input: InputBlock<'_>) {
+        self.device_channels = input.channels;
+        self.block_input_frame = input.device_frame;
+        self.device_per_engine_frame = input.device_frames_per_frame;
+        self.live = false;
+        if let Some(block) = self.block.get_mut(..input.samples.len()) {
+            block.copy_from_slice(input.samples);
+            self.live = input.is_live();
+        }
+    }
+
+    /// Starts handing out the current block from its first frame.
+    pub fn rewind(&mut self) {
+        self.cursor = 0;
     }
 
     pub fn device_channels(&self) -> usize {
         self.device_channels
-    }
-
-    /// Device frames per engine frame at the nominal rates.
-    fn device_per_engine_frame(&self) -> f64 {
-        f64::from(self.device_rate) / f64::from(self.dsp_rate.max(1))
-    }
-
-    /// Converts queued device input until `frames` engine frames are pending or the ring runs
-    /// dry. Returns whether `frames` are pending.
-    fn fill(&mut self, frames: usize) -> bool {
-        let channels = self.device_channels;
-        while self.pending_len < frames * channels {
-            let needed = self.bridge.input_frames_next() * channels;
-            if self.consumer.slots() < needed || self.staging.len() < needed {
-                break;
-            }
-            let Ok(chunk) = self.consumer.read_chunk(needed) else {
-                break;
-            };
-            let (first, second) = chunk.as_slices();
-            self.staging[..first.len()].copy_from_slice(first);
-            self.staging[first.len()..first.len() + second.len()].copy_from_slice(second);
-            chunk.commit_all();
-            self.consumed_frames += (needed / channels) as u64;
-            let converted = self.bridge.process(&self.staging[..needed]);
-            let Some(room) = self
-                .pending
-                .get_mut(self.pending_len..self.pending_len + converted.len())
-            else {
-                break;
-            };
-            room.copy_from_slice(converted);
-            self.pending_len += converted.len();
-        }
-        self.pending_len >= frames * channels
-    }
-
-    /// Device frame the first pending engine frame was converted from.
-    fn first_pending_device_frame(&self) -> u64 {
-        let behind = (self.pending_len / self.device_channels.max(1)
-            + self.bridge.output_delay_frames()) as f64
-            * self.device_per_engine_frame();
-        self.consumed_frames.saturating_sub(behind.round() as u64)
-    }
-
-    /// Device input waiting to become engine frames, in device frames.
-    fn backlog_frames(&self) -> f64 {
-        let channels = self.device_channels.max(1);
-        (self.consumer.slots() / channels) as f64
-            + (self.pending_len / channels) as f64 * self.device_per_engine_frame()
-    }
-
-    /// Feeds the backlog after a block of `frames` to the drift controller and applies the
-    /// ratio it asks for. Real-time safe.
-    fn correct_drift(&mut self, frames: usize) {
-        let elapsed = frames as f64 / f64::from(self.dsp_rate.max(1));
-        let relative = self.drift.update(
-            self.backlog_frames() / f64::from(self.device_rate.max(1)),
-            elapsed,
-        );
-        self.bridge.set_relative_ratio(relative);
-    }
-
-    /// Whether a block of `frames` can be captured without converting more than one call.
-    fn ready(&self, frames: usize) -> bool {
-        let channels = self.device_channels;
-        self.pending_len >= frames * channels
-            || self.consumer.slots() >= self.bridge.input_frames_next() * channels
-    }
-}
-
-/// Holds the input backlog at the level it settled at after the stream started, by scaling the
-/// resampling ratio: a growing backlog means the input clock runs faster than the engine's, so
-/// more input is taken per block.
-///
-/// The backlog is smoothed over [`Self::SMOOTHING`] seconds, which averages away the sawtooth
-/// of the device callbacks, and a PI loop that settles in about a minute steers it.
-#[derive(Debug)]
-pub(super) struct DriftController {
-    /// Smoothed backlog in seconds.
-    smoothed: Option<f64>,
-    /// Backlog held once warm-up ends, in seconds.
-    target: Option<f64>,
-    /// Seconds of input seen so far, until warm-up ends.
-    warmed: f64,
-    /// Integral of the backlog error, in second-seconds.
-    integral: f64,
-    /// Current ratio scale; below 1 takes more input per block.
-    relative: f64,
-}
-
-impl Default for DriftController {
-    fn default() -> Self {
-        Self {
-            smoothed: None,
-            target: None,
-            warmed: 0.0,
-            integral: 0.0,
-            relative: 1.0,
-        }
-    }
-}
-
-impl DriftController {
-    /// Seconds over which the backlog is averaged.
-    const SMOOTHING: f64 = 2.0;
-    /// Seconds after the start before the backlog is taken as the target.
-    const WARM_UP: f64 = 1.0;
-    /// Proportional gain, per second of backlog error.
-    const PROPORTIONAL: f64 = 0.2;
-    /// Integral gain, per second-second of backlog error.
-    const INTEGRAL: f64 = 0.01;
-    /// Largest correction, as a fraction of the nominal ratio.
-    const MAX_CORRECTION: f64 = 0.01;
-
-    /// Takes the `backlog` in seconds after `elapsed` seconds of input and returns the ratio
-    /// scale to resample the next block with.
-    pub fn update(&mut self, backlog: f64, elapsed: f64) -> f64 {
-        let smoothed = match self.smoothed {
-            Some(smoothed) => {
-                let weight = elapsed / (Self::SMOOTHING + elapsed);
-                smoothed + (backlog - smoothed) * weight
-            }
-            None => backlog,
-        };
-        self.smoothed = Some(smoothed);
-        let Some(target) = self.target else {
-            self.warmed += elapsed;
-            if self.warmed >= Self::WARM_UP {
-                self.target = Some(smoothed);
-            }
-            return self.relative;
-        };
-        let error = smoothed - target;
-        let integral_limit = Self::MAX_CORRECTION / Self::INTEGRAL;
-        self.integral = (self.integral + error * elapsed).clamp(-integral_limit, integral_limit);
-        let correction = Self::PROPORTIONAL * error + Self::INTEGRAL * self.integral;
-        self.relative = 1.0 - correction.clamp(-Self::MAX_CORRECTION, Self::MAX_CORRECTION);
-        self.relative
-    }
-
-    /// How much faster the input clock runs than the engine's, in parts per million.
-    pub fn drift_ppm(&self) -> f64 {
-        (1.0 / self.relative - 1.0) * 1.0e6
-    }
-}
-
-/// Input state of the engine: the current block of device input.
-#[derive(Default)]
-pub(super) struct InputState {
-    capture: Option<InputCapture>,
-    /// Every device channel of the current block at the engine rate, interleaved.
-    block: Vec<f32>,
-    /// Frames of `block` already handed to render passes.
-    cursor: usize,
-    /// Whether `block` holds captured input; it is silence after an underrun.
-    live: bool,
-    /// Device frame the current block's first frame was captured as.
-    block_input_frame: u64,
-    /// Blocks rendered without enough input.
-    pub underruns: u64,
-}
-
-impl InputState {
-    /// Installs a device input stream, returning the previous one. Allocates.
-    pub fn attach(&mut self, capture: InputCapture, block_frames: usize) -> Option<InputCapture> {
-        self.block = vec![0.0; block_frames * capture.device_channels];
-        self.live = false;
-        self.block_input_frame = 0;
-        self.capture.replace(capture)
-    }
-
-    pub fn detach(&mut self) -> Option<InputCapture> {
-        self.live = false;
-        self.capture.take()
-    }
-
-    pub fn device_channels(&self) -> usize {
-        self.capture
-            .as_ref()
-            .map_or(0, InputCapture::device_channels)
-    }
-
-    /// Whether the next block of `frames` has its input waiting. Without an input stream there
-    /// is nothing to wait for.
-    pub fn ready(&self, frames: usize) -> bool {
-        self.capture
-            .as_ref()
-            .is_none_or(|capture| capture.ready(frames))
-    }
-
-    /// Captures the input of the next engine block. A short ring renders the block with
-    /// silent input and counts an underrun. Real-time safe.
-    pub fn capture(&mut self, frames: usize) {
-        self.cursor = 0;
-        let Some(capture) = self.capture.as_mut() else {
-            self.live = false;
-            return;
-        };
-        let samples = frames * capture.device_channels;
-        if self.block.len() < samples || !capture.fill(frames) {
-            let advance = frames as f64 * capture.device_per_engine_frame();
-            self.block_input_frame += advance.round() as u64;
-            self.live = false;
-            self.underruns += 1;
-            return;
-        }
-        self.block_input_frame = capture.first_pending_device_frame();
-        self.block[..samples].copy_from_slice(&capture.pending[..samples]);
-        capture.pending.copy_within(samples..capture.pending_len, 0);
-        capture.pending_len -= samples;
-        capture.correct_drift(frames);
-        self.live = true;
     }
 
     /// The whole captured block of every device channel, or `None` when it holds no input.
@@ -312,16 +97,7 @@ impl InputState {
 
     /// Device frames per engine frame at the nominal rates.
     pub fn device_per_engine_frame(&self) -> f64 {
-        self.capture
-            .as_ref()
-            .map_or(1.0, InputCapture::device_per_engine_frame)
-    }
-
-    /// How much faster the input clock runs than the engine's, in parts per million.
-    pub fn drift_ppm(&self) -> f64 {
-        self.capture
-            .as_ref()
-            .map_or(0.0, |capture| capture.drift.drift_ppm())
+        self.device_per_engine_frame
     }
 
     /// The next `frames` frames of the captured block for one render pass, and whether they
@@ -361,114 +137,44 @@ pub(super) fn extract_source(
 }
 
 #[cfg(test)]
-#[allow(
-    clippy::unwrap_used,
-    reason = "input tests fail immediately when a fixture cannot be built"
-)]
 mod tests {
-    use super::{DriftController, InputCapture, InputSource, InputState, extract_source};
+    use super::{InputSource, InputState, extract_source};
+    use karat_audio::InputBlock;
 
-    fn state_with_ring(channels: usize, block: usize) -> (InputState, rtrb::Producer<f32>) {
-        let (producer, consumer) = rtrb::RingBuffer::new(block * channels * 64);
-        let capture = InputCapture::new(consumer, channels, 48_000, 48_000, block).unwrap();
+    #[test]
+    fn a_block_is_handed_out_pass_by_pass() {
         let mut state = InputState::default();
-        state.attach(capture, block);
-        (state, producer)
+        state.prepare(2, 4);
+        let samples = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0];
+
+        state.set(InputBlock {
+            samples: &samples,
+            channels: 2,
+            device_frame: 96,
+            device_frames_per_frame: 2.0,
+        });
+        state.rewind();
+
+        assert_eq!(state.block(4), Some(&samples[..]));
+        assert_eq!(state.block_input_frame(), 96);
+        assert_eq!(state.take(1), (&samples[..2], true));
+        assert_eq!(state.take(3), (&samples[2..], true));
     }
 
     #[test]
-    fn captured_blocks_carry_the_device_signal_per_channel() {
-        let (mut state, mut producer) = state_with_ring(2, 64);
-        let mut blocks = 0;
-        for _ in 0..40 {
-            while producer.slots() >= 2 {
-                producer.push(0.25).unwrap();
-                producer.push(-0.5).unwrap();
-            }
-            if !state.ready(64) {
-                continue;
-            }
-            state.capture(64);
-            blocks += 1;
-            let (samples, live) = state.take(64);
-            assert!(live);
-            assert_eq!(samples.len(), 128);
-        }
-        assert!(blocks > 10);
-        // Once the resampler's delay has passed, each channel holds its own level.
-        let block = state.block(64).unwrap();
-        assert!(
-            block.chunks_exact(2).all(|frame| {
-                (frame[0] - 0.25).abs() < 1.0e-3 && (frame[1] + 0.5).abs() < 1.0e-3
-            })
-        );
-    }
+    fn a_dropout_renders_silent_input() {
+        let mut state = InputState::default();
+        state.prepare(2, 4);
 
-    #[test]
-    fn blocks_know_the_device_frame_they_start_at() {
-        let (mut state, mut producer) = state_with_ring(1, 64);
-        for _ in 0..4_096 {
-            producer.push(0.0).unwrap();
-        }
-        // The resampler's delay reaches back before the stream's first frame at the start.
-        for _ in 0..8 {
-            state.capture(64);
-        }
-        let first = state.block_input_frame();
-        assert!(first > 0);
-        state.capture(64);
-        assert_eq!(state.block_input_frame() - first, 64);
-    }
+        state.set(InputBlock {
+            samples: &[],
+            channels: 2,
+            device_frame: 0,
+            device_frames_per_frame: 1.0,
+        });
 
-    #[test]
-    fn a_short_ring_renders_silent_input_and_counts_an_underrun() {
-        let (mut state, mut producer) = state_with_ring(2, 4);
-        producer.push(1.0).unwrap();
-        assert!(!state.ready(4));
-        state.capture(4);
-        assert_eq!(state.underruns, 1);
-        assert!(!state.take(4).1);
-        assert!(state.block(4).is_none());
-    }
-
-    /// Runs `seconds` of a device whose clock runs `drift_ppm` fast against the engine,
-    /// returning the controller and the backlog it ends with, in seconds.
-    fn simulate_drift(drift_ppm: f64, seconds: f64) -> (DriftController, f64) {
-        let block = 256.0 / 48_000.0;
-        let mut controller = DriftController::default();
-        let mut backlog = 0.02;
-        let mut relative = 1.0;
-        let mut time = 0.0;
-        while time < seconds {
-            // The device delivers faster by the drift; each block takes input at `1 / relative`.
-            backlog += block * (1.0 + drift_ppm * 1.0e-6) - block / relative;
-            // The callback sawtooth: the backlog is read at a random phase of a 10 ms period.
-            let jitter = 0.005 * ((time * 977.0).sin());
-            relative = controller.update(backlog + jitter, block);
-            time += block;
-        }
-        (controller, backlog)
-    }
-
-    #[test]
-    fn drift_correction_follows_a_fast_input_clock_and_holds_the_backlog() {
-        let (controller, backlog) = simulate_drift(1_000.0, 300.0);
-        assert!(
-            (controller.drift_ppm() - 1_000.0).abs() < 50.0,
-            "drift estimate {} ppm",
-            controller.drift_ppm()
-        );
-        assert!(
-            (backlog - 0.02).abs() < 0.005,
-            "backlog wandered to {backlog}"
-        );
-    }
-
-    #[test]
-    fn drift_correction_stays_neutral_on_a_shared_clock() {
-        let (controller, backlog) = simulate_drift(0.0, 120.0);
-        assert!(controller.drift_ppm().abs() < 50.0);
-        assert!((backlog - 0.02).abs() < 0.005);
+        assert_eq!(state.take(4), (&[][..], false));
+        assert_eq!(state.block(4), None);
     }
 
     #[test]

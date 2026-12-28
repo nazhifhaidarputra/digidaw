@@ -9,7 +9,7 @@ use crate::{
         controllers::ClipTicks,
         effect_mix::EffectMix,
         helper::*,
-        input::{InputCapture, InputSource, InputState},
+        input::{InputSource, InputState},
         live_midi::LiveMidi,
         metronome::{ClickTiming, MetronomeState},
         modulation::{LiveModulationSource, ModulationState, is_tempo_target},
@@ -35,6 +35,7 @@ use crate::{
     },
 };
 use hashbrown::HashMap;
+use karat_audio::InputBlock;
 use karbeat_core::{core::project::*, shared::constants::f64::PPQ};
 use karbeat_dsp::interpolation::lerp;
 use karbeat_host::{
@@ -604,7 +605,7 @@ impl AudioEngine {
         output_buffer.fill(0.0);
         let channels = 2;
         let frame_count = output_buffer.len() / channels;
-        self.input.capture(frame_count);
+        self.input.rewind();
         self.play_live_midi();
         self.record_block(frame_count);
 
@@ -760,32 +761,15 @@ impl AudioEngine {
         self.transport.song.is_recording = self.record.is_armed();
     }
 
-    /// Installs the device input stream that feeds level −1, returning the previous one.
-    /// Allocates; call when the input stream starts.
-    pub fn attach_input(&mut self, capture: InputCapture) -> Option<InputCapture> {
-        let block_frames = self.current_state.graph.buffer_size.max(1);
-        self.input.attach(capture, block_frames)
+    /// Makes room for device input with `channels` in blocks of up to `block_frames`, before the
+    /// stream starts. Allocates.
+    pub fn prepare_input(&mut self, channels: usize, block_frames: usize) {
+        self.input.prepare(channels, block_frames);
     }
 
-    /// Removes the device input stream.
-    pub fn detach_input(&mut self) -> Option<InputCapture> {
-        self.input.detach()
-    }
-
-    /// Whether the input of the next block of `frames` has arrived. Always true without an
-    /// input stream.
-    pub fn input_ready(&self, frames: usize) -> bool {
-        self.input.ready(frames)
-    }
-
-    /// How much faster the input device's clock runs than the engine's, in parts per million.
-    pub fn input_drift_ppm(&self) -> f64 {
-        self.input.drift_ppm()
-    }
-
-    /// Blocks rendered with silent input because the device input fell behind.
-    pub fn input_underruns(&self) -> u64 {
-        self.input.underruns
+    /// Sets the device input that the next [`Self::process`] call feeds to level −1.
+    pub fn set_input(&mut self, input: InputBlock<'_>) {
+        self.input.set(input);
     }
 
     /// Output frames rendered since the engine started.

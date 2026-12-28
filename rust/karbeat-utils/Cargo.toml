@@ -6,6 +6,7 @@ license = "Apache-2.0 OR MIT"
 description = "Auxiliary utilities for Karbeat"
 
 [dependencies]
+karat-audio = { workspace = true, features = ["serde"] }
 serde.workspace = true
 thiserror.workspace = true
 dasp.workspace = true

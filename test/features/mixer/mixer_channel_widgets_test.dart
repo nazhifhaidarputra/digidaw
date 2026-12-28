@@ -42,6 +42,14 @@ const _compressor = UiEffectSummary(
   mix: 1,
 );
 
+const _limiter = UiEffectSummary(
+  id: 8,
+  registryId: 2,
+  name: 'Limiter',
+  bypass: false,
+  mix: 1,
+);
+
 class _ProjectNotifier extends ProjectNotifier {
   final DawContext context = _MockDawContext();
 
@@ -86,6 +94,12 @@ class _ProjectNotifier extends ProjectNotifier {
       masterBus: _channel(),
       buses: {
         5: UiBus(id: 5, name: 'Drums', channel: _channel(), color: '#FF8800'),
+        6: UiBus(
+          id: 6,
+          name: 'Reverb',
+          channel: _channel(effects: const [_compressor, _limiter]),
+          color: '#0088FF',
+        ),
       },
       routing: const [
         UiRoutingConnection(
@@ -140,6 +154,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(_MockDawContext());
+    registerFallbackValue(const UiMixerChannelTarget.master());
     RustLib.initMock(api: api);
     when(
       () => api.crateApiMixerGetTrackMixerChannelSpecs(
@@ -273,5 +288,66 @@ void main() {
       const MixerEffectRack(target: UiMixerChannelTarget.master()),
     );
     expect(find.text('Master Effects'), findsOneWidget);
+  });
+
+  testWidgets('an effect moves while its tooltip is still showing', (
+    tester,
+  ) async {
+    const target = UiMixerChannelTarget.bus(6);
+    when(
+      () => api.crateApiMixerMoveEffectOrder(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        effectInstanceId: any(named: 'effectInstanceId'),
+        newPosition: any(named: 'newPosition'),
+      ),
+    ).thenAnswer((_) async {});
+
+    // The workspace builds its views, and their overlay, during layout.
+    await _pump(
+      tester,
+      LayoutBuilder(
+        builder: (context, _) => Navigator(
+          onGenerateRoute: (settings) => MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => LayoutBuilder(
+              builder: (context, _) => const MixerEffectRack(target: target),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byIcon(Icons.close).first));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Remove effect'), findsOneWidget);
+
+    final handle = tester.getCenter(find.byIcon(Icons.drag_handle).first);
+    await mouse.moveTo(handle);
+    await mouse.down(handle);
+    for (var step = 0; step < 12; step++) {
+      await mouse.moveBy(const Offset(0, 8));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(tester.takeException(), isNull);
+
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(
+      tester.getTopLeft(find.text('Limiter')).dy,
+      lessThan(tester.getTopLeft(find.text('Compressor')).dy),
+    );
+    verify(
+      () => api.crateApiMixerMoveEffectOrder(
+        ctx: any(named: 'ctx'),
+        target: target,
+        effectInstanceId: 7,
+        newPosition: 1,
+      ),
+    ).called(1);
   });
 }

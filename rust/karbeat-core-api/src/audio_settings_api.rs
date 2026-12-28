@@ -12,6 +12,11 @@ pub fn available_output_hosts() -> Vec<String> {
     backend::get_available_hosts()
 }
 
+/// Name of the host used when none is chosen.
+pub fn default_output_host() -> String {
+    backend::default_host_name()
+}
+
 /// Enumerates output devices for a named host or the system-default host.
 pub fn available_output_devices(host_name: Option<&str>) -> anyhow::Result<Vec<AudioDeviceInfo>> {
     backend::get_output_devices(host_name)
@@ -77,8 +82,8 @@ pub fn commit_dsp_config(
         let mut runtime = ctx.audio_runtime_settings.write();
         runtime.requested_dsp.sample_rate = sample_rate;
         runtime.requested_dsp.block_size = block_size;
-        runtime.stream_restarting();
     }
+    backend::apply_stream_settings(ctx);
     ctx.app_state.unrecorded().audio_config.sample_rate = sample_rate;
     ctx.app_state.unrecorded().audio_config.buffer_size = block_size;
     ctx.audio_runtime_settings.read().clone()
@@ -145,13 +150,26 @@ pub fn select_output(
         }
     }
 
-    let mut runtime = ctx.audio_runtime_settings.write();
-    runtime.requested_output = RequestedOutputConfig {
+    ctx.audio_runtime_settings.write().requested_output = RequestedOutputConfig {
         host: selected_host,
         device: selected_device,
     };
-    runtime.stream_restarting();
-    Ok(runtime.clone())
+    backend::apply_stream_settings(ctx);
+    Ok(runtime_settings(ctx))
+}
+
+/// Reports the runtime settings now and after every change of the stream, such as a fallback to
+/// another device. A new listener replaces the old one, and one that returns `false` ends.
+pub fn watch_runtime_settings(
+    ctx: &DawContext,
+    listener: impl FnMut(AudioRuntimeSettings) -> bool + Send + 'static,
+) {
+    backend::watch_runtime_settings(ctx, Box::new(listener));
+}
+
+/// Tries the selected output again while the stream plays on another device in its place.
+pub fn retry_output(ctx: &DawContext) -> anyhow::Result<()> {
+    backend::retry_output_device(ctx)
 }
 
 /// Turns the device input on or off and selects its device, `None` following the system
@@ -180,12 +198,9 @@ pub fn select_input(
         .unrecorded()
         .audio_config
         .selected_input_device = device_name;
-    let mut runtime = ctx.audio_runtime_settings.write();
-    if runtime.requested_input != requested {
-        runtime.requested_input = requested;
-        runtime.stream_restarting();
-    }
-    Ok(runtime.clone())
+    ctx.audio_runtime_settings.write().requested_input = requested;
+    backend::apply_stream_settings(ctx);
+    Ok(runtime_settings(ctx))
 }
 
 #[cfg(test)]

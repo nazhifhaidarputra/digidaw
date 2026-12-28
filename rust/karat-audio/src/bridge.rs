@@ -1,3 +1,4 @@
+use crate::error::AudioError;
 use rubato::{
     Async, Fft, FixedAsync, FixedSync, Indexing, Resampler, SincInterpolationParameters,
     WindowFunction, audioadapter_buffers::direct::InterleavedSlice,
@@ -6,21 +7,12 @@ use rubato::{
 /// Furthest an adjustable bridge's ratio moves from its nominal value, as a factor.
 const MAX_RELATIVE_RATIO: f64 = 1.02;
 
-/// Bridges the DSP engine's sample rate to whatever rate the CPAL device
-/// actually negotiated. These two rates are independent by design (the engine
-/// rate comes from `AudioRuntimeSettings::requested_dsp`, the device rate from
-/// whatever the OS/driver returns), so this bridge runs on essentially every
-/// stream, on every backend — it is not a rare fallback path.
+/// Converts audio between the app's sample rate and the one the device runs at.
 ///
-/// When the rates happen to match exactly (common on JACK, where the server's
-/// fixed rate is usually set to match the project), this is a true passthrough
-/// with zero added latency and zero interpolation error. When they differ
-/// (common on the default host, whose native device rate frequently doesn't
-/// match the DSP rate), audio is resampled with Rubato's synchronous `Fft`
-/// resampler rather than naive linear interpolation — linear interpolation's
-/// error is roughly proportional to waveform curvature rather than amplitude,
-/// so it shows up disproportionately as distortion in quiet/decaying material
-/// even though the underlying float values never technically clip.
+/// The two are independent: the app chooses its own, and the device or its driver decides the
+/// other. When they are equal the audio passes through untouched and without delay. Otherwise an
+/// FFT resampler converts it, because the error of linear interpolation is audible as distortion
+/// in quiet and decaying sounds.
 pub struct DeviceRateBridge {
     /// Resampler of the bridge. `None` means the rates match exactly: passthrough, no resampler needed.
     resampler: Option<Box<dyn Resampler<f32> + Send>>,
@@ -41,7 +33,7 @@ impl DeviceRateBridge {
         output_rate: u32,
         channels: usize,
         maximum_input_frames: usize,
-    ) -> anyhow::Result<Self> {
+    ) -> Result<Self, AudioError> {
         Self::build(
             input_rate,
             output_rate,
@@ -52,14 +44,14 @@ impl DeviceRateBridge {
     }
 
     /// A bridge whose every call produces exactly `output_frames` frames, taking as many input
-    /// frames as [`Self::input_frames_next`] asks for. Used to bring device input to the DSP
-    /// rate one engine block at a time.
+    /// frames as [`Self::input_frames_next`] asks for. Used to bring device input to the app's
+    /// rate one block at a time.
     pub fn with_fixed_output(
         input_rate: u32,
         output_rate: u32,
         channels: usize,
         output_frames: usize,
-    ) -> anyhow::Result<Self> {
+    ) -> Result<Self, AudioError> {
         Self::build(
             input_rate,
             output_rate,
@@ -70,14 +62,14 @@ impl DeviceRateBridge {
     }
 
     /// Like [`Self::with_fixed_output`], but the ratio can be nudged with
-    /// [`Self::set_relative_ratio`] to follow a device clock that drifts from the engine's. It
+    /// [`Self::set_relative_ratio`] to follow a device clock that drifts from the output's. It
     /// resamples even when the nominal rates match.
     pub fn adjustable_fixed_output(
         input_rate: u32,
         output_rate: u32,
         channels: usize,
         output_frames: usize,
-    ) -> anyhow::Result<Self> {
+    ) -> Result<Self, AudioError> {
         Self::build(
             input_rate,
             output_rate,
@@ -93,11 +85,17 @@ impl DeviceRateBridge {
         channels: usize,
         chunk_frames: usize,
         kind: BridgeKind,
-    ) -> anyhow::Result<Self> {
-        anyhow::ensure!(input_rate > 0, "DSP sample rate must be positive");
-        anyhow::ensure!(output_rate > 0, "Device sample rate must be positive");
-        anyhow::ensure!(channels > 0, "Channel count must be positive");
-        anyhow::ensure!(chunk_frames > 0, "DSP block size must be positive");
+    ) -> Result<Self, AudioError> {
+        for (value, what) in [
+            (u64::from(input_rate), "input rate"),
+            (u64::from(output_rate), "output rate"),
+            (channels as u64, "channel count"),
+            (chunk_frames as u64, "block length"),
+        ] {
+            if value == 0 {
+                return Err(AudioError::InvalidConfig(format!("the {what} is zero")));
+            }
+        }
 
         let resampler: Option<Box<dyn Resampler<f32> + Send>> = match kind {
             BridgeKind::Fixed(_) if input_rate == output_rate => None,
@@ -109,7 +107,7 @@ impl DeviceRateBridge {
                     channels,
                     fixed,
                 )
-                .map_err(|e| anyhow::anyhow!("failed to build device rate bridge: {e}"))?,
+                .map_err(|error| AudioError::Resampler(error.to_string()))?,
             )),
             BridgeKind::Adjustable => Some(Box::new(
                 Async::<f32>::new_sinc(
@@ -120,7 +118,7 @@ impl DeviceRateBridge {
                     channels,
                     FixedAsync::Output,
                 )
-                .map_err(|e| anyhow::anyhow!("failed to build device rate bridge: {e}"))?,
+                .map_err(|error| AudioError::Resampler(error.to_string()))?,
             )),
         };
         let passthrough = resampler.is_none();
@@ -200,8 +198,7 @@ impl DeviceRateBridge {
         let frames_needed = resampler.input_frames_next();
         let needed_samples = frames_needed * self.channels;
         if input.len() < needed_samples {
-            // Defensive: the DSP thread always hands us a fixed-size staging
-            // buffer sized to match, so this shouldn't happen in practice.
+            // The caller always passes whole blocks, so this is only a guard.
             self.output_len = 0;
             return &self.output[..0];
         }
@@ -252,9 +249,6 @@ mod tests {
         let mut bridge = DeviceRateBridge::new(48_000, 48_000, 1, 4).unwrap();
         let first = bridge.process(&[0.0, 1.0, 2.0, 3.0]).to_vec();
         let second = bridge.process(&[4.0, 5.0, 6.0, 7.0]).to_vec();
-        // Unlike a hand-rolled interpolator, an exact-rate passthrough should
-        // never hold a frame back for "continuity" — there's nothing to
-        // interpolate, so every input frame comes straight through.
         assert_eq!(first, vec![0.0, 1.0, 2.0, 3.0]);
         assert_eq!(second, vec![4.0, 5.0, 6.0, 7.0]);
     }

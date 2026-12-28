@@ -2121,6 +2121,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "karat-audio"
+version = "0.1.0"
+dependencies = [
+ "audio_thread_priority",
+ "cpal",
+ "memmap2",
+ "num-traits",
+ "parking_lot 0.12.5",
+ "realfft",
+ "rtrb",
+ "rubato",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "karbeat-analysis"
 version = "0.10.1"
 dependencies = [
@@ -2138,9 +2158,7 @@ dependencies = [
  "anyhow",
  "arc-swap",
  "atomic-wait",
- "audio_thread_priority",
  "bytemuck",
- "cpal",
  "criterion",
  "crossbeam-utils",
  "dasp",
@@ -2151,6 +2169,7 @@ dependencies = [
  "hound",
  "indexmap",
  "itertools 0.14.0",
+ "karat-audio",
  "karbeat-core",
  "karbeat-dsp",
  "karbeat-host",
@@ -2166,7 +2185,6 @@ dependencies = [
  "parking_lot 0.12.5",
  "rodio",
  "rtrb",
- "rubato",
  "serde",
  "serde_json",
  "shuttle",
@@ -2458,6 +2476,7 @@ dependencies = [
  "bytemuck",
  "dasp",
  "hashbrown 0.17.1",
+ "karat-audio",
  "num-traits",
  "rubato",
  "serde",
@@ -2490,7 +2509,6 @@ version = "0.10.1"
 dependencies = [
  "anyhow",
  "bytemuck",
- "cpal",
  "flutter_rust_bridge",
  "jiff",
  "jni",

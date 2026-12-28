@@ -9,7 +9,4 @@ pub(crate) mod schedule;
 mod sync;
 mod worker;
 
-pub use worker::{
-    AudioWorkerPool, LevelJob, MAX_DSP_WORKERS, REALTIME_SLICE, RealtimeSlice, auto_worker_count,
-    promote_current_thread,
-};
+pub use worker::{AudioWorkerPool, LevelJob, MAX_DSP_WORKERS, auto_worker_count};

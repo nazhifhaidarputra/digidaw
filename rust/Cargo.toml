@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "karat-audio",
     "karbeat-core",
     "karbeat-core-api",
     "karbeat-analysis",
@@ -39,6 +40,7 @@ karbeat-lv2 = { path = "karbeat-lv2" }
 karbeat-plugin-api = { path = "karbeat-plugin-api" }
 karbeat-plugins = { path = "karbeat-plugins" }
 karbeat-utils = { path = "karbeat-utils" }
+karat-audio = { path = "karat-audio", version = "0.1.0", default-features = false }
 karbeat-macros = { path = "karbeat-macros" }
 karbeat-plugin-types = { path = "karbeat-plugin-types" }
 karbeat-settings = { path = "karbeat-settings" }

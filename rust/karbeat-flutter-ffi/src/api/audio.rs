@@ -362,11 +362,12 @@ pub fn create_position_stream(
     sink: StreamSink<UiTransportFeedback>,
     ctx: &DawContext,
 ) -> Result<(), String> {
-    let (consumer_slot, output_clock) = {
+    let (consumer_slot, output_clock, transport) = {
         let ctx = ctx.read();
         (
             Arc::clone(&ctx.position_consumer),
             Arc::clone(&ctx.output_clock),
+            Arc::clone(&ctx.heard_transport),
         )
     };
 
@@ -378,7 +379,7 @@ pub fn create_position_stream(
 
     // Spawn a thread that forwards each position once the device plays it
     spawn(move || {
-        let mut sync = PlayheadSync::new(consumer, output_clock);
+        let mut sync = PlayheadSync::new(consumer, output_clock, transport);
         loop {
             if let Some(feedback) = sync.poll(Instant::now()) {
                 let ui_feedback = UiTransportFeedback::from(feedback);

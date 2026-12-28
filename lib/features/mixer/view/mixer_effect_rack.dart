@@ -37,6 +37,25 @@ class MixerEffectRack extends ConsumerWidget {
 
   const MixerEffectRack({super.key, required this.target});
 
+  static const double _draggedElevation = 6;
+
+  /// Raises the row being dragged above the others.
+  static Widget _liftDraggedRow(
+    Widget row,
+    int index,
+    Animation<double> animation,
+  ) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) => Material(
+        elevation:
+            _draggedElevation * Curves.easeInOut.transform(animation.value),
+        child: child,
+      ),
+      child: row,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
@@ -96,10 +115,13 @@ class MixerEffectRack extends ConsumerWidget {
                       ),
                     ),
                   )
-                : ReorderableListView.builder(
+                // Not a ReorderableListView: it moves the dragged row into the
+                // overlay with a global key, and a tooltip still showing on
+                // that row then breaks the layout of the split views.
+                : ReorderableList(
                     padding: const EdgeInsets.all(8),
                     itemCount: effects.length,
-                    buildDefaultDragHandles: false,
+                    proxyDecorator: _liftDraggedRow,
                     onReorderItem: (oldIndex, newIndex) {
                       ref
                           .read(mixerStateProvider.notifier)

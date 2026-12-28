@@ -280,16 +280,8 @@ impl AudioEngineTelemetry {
 
 pub static DSP_LOAD_PERCENT: AtomicU32 = AtomicU32::new(0);
 
-/// Total producer-thread budget, including device-rate conversion and output enqueue.
-pub static STREAM_LOAD_PERCENT: AtomicU32 = AtomicU32::new(0);
-
 pub fn get_current_dsp_load() -> f32 {
     f32::from_bits(DSP_LOAD_PERCENT.load(Ordering::Relaxed))
-}
-
-/// Returns the total producer-thread load, including the device-rate bridge.
-pub fn get_current_stream_load() -> f32 {
-    f32::from_bits(STREAM_LOAD_PERCENT.load(Ordering::Relaxed))
 }
 
 /// Plugin delay compensation of the realtime engine: the latency of its slowest signal path.
@@ -308,18 +300,6 @@ pub fn record_dsp_load(elapsed_seconds: f32, frame_count: usize, sample_rate: u3
     let current = f32::from_bits(DSP_LOAD_PERCENT.load(Ordering::Relaxed));
     let smoothed = current + 0.1 * (load_percent - current);
     DSP_LOAD_PERCENT.store(smoothed.to_bits(), Ordering::Relaxed);
-}
-
-/// Records the producer's total block budget, including the device-rate bridge.
-pub fn record_stream_load(elapsed_seconds: f32, frame_count: usize, sample_rate: u32) {
-    if frame_count == 0 || sample_rate == 0 {
-        return;
-    }
-    let deadline = frame_count as f32 / sample_rate as f32;
-    let load_percent = elapsed_seconds / deadline * 100.0;
-    let current = f32::from_bits(STREAM_LOAD_PERCENT.load(Ordering::Relaxed));
-    let smoothed = current + 0.1 * (load_percent - current);
-    STREAM_LOAD_PERCENT.store(smoothed.to_bits(), Ordering::Relaxed);
 }
 
 #[cfg(test)]
