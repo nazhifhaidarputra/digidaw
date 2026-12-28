@@ -1,9 +1,9 @@
 [package]
 name = "karat-audio"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 license = "MIT"
-description = "Audio streaming that survives device changes: device fallback, resampling, playback timing, a file player, and live waveform and mel data"
+description = "Audio input/output streams and a file player, built on CPAL"
 repository = "https://github.com/nazhifhaidarputra/digidaw"
 readme = "README.md"
 keywords = ["audio", "cpal", "player", "spectrogram", "stream"]

@@ -40,7 +40,7 @@ DigiDAW follows a feature-driven modular structure. Keep domain logic, UI screen
 | Crate | Purpose |
 | --- | --- |
 | `karbeat-core` | Persisted project model, file management, history, mitigation, shared IDs, and domain utilities. No real-time audio engine. |
-| `karat-audio` | Audio devices, streams that survive device changes, a file player, and live waveform and mel data. Published on its own under MIT, so it depends on no `karbeat-*` crate and knows nothing about DigiDAW. |
+| `karat-audio` | Audio devices and streams, a file player, and live waveform and mel data. Published on its own under MIT, so it depends on no `karbeat-*` crate and knows nothing about DigiDAW. |
 | `karbeat-audio` | DSP audio engine, its connection to `karat-audio`, render state, plugin hosting, telemetry, export writers, and the audio control plane (`commands`, `context`, `init`, `message`). |
 | `karbeat-core-api` | UI-independent API layer between the core modules and UI bridges: modules → core API → FFI. |
 | `karbeat-dsp` | DSP primitives. Keep this crate generic and reusable. Time stretching and pitch shifting go through the traits in `stretcher/backend.rs`; the `Default*` aliases in `stretcher/mod.rs` pick the algorithm. |

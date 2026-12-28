@@ -1,10 +1,9 @@
 # karat-audio
 
-Audio output and input that keeps running when devices change, for players, instruments, and
-audio workstations. Built on [CPAL](https://github.com/RustAudio/cpal).
+Audio input/output streams and a file player, built on [CPAL](https://github.com/RustAudio/cpal).
 
-It handles devices that are unplugged, busy, or missing, drivers that switch the sample rate, and
-input and output clocks that drift apart. It also tells you which sample is heard right now.
+It includes device fallback, resampling, playback timing, and live waveform and mel spectrogram
+data.
 
 ## Play a file
 
