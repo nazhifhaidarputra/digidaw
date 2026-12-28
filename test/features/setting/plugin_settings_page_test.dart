@@ -87,7 +87,7 @@ void main() {
     );
     await _pumpPage(tester, notifier);
 
-    expect(find.text('2 of 5 modules · 1 plugin discovered'), findsOneWidget);
+    expect(find.text('2 of 5 modules · 1 plugin found'), findsOneWidget);
     expect(find.text('/plugins/Vital.vst3'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('cancel-plugin-scan')));
     expect(notifier.cancelCalled, isTrue);

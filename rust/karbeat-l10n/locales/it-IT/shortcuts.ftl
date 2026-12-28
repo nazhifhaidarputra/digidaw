@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = Già assegnata a { $command }.
-shortcuts-support-hint = Usa Ctrl, Alt o Command con un tasto non modificatore, oppure premi Canc o Backspace.
+shortcuts-conflict = Già usata da { $command }.
+shortcuts-support-hint = Premi Ctrl, Alt o Command insieme a un altro tasto, oppure solo Canc o Backspace.
 
 ## Shortcut categories
 
@@ -19,7 +19,7 @@ shortcuts-piano-roll-quantize = Quantizza
 shortcuts-piano-roll-quantize-start = Quantizza gli inizi delle note
 shortcuts-piano-roll-legato = Legato
 shortcuts-piano-roll-humanize = Umanizza
-shortcuts-piano-roll-chop = Sminuzza
+shortcuts-piano-roll-chop = Suddividi
 shortcuts-piano-roll-transpose-up = Alza di un semitono
 shortcuts-piano-roll-transpose-down = Abbassa di un semitono
 shortcuts-piano-roll-octave-up = Alza di un’ottava
@@ -46,7 +46,7 @@ shortcuts-track-list-tool-slice = Strumento Taglio
 shortcuts-track-list-tool-move = Strumento Sposta
 shortcuts-track-list-tool-range-select = Strumento Selezione intervallo
 shortcuts-track-list-tool-delete = Strumento Gomma
-shortcuts-track-list-tool-time-rift = Strumento Frattura temporale
+shortcuts-track-list-tool-time-rift = Strumento Time Rift
 shortcuts-track-list-nudge-left = Sposta le clip a sinistra di un passo
 shortcuts-track-list-nudge-right = Sposta le clip a destra di un passo
 shortcuts-track-list-copy-clips = Copia clip
@@ -57,9 +57,9 @@ shortcuts-track-list-cut-clips = Taglia clip
 shortcuts-track-list-quantize-clips = Quantizza clip
 shortcuts-track-list-quantize-clip-starts = Quantizza gli inizi delle clip
 shortcuts-track-list-legato-clips = Clip in legato
-shortcuts-track-list-toggle-stretch = Attiva/disattiva allungamento al ridimensionamento
+shortcuts-track-list-toggle-stretch = Attiva/disattiva allungamento quando ridimensioni
 shortcuts-track-list-group-tracks = Raggruppa tracce
-shortcuts-track-list-route-group-to-bus = Invia i membri del gruppo a un bus
+shortcuts-track-list-route-group-to-bus = Invia il gruppo a un bus
 shortcuts-track-list-delete-group = Elimina gruppo
 shortcuts-track-list-delete-group-with-tracks = Elimina gruppo e le sue tracce
 shortcuts-transport-toggle-playback = Riproduci/Pausa
@@ -91,5 +91,5 @@ shortcuts-navigation-source = Vai alle sorgenti
 shortcuts-load-failed = Impossibile caricare le scorciatoie
 shortcuts-reset-conflicts-failed = Impossibile ripristinare le scorciatoie in conflitto
 shortcuts-reset-title = Scorciatoie ripristinate
-shortcuts-reset-message = Le scorciatoie salvate contenevano un conflitto e sono state riportate ai valori predefiniti.
+shortcuts-reset-message = Alcune scorciatoie erano in conflitto, quindi le abbiamo ripristinate tutte.
 shortcuts-save-failed = Impossibile salvare le scorciatoie

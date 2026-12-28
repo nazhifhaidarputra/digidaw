@@ -29,7 +29,7 @@ common-unknown = 알 수 없음
 ## Color picker
 
 common-color-choose = 색상 선택
-common-color-shade = 음영 선택
+common-color-shade = 색 농도 선택
 common-color-fine-tune = 미세 조정
 common-color-opacity = 불투명도
 
@@ -89,11 +89,11 @@ common-file-column-size = 크기
 common-file-column-modified = 수정한 날짜
 common-file-empty = 일치하는 파일이 없습니다
 common-file-unreadable = 이 폴더를 열 수 없습니다
-common-file-missing = { $path }이(가) 없습니다
-common-file-name-invalid = 파일 이름에 { $characters }을(를) 사용할 수 없습니다
-common-file-folder-create-failed = 폴더를 만들 수 없습니다
+common-file-missing = { $path } 항목을 찾을 수 없습니다
+common-file-name-invalid = 파일 이름에는 { $characters } 문자를 쓸 수 없습니다
+common-file-folder-create-failed = 폴더를 만들지 못했습니다
 common-file-exists-title = 파일을 바꿀까요?
-common-file-exists-message = { $name }이(가) 이 폴더에 이미 있습니다. 바꾸면 기존 내용을 덮어씁니다.
+common-file-exists-message = 이 폴더에 { $name } 파일이 이미 있습니다. 바꾸면 기존 내용이 사라집니다.
 common-file-replace = 바꾸기
 common-file-place-home = 홈
 common-file-place-desktop = 바탕 화면
@@ -107,8 +107,8 @@ common-file-type-image = 이미지
 common-file-type-font = 글꼴
 common-file-type-json = JSON 파일
 common-file-type-log = 로그 파일
-common-file-preview-hint = 미리 보려면 파일을 선택하세요
+common-file-preview-hint = 파일을 선택하면 미리 볼 수 있습니다
 common-file-preview-play = 미리 듣기 재생
 common-file-preview-stop = 미리 듣기 정지
-common-file-preview-limit = 최대 15초 동안 재생합니다
-common-file-preview-failed = 이 파일은 미리 볼 수 없습니다
+common-file-preview-limit = 미리 듣기는 최대 15초입니다
+common-file-preview-failed = 미리 볼 수 없는 파일입니다

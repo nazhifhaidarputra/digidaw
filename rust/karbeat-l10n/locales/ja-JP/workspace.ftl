@@ -5,14 +5,14 @@ workspace-export-range-loop = ループ範囲
 
 ## Crash recovery
 
-workspace-recovery-unclean-title = { -app-name } は正しく終了しませんでした
+workspace-recovery-unclean-title = { -app-name } は前回、正常に終了しませんでした
 workspace-recovery-forced-title = { -app-name } は強制終了されました
 workspace-recovery-reports-title = クラッシュレポート
-workspace-recovery-reports-help = クラッシュレポートはこのコンピューター内に保存されます。不具合を報告するときは書き出して共有してください。
-workspace-recovery-nothing = 復元するものはもうありません。
+workspace-recovery-reports-help = クラッシュレポートは、このコンピューターにだけ保存されています。不具合を報告するときは、書き出して添付してください。
+workspace-recovery-nothing = 復元できるものはもうありません。
 workspace-recovery-delete-reports = レポートを削除
-workspace-recovery-auto-saved = 未保存の作業が自動保存されています
-workspace-recovery-saved-from = { $time } の「{ $name }」
+workspace-recovery-auto-saved = 保存していなかった作業が残っています
+workspace-recovery-saved-from = 「{ $name }」（{ $time }）
 workspace-recovery-discard = 破棄
 workspace-recovery-recover = 復元
 workspace-recovery-export-report = レポートを書き出す
@@ -21,38 +21,38 @@ workspace-recovery-export-dialog = クラッシュレポートを書き出す
 ## Recent projects
 
 workspace-recent-read-failed = 最近のプロジェクトを読み込めませんでした
-workspace-recent-empty = 最近のプロジェクトはありません
+workspace-recent-empty = 最近使ったプロジェクトはありません
 workspace-recent-clear = 履歴を消去
-workspace-recent-clear-failed = 最近のプロジェクトを消去できませんでした
+workspace-recent-clear-failed = 履歴を消去できませんでした
 workspace-recent-missing-title = プロジェクトが見つかりません
-workspace-recent-missing-message = 「{ $name }」は存在しません。「最近使ったプロジェクト」から削除しますか？
-workspace-recent-remove-failed = 最近のプロジェクトから削除できませんでした
+workspace-recent-missing-message = 「{ $name }」が見つかりません。「最近使ったプロジェクト」から外しますか？
+workspace-recent-remove-failed = 一覧から外せませんでした
 
 ## Unsaved changes
 
-workspace-unsaved-title = 未保存の変更
-workspace-unsaved-message = 閉じる前に「{ $name }」の変更を保存しますか？保存しない変更は失われます。
+workspace-unsaved-title = 保存していない変更があります
+workspace-unsaved-message = 閉じる前に「{ $name }」の変更を保存しますか？保存しないと、変更は失われます。
 workspace-unsaved-discard = 保存しない
 
 ## Export panel
 
 workspace-export-title = プロジェクトを書き出す
-workspace-export-choose-directory = 先に書き出し先のフォルダーを選択してください。
-workspace-export-failed = 書き出しに失敗しました
+workspace-export-choose-directory = 書き出し先のフォルダーを選んでください。
+workspace-export-failed = 書き出せませんでした
 workspace-export-file-name = ファイル名
 workspace-export-location = 書き出し先
 workspace-export-select-directory = フォルダーを選択...
 workspace-export-format = 形式
 workspace-export-sample-rate = サンプルレート
 workspace-export-bit-depth = ビット深度 / ビットレート
-workspace-export-tail = 末尾の扱い
-workspace-export-tail-cut = 残りをカット
-workspace-export-tail-leave = 残りを残す
-workspace-export-tail-wrap = 残りを先頭へ回す
+workspace-export-tail = 終わりの余韻
+workspace-export-tail-cut = カットする
+workspace-export-tail-leave = 最後まで残す
+workspace-export-tail-wrap = 先頭に重ねる
 workspace-export-range = 範囲
-workspace-export-range-help = ループ範囲の書き出しは曲の途中から始まります。範囲より前に始まったノートは鳴りません。
-workspace-export-range-help-midi = ループ範囲の書き出しはループの先頭から始まります。範囲の端を越えるノートはそこで切られます。
-workspace-export-midi-help = MIDIトラックのノート、ペダル、ピッチベンド、CC、テンポを保存します。オーディオトラックは含まれません。
+workspace-export-range-help = 曲の途中から書き出すため、ループ範囲より前に始まったノートは鳴りません。
+workspace-export-range-help-midi = ループの先頭から書き出します。範囲からはみ出したノートは、端で切れます。
+workspace-export-midi-help = MIDI トラックのノート、ペダル、ピッチベンド、CC、テンポを保存します。オーディオトラックは含まれません。
 workspace-export-open-folder = 書き出し後にフォルダーを開く
 workspace-export-rendering = レンダリング中：{ $percent }%
 workspace-export-cancel = 書き出しをキャンセル
@@ -74,11 +74,11 @@ workspace-loading-project = プロジェクトを読み込み中...
 workspace-creating-project = プロジェクトを作成中...
 workspace-untitled = 無題
 workspace-sample-folder-dialog = サンプルフォルダーを追加
-workspace-mixer-telemetry-unavailable = ミキサーの計測データを取得できません
-workspace-master-scope-unavailable = マスター出力スコープを利用できません
-workspace-master-scope-waveform = マスター出力の波形。クリックでスペクトルを表示します。
-workspace-master-scope-spectrum = マスター出力のスペクトル。クリックで波形を表示します。
-workspace-loudness-unavailable = ラウドネスメーターを利用できません
+workspace-mixer-telemetry-unavailable = ミキサーのメーターを表示できません
+workspace-master-scope-unavailable = マスター出力のスコープを表示できません
+workspace-master-scope-waveform = マスター出力の波形。クリックするとスペクトルに切り替わります。
+workspace-master-scope-spectrum = マスター出力のスペクトル。クリックすると波形に切り替わります。
+workspace-loudness-unavailable = ラウドネスメーターを表示できません
 workspace-loudness-tooltip = 最終ミックスのラウドネスとピーク。M：直近400 ms、S：直近3秒、I：前回のリセット以降。クリックでIとピークをリセットします。
 workspace-loudness-peak = ピーク
 
@@ -123,4 +123,4 @@ workspace-dock-more = その他のコントロール
 ## Tempo
 
 workspace-tempo = テンポ
-workspace-tempo-automated-hint = テンポはテンポオートメーションが制御しています。変更するとプロジェクトのテンポが設定され、オートメーションがオフの間はそのテンポで再生されます。
+workspace-tempo-automated-hint = いまのテンポはオートメーションで動いています。ここで変えるのはプロジェクトのテンポで、オートメーションがオフのときに使われます。

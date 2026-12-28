@@ -60,7 +60,7 @@ void main() {
   });
 
   test('rejects text that is not a JSON object', () {
-    expect(_issues('{not json'), [startsWith('The file is not valid JSON')]);
+    expect(_issues('{not json'), [startsWith("The file isn't valid JSON")]);
     expect(_issues('[]'), ['The theme must be a JSON object.']);
   });
 
@@ -80,13 +80,13 @@ void main() {
       _issues(source),
       unorderedEquals([
         'Unknown field "author".',
-        '"name" must not be empty.',
+        '"name" can\'t be empty.',
         '"brightness" must be "light" or "dark".',
-        'Missing required colour "primary".',
-        'Colour "onPrimary" must be written as "#RRGGBB" or "#RRGGBBAA".',
-        'Colour "surface" must be written as "#RRGGBB" or "#RRGGBBAA".',
-        'Colour "error" must be written as "#RRGGBB" or "#RRGGBBAA".',
-        'Unknown colour "primry".',
+        'Missing required color "primary".',
+        'Color "onPrimary" must be written as "#RRGGBB" or "#RRGGBBAA".',
+        'Color "surface" must be written as "#RRGGBB" or "#RRGGBBAA".',
+        'Color "error" must be written as "#RRGGBB" or "#RRGGBBAA".',
+        'Unknown color "primry".',
       ]),
     );
   });
@@ -99,10 +99,10 @@ void main() {
     ]);
     expect(_issues({'name': 3, 'brightness': 'light', 'colors': 'purple'}), [
       '"name" must be text.',
-      '"colors" must be an object of colour roles.',
+      '"colors" must be an object of color roles.',
     ]);
     expect(_issues(_theme()..['name'] = 'x' * (maxColorThemeNameLength + 1)), [
-      '"name" must be at most 48 characters long.',
+      '"name" can have at most 48 characters.',
     ]);
   });
 
@@ -139,7 +139,7 @@ void main() {
     expect(parseColorTheme(jsonEncode(_theme())).ok().appBar, isNull);
     expect(
       _issues(_theme()..['colors'] = {..._colors(_theme()), 'appbar': '#fff'}),
-      ['Unknown colour "appbar".'],
+      ['Unknown color "appbar".'],
     );
   });
 

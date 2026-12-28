@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = Al toegewezen aan { $command }.
-shortcuts-support-hint = Gebruik Ctrl, Alt of Command met een toets die geen modificatietoets is, of druk op Delete of Backspace.
+shortcuts-conflict = Al in gebruik voor { $command }.
+shortcuts-support-hint = Druk op Ctrl, Alt of Command met een andere toets, of alleen op Delete of Backspace.
 
 ## Shortcut categories
 
@@ -19,7 +19,7 @@ shortcuts-piano-roll-quantize = Kwantiseren
 shortcuts-piano-roll-quantize-start = Begintijden kwantiseren
 shortcuts-piano-roll-legato = Legato
 shortcuts-piano-roll-humanize = Humaniseren
-shortcuts-piano-roll-chop = Hakken
+shortcuts-piano-roll-chop = Opdelen
 shortcuts-piano-roll-transpose-up = Halve toon omhoog
 shortcuts-piano-roll-transpose-down = Halve toon omlaag
 shortcuts-piano-roll-octave-up = Octaaf omhoog
@@ -46,7 +46,7 @@ shortcuts-track-list-tool-slice = Snijgereedschap
 shortcuts-track-list-tool-move = Verplaatsgereedschap
 shortcuts-track-list-tool-range-select = Bereikselectie
 shortcuts-track-list-tool-delete = Gumgereedschap
-shortcuts-track-list-tool-time-rift = Tijdkloofgereedschap
+shortcuts-track-list-tool-time-rift = Time Rift
 shortcuts-track-list-nudge-left = Clips één stap naar links
 shortcuts-track-list-nudge-right = Clips één stap naar rechts
 shortcuts-track-list-copy-clips = Clips kopiëren
@@ -57,14 +57,14 @@ shortcuts-track-list-cut-clips = Clips knippen
 shortcuts-track-list-quantize-clips = Clips kwantiseren
 shortcuts-track-list-quantize-clip-starts = Begintijden van clips kwantiseren
 shortcuts-track-list-legato-clips = Clips legato
-shortcuts-track-list-toggle-stretch = Rekken bij formaat wijzigen aan/uit
+shortcuts-track-list-toggle-stretch = Meerekken bij formaat wijzigen aan/uit
 shortcuts-track-list-group-tracks = Tracks groeperen
-shortcuts-track-list-route-group-to-bus = Groepsleden naar bus leiden
+shortcuts-track-list-route-group-to-bus = Groep naar een bus sturen
 shortcuts-track-list-delete-group = Groep verwijderen
 shortcuts-track-list-delete-group-with-tracks = Groep en bijbehorende tracks verwijderen
 shortcuts-transport-toggle-playback = Afspelen/pauzeren
 shortcuts-transport-stop-playback = Stoppen
-shortcuts-transport-toggle-loop = Lus aan/uit
+shortcuts-transport-toggle-loop = Loop aan/uit
 shortcuts-transport-toggle-metronome = Metronoom aan/uit
 shortcuts-transport-record-selected-track = Geselecteerde track opnemen
 shortcuts-transport-stop-recording = Opname stoppen
@@ -91,5 +91,5 @@ shortcuts-navigation-source = Naar bronnen
 shortcuts-load-failed = Kan sneltoetsen niet laden
 shortcuts-reset-conflicts-failed = Kan conflicterende sneltoetsen niet herstellen
 shortcuts-reset-title = Sneltoetsen hersteld
-shortcuts-reset-message = De opgeslagen sneltoetsen bevatten een conflict en zijn teruggezet naar de standaard.
+shortcuts-reset-message = Sommige sneltoetsen botsten met elkaar, dus hebben we ze allemaal hersteld.
 shortcuts-save-failed = Kan sneltoetsen niet opslaan

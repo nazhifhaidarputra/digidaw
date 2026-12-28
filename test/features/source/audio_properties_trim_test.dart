@@ -166,7 +166,7 @@ void main() {
     await tester.tap(find.text('Detect tempo'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Choose the BPM range to search.'), findsOneWidget);
+    expect(find.text('Choose the BPM range to search in.'), findsOneWidget);
     for (final range in [
       '50 – 100 BPM',
       '75 – 150 BPM',
@@ -178,7 +178,7 @@ void main() {
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose the BPM range to search.'), findsNothing);
+    expect(find.text('Choose the BPM range to search in.'), findsNothing);
   });
 
   testWidgets('dragging the left grip moves only the trim start', (

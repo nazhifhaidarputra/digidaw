@@ -123,7 +123,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Version information is unavailable.'), findsOneWidget);
+    expect(find.text("Can't find the version information."), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
 

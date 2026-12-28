@@ -91,7 +91,7 @@ void main() {
     await tester.tap(saveButton);
     await tester.pump();
 
-    expect(find.text('Title is required'), findsOneWidget);
+    expect(find.text('Enter a title'), findsOneWidget);
   });
 
   testWidgets('removing the cover is saved with the other fields', (
@@ -162,7 +162,7 @@ void main() {
     expect(find.text('Unsaved title'), findsOneWidget);
     expect(
       find.text(
-        'The current project changed while this form has unsaved edits.',
+        "The project changed, and this form still has edits you haven't saved.",
       ),
       findsOneWidget,
     );

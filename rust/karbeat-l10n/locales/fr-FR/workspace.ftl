@@ -6,14 +6,14 @@ workspace-export-range-loop = Boucle
 ## Crash recovery
 
 workspace-recovery-unclean-title = { -app-name } ne s’est pas fermé correctement
-workspace-recovery-forced-title = { -app-name } a été fermé de force
+workspace-recovery-forced-title = La fermeture de { -app-name } a été forcée
 workspace-recovery-reports-title = Rapports de plantage
-workspace-recovery-reports-help = Les rapports de plantage restent sur cet ordinateur. Exportez-en un pour le partager lorsque vous signalez un bug.
+workspace-recovery-reports-help = Les rapports de plantage restent sur cet ordinateur. Pour signaler un bug, exportez-en un et joignez-le.
 workspace-recovery-nothing = Il n’y a plus rien à récupérer.
 workspace-recovery-delete-reports = Supprimer les rapports
-workspace-recovery-auto-saved = Le travail non enregistré a été sauvegardé automatiquement
-workspace-recovery-saved-from = « { $name } » du { $time }
-workspace-recovery-discard = Abandonner
+workspace-recovery-auto-saved = Votre travail non enregistré est toujours là
+workspace-recovery-saved-from = « { $name } », { $time }
+workspace-recovery-discard = Ne pas récupérer
 workspace-recovery-recover = Récupérer
 workspace-recovery-export-report = Exporter le rapport
 workspace-recovery-export-dialog = Exporter le rapport de plantage
@@ -22,16 +22,16 @@ workspace-recovery-export-dialog = Exporter le rapport de plantage
 
 workspace-recent-read-failed = Impossible de lire les projets récents
 workspace-recent-empty = Aucun projet récent
-workspace-recent-clear = Effacer les projets récents
-workspace-recent-clear-failed = Impossible d’effacer les projets récents
+workspace-recent-clear = Effacer la liste
+workspace-recent-clear-failed = Impossible d’effacer la liste
 workspace-recent-missing-title = Projet introuvable
-workspace-recent-missing-message = « { $name } » n’existe plus. Le retirer d’Ouvrir un projet récent ?
-workspace-recent-remove-failed = Impossible de retirer le projet récent
+workspace-recent-missing-message = « { $name } » n’existe plus. Voulez-vous le retirer des projets récents ?
+workspace-recent-remove-failed = Impossible de retirer ce projet de la liste
 
 ## Unsaved changes
 
 workspace-unsaved-title = Modifications non enregistrées
-workspace-unsaved-message = Enregistrer les modifications de « { $name } » avant de le fermer ? Les modifications non enregistrées seront perdues.
+workspace-unsaved-message = Voulez-vous enregistrer les modifications de « { $name } » avant de fermer ? Sinon, elles seront perdues.
 workspace-unsaved-discard = Ne pas enregistrer
 
 ## Export panel
@@ -45,14 +45,14 @@ workspace-export-select-directory = Choisir un dossier...
 workspace-export-format = Format
 workspace-export-sample-rate = Fréquence d’échantillonnage
 workspace-export-bit-depth = Résolution / Débit
-workspace-export-tail = Gestion de la fin
-workspace-export-tail-cut = Couper le reste
-workspace-export-tail-leave = Garder le reste
-workspace-export-tail-wrap = Reporter le reste au début
+workspace-export-tail = Résonance de fin
+workspace-export-tail-cut = Couper net
+workspace-export-tail-leave = Laisser résonner
+workspace-export-tail-wrap = Replacer au début
 workspace-export-range = Plage
-workspace-export-range-help = L’export d’une boucle commence en cours de morceau : les notes commencées avant restent muettes.
-workspace-export-range-help-midi = L’export d’une boucle commence au début de la boucle. Les notes qui dépassent ses limites y sont coupées.
-workspace-export-midi-help = Enregistre les notes, la pédale, le pitch bend, les CC et le tempo des pistes MIDI. Les pistes audio sont ignorées.
+workspace-export-range-help = L’export démarre au milieu du morceau : les notes commencées avant la boucle ne s’entendent pas.
+workspace-export-range-help-midi = L’export démarre au début de la boucle. Les notes qui en dépassent sont coupées à ses limites.
+workspace-export-midi-help = Enregistre les notes, la pédale, le pitch bend, les CC et le tempo des pistes MIDI, mais pas les pistes audio.
 workspace-export-open-folder = Ouvrir le dossier après l’export
 workspace-export-rendering = Rendu : { $percent } %
 workspace-export-cancel = Annuler l’export
@@ -73,13 +73,13 @@ workspace-saving-project = Enregistrement du projet...
 workspace-loading-project = Chargement du projet...
 workspace-creating-project = Création du projet...
 workspace-untitled = Sans titre
-workspace-sample-folder-dialog = Ajouter un dossier d’échantillons
-workspace-mixer-telemetry-unavailable = Les mesures du mixeur ne sont pas disponibles
-workspace-master-scope-unavailable = Affichage de sortie du master indisponible
-workspace-master-scope-waveform = Forme d’onde de sortie du master. Cliquez pour afficher le spectre.
-workspace-master-scope-spectrum = Spectre de sortie du master. Cliquez pour afficher la forme d’onde.
-workspace-loudness-unavailable = Sonomètre indisponible
-workspace-loudness-tooltip = Sonie et crête du mixage final. M : les 400 dernières ms, S : les 3 dernières secondes, I : depuis la dernière réinitialisation. Cliquez pour réinitialiser I et la crête.
+workspace-sample-folder-dialog = Ajouter un dossier de samples
+workspace-mixer-telemetry-unavailable = Les niveaux du mixeur ne sont pas disponibles
+workspace-master-scope-unavailable = L’affichage de la sortie master n’est pas disponible
+workspace-master-scope-waveform = Forme d’onde de la sortie master. Cliquez pour voir le spectre.
+workspace-master-scope-spectrum = Spectre de la sortie master. Cliquez pour voir la forme d’onde.
+workspace-loudness-unavailable = Mesure de loudness indisponible
+workspace-loudness-tooltip = Loudness et crête du mix final. M : les 400 dernières ms, S : les 3 dernières secondes, I : depuis la dernière remise à zéro. Cliquez pour remettre I et la crête à zéro.
 workspace-loudness-peak = Crête
 
 ## Control panel
@@ -100,7 +100,7 @@ workspace-count-in = { $bars ->
     [one] Décompte avant l’enregistrement : { $bars } mesure
    *[other] Décompte avant l’enregistrement : { $bars } mesures
 }
-workspace-punch = Punch in/out : enregistrer uniquement dans la région de punch
+workspace-punch = Punch in/out : n’enregistre que dans la région de punch
 workspace-midi-keyboard = Clavier MIDI
 workspace-tool-pan-select = Main/Sélection
 workspace-tool-slice = Découpe
@@ -111,7 +111,7 @@ workspace-tool-delete = Supprimer
 workspace-tool-range-select = Sélection de plage
 workspace-tool-select = Sélection
 workspace-tool-resize = Redimensionner
-workspace-tool-time-rift = Faille temporelle
+workspace-tool-time-rift = Time Rift
 workspace-readout-signature = SIG
 workspace-readout-bar = MES
 workspace-readout-beat = TEMPS
@@ -124,4 +124,4 @@ workspace-dock-more = Plus de commandes
 ## Tempo
 
 workspace-tempo = Tempo
-workspace-tempo-automated-hint = L’automation du tempo pilote le tempo. Les modifications règlent le tempo du projet, joué tant que l’automation est désactivée.
+workspace-tempo-automated-hint = Le tempo suit actuellement son automation. Vous modifiez ici le tempo du projet, utilisé quand l’automation est désactivée.

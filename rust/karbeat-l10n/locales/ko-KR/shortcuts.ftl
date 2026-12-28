@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = 이미 { $command }에 지정되어 있습니다.
-shortcuts-support-hint = Ctrl, Alt, Command 중 하나와 수정자가 아닌 키를 함께 누르거나, Delete 또는 Backspace를 누르세요.
+shortcuts-conflict = 이미 { $command }에서 쓰는 단축키입니다.
+shortcuts-support-hint = Ctrl, Alt, Command 중 하나를 다른 키와 함께 누르세요. Delete와 Backspace는 단독으로도 쓸 수 있습니다.
 
 ## Shortcut categories
 
@@ -59,7 +59,7 @@ shortcuts-track-list-quantize-clip-starts = 클립 시작 위치 퀀타이즈
 shortcuts-track-list-legato-clips = 클립 레가토
 shortcuts-track-list-toggle-stretch = 크기 조절 시 늘이기 켜기/끄기
 shortcuts-track-list-group-tracks = 트랙 그룹화
-shortcuts-track-list-route-group-to-bus = 그룹 구성원을 버스로 라우팅
+shortcuts-track-list-route-group-to-bus = 그룹 트랙을 버스로 보내기
 shortcuts-track-list-delete-group = 그룹 삭제
 shortcuts-track-list-delete-group-with-tracks = 그룹과 트랙 삭제
 shortcuts-transport-toggle-playback = 재생/일시 정지
@@ -88,8 +88,8 @@ shortcuts-navigation-source = 소스로 이동
 
 ## Shortcut settings
 
-shortcuts-load-failed = 단축키를 불러올 수 없습니다
-shortcuts-reset-conflicts-failed = 충돌하는 단축키를 재설정할 수 없습니다
-shortcuts-reset-title = 단축키 설정 재설정됨
-shortcuts-reset-message = 저장된 단축키에 충돌이 있어 기본값으로 재설정했습니다.
-shortcuts-save-failed = 단축키를 저장할 수 없습니다
+shortcuts-load-failed = 단축키를 불러오지 못했습니다
+shortcuts-reset-conflicts-failed = 충돌하는 단축키를 재설정하지 못했습니다
+shortcuts-reset-title = 단축키를 초기화했습니다
+shortcuts-reset-message = 서로 겹치는 단축키가 있어 모두 기본값으로 되돌렸습니다.
+shortcuts-save-failed = 단축키를 저장하지 못했습니다

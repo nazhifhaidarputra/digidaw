@@ -16,36 +16,36 @@ source-midi-imported-with-tempo = { $tracks ->
 } con { $notes ->
     [one] 1 nota
    *[other] { $notes } notas
-}. El archivo está a { $bpm } BPM; el tempo del proyecto no cambia.
+}. El archivo va a { $bpm } BPM, pero el tempo de tu proyecto no ha cambiado.
 source-rename = Cambiar nombre de { $plugin }
 source-instrument-name = Nombre del instrumento
-source-empty-shows = Si se deja vacío, se muestra { $plugin }
+source-empty-shows = Déjalo vacío para mostrar { $plugin }
 source-rename-pattern = Cambiar nombre del patrón
 source-new-pattern-name = Nuevo nombre del patrón
 source-delete-audio-source = ¿Eliminar la fuente de audio?
 source-delete-pattern = ¿Eliminar el patrón?
 source-error = Error: { $error }
-source-preview = Previsualizar
+source-preview = Escuchar
 source-stop = Detener
 source-trim-start-s = Recorte inicial (s)
 source-trim-end-s = Recorte final (s)
 source-reset-trim = Restablecer recorte
-source-attack = Ataque { $time }
-source-decay = Caída { $time }
-source-sustain = Sostenido { $sustain } %
-source-release = Liberación { $time }
+source-attack = Attack { $time }
+source-decay = Decay { $time }
+source-sustain = Sustain { $sustain } %
+source-release = Release { $time }
 source-loop-crossfade = Fundido cruzado del bucle { $time }
 source-points = Puntos { $count }
 source-audio-edit = Edición de audio
 source-pitch = Tono
 source-fine = Fino
-source-keep-the-voice-character-when = Conservar el carácter de la voz al cambiar el tono
+source-keep-the-voice-character-when = Mantener la voz natural al cambiar el tono
 source-tempo = Tempo
 source-detect-tempo = Detectar tempo
-source-tempo-range-hint = Elige el rango de BPM que quieres buscar.
+source-tempo-range-hint = Elige en qué rango de BPM buscar.
 source-set-tempo = Fijar tempo
-source-set-tempo-hint = Escribe el tempo al que se grabó el audio. Sustituye el tempo y los pulsos detectados.
-source-tempo-invalid = Introduce un tempo de 20 a 400 BPM
+source-set-tempo-hint = Escribe el tempo de la grabación. Sustituye el tempo y los tiempos detectados.
+source-tempo-invalid = Escribe un tempo entre 20 y 400 BPM
 source-replace-audio = Reemplazar audio
 source-fit-to-tempo = Ajustar al tempo
 source-beat-by-beat = Tiempo a tiempo
@@ -53,21 +53,21 @@ source-put-in-timeline = Colocar en la línea de tiempo
 source-format-value = { $rate } Hz / { $channels } can.
 source-duration = Duración
 source-duration-value = { $seconds } s
-source-path = Ruta
+source-path = Ubicación
 source-trim-start = Recortar inicio
 source-trim-end = Recortar final
 source-plays-seconds = Reproduce { $seconds } s
 source-mode-resampled = Remuestreado
 source-mode-stretch = Estirado
-source-mode-default-hint = Suena a su propia velocidad
-source-mode-resampled-hint = Sigue el tempo y el tono cambia con él
-source-mode-stretch-hint = Sigue el tempo y mantiene el tono
+source-mode-default-hint = Suena a su velocidad original
+source-mode-resampled-hint = Sigue el tempo y cambia el tono
+source-mode-stretch-hint = Sigue el tempo sin cambiar el tono
 source-normalize = Normalizar
 source-invert = Invertir fase
-source-reverse = Invertir
+source-reverse = Reproducir al revés
 source-realtime = Tiempo real
-source-realtime-on-hint = El tono y el tempo se procesan con un estirador en tiempo real; desactívalo para renderizarlos sin conexión con calidad máxima
-source-realtime-off-hint = El tono y el tempo se renderizan sin conexión; actívalo para estirarlos durante la reproducción
+source-realtime-on-hint = El tono y el tempo se cambian durante la reproducción. Desactívalo para renderizarlos antes con la máxima calidad.
+source-realtime-off-hint = El tono y el tempo se renderizan antes con la máxima calidad. Actívalo para cambiarlos durante la reproducción.
 source-formants = Formantes
 source-tempo-detected = { $bpm } BPM · { $steady } % estable
 source-tempo-set = { $bpm } BPM
@@ -77,25 +77,25 @@ source-fitted-beats = Ajustado tiempo a tiempo
 source-fitted-tempo = Ajustado al tempo del proyecto
 source-follows-tempo-live = Sigue el tempo del proyecto en tiempo real
 source-warp-needs-tempo = Detecta primero el tempo
-source-warp-needs-offline = El ajuste tiempo a tiempo requiere estiramiento sin conexión
-source-warp-hint = Estirar tiempo a tiempo para que cada tiempo caiga en la cuadrícula
+source-warp-needs-offline = Desactiva Tiempo real para ajustar tiempo a tiempo
+source-warp-hint = Estira el audio para que cada tiempo caiga en la cuadrícula
 source-delete-clip-count = { $count ->
-    [0] Ningún clip de la línea de tiempo lo usa.
-    [one] Se quitará de la línea de tiempo 1 clip que lo reproduce.
-   *[other] Se quitarán de la línea de tiempo { $count } clips que lo reproducen.
+    [0] No lo usa ningún clip de la línea de tiempo.
+    [one] También se quitará de la línea de tiempo 1 clip que lo usa.
+   *[other] También se quitarán de la línea de tiempo { $count } clips que lo usan.
 }
 source-delete-removed = «{ $name }» se quitará del proyecto. { $clips }
-source-delete-audio-kept = El archivo de audio del disco no se elimina y puedes deshacer esta acción.
+source-delete-audio-kept = El archivo de audio sigue en tu disco y puedes deshacer esta acción.
 source-delete-undo = Puedes deshacer esta acción.
 source-instruments-generators = Instrumentos / Generadores
 source-instruments = Instrumentos
-source-no-instruments = No hay instrumentos.
+source-no-instruments = Aún no hay instrumentos.
 source-audio-clips = Clips de audio
-source-no-audio-files = No hay archivos de audio.
+source-no-audio-files = Aún no hay archivos de audio.
 source-audio-subtitle = ID: { $id } | { $rate } Hz
-source-audio-load-failed = Error al cargar las fuentes de audio: { $error }
+source-audio-load-failed = No se han podido cargar las fuentes de audio: { $error }
 source-patterns = Patrones
-source-no-patterns = No hay patrones.
+source-no-patterns = Aún no hay patrones.
 source-pattern-subtitle = ID: { $id } | { $name }
 source-choose-audio = Elegir un archivo de audio
 source-choose-midi = Elegir un archivo MIDI

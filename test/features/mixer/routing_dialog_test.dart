@@ -292,7 +292,7 @@ void main() {
     await tester.tap(find.byTooltip('Unlink from Master'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Unlinked: this channel'), findsOneWidget);
+    expect(find.textContaining("This channel isn't linked"), findsOneWidget);
     expect(find.byTooltip('Link to master'), findsOneWidget);
   });
 }

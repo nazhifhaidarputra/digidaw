@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = Já está atribuído a { $command }.
-shortcuts-support-hint = Use Ctrl, Alt ou Command com uma tecla que não seja modificadora, ou prima Delete ou Backspace.
+shortcuts-conflict = Já é usado por { $command }.
+shortcuts-support-hint = Prima Ctrl, Alt ou Command com outra tecla, ou só Delete ou Backspace.
 
 ## Shortcut categories
 
@@ -46,7 +46,7 @@ shortcuts-track-list-tool-slice = Ferramenta Cortar
 shortcuts-track-list-tool-move = Ferramenta Mover
 shortcuts-track-list-tool-range-select = Ferramenta Selecionar intervalo
 shortcuts-track-list-tool-delete = Ferramenta Apagar
-shortcuts-track-list-tool-time-rift = Ferramenta Fenda temporal
+shortcuts-track-list-tool-time-rift = Ferramenta Time Rift
 shortcuts-track-list-nudge-left = Mover clips um passo para a esquerda
 shortcuts-track-list-nudge-right = Mover clips um passo para a direita
 shortcuts-track-list-copy-clips = Copiar clips
@@ -59,12 +59,12 @@ shortcuts-track-list-quantize-clip-starts = Quantizar inícios dos clips
 shortcuts-track-list-legato-clips = Clips em legato
 shortcuts-track-list-toggle-stretch = Ligar/desligar esticar ao redimensionar
 shortcuts-track-list-group-tracks = Agrupar faixas
-shortcuts-track-list-route-group-to-bus = Encaminhar membros do grupo para um bus
+shortcuts-track-list-route-group-to-bus = Enviar o grupo para um bus
 shortcuts-track-list-delete-group = Eliminar grupo
 shortcuts-track-list-delete-group-with-tracks = Eliminar grupo e as suas faixas
 shortcuts-transport-toggle-playback = Reproduzir/Pausa
 shortcuts-transport-stop-playback = Parar
-shortcuts-transport-toggle-loop = Ligar/desligar ciclo
+shortcuts-transport-toggle-loop = Ligar/desligar loop
 shortcuts-transport-toggle-metronome = Ligar/desligar metrónomo
 shortcuts-transport-record-selected-track = Gravar a faixa selecionada
 shortcuts-transport-stop-recording = Parar a gravação
@@ -91,5 +91,5 @@ shortcuts-navigation-source = Ir para as fontes
 shortcuts-load-failed = Não foi possível carregar os atalhos
 shortcuts-reset-conflicts-failed = Não foi possível repor os atalhos em conflito
 shortcuts-reset-title = Atalhos repostos
-shortcuts-reset-message = Os atalhos guardados continham um conflito e foram repostos para as predefinições.
+shortcuts-reset-message = Havia atalhos em conflito, por isso repusemos todos.
 shortcuts-save-failed = Não foi possível guardar os atalhos

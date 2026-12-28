@@ -175,7 +175,7 @@ void main() {
     await enterChord(tester, LogicalKeyboardKey.keyS);
 
     expect(
-      find.textContaining('Already assigned to Save Project'),
+      find.textContaining('Save Project already uses this shortcut'),
       findsOneWidget,
     );
     expect(container.read(shortcutManagerProvider).overrides, isEmpty);

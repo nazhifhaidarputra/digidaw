@@ -105,7 +105,7 @@ void main() {
     expect(container.read(metronomeSoundProvider), isNull);
     expect(
       container.read(notificationProvider).current?.title,
-      'Metronome sound unavailable',
+      "Can't find your metronome sound",
     );
   });
 

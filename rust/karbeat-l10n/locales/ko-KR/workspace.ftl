@@ -5,14 +5,14 @@ workspace-export-range-loop = 루프 구간
 
 ## Crash recovery
 
-workspace-recovery-unclean-title = { -app-name }이(가) 제대로 종료되지 않았습니다
-workspace-recovery-forced-title = { -app-name }이(가) 강제 종료되었습니다
+workspace-recovery-unclean-title = { -app-name } 앱이 제대로 종료되지 않았습니다
+workspace-recovery-forced-title = { -app-name } 앱이 강제로 종료되었습니다
 workspace-recovery-reports-title = 충돌 보고서
-workspace-recovery-reports-help = 충돌 보고서는 이 컴퓨터에만 저장됩니다. 버그를 신고할 때 보고서를 내보내 공유하세요.
-workspace-recovery-nothing = 더 이상 복구할 것이 없습니다.
+workspace-recovery-reports-help = 충돌 보고서는 이 컴퓨터에만 저장됩니다. 버그를 제보할 때 내보내서 함께 보내 주세요.
+workspace-recovery-nothing = 더 복구할 내용이 없습니다.
 workspace-recovery-delete-reports = 보고서 삭제
-workspace-recovery-auto-saved = 저장하지 않은 작업이 자동 저장되었습니다
-workspace-recovery-saved-from = { $time }의 “{ $name }”
+workspace-recovery-auto-saved = 저장하지 않은 작업이 남아 있습니다
+workspace-recovery-saved-from = “{ $name }”, { $time }
 workspace-recovery-discard = 버리기
 workspace-recovery-recover = 복구
 workspace-recovery-export-report = 보고서 내보내기
@@ -20,39 +20,39 @@ workspace-recovery-export-dialog = 충돌 보고서 내보내기
 
 ## Recent projects
 
-workspace-recent-read-failed = 최근 프로젝트를 읽을 수 없습니다
-workspace-recent-empty = 최근 프로젝트 없음
+workspace-recent-read-failed = 최근 프로젝트를 읽지 못했습니다
+workspace-recent-empty = 최근에 연 프로젝트가 없습니다
 workspace-recent-clear = 최근 항목 지우기
-workspace-recent-clear-failed = 최근 프로젝트를 지울 수 없습니다
+workspace-recent-clear-failed = 최근 프로젝트를 지우지 못했습니다
 workspace-recent-missing-title = 프로젝트를 찾을 수 없음
-workspace-recent-missing-message = “{ $name }”이(가) 더 이상 없습니다. 최근 항목에서 제거하시겠습니까?
-workspace-recent-remove-failed = 최근 프로젝트에서 제거할 수 없습니다
+workspace-recent-missing-message = “{ $name }” 프로젝트가 없어졌습니다. 최근 항목에서 뺄까요?
+workspace-recent-remove-failed = 최근 항목에서 빼지 못했습니다
 
 ## Unsaved changes
 
-workspace-unsaved-title = 저장하지 않은 변경 사항
-workspace-unsaved-message = 닫기 전에 “{ $name }”의 변경 사항을 저장하시겠습니까? 저장하지 않은 변경 사항은 사라집니다.
+workspace-unsaved-title = 저장하지 않은 변경 사항이 있습니다
+workspace-unsaved-message = 닫기 전에 “{ $name }”의 변경 사항을 저장할까요? 저장하지 않으면 사라집니다.
 workspace-unsaved-discard = 저장 안 함
 
 ## Export panel
 
 workspace-export-title = 프로젝트 내보내기
-workspace-export-choose-directory = 먼저 내보낼 폴더를 선택하세요.
-workspace-export-failed = 내보내기 실패
+workspace-export-choose-directory = 내보낼 폴더를 먼저 선택하세요.
+workspace-export-failed = 내보내지 못했습니다
 workspace-export-file-name = 파일 이름
 workspace-export-location = 내보낼 위치
 workspace-export-select-directory = 폴더 선택...
 workspace-export-format = 형식
 workspace-export-sample-rate = 샘플 레이트
 workspace-export-bit-depth = 비트 심도 / 비트레이트
-workspace-export-tail = 끝부분 처리
-workspace-export-tail-cut = 나머지 자르기
-workspace-export-tail-leave = 나머지 유지
-workspace-export-tail-wrap = 나머지를 앞으로 감기
+workspace-export-tail = 끝부분 여운
+workspace-export-tail-cut = 자르기
+workspace-export-tail-leave = 끝까지 남기기
+workspace-export-tail-wrap = 앞부분에 겹치기
 workspace-export-range = 범위
-workspace-export-range-help = 루프 구간 내보내기는 곡 중간에서 시작합니다. 구간 전에 시작한 노트는 소리가 나지 않습니다.
-workspace-export-range-help-midi = 루프 구간 내보내기는 루프 시작에서 시작합니다. 구간 경계를 넘는 노트는 경계에서 잘립니다.
-workspace-export-midi-help = MIDI 트랙의 노트, 페달, 피치 벤드, CC, 템포를 저장합니다. 오디오 트랙은 제외됩니다.
+workspace-export-range-help = 곡 중간에서 시작하므로, 루프 구간보다 먼저 시작한 노트는 들리지 않습니다.
+workspace-export-range-help-midi = 루프 시작 지점부터 내보냅니다. 구간을 벗어나는 노트는 경계에서 잘립니다.
+workspace-export-midi-help = MIDI 트랙의 노트, 페달, 피치 벤드, CC, 템포를 저장합니다. 오디오 트랙은 들어가지 않습니다.
 workspace-export-open-folder = 내보낸 후 폴더 열기
 workspace-export-rendering = 렌더링 중: { $percent }%
 workspace-export-cancel = 내보내기 취소
@@ -74,11 +74,11 @@ workspace-loading-project = 프로젝트 불러오는 중...
 workspace-creating-project = 프로젝트 만드는 중...
 workspace-untitled = 제목 없음
 workspace-sample-folder-dialog = 샘플 폴더 추가
-workspace-mixer-telemetry-unavailable = 믹서 측정 데이터를 사용할 수 없습니다
-workspace-master-scope-unavailable = 마스터 출력 스코프를 사용할 수 없습니다
-workspace-master-scope-waveform = 마스터 출력 파형입니다. 클릭하면 스펙트럼을 표시합니다.
-workspace-master-scope-spectrum = 마스터 출력 스펙트럼입니다. 클릭하면 파형을 표시합니다.
-workspace-loudness-unavailable = 라우드니스 미터를 사용할 수 없습니다
+workspace-mixer-telemetry-unavailable = 믹서 미터를 표시할 수 없습니다
+workspace-master-scope-unavailable = 마스터 출력 스코프를 표시할 수 없습니다
+workspace-master-scope-waveform = 마스터 출력 파형입니다. 클릭하면 스펙트럼으로 바뀝니다.
+workspace-master-scope-spectrum = 마스터 출력 스펙트럼입니다. 클릭하면 파형으로 바뀝니다.
+workspace-loudness-unavailable = 라우드니스 미터를 표시할 수 없습니다
 workspace-loudness-tooltip = 최종 믹스의 라우드니스와 피크입니다. M: 최근 400 ms, S: 최근 3초, I: 마지막 초기화 이후. 클릭하면 I와 피크를 초기화합니다.
 workspace-loudness-peak = 피크
 
@@ -123,4 +123,4 @@ workspace-dock-more = 추가 컨트롤
 ## Tempo
 
 workspace-tempo = 템포
-workspace-tempo-automated-hint = 템포 오토메이션이 템포를 제어합니다. 변경하면 프로젝트 템포가 설정되며, 오토메이션이 꺼져 있는 동안 이 템포로 재생됩니다.
+workspace-tempo-automated-hint = 지금 템포는 오토메이션을 따르고 있습니다. 여기서 바꾸는 값은 프로젝트 템포이며, 오토메이션이 꺼져 있을 때 쓰입니다.

@@ -59,7 +59,7 @@ void main() {
     expect(thrown.err().toString(), contains('boom'));
     expect(
       container.read(notificationProvider).current?.title,
-      'Operation failed',
+      'Something went wrong',
     );
     await pumpEventQueue();
     expect(container.read(blockingTaskProvider).isBlocking, isFalse);

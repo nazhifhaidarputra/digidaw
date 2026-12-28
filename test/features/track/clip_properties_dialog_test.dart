@@ -188,7 +188,7 @@ void main() {
     await _open(tester, _midiClip);
     expect(find.text('Go to Piano Roll'), findsOneWidget);
     expect(find.text('MIDI clip'), findsOneWidget);
-    expect(find.textContaining('apply to audio clips'), findsOneWidget);
+    expect(find.textContaining('only work on audio clips'), findsOneWidget);
     expect(find.text('Volume'), findsNothing);
   });
 

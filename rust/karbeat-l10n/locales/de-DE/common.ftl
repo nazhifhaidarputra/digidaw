@@ -29,7 +29,7 @@ common-unknown = Unbekannt
 ## Color picker
 
 common-color-choose = Farbe wählen
-common-color-shade = Farbton wählen
+common-color-shade = Farbabstufung wählen
 common-color-fine-tune = Feinabstimmung
 common-color-opacity = Deckkraft
 
@@ -75,7 +75,7 @@ common-more-actions = Mehr…
 
 common-file-open = Öffnen
 common-file-choose-folder = Ordner auswählen
-common-file-up = Übergeordneter Ordner
+common-file-up = Eine Ebene höher
 common-file-path = Ordnerpfad
 common-file-search = Filtern
 common-file-hidden-show = Versteckte Dateien anzeigen
@@ -88,12 +88,12 @@ common-file-column-name = Name
 common-file-column-size = Größe
 common-file-column-modified = Geändert
 common-file-empty = Keine passenden Dateien
-common-file-unreadable = Dieser Ordner kann nicht geöffnet werden
-common-file-missing = { $path } ist nicht vorhanden
-common-file-name-invalid = Ein Dateiname darf { $characters } nicht enthalten
+common-file-unreadable = Dieser Ordner lässt sich nicht öffnen
+common-file-missing = { $path } wurde nicht gefunden
+common-file-name-invalid = Dateinamen dürfen { $characters } nicht enthalten
 common-file-folder-create-failed = Ordner konnte nicht erstellt werden
 common-file-exists-title = Datei ersetzen?
-common-file-exists-message = { $name } ist in diesem Ordner bereits vorhanden. Beim Ersetzen wird der Inhalt überschrieben.
+common-file-exists-message = In diesem Ordner gibt es schon eine Datei namens { $name }. Beim Ersetzen geht ihr Inhalt verloren.
 common-file-replace = Ersetzen
 common-file-place-home = Persönlicher Ordner
 common-file-place-desktop = Schreibtisch
@@ -107,8 +107,8 @@ common-file-type-image = Bilder
 common-file-type-font = Schriftarten
 common-file-type-json = JSON-Dateien
 common-file-type-log = Protokolldateien
-common-file-preview-hint = Datei für eine Vorschau auswählen
+common-file-preview-hint = Wähle eine Datei, um eine Vorschau zu sehen
 common-file-preview-play = Vorschau abspielen
 common-file-preview-stop = Vorschau stoppen
-common-file-preview-limit = Spielt bis zu 15 Sekunden
-common-file-preview-failed = Für diese Datei ist keine Vorschau möglich
+common-file-preview-limit = Die Vorschau dauert höchstens 15 Sekunden
+common-file-preview-failed = Für diese Datei gibt es keine Vorschau

@@ -1,24 +1,24 @@
 piano-roll-notes-action-failed = { $action ->
     [quantize] ノートをクオンタイズできませんでした
-    [legato] ノートにレガートを適用できませんでした
+    [legato] レガートにできませんでした
     [humanize] ノートをヒューマナイズできませんでした
     [chop] ノートを刻めませんでした
     [slice] ノートを分割できませんでした
     [transpose] ノートを移調できませんでした
     [stretch] ノートを伸縮できませんでした
     [shift] ノートを移動できませんでした
-    [draw] ノートを描画できませんでした
+    [draw] ノートを描けませんでした
     [duplicate] ノートを複製できませんでした
    *[edit] ノートを編集できませんでした
 }
-piano-roll-choose-generator = このパターンを再生するジェネレーターを選択してください
+piano-roll-choose-generator = このパターンを鳴らすジェネレーターを選んでください
 piano-roll-transport-failed = { $action ->
     [play] パターンを再生できませんでした
     [stop] パターンを停止できませんでした
     [seek] パターンの再生位置を移動できませんでした
    *[loop] ループ範囲を設定できませんでした
 }
-piano-roll-this-pattern-has-no-notes = このパターンにはノートがありません。
+piano-roll-this-pattern-has-no-notes = このパターンにはまだノートがありません。
 piano-roll-velocity = ベロシティ
 piano-roll-pitch = ピッチ
 piano-roll-pan = パン
@@ -30,7 +30,7 @@ piano-roll-quantize-start-times = 開始位置をクオンタイズ
 piano-roll-legato = レガート
 piano-roll-humanize = ヒューマナイズ
 piano-roll-chop-into-steps = ステップごとに刻む
-piano-roll-stretch = 伸縮
+piano-roll-stretch = ストレッチ
 piano-roll-longer-1-25 = 1.25 倍に伸ばす
 piano-roll-longer-1-5 = 1.5 倍に伸ばす
 piano-roll-longer-2 = 2 倍に伸ばす
@@ -54,7 +54,7 @@ piano-roll-note-parameters = ノートのパラメーター
 piano-roll-stop-and-rewind = 停止して先頭に戻る
 piano-roll-switch-pattern = パターンを切り替え
 piano-roll-grab-alt-1 = つかむ（Alt+1）
-piano-roll-draw-stamps-the-last-selection = 描画：最後の選択をスタンプ（Alt+2）
+piano-roll-draw-stamps-the-last-selection = 描画：直前に選んだノートを置く（Alt+2）
 piano-roll-delete-alt-3 = 削除（Alt+3）
 piano-roll-select-alt-4 = 選択（Alt+4）
 piano-roll-select-region-drag-the-ruler = 範囲選択：ルーラーをドラッグしてループ（Alt+5）
@@ -69,9 +69,9 @@ piano-roll-taller-note-rows-alt-scroll = ノート行を高く（Alt+スクロ�
 piano-roll-note-tools-quantize-legato-chop = ノートツール：クオンタイズ、レガート、刻み、移調…
 piano-roll-snap-step-for-drawing-and = ノートの描画と移動のスナップ単位
 piano-roll-grid = グリッド
-piano-roll-param-draw-hint = レーン上をドラッグして値を描きます。
-piano-roll-param-draw-selection = 描画は選択した { $count } 個のノートを編集します。
-piano-roll-mixed = 混在
+piano-roll-param-draw-hint = レーンをドラッグして値を描けます。
+piano-roll-param-draw-selection = 選択中の { $count } 個のノートだけが変わります。
+piano-roll-mixed = 複数の値
 piano-roll-note-properties-title = ノートのプロパティ
 piano-roll-note-properties-count = ノートのプロパティ · { $count } 個のノート
 piano-roll-all-notes = すべてのノート
@@ -81,12 +81,12 @@ piano-roll-octave-key = オクターブ { $octave } · キー { $key }
 piano-roll-octave = オクターブ
 piano-roll-range = 音域
 piano-roll-follow-track = トラックに従う
-piano-roll-follow-track-help = 鍵盤で鳴らす対象。「トラックに従う」は録音待機中の MIDI トラックを、なければ選択中のトラックを鳴らします。
+piano-roll-follow-track-help = 鍵盤で何を鳴らすかを選びます。「トラックに従う」にすると、録音待機中の MIDI トラックが鳴ります。待機中のトラックがなければ、選択中のトラックが鳴ります。
 piano-roll-pitch-wheel = ピッチ
 piano-roll-mod-wheel = モジュ
 piano-roll-sustain = サステイン
-piano-roll-sustain-help = サステインペダル。クリックで踏んだままにするか、演奏中に Tab を押し続けます。
-piano-roll-knob-choose = このノブで動かすコントローラーを選択
+piano-roll-sustain-help = サステインペダル。クリックすると踏んだままになります。演奏中は Tab を押している間だけ効きます。
+piano-roll-knob-choose = このノブに割り当てるコントローラーを選択
 piano-roll-keyboard-resize = ドラッグしてサイズを変更
 piano-roll-key = キー
 piano-roll-no-pattern-selected = パターンが選択されていません
@@ -98,13 +98,13 @@ piano-roll-play = パターンを再生（Space）
 piano-roll-grid-label = グリッド{" "}
 piano-roll-step-label = ステップ{" "}
 piano-roll-generator-label = ジェネレーター：
-piano-roll-open-plugin-unavailable = 画面を開くにはプラグインのジェネレーターを選択してください
+piano-roll-open-plugin-unavailable = プラグインのジェネレーターを選ぶと、画面を開けます
 piano-roll-open-plugin = プラグイン画面を開く
 piano-roll-scale-label = スケール{" "}
 piano-roll-scale-key = スケールの主音
-piano-roll-scale-choose = グリッドで音を強調表示するスケール
-piano-roll-scale-show = スケールの音をグリッドに表示
-piano-roll-scale-hide = スケールの音をグリッドで非表示
+piano-roll-scale-choose = グリッドで目立たせるスケール
+piano-roll-scale-show = スケールの音をグリッドで目立たせる
+piano-roll-scale-hide = スケールの音を目立たせない
 piano-roll-scale-change-failed = スケールを変更できませんでした
 piano-roll-scale-major = メジャー
 piano-roll-scale-natural-minor = ナチュラルマイナー
@@ -145,11 +145,11 @@ piano-roll-controller-brightness = ブライトネス
 piano-roll-controller-number = CC { $number }
 piano-roll-controller-named = { $name } · CC { $number }
 piano-roll-controller-other = その他のコントローラー…
-piano-roll-controller-ramp = 描いた値は滑らかに変化します。クリックすると階段状に描きます。
-piano-roll-controller-hold = 描いた値は階段状に保たれます。クリックすると滑らかに描きます。
-piano-roll-controller-draw-hint = ドラッグで描画、右ドラッグで消去します。Shift を押しながらで直線になります。
+piano-roll-controller-ramp = 値がなめらかに変わります。クリックすると階段状になります。
+piano-roll-controller-hold = 値が階段状に変わります。クリックするとなめらかになります。
+piano-roll-controller-draw-hint = ドラッグで描き、右ドラッグで消します。Shift を押すと直線になります。
 piano-roll-controller-pedal-hint = ドラッグでペダルを踏み、右ドラッグで離します。
 piano-roll-controller-clear = このレーンを消去
 piano-roll-controller-number-title = MIDI コントローラーを選択
-piano-roll-controller-number-label = コントローラー番号 (0–{ $max })
+piano-roll-controller-number-label = コントローラー番号（0–{ $max }）
 piano-roll-controller-edit-failed = コントローラーレーンを編集できませんでした

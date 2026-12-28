@@ -100,7 +100,7 @@ void main() {
 
     expect(
       file.err().toString(),
-      'The downloaded file is damaged: its checksum does not match.',
+      "The downloaded file is damaged: its checksum doesn't match.",
     );
     expect(leftovers(), isEmpty);
   });
@@ -116,7 +116,7 @@ void main() {
       onProgress: (_, _) => downloaded = true,
     );
 
-    expect(file.err().toString(), 'The release has no checksum for $_name.');
+    expect(file.err().toString(), 'This release has no checksum for $_name.');
     expect(downloaded, isFalse);
   });
 
@@ -129,7 +129,7 @@ void main() {
 
     expect(
       file.err().toString(),
-      'The download ended before the whole file arrived.',
+      'The download stopped before the whole file arrived.',
     );
     expect(leftovers(), isEmpty);
   });
@@ -143,7 +143,7 @@ void main() {
 
     expect(
       file.err().toString(),
-      'The update server answered with status 404.',
+      'The update server replied with status 404.',
     );
   });
 

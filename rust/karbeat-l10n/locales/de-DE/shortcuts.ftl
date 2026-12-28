@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = Bereits { $command } zugewiesen.
-shortcuts-support-hint = Verwende Strg, Alt oder Befehl zusammen mit einer Taste, die keine Sondertaste ist, oder drücke Entf oder Rücktaste.
+shortcuts-conflict = Wird schon für { $command } verwendet.
+shortcuts-support-hint = Drücke Strg, Alt oder Befehl zusammen mit einer anderen Taste, oder nur Entf oder Rücktaste.
 
 ## Shortcut categories
 
@@ -18,8 +18,8 @@ shortcuts-category-workspace = Arbeitsbereich
 shortcuts-piano-roll-quantize = Quantisieren
 shortcuts-piano-roll-quantize-start = Notenanfänge quantisieren
 shortcuts-piano-roll-legato = Legato
-shortcuts-piano-roll-humanize = Humanisieren
-shortcuts-piano-roll-chop = Zerhacken
+shortcuts-piano-roll-humanize = Humanize
+shortcuts-piano-roll-chop = Zerteilen
 shortcuts-piano-roll-transpose-up = Einen Halbton höher
 shortcuts-piano-roll-transpose-down = Einen Halbton tiefer
 shortcuts-piano-roll-octave-up = Eine Oktave höher
@@ -46,7 +46,7 @@ shortcuts-track-list-tool-slice = Schneidewerkzeug
 shortcuts-track-list-tool-move = Verschiebewerkzeug
 shortcuts-track-list-tool-range-select = Bereichsauswahl
 shortcuts-track-list-tool-delete = Radiergummi
-shortcuts-track-list-tool-time-rift = Zeitriss-Werkzeug
+shortcuts-track-list-tool-time-rift = Time-Rift-Werkzeug
 shortcuts-track-list-nudge-left = Clips einen Schritt nach links
 shortcuts-track-list-nudge-right = Clips einen Schritt nach rechts
 shortcuts-track-list-copy-clips = Clips kopieren
@@ -59,7 +59,7 @@ shortcuts-track-list-quantize-clip-starts = Clipanfänge quantisieren
 shortcuts-track-list-legato-clips = Clips legato
 shortcuts-track-list-toggle-stretch = Dehnen beim Größenändern ein/aus
 shortcuts-track-list-group-tracks = Spuren gruppieren
-shortcuts-track-list-route-group-to-bus = Gruppenmitglieder an Bus leiten
+shortcuts-track-list-route-group-to-bus = Gruppe an Bus leiten
 shortcuts-track-list-delete-group = Gruppe löschen
 shortcuts-track-list-delete-group-with-tracks = Gruppe und ihre Spuren löschen
 shortcuts-transport-toggle-playback = Wiedergabe/Pause
@@ -91,5 +91,5 @@ shortcuts-navigation-source = Zu Quellen wechseln
 shortcuts-load-failed = Tastenkürzel konnten nicht geladen werden
 shortcuts-reset-conflicts-failed = Kollidierende Tastenkürzel konnten nicht zurückgesetzt werden
 shortcuts-reset-title = Tastenkürzel zurückgesetzt
-shortcuts-reset-message = Die gespeicherten Tastenkürzel enthielten einen Konflikt und wurden auf die Standardwerte zurückgesetzt.
+shortcuts-reset-message = Einige Tastenkürzel waren doppelt belegt, deshalb gelten wieder die Standards.
 shortcuts-save-failed = Tastenkürzel konnten nicht gespeichert werden

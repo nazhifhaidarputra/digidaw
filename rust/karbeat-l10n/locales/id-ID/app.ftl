@@ -1,76 +1,76 @@
 ## Startup
 
-app-settings-reset-title = Pengaturan diatur ulang
-app-settings-reset-message = Pengaturan di { $file } tidak dapat dibaca ({ $reason }). Nilai bawaan dipakai; file lama disimpan sebagai { $backup }.
+app-settings-reset-title = Pengaturan kembali ke awal
+app-settings-reset-message = Pengaturan di { $file } tidak bisa dibaca ({ $reason }), jadi kami memakai nilai bawaan. File lamanya masih tersimpan sebagai { $backup }.
 
 ## Crash recovery
 
-app-crash-recovery-unavailable = Pemulihan crash tidak tersedia
-app-crash-discard-failed = Tidak dapat membuang proyek yang dipulihkan
-app-crash-report-export-failed = Tidak dapat mengekspor laporan
-app-crash-report-saved = Laporan disimpan
-app-crash-report-exported = Laporan crash diekspor ke { $path }
-app-crash-report-exported-with-log = Laporan crash diekspor ke { $path }, beserta log-nya di { $log }
-app-crash-reports-delete-failed = Tidak dapat menghapus laporan crash
+app-crash-recovery-unavailable = Pemulihan setelah crash tidak tersedia
+app-crash-discard-failed = Gagal membuang proyek yang dipulihkan
+app-crash-report-export-failed = Gagal mengekspor laporan
+app-crash-report-saved = Laporan tersimpan
+app-crash-report-exported = Laporan crash tersimpan di { $path }
+app-crash-report-exported-with-log = Laporan crash tersimpan di { $path }, dan log-nya di { $log }
+app-crash-reports-delete-failed = Gagal menghapus laporan crash
 
 ## Timeline
 
-app-timeline-loop-set-failed = Tidak dapat mengatur wilayah loop
-app-timeline-loop-clear-failed = Tidak dapat menghapus wilayah loop
-app-timeline-punch-set-failed = Tidak dapat mengatur wilayah punch
-app-timeline-punch-clear-failed = Tidak dapat menghapus wilayah punch
-app-timeline-rift-failed = Tidak dapat membuka celah waktu
-app-timeline-cue-add-failed = Tidak dapat menambah penanda cue
-app-timeline-cue-remove-failed = Tidak dapat menghapus penanda cue
-app-timeline-cue-edit-failed = Tidak dapat menyunting penanda cue
-app-timeline-bounce-failed = Tidak dapat me-render wilayah loop
-app-timeline-bounced-title = Di-render ke sumber baru
-app-timeline-bounced-message = Wilayah loop sekarang ada di daftar sumber.
+app-timeline-loop-set-failed = Gagal mengatur area loop
+app-timeline-loop-clear-failed = Gagal menghapus area loop
+app-timeline-punch-set-failed = Gagal mengatur area punch
+app-timeline-punch-clear-failed = Gagal menghapus area punch
+app-timeline-rift-failed = Gagal membuka Time Rift
+app-timeline-cue-add-failed = Gagal menambah penanda cue
+app-timeline-cue-remove-failed = Gagal menghapus penanda cue
+app-timeline-cue-edit-failed = Gagal mengedit penanda cue
+app-timeline-bounce-failed = Gagal me-render area loop
+app-timeline-bounced-title = Sudah di-render ke sumber baru
+app-timeline-bounced-message = Hasil render area loop ada di daftar sumber.
 
 ## Background work
 
 app-job-cancelled = Tugas latar belakang { $id } dibatalkan.
-app-job-failed = Tugas latar belakang gagal
-app-blocking-timeout-title = Operasi melewati batas waktu
-app-blocking-timeout-message = “{ $task }” tidak selesai dalam { $seconds } detik dan dilepas; tugas ini tetap berjalan di latar belakang.
-app-blocking-cancelled = “{ $task }” dibatalkan sebelum dimulai.
-app-blocking-failed = Operasi gagal
+app-job-failed = Ada tugas latar belakang yang gagal
+app-blocking-timeout-title = Prosesnya agak lama
+app-blocking-timeout-message = “{ $task }” belum selesai setelah { $seconds } detik. Prosesnya tetap berjalan di latar belakang, jadi Anda bisa lanjut bekerja.
+app-blocking-cancelled = “{ $task }” dibatalkan sebelum sempat dimulai.
+app-blocking-failed = Terjadi kesalahan
 
 ## Recording
 
-app-recording-arm-failed = Tidak dapat menyiapkan trek untuk merekam
-app-recording-input-on-title = Masukan audio menyala
-app-recording-input-on-message = Masukan audio tadinya mati, jadi dinyalakan. Ubah perangkat masukan di Pengaturan.
-app-recording-nothing-title = Tidak ada yang direkam
-app-recording-nothing-message = Pilih trek audio atau MIDI untuk merekam.
-app-recording-past-punch-message = Pemutaran dimulai setelah punch out. Pindahkan playhead ke sebelumnya, atau matikan punch in/out.
-app-punch-no-region-title = Tidak ada wilayah punch
-app-punch-no-region-message = Klik kanan penggaris linimasa untuk mengatur tempat rekaman mulai dan berhenti.
-app-recording-save-failed = Tidak dapat menyimpan rekaman
-app-recordings-save-failed = Tidak dapat menyimpan rekaman-rekaman
+app-recording-arm-failed = Gagal menyiapkan trek untuk rekaman
+app-recording-input-on-title = Input audio aktif
+app-recording-input-on-message = Input audio tadi mati, jadi kami nyalakan. Perangkatnya bisa diganti di Pengaturan.
+app-recording-nothing-title = Belum ada yang bisa direkam
+app-recording-nothing-message = Pilih dulu trek audio atau MIDI yang mau direkam.
+app-recording-past-punch-message = Pemutaran dimulai setelah titik punch out. Mundurkan playhead ke sebelum titik itu, atau matikan punch in/out.
+app-punch-no-region-title = Area punch belum ada
+app-punch-no-region-message = Klik kanan penggaris timeline untuk menentukan titik punch in dan punch out.
+app-recording-save-failed = Gagal menyimpan rekaman
+app-recordings-save-failed = Gagal menyimpan hasil rekaman
 
 ## Project
 
-app-project-recover-failed = Tidak dapat memulihkan proyek
-app-project-audio-load-failed = Tidak dapat memuat audio
-app-project-source-delete-failed = Tidak dapat menghapus sumber audio
-app-project-source-replace-failed = Tidak dapat mengganti sumber audio
-app-project-pattern-delete-failed = Tidak dapat menghapus pola
-app-project-midi-import-failed = Tidak dapat mengimpor file MIDI
-app-project-info-update-failed = Tidak dapat memperbarui informasi proyek
-app-project-undo-failed = Tidak dapat mengurungkan
-app-project-redo-failed = Tidak dapat mengulangi
-app-project-refresh-failed = { $action }: gagal menyegarkan proyek
-app-project-instrument-rename-failed = Tidak dapat mengganti nama instrumen
-app-project-trim-failed = Tidak dapat memangkas audio
-app-project-envelope-edit-failed = Tidak dapat menyunting envelope waveform
-app-project-saved-title = Proyek disimpan
-app-project-saved-message = Proyek berhasil disimpan ke { $path }
+app-project-recover-failed = Gagal memulihkan proyek
+app-project-audio-load-failed = Gagal memuat audio
+app-project-source-delete-failed = Gagal menghapus sumber audio
+app-project-source-replace-failed = Gagal mengganti sumber audio
+app-project-pattern-delete-failed = Gagal menghapus pattern
+app-project-midi-import-failed = Gagal mengimpor file MIDI
+app-project-info-update-failed = Gagal memperbarui informasi proyek
+app-project-undo-failed = Gagal mengurungkan
+app-project-redo-failed = Gagal mengulangi
+app-project-refresh-failed = { $action }: proyek gagal dimuat ulang
+app-project-instrument-rename-failed = Gagal mengganti nama instrumen
+app-project-trim-failed = Gagal memangkas audio
+app-project-envelope-edit-failed = Gagal mengedit envelope waveform
+app-project-saved-title = Proyek tersimpan
+app-project-saved-message = Proyek Anda tersimpan di { $path }
 
 ## Automation targets
 
-app-automation-missing-effect = Efek hilang
-app-automation-missing-instrument = Instrumen hilang
+app-automation-missing-effect = Efek tidak ditemukan
+app-automation-missing-instrument = Instrumen tidak ditemukan
 app-automation-track = Trek
 app-automation-bus = Bus
 app-automation-master = Master
@@ -79,13 +79,13 @@ app-automation-other-group = Lainnya
 
 ## Tracks
 
-app-tracks-input-change-failed = Tidak dapat mengubah masukan trek
-app-tracks-samples-audio-only = Sampel audio hanya bisa dijatuhkan ke trek audio
+app-tracks-input-change-failed = Gagal mengubah input trek
+app-tracks-samples-audio-only = Sampel audio hanya bisa ditaruh di trek audio
 app-tracks-move-type-mismatch = Klip { $source ->
     [audio] audio
     [midi] MIDI
    *[automation] otomasi
-} tidak dapat dipindahkan ke trek { $target ->
+} tidak bisa dipindahkan ke trek { $target ->
     [audio] audio
     [midi] MIDI
    *[automation] otomasi
@@ -93,21 +93,21 @@ app-tracks-move-type-mismatch = Klip { $source ->
 
 ## Mixer channel templates
 
-app-mixer-template-save-failed = Tidak dapat menyimpan templat kanal
-app-mixer-template-saved = Templat kanal disimpan ke { $path }
-app-mixer-template-load-failed = Tidak dapat memuat templat kanal
-app-mixer-template-loaded = Templat kanal dimuat
-app-mixer-template-skipped = Plugin yang tidak tersedia dilewati: { $plugins }
-app-track-clone-failed = Tidak dapat mengkloning trek
-app-track-cloned = Trek dikloning
-app-track-clone-skipped = Plugin yang tidak tersedia dilewati: { $plugins }
+app-mixer-template-save-failed = Gagal menyimpan template channel
+app-mixer-template-saved = Template channel disimpan ke { $path }
+app-mixer-template-load-failed = Gagal memuat template channel
+app-mixer-template-loaded = Template channel dimuat
+app-mixer-template-skipped = Beberapa plugin tidak tersedia, jadi dilewati: { $plugins }
+app-track-clone-failed = Gagal menduplikasi trek
+app-track-cloned = Trek diduplikasi
+app-track-clone-skipped = Beberapa plugin tidak tersedia, jadi dilewati: { $plugins }
 
 ## Menu bar
 
 app-menu-project = Proyek
 app-menu-new-project = Proyek baru
 app-menu-open-project = Buka proyek
-app-menu-open-recent = Buka terbaru
+app-menu-open-recent = Buka yang terbaru
 app-menu-save-project = Simpan Proyek
 app-menu-save-as = Simpan Sebagai...
 app-menu-import = Impor…
@@ -116,7 +116,7 @@ app-menu-import-midi = Impor MIDI
 app-menu-export-project = Ekspor Proyek
 app-menu-settings = Pengaturan
 app-menu-quit = Keluar dari { -app-name }
-app-menu-edit = Sunting
+app-menu-edit = Edit
 app-menu-undo = Urungkan
 app-menu-redo = Ulangi
 app-menu-view = Tampilan
@@ -125,32 +125,32 @@ app-menu-zoom-out = Perkecil
 
 ## Updates
 
-app-update-available = Pembaruan Baru { $version }
+app-update-available = Pembaruan { $version }
 app-update-downloading = Mengunduh pembaruan… { $percent }%
 app-update-installing = Memasang pembaruan…
-app-update-ready = Mulai ulang untuk memperbarui
+app-update-ready = Buka ulang untuk memperbarui
 app-update-notification-title = Pembaruan tersedia
-app-update-notification-message = { -app-name } { $version } sudah tersedia. Klik "Pembaruan Baru" di bagian atas untuk memasangnya.
+app-update-notification-message = { -app-name } { $version } sudah tersedia. Klik "Pembaruan" di bagian atas untuk memasangnya.
 app-update-dialog-title = Perbarui ke { $version }?
-app-update-dialog-message = { -app-name } { $version } sudah tersedia; salinan ini versi { $current }. Pembaruan akan diunduh dan dipasang, lalu { -app-name } dimulai ulang.
+app-update-dialog-message = { -app-name } { $version } sudah tersedia, sedangkan versi Anda sekarang { $current }. Pembaruan akan diunduh dan dipasang, lalu { -app-name } dibuka ulang.
 app-update-dialog-install = Unduh dan pasang
 app-update-dialog-later = Nanti
 app-update-dialog-release-page = Halaman rilis
-app-update-dialog-installing = Memasang pembaruan. Sistem mungkin meminta kata sandi Anda.
-app-update-dialog-ready = { -app-name } { $version } sudah siap. Mulai ulang sekarang untuk menyelesaikan pembaruan.
-app-update-dialog-restart = Mulai ulang sekarang
+app-update-dialog-installing = Sedang memasang pembaruan. Sistem mungkin akan meminta kata sandi Anda.
+app-update-dialog-ready = { -app-name } { $version } sudah siap. Buka ulang aplikasinya untuk menyelesaikan pembaruan.
+app-update-dialog-restart = Buka ulang sekarang
 app-update-dialog-failed = Pembaruan gagal: { $reason }
-app-update-dialog-unsupported = Salinan { -app-name } ini dipasang sebagai "{ $package }" dan tidak dapat memperbarui dirinya sendiri. Perbarui dengan cara yang sama seperti saat memasangnya, atau unduh { $version } dari halaman rilis.
-app-update-error-status = Server pembaruan menjawab dengan status { $status }.
-app-update-error-response = Server pembaruan mengirim respons yang tidak dapat dibaca.
-app-update-error-no-package = Rilis ini tidak memiliki paket "{ $package }".
-app-update-error-no-checksum = Rilis ini tidak memiliki checksum untuk { $file }.
-app-update-error-checksum = Berkas yang diunduh rusak: checksum-nya tidak cocok.
-app-update-error-download-size = Unduhan berhenti sebelum seluruh berkas diterima.
-app-update-error-install = Pemasang berhenti dengan kode keluar { $code }.
+app-update-dialog-unsupported = { -app-name } ini dipasang lewat "{ $package }", jadi tidak bisa memperbarui sendiri. Perbarui dengan cara yang sama seperti saat memasangnya, atau unduh { $version } dari halaman rilis.
+app-update-error-status = Server pembaruan membalas dengan status { $status }.
+app-update-error-response = Balasan dari server pembaruan tidak bisa dibaca.
+app-update-error-no-package = Rilis ini tidak punya paket "{ $package }".
+app-update-error-no-checksum = Rilis ini tidak punya checksum untuk { $file }.
+app-update-error-checksum = File yang diunduh rusak karena checksum-nya tidak cocok.
+app-update-error-download-size = Unduhan terhenti sebelum filenya lengkap.
+app-update-error-install = Penginstal berhenti dengan kode { $code }.
 app-update-error-cancelled = Unduhan dibatalkan.
-app-update-error-not-ready = Pembaruan belum dipasang.
-app-update-error-restart = Tidak dapat memulai versi baru: { $reason }
-app-tracks-group-edit-failed = Tidak dapat mengubah grup trek
-app-tracks-clone-other-lanes-title = Klip tetap di treknya sendiri
-app-tracks-clone-other-lanes = Klip ini disalin dari beberapa trek, jadi hanya dapat ditempel ke trek yang sama. Klik salah satunya lalu tempel lagi.
+app-update-error-not-ready = Pembaruan belum terpasang.
+app-update-error-restart = Gagal membuka versi baru: { $reason }
+app-tracks-group-edit-failed = Gagal mengubah grup trek
+app-tracks-clone-other-lanes-title = Klip tetap di treknya masing-masing
+app-tracks-clone-other-lanes = Klip ini disalin dari beberapa trek, jadi hanya bisa ditempel ke trek-trek yang sama. Klik salah satu treknya, lalu tempel lagi.

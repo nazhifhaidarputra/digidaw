@@ -16,10 +16,10 @@ source-midi-imported-with-tempo = Hinzugefügt: { $tracks ->
 } mit { $notes ->
     [one] 1 Note
    *[other] { $notes } Noten
-}. Die Datei hat { $bpm } BPM; das Projekt-Tempo bleibt unverändert.
+}. Die Datei hat { $bpm } BPM, dein Projekttempo bleibt, wie es ist.
 source-rename = { $plugin } umbenennen
 source-instrument-name = Instrumentname
-source-empty-shows = Leer zeigt { $plugin }
+source-empty-shows = Wenn leer, wird { $plugin } angezeigt
 source-rename-pattern = Pattern umbenennen
 source-new-pattern-name = Neuer Pattern-Name
 source-delete-audio-source = Audioquelle löschen?
@@ -39,35 +39,35 @@ source-points = Punkte { $count }
 source-audio-edit = Audiobearbeitung
 source-pitch = Tonhöhe
 source-fine = Fein
-source-keep-the-voice-character-when = Stimmcharakter beim Verschieben der Tonhöhe erhalten
+source-keep-the-voice-character-when = Stimmen auch bei geänderter Tonhöhe natürlich halten
 source-tempo = Tempo
 source-detect-tempo = Tempo erkennen
-source-tempo-range-hint = Wähle den BPM-Bereich für die Suche.
+source-tempo-range-hint = In welchem BPM-Bereich soll gesucht werden?
 source-set-tempo = Tempo festlegen
-source-set-tempo-hint = Gib das Tempo ein, in dem die Aufnahme entstand. Es ersetzt das erkannte Tempo und die Beats.
-source-tempo-invalid = Gib ein Tempo von 20 bis 400 BPM ein
+source-set-tempo-hint = Gib das Tempo der Aufnahme ein. Es ersetzt das erkannte Tempo und die erkannten Schläge.
+source-tempo-invalid = Gib ein Tempo zwischen 20 und 400 BPM ein
 source-replace-audio = Audio ersetzen
 source-fit-to-tempo = An Tempo anpassen
 source-beat-by-beat = Schlag für Schlag
-source-put-in-timeline = In Zeitleiste platzieren
+source-put-in-timeline = In die Timeline einfügen
 source-format-value = { $rate } Hz / { $channels } Kan.
 source-duration = Dauer
 source-duration-value = { $seconds } s
-source-path = Pfad
+source-path = Speicherort
 source-trim-start = Anfang trimmen
 source-trim-end = Ende trimmen
 source-plays-seconds = Spielt { $seconds } s
-source-mode-resampled = Neu abgetastet
-source-mode-stretch = Gedehnt
-source-mode-default-hint = Spielt in eigener Geschwindigkeit
-source-mode-resampled-hint = Folgt dem Tempo, die Tonhöhe ändert sich mit
-source-mode-stretch-hint = Folgt dem Tempo, behält die Tonhöhe
+source-mode-resampled = Resampling
+source-mode-stretch = Stretch
+source-mode-default-hint = Spielt im eigenen Tempo
+source-mode-resampled-hint = Folgt dem Tempo, die Tonhöhe ändert sich
+source-mode-stretch-hint = Folgt dem Tempo, die Tonhöhe bleibt
 source-normalize = Normalisieren
 source-invert = Phase umkehren
 source-reverse = Rückwärts
 source-realtime = Echtzeit
-source-realtime-on-hint = Tonhöhe und Tempo laufen über einen Echtzeit-Stretcher; ausschalten, um sie offline in voller Qualität zu rendern
-source-realtime-off-hint = Tonhöhe und Tempo werden offline gerendert; einschalten, um sie stattdessen während der Wiedergabe zu dehnen
+source-realtime-on-hint = Tonhöhe und Tempo werden beim Abspielen angepasst. Schalte es aus, um sie vorab in bester Qualität zu rendern.
+source-realtime-off-hint = Tonhöhe und Tempo werden vorab in bester Qualität gerendert. Schalte es ein, um sie beim Abspielen anzupassen.
 source-formants = Formanten
 source-tempo-detected = { $bpm } BPM · { $steady } % stabil
 source-tempo-set = { $bpm } BPM
@@ -76,26 +76,26 @@ source-rendering = Wird gerendert…
 source-fitted-beats = Schlag für Schlag angepasst
 source-fitted-tempo = An Projekttempo angepasst
 source-follows-tempo-live = Folgt dem Projekttempo in Echtzeit
-source-warp-needs-tempo = Zuerst das Tempo erkennen
-source-warp-needs-offline = Schlag für Schlag erfordert Offline-Dehnung
-source-warp-hint = Schlag für Schlag dehnen, damit jeder Schlag auf dem Raster liegt
+source-warp-needs-tempo = Erkenne zuerst das Tempo
+source-warp-needs-offline = Schalte Echtzeit aus, um Schlag für Schlag anzupassen
+source-warp-hint = Dehnt das Audio so, dass jeder Schlag auf dem Raster liegt
 source-delete-clip-count = { $count ->
-    [0] Kein Clip in der Zeitleiste verwendet sie.
-    [one] 1 Clip, der sie abspielt, wird aus der Zeitleiste entfernt.
-   *[other] { $count } Clips, die sie abspielen, werden aus der Zeitleiste entfernt.
+    [0] In der Timeline wird das nirgends verwendet.
+    [one] 1 Clip, der das verwendet, verschwindet auch aus der Timeline.
+   *[other] { $count } Clips, die das verwenden, verschwinden auch aus der Timeline.
 }
 source-delete-removed = „{ $name }“ wird aus dem Projekt entfernt. { $clips }
-source-delete-audio-kept = Die Audiodatei auf dem Datenträger wird nicht gelöscht, und du kannst das rückgängig machen.
+source-delete-audio-kept = Die Audiodatei selbst bleibt erhalten, und du kannst das rückgängig machen.
 source-delete-undo = Du kannst das rückgängig machen.
 source-instruments-generators = Instrumente / Generatoren
 source-instruments = Instrumente
-source-no-instruments = Keine Instrumente.
+source-no-instruments = Noch keine Instrumente.
 source-audio-clips = Audioclips
-source-no-audio-files = Keine Audiodateien.
+source-no-audio-files = Noch keine Audiodateien.
 source-audio-subtitle = ID: { $id } | { $rate } Hz
-source-audio-load-failed = Fehler beim Laden der Audioquellen: { $error }
+source-audio-load-failed = Audioquellen konnten nicht geladen werden: { $error }
 source-patterns = Patterns
-source-no-patterns = Keine Patterns.
+source-no-patterns = Noch keine Patterns.
 source-pattern-subtitle = ID: { $id } | { $name }
 source-choose-audio = Audiodatei auswählen
 source-choose-midi = MIDI-Datei auswählen

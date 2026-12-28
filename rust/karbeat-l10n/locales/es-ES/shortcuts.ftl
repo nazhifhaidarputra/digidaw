@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = Ya está asignado a { $command }.
-shortcuts-support-hint = Usa Ctrl, Alt o Comando con una tecla que no sea modificadora, o pulsa Supr o Retroceso.
+shortcuts-conflict = Ya lo usa { $command }.
+shortcuts-support-hint = Pulsa Ctrl, Alt o Comando con otra tecla, o solo Supr o Retroceso.
 
 ## Shortcut categories
 
@@ -46,7 +46,7 @@ shortcuts-track-list-tool-slice = Herramienta Cortar
 shortcuts-track-list-tool-move = Herramienta Mover
 shortcuts-track-list-tool-range-select = Herramienta Seleccionar rango
 shortcuts-track-list-tool-delete = Herramienta Borrar
-shortcuts-track-list-tool-time-rift = Herramienta Grieta temporal
+shortcuts-track-list-tool-time-rift = Herramienta Time Rift
 shortcuts-track-list-nudge-left = Mover clips un paso a la izquierda
 shortcuts-track-list-nudge-right = Mover clips un paso a la derecha
 shortcuts-track-list-copy-clips = Copiar clips
@@ -59,7 +59,7 @@ shortcuts-track-list-quantize-clip-starts = Cuantizar inicios de clips
 shortcuts-track-list-legato-clips = Clips en legato
 shortcuts-track-list-toggle-stretch = Activar/desactivar estirar al redimensionar
 shortcuts-track-list-group-tracks = Agrupar pistas
-shortcuts-track-list-route-group-to-bus = Enviar miembros del grupo a un bus
+shortcuts-track-list-route-group-to-bus = Enviar el grupo a un bus
 shortcuts-track-list-delete-group = Eliminar grupo
 shortcuts-track-list-delete-group-with-tracks = Eliminar grupo y sus pistas
 shortcuts-transport-toggle-playback = Reproducir/Pausa
@@ -91,5 +91,5 @@ shortcuts-navigation-source = Ir a Fuentes
 shortcuts-load-failed = No se han podido cargar los atajos
 shortcuts-reset-conflicts-failed = No se han podido restablecer los atajos en conflicto
 shortcuts-reset-title = Atajos restablecidos
-shortcuts-reset-message = Los atajos guardados tenían un conflicto y se han restablecido a los predeterminados.
+shortcuts-reset-message = Había atajos repetidos, así que los hemos restablecido todos.
 shortcuts-save-failed = No se han podido guardar los atajos

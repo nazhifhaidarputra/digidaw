@@ -281,7 +281,7 @@ void main() {
       await _notifier(rig).install();
 
       expect(_state(rig).phase, UpdatePhase.failed);
-      expect(_state(rig).error, 'The release has no "archive" package.');
+      expect(_state(rig).error, 'This release has no "archive" package.');
       expect(rig.service.downloads, isEmpty);
     });
 
@@ -298,7 +298,7 @@ void main() {
       await _notifier(rig).install();
 
       expect(_state(rig).phase, UpdatePhase.failed);
-      expect(_state(rig).error, 'The release has no checksum for $_archive.');
+      expect(_state(rig).error, 'This release has no checksum for $_archive.');
       expect(rig.service.downloads, isEmpty);
     });
 
@@ -344,7 +344,7 @@ void main() {
 
       final restarted = await _notifier(rig).startRestart();
 
-      expect(restarted.err().toString(), 'The update is not installed yet.');
+      expect(restarted.err().toString(), "The update isn't installed yet.");
       expect(rig.service.restarts, isEmpty);
     });
   });

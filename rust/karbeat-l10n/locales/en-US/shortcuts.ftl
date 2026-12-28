@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = Already assigned to { $command }.
-shortcuts-support-hint = Use Ctrl, Alt, or Command with a non-modifier key, or press Delete or Backspace.
+shortcuts-conflict = { $command } already uses this shortcut.
+shortcuts-support-hint = Press Ctrl, Alt, or Command together with another key, or just Delete or Backspace.
 
 ## Shortcut categories
 

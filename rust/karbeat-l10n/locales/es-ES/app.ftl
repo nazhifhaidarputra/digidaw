@@ -1,7 +1,7 @@
 ## Startup
 
 app-settings-reset-title = Ajustes restablecidos
-app-settings-reset-message = No se han podido leer los ajustes de { $file } ({ $reason }). Se usan los valores predeterminados; el archivo anterior se ha conservado como { $backup }.
+app-settings-reset-message = No se han podido leer los ajustes de { $file } ({ $reason }), así que hemos vuelto a los predeterminados. El archivo anterior sigue guardado como { $backup }.
 
 ## Crash recovery
 
@@ -19,33 +19,33 @@ app-timeline-loop-set-failed = No se ha podido establecer la región de bucle
 app-timeline-loop-clear-failed = No se ha podido borrar la región de bucle
 app-timeline-punch-set-failed = No se ha podido establecer la región de punch
 app-timeline-punch-clear-failed = No se ha podido borrar la región de punch
-app-timeline-rift-failed = No se ha podido abrir la grieta temporal
+app-timeline-rift-failed = No se ha podido abrir Time Rift
 app-timeline-cue-add-failed = No se ha podido añadir el marcador
 app-timeline-cue-remove-failed = No se ha podido quitar el marcador
 app-timeline-cue-edit-failed = No se ha podido editar el marcador
 app-timeline-bounce-failed = No se ha podido renderizar la región de bucle
-app-timeline-bounced-title = Renderizado en una nueva fuente
-app-timeline-bounced-message = La región de bucle está ahora en la lista de fuentes.
+app-timeline-bounced-title = Bucle renderizado
+app-timeline-bounced-message = Ya tienes la región de bucle en la lista de fuentes.
 
 ## Background work
 
 app-job-cancelled = Se ha cancelado la tarea en segundo plano { $id }.
 app-job-failed = Ha fallado una tarea en segundo plano
-app-blocking-timeout-title = La operación ha superado el tiempo de espera
-app-blocking-timeout-message = «{ $task }» no ha terminado en { $seconds } s y se ha liberado; sigue ejecutándose en segundo plano.
+app-blocking-timeout-title = Está tardando más de lo previsto
+app-blocking-timeout-message = «{ $task }» no ha terminado en { $seconds } s y sigue en segundo plano. Mientras tanto, puedes seguir trabajando.
 app-blocking-cancelled = «{ $task }» se ha cancelado antes de empezar.
-app-blocking-failed = Ha fallado la operación
+app-blocking-failed = Algo ha salido mal
 
 ## Recording
 
 app-recording-arm-failed = No se ha podido armar la pista
 app-recording-input-on-title = Entrada de audio activada
-app-recording-input-on-message = La entrada de audio estaba desactivada, así que se ha activado. Cambia el dispositivo de entrada en Ajustes.
-app-recording-nothing-title = No hay nada que grabar
-app-recording-nothing-message = Selecciona una pista de audio o MIDI en la que grabar.
-app-recording-past-punch-message = La reproducción empezó después del punch out. Mueve el cabezal antes de ese punto o desactiva el punch in/out.
-app-punch-no-region-title = No hay región de punch
-app-punch-no-region-message = Haz clic derecho en la regla de la línea de tiempo para marcar dónde empieza y termina la grabación.
+app-recording-input-on-message = La entrada de audio estaba desactivada, así que la hemos activado. Puedes cambiar de dispositivo en Ajustes.
+app-recording-nothing-title = No hay ninguna pista que grabar
+app-recording-nothing-message = Selecciona primero una pista de audio o MIDI.
+app-recording-past-punch-message = La reproducción ha empezado después del punch out. Lleva el cabezal a un punto anterior o desactiva el punch in/out.
+app-punch-no-region-title = Aún no hay región de punch
+app-punch-no-region-message = Haz clic derecho en la regla de la línea de tiempo para colocar el punch in y el punch out.
 app-recording-save-failed = No se ha podido guardar la grabación
 app-recordings-save-failed = No se han podido guardar las grabaciones
 
@@ -80,7 +80,7 @@ app-automation-other-group = Otros
 ## Tracks
 
 app-tracks-input-change-failed = No se ha podido cambiar la entrada de la pista
-app-tracks-samples-audio-only = Las muestras de audio solo se pueden soltar en pistas de audio
+app-tracks-samples-audio-only = Los samples solo se pueden soltar en pistas de audio
 app-tracks-move-type-mismatch = No se { $count ->
     [one] puede mover un clip
    *[other] pueden mover clips
@@ -100,10 +100,10 @@ app-mixer-template-save-failed = No se ha podido guardar la plantilla de canal
 app-mixer-template-saved = Plantilla de canal guardada en { $path }
 app-mixer-template-load-failed = No se ha podido cargar la plantilla de canal
 app-mixer-template-loaded = Plantilla de canal cargada
-app-mixer-template-skipped = Plugins no disponibles omitidos: { $plugins }
-app-track-clone-failed = No se ha podido clonar la pista
-app-track-cloned = Pista clonada
-app-track-clone-skipped = Plugins no disponibles omitidos: { $plugins }
+app-mixer-template-skipped = Algunos plugins no están disponibles y se han omitido: { $plugins }
+app-track-clone-failed = No se ha podido duplicar la pista
+app-track-cloned = Pista duplicada
+app-track-clone-skipped = Algunos plugins no están disponibles y se han omitido: { $plugins }
 
 ## Menu bar
 
@@ -133,27 +133,27 @@ app-update-downloading = Descargando actualización… { $percent } %
 app-update-installing = Instalando actualización…
 app-update-ready = Reiniciar para actualizar
 app-update-notification-title = Actualización disponible
-app-update-notification-message = { -app-name } { $version } está disponible. Haz clic en «Nueva actualización» arriba para instalarla.
+app-update-notification-message = Ya está aquí { -app-name } { $version }. Haz clic en «Nueva actualización», arriba, para instalarla.
 app-update-dialog-title = ¿Actualizar a { $version }?
-app-update-dialog-message = { -app-name } { $version } está disponible; esta copia es la versión { $current }. La actualización se descarga e instala y después { -app-name } se reinicia.
+app-update-dialog-message = Ya está disponible { -app-name } { $version }; ahora usas la { $current }. Cuando la actualización se descargue e instale, { -app-name } se reiniciará.
 app-update-dialog-install = Descargar e instalar
 app-update-dialog-later = Más tarde
 app-update-dialog-release-page = Página de la versión
-app-update-dialog-installing = Instalando la actualización. Es posible que el sistema te pida la contraseña.
-app-update-dialog-ready = { -app-name } { $version } está lista. Reinicia ahora para terminar la actualización.
+app-update-dialog-installing = Instalando la actualización. Puede que el sistema te pida la contraseña.
+app-update-dialog-ready = { -app-name } { $version } está listo. Reinicia para completar la actualización.
 app-update-dialog-restart = Reiniciar ahora
-app-update-dialog-failed = La actualización ha fallado: { $reason }
-app-update-dialog-unsupported = Esta copia de { -app-name } se instaló como «{ $package }» y no puede actualizarse sola. Actualízala del mismo modo en que la instalaste o descarga { $version } desde la página de la versión.
-app-update-error-status = El servidor de actualizaciones respondió con el estado { $status }.
-app-update-error-response = El servidor de actualizaciones envió una respuesta que no se pudo leer.
-app-update-error-no-package = La versión no tiene un paquete «{ $package }».
-app-update-error-no-checksum = La versión no tiene suma de comprobación para { $file }.
-app-update-error-checksum = El archivo descargado está dañado: su suma de comprobación no coincide.
-app-update-error-download-size = La descarga terminó antes de recibir el archivo completo.
-app-update-error-install = El instalador se detuvo con el código de salida { $code }.
-app-update-error-cancelled = Se canceló la descarga.
+app-update-dialog-failed = No se ha podido actualizar: { $reason }
+app-update-dialog-unsupported = Este { -app-name } se instaló con «{ $package }» y no puede actualizarse solo. Actualízalo igual que lo instalaste o descarga { $version } desde la página de la versión.
+app-update-error-status = El servidor de actualizaciones ha respondido con el estado { $status }.
+app-update-error-response = No se ha podido leer la respuesta del servidor de actualizaciones.
+app-update-error-no-package = Esta versión no tiene paquete «{ $package }».
+app-update-error-no-checksum = Esta versión no incluye la suma de comprobación de { $file }.
+app-update-error-checksum = La suma de comprobación no coincide: el archivo descargado está dañado.
+app-update-error-download-size = La descarga se ha cortado antes de terminar.
+app-update-error-install = El instalador se ha detenido con el código { $code }.
+app-update-error-cancelled = Has cancelado la descarga.
 app-update-error-not-ready = La actualización aún no está instalada.
-app-update-error-restart = No se pudo iniciar la nueva versión: { $reason }
-app-tracks-group-edit-failed = No se pudo cambiar el grupo de pistas
-app-tracks-clone-other-lanes-title = Los clips se quedan en sus propias pistas
-app-tracks-clone-other-lanes = Estos clips se copiaron de varias pistas, así que solo se pueden pegar en esas mismas pistas. Haz clic en una de ellas y pega de nuevo.
+app-update-error-restart = No se ha podido iniciar la nueva versión: { $reason }
+app-tracks-group-edit-failed = No se ha podido cambiar el grupo de pistas
+app-tracks-clone-other-lanes-title = Estos clips solo van en sus pistas
+app-tracks-clone-other-lanes = Has copiado estos clips de varias pistas, así que solo se pueden pegar en esas mismas pistas. Haz clic en una de ellas y vuelve a pegar.

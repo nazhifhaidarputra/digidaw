@@ -2,7 +2,7 @@ piano-roll-notes-action-failed = { $action ->
     [quantize] Kan noten niet kwantiseren
     [legato] Kan geen legato op noten toepassen
     [humanize] Kan noten niet humaniseren
-    [chop] Kan noten niet hakken
+    [chop] Kan noten niet opdelen
     [slice] Kan de noot niet snijden
     [transpose] Kan noten niet transponeren
     [stretch] Kan noten niet rekken
@@ -16,20 +16,20 @@ piano-roll-transport-failed = { $action ->
     [play] Kan het patroon niet afspelen
     [stop] Kan het patroon niet stoppen
     [seek] Kan de afspeelkop van het patroon niet verplaatsen
-   *[loop] Kan het lusgebied niet instellen
+   *[loop] Kan het loopgebied niet instellen
 }
-piano-roll-this-pattern-has-no-notes = Dit patroon heeft geen noten.
+piano-roll-this-pattern-has-no-notes = Dit patroon heeft nog geen noten.
 piano-roll-velocity = Velocity
 piano-roll-pitch = Toonhoogte
 piano-roll-pan = Panning
-piano-roll-pattern-loop = Patroonlus
-piano-roll-clear-loop-region = Lusgebied wissen
+piano-roll-pattern-loop = Patroonloop
+piano-roll-clear-loop-region = Loopgebied wissen
 piano-roll-select-region-tool = Gebiedselectie
 piano-roll-quantize = Kwantiseren
 piano-roll-quantize-start-times = Begintijden kwantiseren
 piano-roll-legato = Legato
 piano-roll-humanize = Humaniseren
-piano-roll-chop-into-steps = In stappen hakken
+piano-roll-chop-into-steps = In stappen opdelen
 piano-roll-stretch = Rekken
 piano-roll-longer-1-25 = Langer 1,25×
 piano-roll-longer-1-5 = Langer 1,5×
@@ -54,10 +54,10 @@ piano-roll-note-parameters = Nootparameters
 piano-roll-stop-and-rewind = Stoppen en terugspoelen
 piano-roll-switch-pattern = Ander patroon
 piano-roll-grab-alt-1 = Pakken (Alt+1)
-piano-roll-draw-stamps-the-last-selection = Tekenen: stempelt de laatste selectie (Alt+2)
+piano-roll-draw-stamps-the-last-selection = Tekenen: plaatst de laatste selectie (Alt+2)
 piano-roll-delete-alt-3 = Verwijderen (Alt+3)
 piano-roll-select-alt-4 = Selecteren (Alt+4)
-piano-roll-select-region-drag-the-ruler = Gebied selecteren: sleep over de liniaal voor een lus (Alt+5)
+piano-roll-select-region-drag-the-ruler = Gebied selecteren: sleep over de liniaal voor een loop (Alt+5)
 piano-roll-slice-alt-6 = Snijden (Alt+6)
 piano-roll-stretch-selected-notes-alt-9 = Geselecteerde noten rekken (Alt+9)
 piano-roll-pan-alt-7 = Hand (Alt+7)
@@ -66,12 +66,12 @@ piano-roll-zoom-in = Inzoomen
 piano-roll-zoom-out = Uitzoomen
 piano-roll-shorter-note-rows-alt-scroll = Lagere nootrijen (Alt+scrollen)
 piano-roll-taller-note-rows-alt-scroll = Hogere nootrijen (Alt+scrollen)
-piano-roll-note-tools-quantize-legato-chop = Nootgereedschap: kwantiseren, legato, hakken, transponeren…
+piano-roll-note-tools-quantize-legato-chop = Nootgereedschap: kwantiseren, legato, opdelen, transponeren…
 piano-roll-snap-step-for-drawing-and = Uitlijnstap voor het tekenen en verplaatsen van noten
 piano-roll-grid = Raster
 piano-roll-param-draw-hint = Sleep over de baan om waarden te tekenen.
-piano-roll-param-draw-selection = Tekenen bewerkt de { $count } geselecteerde noten.
-piano-roll-mixed = Gemengd
+piano-roll-param-draw-selection = Alleen de { $count } geselecteerde noten veranderen.
+piano-roll-mixed = Verschillend
 piano-roll-note-properties-title = Nooteigenschappen
 piano-roll-note-properties-count = Nooteigenschappen · { $count } noten
 piano-roll-all-notes = Alle noten
@@ -80,20 +80,20 @@ piano-roll-notes-count = { $count ->
    *[other] { $count } noten
 }
 piano-roll-midi-controller = MIDI-CONTROLLER
-piano-roll-octave-key = Octaaf { $octave } · Toonsoort { $key }
+piano-roll-octave-key = Octaaf { $octave } · Noot { $key }
 piano-roll-octave = OCTAAF
 piano-roll-range = BEREIK
 piano-roll-follow-track = Track volgen
-piano-roll-follow-track-help = Wat de toetsen bespelen. Track volgen bespeelt de opnamegerede MIDI-tracks, of anders de geselecteerde track.
+piano-roll-follow-track-help = Kies wat je met de toetsen bespeelt. ‘Track volgen’ bespeelt de opnamegerede MIDI-tracks, of de geselecteerde track als die er niet zijn.
 piano-roll-pitch-wheel = PITCH
 piano-roll-mod-wheel = MOD
 piano-roll-sustain = SUSTAIN
-piano-roll-sustain-help = Sustainpedaal. Klik om het ingedrukt te houden, of houd Tab ingedrukt tijdens het spelen.
-piano-roll-knob-choose = Kies de controller die deze knop beweegt
+piano-roll-sustain-help = Sustainpedaal. Klik om het ingedrukt te houden. Tijdens het spelen kun je ook Tab ingedrukt houden.
+piano-roll-knob-choose = Controller voor deze knop kiezen
 piano-roll-keyboard-resize = Sleep om de grootte te wijzigen
-piano-roll-key = TOONSOORT
+piano-roll-key = GRONDTOON
 piano-roll-no-pattern-selected = Geen patroon geselecteerd
-piano-roll-no-patterns = Geen patronen beschikbaar
+piano-roll-no-patterns = Nog geen patronen
 piano-roll-choose-pattern = Kies een patroon
 piano-roll-pattern-not-found = Patroon niet gevonden
 piano-roll-pause = Pauzeren (spatie)
@@ -101,13 +101,13 @@ piano-roll-play = Patroon afspelen (spatie)
 piano-roll-grid-label = Raster{" "}
 piano-roll-step-label = Stap{" "}
 piano-roll-generator-label = Generator:{" "}
-piano-roll-open-plugin-unavailable = Kies een plug-ingenerator om het scherm te openen
+piano-roll-open-plugin-unavailable = Kies een plug-in als generator, dan kun je het scherm openen
 piano-roll-open-plugin = Plug-inscherm openen
 piano-roll-scale-label = Toonladder{" "}
 piano-roll-scale-key = Grondtoon van de toonladder
-piano-roll-scale-choose = Toonladder waarvan het raster de noten markeert
-piano-roll-scale-show = Noten van de toonladder op het raster tonen
-piano-roll-scale-hide = Noten van de toonladder op het raster verbergen
+piano-roll-scale-choose = Toonladder om op het raster te markeren
+piano-roll-scale-show = Toonladder op het raster markeren
+piano-roll-scale-hide = Toonladder niet meer markeren
 piano-roll-scale-change-failed = Kan de toonladder niet wijzigen
 piano-roll-scale-major = Majeur
 piano-roll-scale-natural-minor = Natuurlijk mineur
@@ -143,16 +143,16 @@ piano-roll-controller-volume = Volume
 piano-roll-controller-expression = Expressie
 piano-roll-controller-sustain = Sustainpedaal
 piano-roll-controller-sostenuto = Sostenutopedaal
-piano-roll-controller-soft = Zachtpedaal
+piano-roll-controller-soft = Una-cordapedaal
 piano-roll-controller-brightness = Helderheid
 piano-roll-controller-number = CC { $number }
 piano-roll-controller-named = { $name } · CC { $number }
 piano-roll-controller-other = Andere controller…
-piano-roll-controller-ramp = Getekende waarden verlopen vloeiend. Klik om stappen te tekenen.
-piano-roll-controller-hold = Getekende waarden blijven staan in stappen. Klik om vloeiende overgangen te tekenen.
-piano-roll-controller-draw-hint = Sleep om te tekenen, sleep met rechts om te wissen. Houd Shift ingedrukt voor een rechte lijn.
-piano-roll-controller-pedal-hint = Sleep om het pedaal in te drukken, sleep met rechts om het los te laten.
-piano-roll-controller-clear = Deze baan wissen
+piano-roll-controller-ramp = Waarden lopen vloeiend in elkaar over. Klik om stappen te tekenen.
+piano-roll-controller-hold = Waarden springen in stappen. Klik om vloeiende overgangen te tekenen.
+piano-roll-controller-draw-hint = Sleep om te tekenen, of met rechts om te wissen. Houd Shift ingedrukt voor een rechte lijn.
+piano-roll-controller-pedal-hint = Sleep om het pedaal in te drukken, of met rechts om het los te laten.
+piano-roll-controller-clear = Deze baan leegmaken
 piano-roll-controller-number-title = Kies een MIDI-controller
 piano-roll-controller-number-label = Controllernummer (0–{ $max })
 piano-roll-controller-edit-failed = Kan de controllerbaan niet bewerken

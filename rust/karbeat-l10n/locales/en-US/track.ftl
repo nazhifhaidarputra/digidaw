@@ -1,4 +1,4 @@
-track-the-selected-range-holds-no = The selected range holds no automation curve
+track-the-selected-range-holds-no = There's no automation curve in this range
 track-remove-automation = Remove automation?
 track-automation-title = Automation: { $sourceName } › { $lane }
 track-paste-curve = Paste curve
@@ -43,7 +43,7 @@ track-decay = Decay
 track-release = Release
 track-close-channel-panel = Close channel panel
 track-plugin-delay-compensation = Plugin delay compensation
-track-this-plugin-has-no-automatable = This plugin has no automatable parameters.
+track-this-plugin-has-no-automatable = This plugin has no parameters to automate.
 track-no-parameters-match-this-search = No parameters match this search.
 track-already-automated = Already automated
 track-search-parameters = Search parameters...
@@ -73,11 +73,11 @@ track-go-to-clip-information = Go to Clip Information
 track-go-to-piano-roll = Go to Piano Roll
 track-go-to-audio-properties = Go to Audio Properties
 track-make-unique = Make unique
-track-unable-to-preview-sample = Unable to preview sample
+track-unable-to-preview-sample = Can't preview this sample
 track-close-sample-browser = Close sample browser
 track-add-directory = Add directory
 track-right-panel = Right Panel
-track-resizing-audio-clips-stretches-their = Resizing audio clips stretches their audio
+track-resizing-audio-clips-stretches-their = Stretch the audio when you resize a clip
 track-stretch = Stretch
 track-master-track = Master Track
 track-track-options = Track Options
@@ -108,9 +108,9 @@ track-marker-tooltip = Drag to move, right click for options
 
 track-point-value-range = Value ({ $minimum } to { $maximum })
 track-point-value-sets = Sets { $value }
-track-point-value-invalid = Not a value of { $lane }
+track-point-value-invalid = { $lane } can't have this value
 track-lane-range = { $minimum } to { $maximum }
-track-remove-automation-message = Permanently remove “{ $lane }” and all of its automation points?
+track-remove-automation-message = Remove “{ $lane }” and all its automation points for good?
 track-lane-expand = Expand lane
 track-lane-shrink = Shrink lane
 track-automation-unlink = Unlink automation
@@ -135,7 +135,7 @@ track-tension-handle-tooltip = Drag to bend the curve, double-click to reset
 track-curve-add-first-point = Double-click to add the first point
 track-range-ticks = Ticks { $start } to { $end }
 track-templates-saved = { $count } saved
-track-templates-empty = No templates yet. Pick the Select tool, drag a range on an automation lane, then right-click it and choose "Save as template".
+track-templates-empty = No templates yet. Drag across an automation lane with the Select tool, then right-click the range and choose "Save as template".
 track-template-summary = { $points ->
     [one] { $points } point
    *[other] { $points } points
@@ -154,7 +154,7 @@ track-replace = Replace
 track-monitor-start = Monitor input
 track-monitor-stop = Stop monitoring input
 track-arm = Arm for recording
-track-armed = Armed: records when playback starts. Click to disarm.
+track-armed = Armed: recording starts when you press play. Click to disarm.
 track-recording-active = Recording. Click to stop and keep the take.
 track-recording = Recording
 track-input-stereo = Ch { $first }+{ $second } (stereo)
@@ -173,7 +173,7 @@ track-show-waveform-envelope = Show waveform envelope
 track-show-clip-envelope = Show clip envelope
 track-right-side-panel = Right Side Panel
 track-sample-browser = Sample Browser
-track-sample-browser-empty = Add a directory to browse audio samples.
+track-sample-browser-empty = Add a folder to browse its audio samples.
 track-place-here = Place Here
 track-clip-audio = Audio clip
 track-clip-midi = MIDI clip
@@ -184,7 +184,7 @@ track-clip-offset = Content offset
 track-clip-beats = { $beats } beats
 track-clip-looping = Looping
 track-clip-pitch = Pitch
-track-clip-automation-audio-only = Volume, pan, pitch, and loop automation apply to audio clips. A MIDI clip plays through its track's instrument, so automate that with a track automation lane.
+track-clip-automation-audio-only = Volume, pan, pitch and loop automation only work on audio clips. A MIDI clip plays through its track's instrument, so use an automation lane on the track instead.
 track-pan-center = Center
 track-pan-hint = Pan, -100 (left) to 100 (right)
 track-pitch-hint = Pitch in semitones
@@ -199,9 +199,9 @@ track-shape-slow-down = Slow down
 track-shape-clear-curve = Clear curve
 track-loop-clip = Loop this clip
 track-custom = Custom...
-track-hint-volume = Drag the Attack, Decay, Sustain, and Release handles to shape the fade. Double-click to add a point, and drag a ring between two points to bend that segment. Right-click a point for its curve.
-track-hint-loop = Each repeat lasts the loop time where it starts, so a falling line speeds up the stutter. Drag a ring to bend a segment. Shift-drag moves a point freely off the note values.
-track-hint-curve = Double-click to add a point, double-click a point to delete it. Drag a ring to bend a segment, double-click it to straighten. Right-click a point for its value and curve. Shift-drag moves a point freely.
+track-hint-volume = Drag the Attack, Decay, Sustain and Release handles to shape the fade. Double-click to add a point, drag a ring to bend the line between two points, and right-click a point to choose its curve.
+track-hint-loop = Each repeat lasts as long as the loop time where it starts, so a falling line speeds up the stutter. Drag a ring to bend a line. Hold Shift while dragging to move a point off the note values.
+track-hint-curve = Double-click to add a point, or double-click a point to delete it. Drag a ring to bend a line, and double-click the ring to straighten it. Right-click a point for its value and curve. Hold Shift while dragging to move a point freely.
 
 track-loop-follows-curve = Follows the curve
 track-regions-selected = { $count ->
@@ -264,8 +264,8 @@ track-group-delete = Delete group
 track-group-delete-with-tracks = Delete group and its tracks
 track-group-delete-with-tracks-title = Delete { $group } and its tracks?
 track-group-delete-with-tracks-body = { $count ->
-    [one] This deletes 1 track with its clips, instrument, effects and automation. If it holds external plugins, undo cannot bring it back.
-   *[other] This deletes { $count } tracks with their clips, instruments, effects and automation. If any of them holds external plugins, undo cannot bring them back.
+    [one] This deletes 1 track with its clips, instrument, effects and automation. If it has external plugins, you can't undo this.
+   *[other] This deletes { $count } tracks with their clips, instruments, effects and automation. If any of them has external plugins, you can't undo this.
 }
 track-group-none-active-title = No track group selected
 track-group-none-active = Select a group, or a track in a group, and try again.

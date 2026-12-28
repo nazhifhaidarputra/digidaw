@@ -322,7 +322,7 @@ void main() {
           .read(trackListStateProvider.notifier)
           .pasteClips(targetTrackId: 1, pasteStartTick: 0);
 
-      expect(result.err().toString(), contains('copied from several tracks'));
+      expect(result.err().toString(), contains('from several tracks'));
     });
   });
 

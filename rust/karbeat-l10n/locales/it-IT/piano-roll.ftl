@@ -2,7 +2,7 @@ piano-roll-notes-action-failed = { $action ->
     [quantize] Impossibile quantizzare le note
     [legato] Impossibile applicare il legato alle note
     [humanize] Impossibile umanizzare le note
-    [chop] Impossibile sminuzzare le note
+    [chop] Impossibile suddividere le note
     [slice] Impossibile tagliare la nota
     [transpose] Impossibile trasporre le note
     [stretch] Impossibile allungare le note
@@ -18,7 +18,7 @@ piano-roll-transport-failed = { $action ->
     [seek] Impossibile spostare la testina del pattern
    *[loop] Impossibile impostare la regione di loop
 }
-piano-roll-this-pattern-has-no-notes = Questo pattern non ha note.
+piano-roll-this-pattern-has-no-notes = Questo pattern non ha ancora note.
 piano-roll-velocity = Velocity
 piano-roll-pitch = Intonazione
 piano-roll-pan = Pan
@@ -29,7 +29,7 @@ piano-roll-quantize = Quantizza
 piano-roll-quantize-start-times = Quantizza gli inizi
 piano-roll-legato = Legato
 piano-roll-humanize = Umanizza
-piano-roll-chop-into-steps = Sminuzza in passi
+piano-roll-chop-into-steps = Suddividi in passi
 piano-roll-stretch = Allunga
 piano-roll-longer-1-25 = Più lunghe ×1,25
 piano-roll-longer-1-5 = Più lunghe ×1,5
@@ -54,7 +54,7 @@ piano-roll-note-parameters = Parametri delle note
 piano-roll-stop-and-rewind = Ferma e riavvolgi
 piano-roll-switch-pattern = Cambia pattern
 piano-roll-grab-alt-1 = Afferra (Alt+1)
-piano-roll-draw-stamps-the-last-selection = Disegno: timbra l’ultima selezione (Alt+2)
+piano-roll-draw-stamps-the-last-selection = Disegno: piazza l’ultima selezione (Alt+2)
 piano-roll-delete-alt-3 = Elimina (Alt+3)
 piano-roll-select-alt-4 = Selezione (Alt+4)
 piano-roll-select-region-drag-the-ruler = Selezione regione: trascina il righello per il loop (Alt+5)
@@ -66,12 +66,12 @@ piano-roll-zoom-in = Ingrandisci
 piano-roll-zoom-out = Riduci
 piano-roll-shorter-note-rows-alt-scroll = Righe di note più basse (Alt+rotella)
 piano-roll-taller-note-rows-alt-scroll = Righe di note più alte (Alt+rotella)
-piano-roll-note-tools-quantize-legato-chop = Strumenti note: quantizza, legato, sminuzza, trasponi…
+piano-roll-note-tools-quantize-legato-chop = Strumenti note: quantizza, legato, suddividi, trasponi…
 piano-roll-snap-step-for-drawing-and = Passo di aggancio per disegnare e spostare le note
 piano-roll-grid = Griglia
 piano-roll-param-draw-hint = Trascina sulla corsia per disegnare i valori.
-piano-roll-param-draw-selection = Il disegno modifica le { $count } note selezionate.
-piano-roll-mixed = Misti
+piano-roll-param-draw-selection = Cambiano solo le { $count } note selezionate.
+piano-roll-mixed = Vari
 piano-roll-note-properties-title = Proprietà delle note
 piano-roll-note-properties-count = Proprietà delle note · { $count } note
 piano-roll-all-notes = Tutte le note
@@ -80,20 +80,20 @@ piano-roll-notes-count = { $count ->
    *[other] { $count } note
 }
 piano-roll-midi-controller = CONTROLLER MIDI
-piano-roll-octave-key = Ottava { $octave } · Tonalità { $key }
+piano-roll-octave-key = Ottava { $octave } · Nota { $key }
 piano-roll-octave = OTTAVA
 piano-roll-range = ESTENSIONE
 piano-roll-follow-track = Segui la traccia
-piano-roll-follow-track-help = Cosa suonano i tasti. «Segui la traccia» suona le tracce MIDI armate o, in mancanza, quella selezionata.
+piano-roll-follow-track-help = Scegli che cosa suonano i tasti. «Segui la traccia» suona le tracce MIDI armate o, se non ce ne sono, quella selezionata.
 piano-roll-pitch-wheel = PITCH
 piano-roll-mod-wheel = MOD
 piano-roll-sustain = SUSTAIN
-piano-roll-sustain-help = Pedale sustain. Fai clic per tenerlo premuto oppure tieni premuto Tab mentre suoni.
-piano-roll-knob-choose = Scegli il controller mosso da questa manopola
+piano-roll-sustain-help = Pedale sustain. Un clic lo tiene premuto. Mentre suoni puoi anche tenere premuto Tab.
+piano-roll-knob-choose = Scegli il controller di questa manopola
 piano-roll-keyboard-resize = Trascina per ridimensionare
-piano-roll-key = TONALITÀ
+piano-roll-key = TONICA
 piano-roll-no-pattern-selected = Nessun pattern selezionato
-piano-roll-no-patterns = Nessun pattern disponibile
+piano-roll-no-patterns = Ancora nessun pattern
 piano-roll-choose-pattern = Scegli un pattern
 piano-roll-pattern-not-found = Pattern non trovato
 piano-roll-pause = Pausa (Spazio)
@@ -101,13 +101,13 @@ piano-roll-play = Riproduci pattern (Spazio)
 piano-roll-grid-label = Griglia{" "}
 piano-roll-step-label = Passo{" "}
 piano-roll-generator-label = Generatore:{" "}
-piano-roll-open-plugin-unavailable = Scegli un generatore plugin per aprirne la schermata
+piano-roll-open-plugin-unavailable = Scegli come generatore un plugin per poterne aprire la schermata
 piano-roll-open-plugin = Apri schermata del plugin
 piano-roll-scale-label = Scala{" "}
 piano-roll-scale-key = Tonica della scala
-piano-roll-scale-choose = Scala le cui note la griglia evidenzia
-piano-roll-scale-show = Mostra le note della scala sulla griglia
-piano-roll-scale-hide = Nascondi le note della scala sulla griglia
+piano-roll-scale-choose = Scala da evidenziare sulla griglia
+piano-roll-scale-show = Evidenzia la scala sulla griglia
+piano-roll-scale-hide = Non evidenziare più la scala
 piano-roll-scale-change-failed = Impossibile cambiare la scala
 piano-roll-scale-major = Maggiore
 piano-roll-scale-natural-minor = Minore naturale
@@ -148,10 +148,10 @@ piano-roll-controller-brightness = Brillantezza
 piano-roll-controller-number = CC { $number }
 piano-roll-controller-named = { $name } · CC { $number }
 piano-roll-controller-other = Altro controller…
-piano-roll-controller-ramp = I valori disegnati cambiano gradualmente. Fai clic per disegnare a gradini.
-piano-roll-controller-hold = I valori disegnati restano a gradini. Fai clic per disegnare rampe graduali.
-piano-roll-controller-draw-hint = Trascina per disegnare, trascina con il tasto destro per cancellare. Tieni premuto Maiusc per una linea retta.
-piano-roll-controller-pedal-hint = Trascina per premere il pedale, trascina con il tasto destro per rilasciarlo.
+piano-roll-controller-ramp = I valori cambiano gradualmente. Fai clic per disegnare gradini.
+piano-roll-controller-hold = I valori cambiano a gradini. Fai clic per disegnare passaggi graduali.
+piano-roll-controller-draw-hint = Trascina per disegnare, o con il tasto destro per cancellare. Tieni premuto Maiusc per una linea retta.
+piano-roll-controller-pedal-hint = Trascina per premere il pedale, o con il tasto destro per rilasciarlo.
 piano-roll-controller-clear = Svuota questa corsia
 piano-roll-controller-number-title = Scegli un controller MIDI
 piano-roll-controller-number-label = Numero del controller (0–{ $max })

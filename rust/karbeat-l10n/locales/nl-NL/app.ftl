@@ -1,12 +1,12 @@
 ## Startup
 
 app-settings-reset-title = Instellingen hersteld
-app-settings-reset-message = De instellingen in { $file } konden niet worden gelezen ({ $reason }). De standaardwaarden worden gebruikt; het oude bestand is bewaard als { $backup }.
+app-settings-reset-message = De instellingen in { $file } waren niet te lezen ({ $reason }), dus gebruiken we de standaardinstellingen. Het oude bestand is bewaard als { $backup }.
 
 ## Crash recovery
 
 app-crash-recovery-unavailable = Crashherstel is niet beschikbaar
-app-crash-discard-failed = Kan het herstelde project niet verwerpen
+app-crash-discard-failed = Kan het herstelde project niet verwijderen
 app-crash-report-export-failed = Kan het rapport niet exporteren
 app-crash-report-saved = Rapport opgeslagen
 app-crash-report-exported = Crashrapport geëxporteerd naar { $path }
@@ -15,37 +15,37 @@ app-crash-reports-delete-failed = Kan crashrapporten niet verwijderen
 
 ## Timeline
 
-app-timeline-loop-set-failed = Kan het lusgebied niet instellen
-app-timeline-loop-clear-failed = Kan het lusgebied niet wissen
+app-timeline-loop-set-failed = Kan het loopgebied niet instellen
+app-timeline-loop-clear-failed = Kan het loopgebied niet wissen
 app-timeline-punch-set-failed = Kan het punchgebied niet instellen
 app-timeline-punch-clear-failed = Kan het punchgebied niet wissen
-app-timeline-rift-failed = Kan de tijdkloof niet openen
+app-timeline-rift-failed = Kan Time Rift niet openen
 app-timeline-cue-add-failed = Kan de markering niet toevoegen
 app-timeline-cue-remove-failed = Kan de markering niet verwijderen
 app-timeline-cue-edit-failed = Kan de markering niet bewerken
-app-timeline-bounce-failed = Kan het lusgebied niet bouncen
-app-timeline-bounced-title = Gebounced naar een nieuwe bron
-app-timeline-bounced-message = Het lusgebied staat nu in de bronnenlijst.
+app-timeline-bounce-failed = Kan het loopgebied niet bouncen
+app-timeline-bounced-title = Loop gebounced
+app-timeline-bounced-message = Je vindt het loopgebied in de bronnenlijst.
 
 ## Background work
 
 app-job-cancelled = Achtergrondtaak { $id } is geannuleerd.
-app-job-failed = Achtergrondtaak mislukt
-app-blocking-timeout-title = Bewerking duurde te lang
-app-blocking-timeout-message = ‘{ $task }’ was niet binnen { $seconds } s klaar en is vrijgegeven; de taak loopt op de achtergrond door.
+app-job-failed = Er ging iets mis bij een achtergrondtaak
+app-blocking-timeout-title = Dit duurt langer dan verwacht
+app-blocking-timeout-message = ‘{ $task }’ was na { $seconds } s nog niet klaar en gaat op de achtergrond verder. Je kunt gewoon doorwerken.
 app-blocking-cancelled = ‘{ $task }’ is geannuleerd voordat het begon.
-app-blocking-failed = Bewerking mislukt
+app-blocking-failed = Er ging iets mis
 
 ## Recording
 
 app-recording-arm-failed = Kan de track niet opnamegereed maken
 app-recording-input-on-title = Audio-invoer aan
-app-recording-input-on-message = De audio-invoer stond uit en is ingeschakeld. Wijzig het invoerapparaat in Instellingen.
-app-recording-nothing-title = Niets om op te nemen
-app-recording-nothing-message = Selecteer een audio- of MIDI-track om op op te nemen.
-app-recording-past-punch-message = Het afspelen begon na de punch-out. Zet de afspeelkop ervoor of schakel punch-in/out uit.
-app-punch-no-region-title = Geen punchgebied
-app-punch-no-region-message = Klik met de rechtermuisknop op de tijdlijnliniaal om in te stellen waar de opname begint en stopt.
+app-recording-input-on-message = De audio-invoer stond uit, dus die hebben we aangezet. In Instellingen kun je een ander apparaat kiezen.
+app-recording-nothing-title = Geen track om op te nemen
+app-recording-nothing-message = Selecteer eerst een audio- of MIDI-track.
+app-recording-past-punch-message = Het afspelen begon na de punch-out. Zet de afspeelkop ervoor of zet punch-in/out uit.
+app-punch-no-region-title = Nog geen punchgebied
+app-punch-no-region-message = Klik met rechts op de tijdlijnliniaal om de punch-in en punch-out te plaatsen.
 app-recording-save-failed = Kan de opname niet opslaan
 app-recordings-save-failed = Kan de opnamen niet opslaan
 
@@ -59,8 +59,8 @@ app-project-pattern-delete-failed = Kan het patroon niet verwijderen
 app-project-midi-import-failed = Kan het MIDI-bestand niet importeren
 app-project-info-update-failed = Kan projectinformatie niet bijwerken
 app-project-undo-failed = Kan niet ongedaan maken
-app-project-redo-failed = Kan niet opnieuw uitvoeren
-app-project-refresh-failed = { $action }: project vernieuwen mislukt
+app-project-redo-failed = Kan niet opnieuw doen
+app-project-refresh-failed = { $action }: kan het project niet vernieuwen
 app-project-instrument-rename-failed = Kan het instrument niet hernoemen
 app-project-trim-failed = Kan de audio niet inkorten
 app-project-envelope-edit-failed = Kan de golfvormenvelop niet bewerken
@@ -80,7 +80,7 @@ app-automation-other-group = Overig
 ## Tracks
 
 app-tracks-input-change-failed = Kan de invoer van de track niet wijzigen
-app-tracks-samples-audio-only = Audiosamples kunnen alleen op audiotracks worden neergezet
+app-tracks-samples-audio-only = Samples kun je alleen op een audiotrack neerzetten
 app-tracks-move-type-mismatch = { $source ->
     [audio] Audio
     [midi] MIDI-
@@ -100,10 +100,10 @@ app-mixer-template-save-failed = Kan het kanaalsjabloon niet opslaan
 app-mixer-template-saved = Kanaalsjabloon opgeslagen in { $path }
 app-mixer-template-load-failed = Kan het kanaalsjabloon niet laden
 app-mixer-template-loaded = Kanaalsjabloon geladen
-app-mixer-template-skipped = Niet-beschikbare plug-ins overgeslagen: { $plugins }
-app-track-clone-failed = Kan de track niet klonen
-app-track-cloned = Track gekloond
-app-track-clone-skipped = Niet-beschikbare plug-ins overgeslagen: { $plugins }
+app-mixer-template-skipped = Sommige plug-ins zijn niet beschikbaar en zijn overgeslagen: { $plugins }
+app-track-clone-failed = Kan de track niet dupliceren
+app-track-cloned = Track gedupliceerd
+app-track-clone-skipped = Sommige plug-ins zijn niet beschikbaar en zijn overgeslagen: { $plugins }
 
 ## Menu bar
 
@@ -133,27 +133,27 @@ app-update-downloading = Update downloaden… { $percent }%
 app-update-installing = Update installeren…
 app-update-ready = Herstarten om bij te werken
 app-update-notification-title = Update beschikbaar
-app-update-notification-message = { -app-name } { $version } is beschikbaar. Klik bovenaan op ‘Nieuwe update’ om die te installeren.
+app-update-notification-message = { -app-name } { $version } is er. Klik bovenaan op ‘Nieuwe update’ om te installeren.
 app-update-dialog-title = Bijwerken naar { $version }?
-app-update-dialog-message = { -app-name } { $version } is beschikbaar; deze kopie is versie { $current }. De update wordt gedownload en geïnstalleerd, daarna herstart { -app-name }.
+app-update-dialog-message = { -app-name } { $version } is beschikbaar, jij gebruikt nu { $current }. Zodra de update is gedownload en geïnstalleerd, start { -app-name } opnieuw op.
 app-update-dialog-install = Downloaden en installeren
 app-update-dialog-later = Later
 app-update-dialog-release-page = Releasepagina
-app-update-dialog-installing = De update wordt geïnstalleerd. Je systeem kan om je wachtwoord vragen.
-app-update-dialog-ready = { -app-name } { $version } is klaar. Herstart nu om de update af te ronden.
+app-update-dialog-installing = De update wordt geïnstalleerd. Misschien vraagt je systeem om je wachtwoord.
+app-update-dialog-ready = { -app-name } { $version } staat klaar. Herstart om de update af te ronden.
 app-update-dialog-restart = Nu herstarten
-app-update-dialog-failed = De update is mislukt: { $reason }
-app-update-dialog-unsupported = Deze kopie van { -app-name } is geïnstalleerd als ‘{ $package }’ en kan zichzelf niet bijwerken. Werk haar bij op de manier waarop je haar hebt geïnstalleerd, of download { $version } van de releasepagina.
+app-update-dialog-failed = Het bijwerken is niet gelukt: { $reason }
+app-update-dialog-unsupported = Deze { -app-name } is geïnstalleerd als ‘{ $package }’ en kan zichzelf niet bijwerken. Werk de app bij zoals je hem hebt geïnstalleerd, of download { $version } van de releasepagina.
 app-update-error-status = De updateserver antwoordde met status { $status }.
-app-update-error-response = De updateserver stuurde een antwoord dat niet gelezen kon worden.
-app-update-error-no-package = De release heeft geen ‘{ $package }’-pakket.
-app-update-error-no-checksum = De release heeft geen controlesom voor { $file }.
-app-update-error-checksum = Het gedownloade bestand is beschadigd: de controlesom komt niet overeen.
-app-update-error-download-size = De download stopte voordat het hele bestand binnen was.
-app-update-error-install = Het installatieprogramma stopte met afsluitcode { $code }.
-app-update-error-cancelled = De download is geannuleerd.
+app-update-error-response = Het antwoord van de updateserver was niet te lezen.
+app-update-error-no-package = Voor deze release is er geen ‘{ $package }’-pakket.
+app-update-error-no-checksum = Bij deze release zit geen controlesom voor { $file }.
+app-update-error-checksum = De controlesom klopt niet: het gedownloade bestand is beschadigd.
+app-update-error-download-size = De download is voortijdig gestopt.
+app-update-error-install = Het installatieprogramma stopte met code { $code }.
+app-update-error-cancelled = Je hebt de download geannuleerd.
 app-update-error-not-ready = De update is nog niet geïnstalleerd.
 app-update-error-restart = Kan de nieuwe versie niet starten: { $reason }
 app-tracks-group-edit-failed = Kan de trackgroep niet wijzigen
-app-tracks-clone-other-lanes-title = Clips blijven op hun eigen tracks
-app-tracks-clone-other-lanes = Deze clips zijn van meerdere tracks gekopieerd en kunnen alleen op diezelfde tracks worden geplakt. Klik op een ervan en plak opnieuw.
+app-tracks-clone-other-lanes-title = Deze clips horen bij hun eigen tracks
+app-tracks-clone-other-lanes = Je hebt deze clips van meerdere tracks gekopieerd, dus je kunt ze alleen op diezelfde tracks plakken. Klik op een ervan en plak opnieuw.

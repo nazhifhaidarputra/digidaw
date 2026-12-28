@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = Déjà attribué à { $command }.
-shortcuts-support-hint = Utilisez Ctrl, Alt ou Commande avec une touche autre qu’une touche de modification, ou appuyez sur Suppr ou Retour arrière.
+shortcuts-conflict = Déjà utilisé par { $command }.
+shortcuts-support-hint = Appuyez sur Ctrl, Alt ou Commande avec une autre touche, ou simplement sur Suppr ou Retour arrière.
 
 ## Shortcut categories
 
@@ -46,7 +46,7 @@ shortcuts-track-list-tool-slice = Outil Découpe
 shortcuts-track-list-tool-move = Outil Déplacer
 shortcuts-track-list-tool-range-select = Outil Sélection de plage
 shortcuts-track-list-tool-delete = Outil Gomme
-shortcuts-track-list-tool-time-rift = Outil Faille temporelle
+shortcuts-track-list-tool-time-rift = Outil Time Rift
 shortcuts-track-list-nudge-left = Décaler les clips d’un pas vers la gauche
 shortcuts-track-list-nudge-right = Décaler les clips d’un pas vers la droite
 shortcuts-track-list-copy-clips = Copier les clips
@@ -57,9 +57,9 @@ shortcuts-track-list-cut-clips = Couper les clips
 shortcuts-track-list-quantize-clips = Quantifier les clips
 shortcuts-track-list-quantize-clip-starts = Quantifier les débuts de clips
 shortcuts-track-list-legato-clips = Clips en legato
-shortcuts-track-list-toggle-stretch = Activer/désactiver l'étirement au redimensionnement
+shortcuts-track-list-toggle-stretch = Activer/désactiver l’étirement au redimensionnement
 shortcuts-track-list-group-tracks = Grouper les pistes
-shortcuts-track-list-route-group-to-bus = Router les membres du groupe vers un bus
+shortcuts-track-list-route-group-to-bus = Envoyer le groupe vers un bus
 shortcuts-track-list-delete-group = Supprimer le groupe
 shortcuts-track-list-delete-group-with-tracks = Supprimer le groupe et ses pistes
 shortcuts-transport-toggle-playback = Lecture/Pause
@@ -79,7 +79,7 @@ shortcuts-workspace-import-audio = Importer de l’audio
 shortcuts-workspace-open-project = Ouvrir un projet
 shortcuts-workspace-new-project = Nouveau projet vide
 shortcuts-workspace-cancel-selection = Annuler la sélection
-shortcuts-workspace-toggle-snap-to-grid = Activer/désactiver l'aimantation à la grille
+shortcuts-workspace-toggle-snap-to-grid = Activer/désactiver l’aimantation à la grille
 shortcuts-workspace-toggle-follow-playhead = Activer/désactiver le suivi de la tête de lecture
 shortcuts-navigation-track-list = Aller aux pistes
 shortcuts-navigation-piano-roll = Aller au piano roll
@@ -91,5 +91,5 @@ shortcuts-navigation-source = Aller aux sources
 shortcuts-load-failed = Impossible de charger les raccourcis
 shortcuts-reset-conflicts-failed = Impossible de réinitialiser les raccourcis en conflit
 shortcuts-reset-title = Raccourcis réinitialisés
-shortcuts-reset-message = Les raccourcis enregistrés contenaient un conflit et ont été remis par défaut.
+shortcuts-reset-message = Certains raccourcis étaient en conflit, nous les avons donc tous remis par défaut.
 shortcuts-save-failed = Impossible d’enregistrer les raccourcis

@@ -5,14 +5,14 @@ workspace-export-range-loop = 循环区域
 
 ## Crash recovery
 
-workspace-recovery-unclean-title = { -app-name } 未正常关闭
-workspace-recovery-forced-title = { -app-name } 被强制关闭
+workspace-recovery-unclean-title = { -app-name } 上次没有正常关闭
+workspace-recovery-forced-title = { -app-name } 上次被强制关闭
 workspace-recovery-reports-title = 崩溃报告
-workspace-recovery-reports-help = 崩溃报告保存在这台电脑上。报告错误时可导出一份进行分享。
-workspace-recovery-nothing = 没有需要恢复的内容了。
+workspace-recovery-reports-help = 崩溃报告只保存在这台电脑上。反馈问题时，可以导出一份发给我们。
+workspace-recovery-nothing = 没有其他可以恢复的内容了。
 workspace-recovery-delete-reports = 删除报告
-workspace-recovery-auto-saved = 未保存的工作已自动保存
-workspace-recovery-saved-from = { $time } 的“{ $name }”
+workspace-recovery-auto-saved = 你没保存的工作还在
+workspace-recovery-saved-from = “{ $name }”，{ $time }
 workspace-recovery-discard = 丢弃
 workspace-recovery-recover = 恢复
 workspace-recovery-export-report = 导出报告
@@ -21,23 +21,23 @@ workspace-recovery-export-dialog = 导出崩溃报告
 ## Recent projects
 
 workspace-recent-read-failed = 无法读取最近的项目
-workspace-recent-empty = 没有最近的项目
-workspace-recent-clear = 清除最近打开记录
-workspace-recent-clear-failed = 无法清除最近的项目
+workspace-recent-empty = 最近没有打开过项目
+workspace-recent-clear = 清空最近记录
+workspace-recent-clear-failed = 无法清空最近记录
 workspace-recent-missing-title = 找不到项目
-workspace-recent-missing-message = “{ $name }”已不存在。要从“打开最近的项目”中移除吗？
-workspace-recent-remove-failed = 无法移除最近的项目
+workspace-recent-missing-message = “{ $name }”已经不在了。要从“打开最近的项目”中移除吗？
+workspace-recent-remove-failed = 无法从列表中移除项目
 
 ## Unsaved changes
 
-workspace-unsaved-title = 未保存的更改
-workspace-unsaved-message = 关闭前要保存对“{ $name }”的更改吗？未保存的更改将会丢失。
+workspace-unsaved-title = 有未保存的更改
+workspace-unsaved-message = 关闭前要保存“{ $name }”的更改吗？不保存的话，更改会丢失。
 workspace-unsaved-discard = 不保存
 
 ## Export panel
 
 workspace-export-title = 导出项目
-workspace-export-choose-directory = 请先选择导出文件夹。
+workspace-export-choose-directory = 请先选择导出到哪个文件夹。
 workspace-export-failed = 导出失败
 workspace-export-file-name = 文件名
 workspace-export-location = 导出位置
@@ -45,14 +45,14 @@ workspace-export-select-directory = 选择文件夹...
 workspace-export-format = 格式
 workspace-export-sample-rate = 采样率
 workspace-export-bit-depth = 位深度 / 比特率
-workspace-export-tail = 尾部处理
-workspace-export-tail-cut = 截断余音
-workspace-export-tail-leave = 保留余音
-workspace-export-tail-wrap = 余音回绕到开头
+workspace-export-tail = 结尾余音
+workspace-export-tail-cut = 直接切断
+workspace-export-tail-leave = 完整保留
+workspace-export-tail-wrap = 接到开头
 workspace-export-range = 范围
-workspace-export-range-help = 导出循环区域会从歌曲中途开始：在此之前开始的音符不会发声。
-workspace-export-range-help-midi = 导出循环区域会从循环起点开始。超出边界的音符会在边界处截断。
-workspace-export-midi-help = 保存 MIDI 轨道的音符、踏板、弯音、CC 和速度。不包含音频轨道。
+workspace-export-range-help = 循环区域从歌曲中间开始导出，在它之前开始的音符不会发声。
+workspace-export-range-help-midi = 从循环起点开始导出，超出循环区域的音符会在边界处截断。
+workspace-export-midi-help = 保存 MIDI 轨道的音符、踏板、弯音、CC 和速度，不包括音频轨道。
 workspace-export-open-folder = 导出后打开文件夹
 workspace-export-rendering = 正在渲染：{ $percent }%
 workspace-export-cancel = 取消导出
@@ -74,12 +74,12 @@ workspace-loading-project = 正在加载项目...
 workspace-creating-project = 正在创建项目...
 workspace-untitled = 未命名
 workspace-sample-folder-dialog = 添加采样文件夹
-workspace-mixer-telemetry-unavailable = 混音器监测数据不可用
+workspace-mixer-telemetry-unavailable = 混音器电平表不可用
 workspace-master-scope-unavailable = 主输出示波器不可用
-workspace-master-scope-waveform = 主输出波形。点击显示频谱。
-workspace-master-scope-spectrum = 主输出频谱。点击显示波形。
+workspace-master-scope-waveform = 主输出波形，点击切换到频谱。
+workspace-master-scope-spectrum = 主输出频谱，点击切换到波形。
 workspace-loudness-unavailable = 响度表不可用
-workspace-loudness-tooltip = 最终混音的响度和峰值。M：最近 400 毫秒，S：最近 3 秒，I：自上次重置以来。点击可重置 I 和峰值。
+workspace-loudness-tooltip = 最终混音的响度和峰值。M：最近 400 毫秒；S：最近 3 秒；I：上次重置以来。点击可重置 I 和峰值。
 workspace-loudness-peak = 峰值
 
 ## Control panel
@@ -87,7 +87,7 @@ workspace-loudness-peak = 峰值
 workspace-view-tracks = 轨道
 workspace-view-piano-roll = 钢琴卷帘
 workspace-view-mixer = 混音器
-workspace-view-source = 音源
+workspace-view-source = 素材
 workspace-transport-play = 播放
 workspace-transport-pause = 暂停
 workspace-transport-stop = 停止
@@ -99,7 +99,7 @@ workspace-count-in = { $bars ->
     [0] 录音前预备拍：关
    *[other] 录音前预备拍：{ $bars } 小节
 }
-workspace-punch = 插入录音：仅在插入区域内录音
+workspace-punch = 插入录音：只在插入区域内录音
 workspace-midi-keyboard = MIDI 键盘
 workspace-tool-pan-select = 平移/选择
 workspace-tool-slice = 切割
@@ -123,4 +123,4 @@ workspace-dock-more = 更多控件
 ## Tempo
 
 workspace-tempo = 速度
-workspace-tempo-automated-hint = 速度由速度自动化控制。更改会设置项目速度，在自动化关闭时按该速度播放。
+workspace-tempo-automated-hint = 速度正由自动化控制。这里改的是项目速度，自动化关闭时才会使用。

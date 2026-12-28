@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = すでに { $command } に割り当てられています。
-shortcuts-support-hint = Ctrl、Alt、Command のいずれかと修飾キー以外のキーを組み合わせるか、Delete または Backspace を押してください。
+shortcuts-conflict = すでに { $command } で使われています。
+shortcuts-support-hint = Ctrl、Alt、Command のどれかとほかのキーを一緒に押してください。Delete と Backspace は単独でも使えます。
 
 ## Shortcut categories
 
@@ -59,7 +59,7 @@ shortcuts-track-list-quantize-clip-starts = クリップの開始位置をクオ
 shortcuts-track-list-legato-clips = クリップをレガート
 shortcuts-track-list-toggle-stretch = リサイズ時の伸縮の切り替え
 shortcuts-track-list-group-tracks = トラックをグループ化
-shortcuts-track-list-route-group-to-bus = グループのメンバーをバスに送る
+shortcuts-track-list-route-group-to-bus = グループのトラックをバスに送る
 shortcuts-track-list-delete-group = グループを削除
 shortcuts-track-list-delete-group-with-tracks = グループとトラックを削除
 shortcuts-transport-toggle-playback = 再生/一時停止
@@ -90,6 +90,6 @@ shortcuts-navigation-source = ソースに移動
 
 shortcuts-load-failed = ショートカットを読み込めませんでした
 shortcuts-reset-conflicts-failed = 競合するショートカットをリセットできませんでした
-shortcuts-reset-title = ショートカットの設定をリセットしました
-shortcuts-reset-message = 保存されたショートカットに競合があったため、既定値に戻しました。
+shortcuts-reset-title = ショートカットをリセットしました
+shortcuts-reset-message = 重複しているショートカットがあったため、すべて初期設定に戻しました。
 shortcuts-save-failed = ショートカットを保存できませんでした

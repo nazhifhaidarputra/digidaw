@@ -84,7 +84,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'loud');
     await tester.pump();
 
-    expect(find.text('Not a value of Volume'), findsOneWidget);
+    expect(find.text("Volume can't have this value"), findsOneWidget);
     final setButton = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(setButton.onPressed, isNull);
   });

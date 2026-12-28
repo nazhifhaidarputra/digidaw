@@ -1,7 +1,7 @@
 ## Shortcut capture
 
-shortcuts-conflict = 已分配给“{ $command }”。
-shortcuts-support-hint = 请将 Ctrl、Alt 或 Command 与非修饰键组合使用，或按 Delete 或 Backspace。
+shortcuts-conflict = “{ $command }”已经在用这个快捷键了。
+shortcuts-support-hint = 请按住 Ctrl、Alt 或 Command 再按其他键，也可以单独按 Delete 或 Backspace。
 
 ## Shortcut categories
 
@@ -57,15 +57,15 @@ shortcuts-track-list-cut-clips = 剪切片段
 shortcuts-track-list-quantize-clips = 量化片段
 shortcuts-track-list-quantize-clip-starts = 量化片段起始位置
 shortcuts-track-list-legato-clips = 片段连奏
-shortcuts-track-list-toggle-stretch = 切换调整大小时拉伸
+shortcuts-track-list-toggle-stretch = 开启/关闭调整大小时拉伸
 shortcuts-track-list-group-tracks = 编组轨道
-shortcuts-track-list-route-group-to-bus = 将编组成员路由到总线
+shortcuts-track-list-route-group-to-bus = 将编组轨道送到总线
 shortcuts-track-list-delete-group = 删除编组
 shortcuts-track-list-delete-group-with-tracks = 删除编组及其轨道
 shortcuts-transport-toggle-playback = 播放/暂停
 shortcuts-transport-stop-playback = 停止
-shortcuts-transport-toggle-loop = 切换循环
-shortcuts-transport-toggle-metronome = 切换节拍器
+shortcuts-transport-toggle-loop = 开启/关闭循环
+shortcuts-transport-toggle-metronome = 开启/关闭节拍器
 shortcuts-transport-record-selected-track = 录制所选轨道
 shortcuts-transport-stop-recording = 停止录音
 shortcuts-workspace-save = 保存项目
@@ -79,17 +79,17 @@ shortcuts-workspace-import-audio = 导入音频
 shortcuts-workspace-open-project = 打开项目
 shortcuts-workspace-new-project = 新建空项目
 shortcuts-workspace-cancel-selection = 取消选择
-shortcuts-workspace-toggle-snap-to-grid = 切换吸附到网格
-shortcuts-workspace-toggle-follow-playhead = 切换跟随播放头
+shortcuts-workspace-toggle-snap-to-grid = 开启/关闭吸附到网格
+shortcuts-workspace-toggle-follow-playhead = 开启/关闭跟随播放头
 shortcuts-navigation-track-list = 转到轨道
 shortcuts-navigation-piano-roll = 转到钢琴卷帘
 shortcuts-navigation-mixer = 转到混音器
-shortcuts-navigation-source = 转到音源
+shortcuts-navigation-source = 转到素材
 
 ## Shortcut settings
 
 shortcuts-load-failed = 无法加载快捷键
 shortcuts-reset-conflicts-failed = 无法重置冲突的快捷键
-shortcuts-reset-title = 快捷键设置已重置
-shortcuts-reset-message = 已保存的快捷键存在冲突，已恢复为默认值。
+shortcuts-reset-title = 快捷键已重置
+shortcuts-reset-message = 有快捷键互相冲突，已全部恢复为默认设置。
 shortcuts-save-failed = 无法保存快捷键

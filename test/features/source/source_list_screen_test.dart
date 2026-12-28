@@ -270,7 +270,7 @@ void main() {
     await openDeleteDialog();
     expect(find.text('Delete pattern?'), findsOneWidget);
     expect(
-      find.textContaining('1 clip that plays it will be removed'),
+      find.textContaining('The clip that plays it will be removed'),
       findsOneWidget,
     );
 

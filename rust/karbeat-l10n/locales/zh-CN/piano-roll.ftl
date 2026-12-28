@@ -1,24 +1,24 @@
 piano-roll-notes-action-failed = { $action ->
-    [quantize] 无法量化音符
-    [legato] 无法对音符应用连奏
-    [humanize] 无法人性化音符
-    [chop] 无法切分音符
-    [slice] 无法切割音符
-    [transpose] 无法移调音符
-    [stretch] 无法拉伸音符
-    [shift] 无法移动音符
-    [draw] 无法绘制音符
-    [duplicate] 无法再制音符
-   *[edit] 无法编辑音符
+    [quantize] 音符量化失败
+    [legato] 连奏处理失败
+    [humanize] 人性化处理失败
+    [chop] 音符切分失败
+    [slice] 音符切割失败
+    [transpose] 音符移调失败
+    [stretch] 音符拉伸失败
+    [shift] 音符移动失败
+    [draw] 音符绘制失败
+    [duplicate] 音符再制失败
+   *[edit] 音符编辑失败
 }
-piano-roll-choose-generator = 请选择一个发生器来播放此样式
+piano-roll-choose-generator = 请选择用哪个发生器播放这个样式
 piano-roll-transport-failed = { $action ->
     [play] 无法播放样式
     [stop] 无法停止样式
     [seek] 无法移动样式播放头
    *[loop] 无法设置循环区域
 }
-piano-roll-this-pattern-has-no-notes = 此样式没有音符。
+piano-roll-this-pattern-has-no-notes = 这个样式里还没有音符。
 piano-roll-velocity = 力度
 piano-roll-pitch = 音高
 piano-roll-pan = 声像
@@ -54,7 +54,7 @@ piano-roll-note-parameters = 音符参数
 piano-roll-stop-and-rewind = 停止并回到开头
 piano-roll-switch-pattern = 切换样式
 piano-roll-grab-alt-1 = 抓取（Alt+1）
-piano-roll-draw-stamps-the-last-selection = 绘制：盖印上一次的选择（Alt+2）
+piano-roll-draw-stamps-the-last-selection = 绘制：放置上次选中的音符（Alt+2）
 piano-roll-delete-alt-3 = 删除（Alt+3）
 piano-roll-select-alt-4 = 选择（Alt+4）
 piano-roll-select-region-drag-the-ruler = 区域选择：拖动标尺设置循环（Alt+5）
@@ -69,28 +69,28 @@ piano-roll-taller-note-rows-alt-scroll = 增加音符行高（Alt+滚轮）
 piano-roll-note-tools-quantize-legato-chop = 音符工具：量化、连奏、切分、移调…
 piano-roll-snap-step-for-drawing-and = 绘制和移动音符时的吸附步长
 piano-roll-grid = 网格
-piano-roll-param-draw-hint = 在通道上拖动以绘制数值。
-piano-roll-param-draw-selection = 绘制会编辑所选的 { $count } 个音符。
-piano-roll-mixed = 混合
+piano-roll-param-draw-hint = 在通道上拖动即可绘制数值。
+piano-roll-param-draw-selection = 只会改变选中的 { $count } 个音符。
+piano-roll-mixed = 多个值
 piano-roll-note-properties-title = 音符属性
 piano-roll-note-properties-count = 音符属性 · { $count } 个音符
 piano-roll-all-notes = 所有音符
 piano-roll-notes-count = { $count } 个音符
 piano-roll-midi-controller = MIDI 控制器
-piano-roll-octave-key = 八度 { $octave } · 调 { $key }
+piano-roll-octave-key = 八度 { $octave } · 音 { $key }
 piano-roll-octave = 八度
 piano-roll-range = 音域
 piano-roll-follow-track = 跟随轨道
-piano-roll-follow-track-help = 琴键演奏的对象。“跟随轨道”会演奏准备录音的 MIDI 轨道；如果没有，则演奏所选轨道。
+piano-roll-follow-track-help = 选择琴键演奏什么。“跟随轨道”会演奏处于录音准备状态的 MIDI 轨道，没有的话就演奏选中的轨道。
 piano-roll-pitch-wheel = 弯音
 piano-roll-mod-wheel = 调制
 piano-roll-sustain = 延音
-piano-roll-sustain-help = 延音踏板。单击可保持踩下，也可在演奏时按住 Tab。
-piano-roll-knob-choose = 选择此旋钮控制的控制器
+piano-roll-sustain-help = 延音踏板。点击可一直踩住，演奏时也可以按住 Tab。
+piano-roll-knob-choose = 选择这个旋钮对应的控制器
 piano-roll-keyboard-resize = 拖动以调整大小
-piano-roll-key = 调
+piano-roll-key = 音
 piano-roll-no-pattern-selected = 未选择样式
-piano-roll-no-patterns = 没有可用的样式
+piano-roll-no-patterns = 还没有样式
 piano-roll-choose-pattern = 选择样式
 piano-roll-pattern-not-found = 找不到样式
 piano-roll-pause = 暂停（空格）
@@ -98,13 +98,13 @@ piano-roll-play = 播放样式（空格）
 piano-roll-grid-label = 网格{" "}
 piano-roll-step-label = 步长{" "}
 piano-roll-generator-label = 发生器：
-piano-roll-open-plugin-unavailable = 请选择插件发生器以打开其界面
+piano-roll-open-plugin-unavailable = 选择插件发生器后才能打开界面
 piano-roll-open-plugin = 打开插件界面
 piano-roll-scale-label = 音阶{" "}
-piano-roll-scale-key = 音阶的主音
-piano-roll-scale-choose = 网格中突出显示其音符的音阶
-piano-roll-scale-show = 在网格上显示音阶的音符
-piano-roll-scale-hide = 在网格上隐藏音阶的音符
+piano-roll-scale-key = 主音
+piano-roll-scale-choose = 要在网格中突出显示的音阶
+piano-roll-scale-show = 在网格中突出显示音阶
+piano-roll-scale-hide = 不再突出显示音阶
 piano-roll-scale-change-failed = 无法更改音阶
 piano-roll-scale-major = 大调
 piano-roll-scale-natural-minor = 自然小调
@@ -145,11 +145,11 @@ piano-roll-controller-brightness = 明亮度
 piano-roll-controller-number = CC { $number }
 piano-roll-controller-named = { $name } · CC { $number }
 piano-roll-controller-other = 其他控制器…
-piano-roll-controller-ramp = 绘制的数值平滑过渡。点击可改为绘制阶梯。
-piano-roll-controller-hold = 绘制的数值以阶梯保持。点击可改为绘制平滑过渡。
-piano-roll-controller-draw-hint = 拖动以绘制，按右键拖动以擦除。按住 Shift 绘制直线。
-piano-roll-controller-pedal-hint = 拖动以踩下踏板，按右键拖动以松开。
+piano-roll-controller-ramp = 数值平滑变化，点击切换为阶梯变化。
+piano-roll-controller-hold = 数值阶梯变化，点击切换为平滑变化。
+piano-roll-controller-draw-hint = 拖动绘制，右键拖动擦除，按住 Shift 可画直线。
+piano-roll-controller-pedal-hint = 拖动踩下踏板，右键拖动松开。
 piano-roll-controller-clear = 清空此通道
 piano-roll-controller-number-title = 选择 MIDI 控制器
-piano-roll-controller-number-label = 控制器编号 (0–{ $max })
+piano-roll-controller-number-label = 控制器编号（0–{ $max }）
 piano-roll-controller-edit-failed = 无法编辑控制器通道
