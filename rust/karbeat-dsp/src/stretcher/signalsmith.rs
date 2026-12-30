@@ -1,19 +1,24 @@
-//! Signalsmith Stretch implementations of the real-time stretch and pitch traits, on top of
-//! `karbeat_signalsmith`.
+//! Signalsmith Stretch implementations of the stretch and pitch traits, on top of
+//! `karbeat_stretcher`.
 //!
-//! Both run a 120 ms block every 15 ms, twice the overlap of the library's default preset for
-//! its best quality, with split computation, so each block's spectral work is spread evenly
-//! over the following callbacks instead of landing in one of them.
+//! All run a 120 ms block every 15 ms, twice the overlap of the library's default preset for
+//! its best quality. The real-time ones use split computation, so each block's spectral work
+//! is spread evenly over the following callbacks instead of landing in one of them.
 //!
 //! - [`SignalsmithRealtimeStretcher`] stretches and shifts audio for the engine.
 //! - [`SignalsmithLiveShifter`] shifts pitch in fixed blocks, for the pitch shifter plugin.
+//! - [`SignalsmithOfflineStretcher`] renders a whole input in the background.
 
-use karbeat_signalsmith::{MAX_CHANNELS, SsError, Stretcher};
+mod offline;
+
+use karbeat_stretcher::{MAX_CHANNELS, SsError, Stretcher};
 
 use super::{
     StretchError,
     backend::{LivePitchShifter, RealtimeTimeStretcher},
 };
+
+pub use offline::SignalsmithOfflineStretcher;
 
 /// Frames every [`SignalsmithLiveShifter::shift`] call takes and returns. Signalsmith accepts
 /// any block size, so it is kept short: the plugin stages one block on top of the latency.
@@ -26,6 +31,7 @@ impl From<SsError> for StretchError {
             SsError::UnsupportedChannels(_) | SsError::ChannelMismatch { .. } => {
                 Self::InvalidInput("unsupported channel layout")
             }
+            SsError::OfflineOnly => Self::InvalidInput("the stretcher is not an offline one"),
             SsError::OutOfRange => Self::InvalidInput("a frame count is out of range"),
         }
     }

@@ -1,9 +1,12 @@
 //! Safe owner of a `SignalsmithStretch<float>`.
 //!
 //! It runs a 120 ms block every 15 ms, the library's default block with twice the default
-//! preset's overlap for its best quality. Split computation spreads each block's spectral work
-//! evenly over the samples of the next interval at the cost of one interval of extra output
-//! latency, so no callback carries a whole block.
+//! preset's overlap for its best quality.
+//!
+//! [`Stretcher::new`] makes one for real-time use. Split computation spreads each block's
+//! spectral work evenly over the samples of the next interval at the cost of one interval of
+//! extra output latency, so no callback carries a whole block. [`Stretcher::new_offline`]
+//! leaves that out for renders, and can start with [`Stretcher::output_seek`].
 //!
 //! Processing is synchronous: [`Stretcher::process`] consumes every input frame it is given
 //! and fills every output frame, so the ratio of the two lengths is the time stretch of that
@@ -17,6 +20,7 @@ use crate::{MAX_CHANNELS, SsError, ffi, from_c_int, read_pointers, to_c_int, wri
 pub struct Stretcher {
     raw: NonNull<ffi::KarbeatStretch>,
     channels: usize,
+    split_computation: bool,
     input_latency: usize,
     output_latency: usize,
     seek_length: usize,
@@ -39,8 +43,17 @@ unsafe impl Send for Stretcher {}
 unsafe impl Sync for Stretcher {}
 
 impl Stretcher {
-    /// Allocates and configures the stretcher; call it off the real-time path.
+    /// Allocates and configures a real-time stretcher; call it off the real-time path.
     pub fn new(sample_rate: u32, channels: usize) -> Result<Self, SsError> {
+        Self::create(sample_rate, channels, true)
+    }
+
+    /// Allocates and configures a stretcher for offline renders, without split computation.
+    pub fn new_offline(sample_rate: u32, channels: usize) -> Result<Self, SsError> {
+        Self::create(sample_rate, channels, false)
+    }
+
+    fn create(sample_rate: u32, channels: usize, split_computation: bool) -> Result<Self, SsError> {
         if channels == 0 || channels > MAX_CHANNELS {
             return Err(SsError::UnsupportedChannels(channels));
         }
@@ -52,7 +65,8 @@ impl Stretcher {
         let rate = sample_rate as f32;
         // SAFETY: Arguments are in range; ownership of the returned instance is transferred
         // to this wrapper.
-        let raw = unsafe { ffi::karbeat_stretch_new(c_channels, rate) };
+        let raw =
+            unsafe { ffi::karbeat_stretch_new(c_channels, rate, i32::from(split_computation)) };
         let raw = NonNull::new(raw).ok_or(SsError::CreateFailed)?;
         // SAFETY: `raw` is a live instance owned by this wrapper.
         let input_latency = from_c_int(unsafe { ffi::karbeat_stretch_input_latency(raw.as_ptr()) });
@@ -64,6 +78,7 @@ impl Stretcher {
         Ok(Self {
             raw,
             channels,
+            split_computation,
             input_latency,
             output_latency,
             seek_length,
@@ -123,6 +138,27 @@ impl Stretcher {
         // SAFETY: Each channel pointer is valid for `frames` reads, and the library does not
         // retain the pointers.
         unsafe { ffi::karbeat_stretch_seek(self.raw.as_ptr(), inputs.as_ptr(), frames, rate) }
+        Ok(())
+    }
+
+    /// Clears all buffered audio and starts at the first frame of `input`, so the next output
+    /// frame is aligned with it.
+    ///
+    /// `input` holds [`Self::input_latency`] frames plus the input that the first
+    /// [`Self::output_latency`] output frames cover. Only stretchers from
+    /// [`Self::new_offline`] can do this.
+    pub fn output_seek<C: AsRef<[f32]>>(&mut self, input: &[C]) -> Result<(), SsError> {
+        if self.split_computation {
+            return Err(SsError::OfflineOnly);
+        }
+        let (inputs, frames) = read_pointers(input, self.channels)?;
+        if frames <= self.input_latency {
+            return Err(SsError::OutOfRange);
+        }
+        let frames = to_c_int(frames)?;
+        // SAFETY: Each channel pointer is valid for `frames` reads, and the library does not
+        // retain the pointers.
+        unsafe { ffi::karbeat_stretch_output_seek(self.raw.as_ptr(), inputs.as_ptr(), frames) }
         Ok(())
     }
 
@@ -236,6 +272,30 @@ mod tests {
             let hz = frequency(&output);
             assert!((hz - 440.0).abs() < 10.0, "rate {rate}: {hz} Hz");
         }
+    }
+
+    #[test]
+    fn output_seek_aligns_the_output_with_the_input() {
+        let input = sine(RATE as usize, 440.0);
+        let mut stretcher = Stretcher::new_offline(RATE, 1).unwrap();
+        let start = stretcher.input_latency() + stretcher.output_latency();
+        stretcher.output_seek(&[&input[..start]]).unwrap();
+
+        let frames = input.len() - start;
+        let mut output = [vec![0.0; frames]];
+        stretcher.process(&[&input[start..]], &mut output).unwrap();
+        for (out, expected) in output[0].iter().zip(&input).skip(4_800) {
+            assert!((out - expected).abs() < 1e-3, "{out}, expected {expected}");
+        }
+    }
+
+    #[test]
+    fn output_seek_needs_an_offline_stretcher_and_enough_input() {
+        let input = [vec![0.0_f32; 256]];
+        let mut realtime = Stretcher::new(RATE, 1).unwrap();
+        assert_eq!(realtime.output_seek(&input), Err(SsError::OfflineOnly));
+        let mut offline = Stretcher::new_offline(RATE, 1).unwrap();
+        assert_eq!(offline.output_seek(&input), Err(SsError::OutOfRange));
     }
 
     #[test]

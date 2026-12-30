@@ -936,8 +936,8 @@ impl RenderSink<'_> {
     }
 }
 
-/// Renders the recipe: reverse, then time stretch and pitch shift with Rubber Band unless they
-/// play in real time, then invert; normalizing sets a playback gain from the rendered peak.
+/// Renders the recipe: reverse, then time stretch and pitch shift unless they play in real
+/// time, then invert; normalizing sets a playback gain from the rendered peak.
 /// Holds no project lock.
 ///
 /// Long audio is stretched in chunks on the shared compute pool. `cancelled` is polled

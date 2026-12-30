@@ -2,10 +2,9 @@
 # Installs DigiDAW from an extracted release archive for the current user.
 #
 # Installs the shared libraries the app links against through the system package manager
-# (GTK 3, ALSA, FFTW, libsamplerate, lilv), copies the app to ~/.local/share/digidaw, and adds a
-# `digidaw` launcher and a desktop menu entry with its icon. Rubber Band is linked into the app, so it is
-# not installed here. build_linux.sh ships this script in the archive as install.sh, next to
-# uninstall.sh, which stays in the install folder to remove the app later.
+# (GTK 3, ALSA, lilv), copies the app to ~/.local/share/digidaw, and adds a `digidaw` launcher
+# and a desktop menu entry with its icon. build_linux.sh ships this script in the archive as
+# install.sh, next to uninstall.sh, which stays in the install folder to remove the app later.
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -106,7 +105,7 @@ case "$PKG_MANAGER" in
             else
                 APT_PACKAGES=(libgtk-3-0 libasound2)
             fi
-            APT_PACKAGES+=(libfftw3-double3 libsamplerate0 liblilv-0-0)
+            APT_PACKAGES+=(liblilv-0-0)
             if ! run_root apt-get install -y "${APT_PACKAGES[@]}"; then
                 INSTALL_FAILED=true
             fi
@@ -117,10 +116,10 @@ case "$PKG_MANAGER" in
         if [ -e /run/ostree-booted ]; then
             warn "This is an immutable Fedora system; packages cannot be installed with dnf."
             echo "Layer the runtime libraries, reboot, then run this installer again:"
-            echo "  sudo rpm-ostree install gtk3 alsa-lib fftw-libs-double libsamplerate lilv-libs"
+            echo "  sudo rpm-ostree install gtk3 alsa-lib lilv-libs"
             INSTALL_FAILED=true
         elif [ "$INSTALL_FAILED" = false ]; then
-            DNF_PACKAGES=(gtk3 alsa-lib fftw-libs-double libsamplerate)
+            DNF_PACKAGES=(gtk3 alsa-lib)
             case "$DISTRO_ID" in
                 rhel | centos | almalinux | rocky | ol)
                     # lilv is only packaged in EPEL on RHEL and its rebuilds.
@@ -155,7 +154,7 @@ case "$PKG_MANAGER" in
                 fi
             fi
             if [ "$INSTALL_FAILED" = false ] &&
-                ! run_root pacman -S --needed --noconfirm gtk3 alsa-lib fftw libsamplerate lilv; then
+                ! run_root pacman -S --needed --noconfirm gtk3 alsa-lib lilv; then
                 warn "If pacman failed because its database is stale, run 'sudo pacman -Syu' and retry."
                 INSTALL_FAILED=true
             fi
@@ -165,14 +164,14 @@ case "$PKG_MANAGER" in
         echo -e "\033[1;33m==> Detected openSUSE (zypper).\033[0m"
         if [ "$INSTALL_FAILED" = false ]; then
             if ! run_root zypper --non-interactive install -y \
-                libgtk-3-0 libasound2 libfftw3-3 libsamplerate0 liblilv-0-0; then
+                libgtk-3-0 libasound2 liblilv-0-0; then
                 INSTALL_FAILED=true
             fi
         fi
         ;;
     *)
         warn "No supported package manager found (apt, dnf, pacman, zypper)."
-        echo "Install GTK 3, ALSA, FFTW 3 (double precision), libsamplerate, and lilv manually."
+        echo "Install GTK 3, ALSA, and lilv manually."
         INSTALL_FAILED=true
         ;;
 esac
@@ -207,7 +206,7 @@ if have ldd; then
     if [ -n "$MISSING_LIBRARIES" ]; then
         error "Some libraries are missing:"
         printf '%s\n' "$MISSING_LIBRARIES" | sed 's/^/    /'
-        echo "Install GTK 3, ALSA, FFTW 3 (double precision), libsamplerate, and lilv, then run this script again."
+        echo "Install GTK 3, ALSA, and lilv, then run this script again."
         exit 1
     fi
     # The loader only reports these once every library is found, and installing packages

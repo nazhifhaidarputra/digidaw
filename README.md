@@ -14,9 +14,9 @@ It is released for **Linux x64 and Windows x64**. Android can be built from sour
 - **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. The Time Rift tool drags empty room open at any point, moving everything after it on every track. Automation regions can be named, copied, saved as templates, and dissolved, and a Clips panel lists every clip and region in the project. Undo and redo are backed by the engine's action history.
 - **Piano roll**: MIDI note drawing and editing, note copy/paste, sustain pedal, pitch bend and CC lanes, and an on-screen MIDI keyboard with velocity, sustain, pitch and mod wheels, and a knob for any controller.
 - **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters. Every effect slot has an automatable wet/dry Mix, a master scope shows the output as a waveform or a spectrum, and a meter shows its loudness (LUFS) and peak.
-- **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Delay, Room, Hall, and Schroeder Reverbs, Pitch Shifter, Sidechain Compressor, and Stereo Shaper effects.
+- **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Mid/Side EQ, Compressor, Multiband Compressor, Sidechain Compressor, Delay, Room, Hall, and Schroeder Reverbs, Pitch Shifter, and Stereo Shaper effects.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.
-- **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and Rubber Band for offline renders.
+- **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and offline renders.
 - **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, a manual tempo for sources the detector gets wrong, and fit-to-tempo for audio sources.
 - **Recording and input**: Audio input recording and monitoring, and MIDI recording from the on-screen keyboard and, on Linux and Windows, hardware controllers, both with count-in and punch in/out. Auxiliary input handling.
 - **Projects and export**: `.dgdaw` project files, MIDI file import and export, and WAV, MP3, FLAC, and OGG export with metadata.
@@ -113,7 +113,7 @@ $env:CMAKE_BUILD_PARALLEL_LEVEL = $N
 flutter run -d windows
 flutter build windows --release
 
-# Installer and zip with the build script; it also caps vcpkg
+# Installer and zip with the build script
 .\scripts\builder\build_windows.ps1 -Jobs $N
 ```
 
@@ -141,9 +141,9 @@ To keep a limit for every command in a shell session, export it once: `export CA
 - [x] Clip-level manipulation (copy, cut, paste, slice, resize, move, and batch operations) for both audio and MIDI clips
 - [x] Piano roll MIDI note drawing and editing
 - [x] Built-in synthesizers (Karbeatzer V2 and My Retro)
-- [x] Parametric EQ, delay, room, hall, and Schroeder reverbs, pitch shifter, and sidechain compressor
+- [x] Parametric and mid/side EQs, delay, room, hall, and Schroeder reverbs, pitch shifter, and compressors (standard, multiband with up to 6 bands, and sidechain)
 - [x] Mixer routing and bus automation lanes
-- [x] Real-time pitch shifting and time stretching (Signalsmith Stretch), with offline renders via Rubber Band
+- [x] Pitch shifting and time stretching with Signalsmith Stretch, in real time and in offline renders
 - [x] Action history (undo/redo)
 - [x] Audio host and device selector (ASIO, WASAPI, JACK, ALSA, and CoreAudio through CPAL)
 - [x] Automation for generator parameters
@@ -228,8 +228,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the Rust engine, the Flu
 The parts of this project have different licenses, so that it stays open source while you can still write proprietary plugins for it:
 
 - **Framework & API Crates** (`karbeat-plugin-api`, `karbeat-plugin-types`, `karbeat-macros`, `karbeat-utils`, `karbeat-host`, `karbeat-host-api`): Licensed under **Apache-2.0 OR MIT**. 
-- **Audio streaming** (`karat-audio`): Licensed under **MIT**. 
-- **DSP and analysis crates** (`karbeat-dsp`, `karbeat-rb`, `karbeat-signalsmith`, `karbeat-analysis`): Licensed under **GPLv3**. 
+- **Audio streaming** (`karat-audio`), **DSP building blocks** (`karbeat-dsp`), and the **Signalsmith Stretch wrapper** (`karbeat-stretcher`): Licensed under **MIT**. 
+- **Music analysis** (`karbeat-analysis`): Licensed under **GPLv3**. 
 - **Plugin format executors** (`karbeat-vst3`, `karbeat-clap`, `karbeat-lv2`): Licensed under **GPLv3**.
 - **Core Application** (`karbeat-core`, `karbeat-core-api`, `karbeat-audio`, `karbeat-flutter-ffi`, Flutter UI) and **First-Party Plugins** (`karbeat-plugins`): Licensed under **GPLv3 with a Linking Exception**. This allows you to dynamically link and run closed-source, proprietary plugins inside the DigiDAW audio engine. See [LICENSE-EXCEPTION.txt](LICENSE-EXCEPTION.txt).
 

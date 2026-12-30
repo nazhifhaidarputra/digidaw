@@ -2304,8 +2304,7 @@ dependencies = [
  "fastrand",
  "karbeat-macros",
  "karbeat-plugin-types",
- "karbeat-rb",
- "karbeat-signalsmith",
+ "karbeat-stretcher",
  "karbeat-utils",
  "num-traits",
  "rayon",
@@ -2440,15 +2439,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "karbeat-rb"
-version = "0.10.1"
-dependencies = [
- "bindgen",
- "pkg-config",
- "thiserror 2.0.18",
-]
-
-[[package]]
 name = "karbeat-settings"
 version = "0.10.1"
 dependencies = [
@@ -2460,7 +2450,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "karbeat-signalsmith"
+name = "karbeat-stretcher"
 version = "0.10.1"
 dependencies = [
  "bindgen",

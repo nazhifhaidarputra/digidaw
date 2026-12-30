@@ -366,8 +366,7 @@ pub fn karbeat_plugin(_attr: TokenStream, item: TokenStream) -> TokenStream {
         if *is_iterable {
             quote! {
                 for (i, item) in self.#f.iter_mut().enumerate() {
-                    let child_prefix = format!("{}{}/", #prefix, i);
-                    let child_hash = karbeat_utils::hash::hash_str_from(prefix_hash, &child_prefix);
+                    let child_hash = ::karbeat_utils::hash::hash_indexed(prefix_hash, #prefix, i);
                     if item.auto_set_parameter(child_hash, id, value) {
                         return true;
                     }
@@ -404,8 +403,7 @@ pub fn karbeat_plugin(_attr: TokenStream, item: TokenStream) -> TokenStream {
         if *is_iterable {
             quote! {
                 for (i, item) in self.#f.iter().enumerate() {
-                    let child_prefix = format!("{}{}/", #prefix, i);
-                    let child_hash = ::karbeat_utils::hash::hash_str_from(prefix_hash, &child_prefix);
+                    let child_hash = ::karbeat_utils::hash::hash_indexed(prefix_hash, #prefix, i);
                     if let Some(v) = item.auto_get_parameter(child_hash, id) {
                         return Some(v);
                     }
@@ -442,8 +440,7 @@ pub fn karbeat_plugin(_attr: TokenStream, item: TokenStream) -> TokenStream {
         if *is_iterable {
             quote! {
                 for (i, item) in self.#f.iter().enumerate() {
-                    let child_prefix = format!("{}{}/", #prefix, i);
-                    let child_hash = ::karbeat_utils::hash::hash_str_from(prefix_hash, &child_prefix);
+                    let child_hash = ::karbeat_utils::hash::hash_indexed(prefix_hash, #prefix, i);
                     if let Some(v) = item.auto_get_current_parameter(child_hash, id) {
                         return Some(v);
                     }
@@ -480,8 +477,7 @@ pub fn karbeat_plugin(_attr: TokenStream, item: TokenStream) -> TokenStream {
         if *is_iterable {
             quote! {
                 for (i, item) in self.#f.iter_mut().enumerate() {
-                    let child_prefix = format!("{}{}/", #prefix, i);
-                    let child_hash = ::karbeat_utils::hash::hash_str_from(prefix_hash, &child_prefix);
+                    let child_hash = ::karbeat_utils::hash::hash_indexed(prefix_hash, #prefix, i);
                     if item.auto_apply_automation(child_hash, id, value) {
                         return true;
                     }
@@ -512,8 +508,7 @@ pub fn karbeat_plugin(_attr: TokenStream, item: TokenStream) -> TokenStream {
         if *is_iterable {
             quote! {
                 for (i, item) in self.#f.iter_mut().enumerate() {
-                    let child_prefix = format!("{}{}/", #prefix, i);
-                    let child_hash = ::karbeat_utils::hash::hash_str_from(prefix_hash, &child_prefix);
+                    let child_hash = ::karbeat_utils::hash::hash_indexed(prefix_hash, #prefix, i);
                     if item.auto_clear_automation(child_hash, id) {
                         return true;
                     }
@@ -540,8 +535,7 @@ pub fn karbeat_plugin(_attr: TokenStream, item: TokenStream) -> TokenStream {
         if *is_iterable {
             quote! {
                 for (i, item) in self.#f.iter_mut().enumerate() {
-                    let child_prefix = format!("{}{}/", #prefix, i);
-                    let child_hash = ::karbeat_utils::hash::hash_str_from(_prefix_hash, &child_prefix);
+                    let child_hash = ::karbeat_utils::hash::hash_indexed(_prefix_hash, #prefix, i);
                     item.auto_clear_parameter_overrides(child_hash);
                 }
             }

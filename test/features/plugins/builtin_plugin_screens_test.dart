@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +10,8 @@ import 'package:karbeat/app/app_theme.dart';
 import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/features/plugins/effects/delay_echo_graph.dart';
+import 'package:karbeat/features/plugins/effects/gain_meters.dart';
+import 'package:karbeat/features/plugins/effects/multiband_graph.dart';
 import 'package:karbeat/features/plugins/effects/pitch_ruler.dart';
 import 'package:karbeat/features/plugins/effects/reverb_decay_graph.dart';
 import 'package:karbeat/features/plugins/effects/reverb_decay_spectrum.dart';
@@ -17,6 +21,7 @@ import 'package:karbeat/features/plugins/generators/filter_response.dart';
 import 'package:karbeat/features/plugins/plugin_registry.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/envelope_graph.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_section.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_segments.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 import 'package:karbeat/generated/plugins/plugins.dart';
 import 'package:karbeat/src/rust/api/automation.dart';
@@ -30,6 +35,9 @@ import 'package:mocktail/mocktail.dart';
 class _MockDawContext extends Mock implements DawContext {}
 
 class _MockRustLibApi extends Mock implements RustLibApi {}
+
+/// A font of the app. The one that tests use by default is about twice as wide.
+const _font = 'IBM Plex Sans';
 
 const _generator = UiPluginTarget.generator(3);
 const _effect = UiPluginTarget.trackEffect(trackId: 1, effectId: 2);
@@ -81,7 +89,7 @@ class _ProjectNotifier extends ProjectNotifier {
 }
 
 /// Built-in plugins whose screen shows [specs], apart from the parameters
-/// [without] an effect on the sound.
+/// [without] an effect on the sound or a place on the first page.
 typedef _Plugin = ({
   String name,
   int id,
@@ -160,6 +168,32 @@ final List<_Plugin> _plugins = [
     without: const [],
   ),
   (
+    name: 'compressor',
+    id: DigidawCompressorSpecs.id,
+    target: _effect,
+    specs: DigidawCompressorSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'multiband compressor',
+    id: DigidawMultibandCompressorSpecs.id,
+    target: _effect,
+    specs: DigidawMultibandCompressorSpecs.allParameters,
+    // Only the first of the four bands is selected.
+    without: [
+      for (final spec in DigidawMultibandCompressorSpecs.allParameters)
+        if (RegExp('^(band[1-5]|crossover[34])/').hasMatch(spec.path)) spec,
+    ],
+  ),
+  (
+    name: 'mid/side EQ',
+    id: DigidawMidSideEQSpecs.id,
+    target: _effect,
+    specs: DigidawMidSideEQSpecs.allParameters,
+    // The band strips have their own labels, and show one signal at a time.
+    without: DigidawMidSideEQSpecs.allParameters,
+  ),
+  (
     name: 'schroeder reverb',
     id: DigidawSchroederReverbSpecs.id,
     target: _effect,
@@ -192,8 +226,8 @@ void main() {
         overrides: [projectProvider.overrideWith(_ProjectNotifier.new)],
         child: MaterialApp(
           theme: brightness == Brightness.dark
-              ? AppTheme.dark(AppColorPalette.teal)
-              : AppTheme.light(AppColorPalette.teal),
+              ? AppTheme.dark(AppColorPalette.teal, fontFamily: _font)
+              : AppTheme.light(AppColorPalette.teal, fontFamily: _font),
           home: PluginRegistryFlutter.getScreen(
             registryId: plugin.id,
             instanceId: 3,
@@ -235,7 +269,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
   }
 
-  setUpAll(() {
+  setUpAll(() async {
+    final font = FontLoader(_font)
+      ..addFont(
+        rootBundle.load('assets/fonts/ibm_plex_sans/IBMPlexSans-Regular.ttf'),
+      );
+    await font.load();
+
     registerFallbackValue(_MockDawContext());
     registerFallbackValue(_effect);
     registerFallbackValue(const UiParamId.id(0));
@@ -258,6 +298,14 @@ void main() {
         target: any(named: 'target'),
       ),
     ).thenReturn(null);
+    when(
+      () => api.crateApiPluginExecuteLivePluginCommand(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        command: any(named: 'command'),
+        payloadJson: any(named: 'payloadJson'),
+      ),
+    ).thenAnswer((_) async => 0);
     when(
       () => api.crateApiPluginGetSamplerSource(
         ctx: any(named: 'ctx'),
@@ -428,6 +476,129 @@ void main() {
         value: any(named: 'value'),
       ),
     );
+  });
+
+  group('multiband compressor', () {
+    final plugin = _plugins.firstWhere(
+      (plugin) => plugin.name == 'multiband compressor',
+    );
+    final graph = graphOf<MultibandPainter>();
+
+    testWidgets('a drag in a band selects it and moves its threshold', (
+      tester,
+    ) async {
+      await pump(tester, plugin);
+
+      // The middle, 632 Hz, is close to the split at 600 Hz. A bit further
+      // right is the third band.
+      final gesture = await tester.startGesture(
+        tester.getCenter(graph) + const Offset(60, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var step = 0; step < 8; step++) {
+        await gesture.moveBy(const Offset(0, 10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(
+        sentTo(DigidawMultibandCompressorSpecs.band2Threshold).last,
+        lessThan(-30),
+      );
+      final segments = tester.widgetList<PluginSegments>(
+        find.byType(PluginSegments),
+      );
+      expect(segments.last.selected, 2);
+    });
+
+    testWidgets('a split stops at its neighbour', (tester) async {
+      await pump(tester, plugin);
+
+      await dragOn(tester, graph, const Offset(500, 0));
+
+      // The next split is at 2500 Hz.
+      expect(sentTo(DigidawMultibandCompressorSpecs.crossover1Freq).last, 2500);
+    });
+
+    testWidgets('the band count decides how many bands are shown', (
+      tester,
+    ) async {
+      await pump(tester, plugin);
+      expect(find.text('Band 4'), findsOneWidget);
+      expect(find.text('Band 5'), findsNothing);
+
+      await tester.tap(find.text('6'));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(sentTo(DigidawMultibandCompressorSpecs.bands), [6]);
+      expect(find.text('Band 6'), findsOneWidget);
+      expect(find.text('Crossover 5'), findsOneWidget);
+    });
+
+    test('splits in the wrong order are pushed up, as in the engine', () {
+      expect(orderedSplits([200, 100, 3000]), [200, 200, 3000]);
+    });
+
+    test('the header always moves a split, a band only near one', () {
+      const splits = [200.0, 2000.0];
+      expect(MultibandPainter.handleAt(splits, const Offset(0.9, 0.05)), (
+        isSplit: true,
+        index: 1,
+      ));
+      expect(MultibandPainter.handleAt(splits, const Offset(0.9, 0.5)), (
+        isSplit: false,
+        index: 2,
+      ));
+    });
+  });
+
+  testWidgets('the mid/side EQ edits the signal that is chosen', (
+    tester,
+  ) async {
+    final plugin = _plugins.firstWhere(
+      (plugin) => plugin.name == 'mid/side EQ',
+    );
+    await pump(tester, plugin);
+    final graph = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          widget.painter.runtimeType.toString() == '_EqResponsePainter',
+    );
+
+    // The fifth band is at 1 kHz and 0 dB.
+    Future<void> dragBand() async {
+      final box = tester.getRect(graph);
+      final x = box.left + box.width * math.log(1000 / 20) / math.log(1000);
+      final gesture = await tester.startGesture(
+        Offset(x, box.center.dy),
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var step = 0; step < 8; step++) {
+        await gesture.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    await dragBand();
+    expect(sentTo(DigidawMidSideEQSpecs.midBand4Gain).last, greaterThan(0));
+
+    await tester.tap(find.text('Side'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await dragBand();
+    expect(sentTo(DigidawMidSideEQSpecs.sideBand4Gain).last, greaterThan(0));
+  });
+
+  test('meters fall slowly and rise at once', () {
+    final meters = GainMeters(2)
+      ..receive([-6, 3, -100, 0])
+      ..receive([-40, 1, -20, 0]);
+
+    expect(meters[0].levelDb, closeTo(-7.2, 1e-9));
+    expect(meters[0].reductionDb, 1);
+    expect(meters[1].levelDb, -20);
   });
 
   test('bass and highs fade at their own rate', () {

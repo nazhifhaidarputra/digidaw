@@ -24,7 +24,7 @@ fn main() {
         // The FFT templates exceed MSVC's default section count.
         build.flag("/bigobj");
     }
-    build.compile("karbeat_signalsmith");
+    build.compile("karbeat_stretcher");
 
     let bindings = bindgen::Builder::default()
         .header("src/shim.h")

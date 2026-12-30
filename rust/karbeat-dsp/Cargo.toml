@@ -2,7 +2,7 @@
 name = "karbeat-dsp"
 version.workspace = true
 edition.workspace = true
-license = "GPL-3.0-only"
+license = "MIT"
 description = "DSP algorithms and utilities for Karbeat"
 
 [dependencies]
@@ -17,8 +17,7 @@ wide.workspace = true
 smallvec.workspace = true
 rayon.workspace = true
 crossfire.workspace = true
-karbeat-rb.workspace = true
-karbeat-signalsmith.workspace = true
+karbeat-stretcher.workspace = true
 tracing.workspace = true
 realfft = "3.5.0"
 

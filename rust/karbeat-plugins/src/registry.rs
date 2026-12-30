@@ -1,7 +1,9 @@
 // src/core/plugin/registry.rs
 use crate::{
     effect::{
+        compressor::{DigidawCompressor, DigidawMultibandCompressor},
         delay::DigidawDelay,
+        mid_side_eq::DigidawMidSideEQ,
         parametric_eq::DigiParametricEQ,
         pitch_shifter::PitchShifter,
         reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
@@ -70,11 +72,22 @@ impl PluginRegistry {
             ("synth_my_retro", "My Retro", MyRetro),
             (SAMPLER_ID, "Sampler", Sampler),
             ("effect_param_eq", "Parametric EQ", DigiParametricEQ),
+            (
+                "effect_mid_side_eq",
+                "DigiDAW Mid/Side EQ",
+                DigidawMidSideEQ
+            ),
             ("effect_pitch_shifter", "Pitch Shifter", PitchShifter),
             (
                 "effect_digidaw_sidechain_comp",
                 "DigiDAW Sidechain Compressor",
                 DigidawSidechainCompressor
+            ),
+            ("effect_compressor", "DigiDAW Compressor", DigidawCompressor),
+            (
+                "effect_multiband_compressor",
+                "DigiDAW Multiband Compressor",
+                DigidawMultibandCompressor
             ),
             ("effect_delay", "DigiDAW Delay", DigidawDelay),
             (

@@ -1,10 +1,10 @@
 [package]
-name = "karbeat-signalsmith"
+name = "karbeat-stretcher"
 version.workspace = true
 edition.workspace = true
-license = "GPL-3.0-only"
-description = "Signalsmith Stretch bindings and safe wrappers for Karbeat"
-links = "karbeat_signalsmith"
+license = "MIT"
+description = "Rust wrapper around Signalsmith Stretch, a C++ time stretching and pitch shifting library"
+links = "karbeat_stretcher"
 
 [dependencies]
 thiserror.workspace = true

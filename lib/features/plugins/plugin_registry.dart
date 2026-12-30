@@ -22,10 +22,16 @@ class PluginRegistryFlutter {
   static final Map<int, PluginScreenBuilder> _effects = {
     DigiParametricEQSpecs.id: (target, id) =>
         KarbeatParametricEq(target: target),
+    DigidawMidSideEQSpecs.id: (target, pluginId) =>
+        DigidawMidSideEq(target: target),
     PitchShifterSpecs.id: (target, pluginId) =>
         DigidawPitchShifter(target: target),
     DigidawSidechainCompressorSpecs.id: (target, pluginId) =>
         DigidawSidechainCompressor(target: target),
+    DigidawCompressorSpecs.id: (target, pluginId) =>
+        DigidawCompressor(target: target),
+    DigidawMultibandCompressorSpecs.id: (target, pluginId) =>
+        DigidawMultibandCompressor(target: target),
     DigidawDelaySpecs.id: (target, pluginId) =>
         DigidawDelay(target: target),
     DigidawSchroederReverbSpecs.id: (target, pluginId) =>

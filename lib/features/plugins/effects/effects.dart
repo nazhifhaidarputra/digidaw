@@ -1,7 +1,10 @@
-export 'karbeat_parametric_eq.dart';
-export 'pitch_shifter.dart';
-export 'sidechain_compressor.dart';
+export 'compressor.dart';
 export 'delay.dart';
+export 'karbeat_parametric_eq.dart';
+export 'mid_side_eq.dart';
+export 'multiband_compressor.dart';
+export 'pitch_shifter.dart';
 export 'schroeder_reverb.dart';
+export 'sidechain_compressor.dart';
 export 'space_reverb.dart';
 export 'stereo_shaper.dart';

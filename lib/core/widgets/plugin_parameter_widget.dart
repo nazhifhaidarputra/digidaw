@@ -184,9 +184,13 @@ class DawFloatParam extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              name,
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+              ),
             ),
             Text(
               displayValue,

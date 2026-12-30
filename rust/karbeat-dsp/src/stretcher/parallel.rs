@@ -1,11 +1,10 @@
 //! Offline stretching of long audio in chunks rendered in parallel.
 //!
-//! Rubber Band's R3 engine processes one stream on one thread, so long audio is split into
-//! chunks, each stretched by its own stretcher on the given thread pool. The time ratio and
+//! A stretcher processes one stream on one thread, so long audio is split into chunks, each stretched by its own stretcher on the given thread pool. The time ratio and
 //! any warp map are known up front, so an [`OutputMap`] gives every input frame its exact
 //! output position: each chunk is pinned to it with key frames, and chunks line up.
 //!
-//! Chunks render a second of extra audio on each side, keeping Rubber Band's start-up and
+//! Chunks render a second of extra audio on each side, keeping the stretcher's start-up and
 //! tail out of the result. At each seam the incoming chunk is shifted by up to a few
 //! milliseconds to the lag that best correlates with the outgoing one, so their phases
 //! match, and the two are crossfaded. Seams sit just before a beat or in the quietest spot
@@ -30,7 +29,7 @@ use std::{
 use crossfire::{RecvTimeoutError, mpsc};
 use rayon::ThreadPool;
 
-use super::{OfflineStretch, OfflineTimeStretcher, StretchError, validate};
+use super::{OfflineStretch, OfflineTimeStretcher, StretchError, output_map::OutputMap, validate};
 
 /// Shortest input, in seconds, that is split into parallel chunks; shorter input renders
 /// in one pass.
@@ -63,65 +62,6 @@ const POLL: Duration = Duration::from_millis(50);
 const WINDOW_WAIT: Duration = Duration::from_millis(2);
 /// Frames handed to the sink at once.
 const EMIT_FRAMES: usize = 4096;
-
-/// Piecewise-linear map from input frames to output frames, through the warp key frames.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct OutputMap {
-    points: Vec<(f64, f64)>,
-}
-
-impl OutputMap {
-    pub(crate) fn new(input_frames: usize, time_ratio: f64, key_frames: &[(usize, usize)]) -> Self {
-        let total_in = input_frames as f64;
-        let total_out = (total_in * time_ratio).round();
-        let mut points = vec![(0.0, 0.0)];
-        for &(input, output) in key_frames {
-            let point = (input as f64, output as f64);
-            let after_last = points
-                .last()
-                .is_some_and(|last| point.0 > last.0 && point.1 > last.1);
-            if after_last && point.0 < total_in && point.1 < total_out {
-                points.push(point);
-            }
-        }
-        points.push((total_in, total_out));
-        Self { points }
-    }
-
-    /// Output frames in total.
-    pub(crate) fn total(&self) -> usize {
-        self.points.last().map_or(0, |last| last.1 as usize)
-    }
-
-    /// Output position of input frame `input`.
-    pub(crate) fn at(&self, input: f64) -> f64 {
-        Self::interpolate(&self.points, input, |point| point.0, |point| point.1)
-    }
-
-    /// Input position that lands on output frame `output`.
-    pub(crate) fn input_at(&self, output: f64) -> f64 {
-        Self::interpolate(&self.points, output, |point| point.1, |point| point.0)
-    }
-
-    fn interpolate(
-        points: &[(f64, f64)],
-        value: f64,
-        from: impl Fn(&(f64, f64)) -> f64,
-        to: impl Fn(&(f64, f64)) -> f64,
-    ) -> f64 {
-        let upper = points
-            .partition_point(|point| from(point) <= value)
-            .clamp(1, points.len().saturating_sub(1).max(1));
-        let (Some(a), Some(b)) = (points.get(upper - 1), points.get(upper)) else {
-            return value;
-        };
-        let span = from(b) - from(a);
-        if span <= 0.0 {
-            return to(a);
-        }
-        to(a) + (value - from(a)) / span * (to(b) - to(a))
-    }
-}
 
 /// One chunk of input: `keep` lands in the output, `render` adds padding on both sides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -711,17 +651,6 @@ mod tests {
     }
 
     #[test]
-    fn output_map_interpolates_through_key_frames_and_inverts() {
-        let map = OutputMap::new(1_000, 2.0, &[(500, 600)]);
-        assert_eq!(map.total(), 2_000);
-        assert!((map.at(250.0) - 300.0).abs() < 1e-9);
-        assert!((map.at(750.0) - 1_300.0).abs() < 1e-9);
-        assert!((map.input_at(1_300.0) - 750.0).abs() < 1e-9);
-        let plain = OutputMap::new(1_000, 1.5, &[]);
-        assert!((plain.at(400.0) - 600.0).abs() < 1e-9);
-    }
-
-    #[test]
     fn chunks_cover_the_input_with_padding_and_follow_the_thread_count() {
         let input = sine(90.0, 440.0, 1);
         let request = request(&input, 1, 1.25);
@@ -832,7 +761,7 @@ mod tests {
         }
 
         // Continuity: steps across each seam are no larger than the worst step of a single
-        // pass, which Rubber Band's own processing sets.
+        // pass, which the stretcher's own processing sets.
         let mut serial = Vec::new();
         stretch_offline(
             &request(&input, 2, ratio),

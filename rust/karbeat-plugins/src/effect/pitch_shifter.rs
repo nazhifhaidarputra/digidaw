@@ -7,7 +7,7 @@ use karbeat_utils::hash::hash_str;
 /// two octaves up.
 ///
 /// The shifter is `karbeat_dsp`'s default live pitch shifter, currently Signalsmith Stretch
-/// (https://signalsmith-audio.co.uk/code/stretch/) compiled through `karbeat-signalsmith`.
+/// (https://signalsmith-audio.co.uk/code/stretch/) compiled through `karbeat-stretcher`.
 #[karbeat_plugin]
 #[derive(Clone, Debug)]
 pub struct PitchShifter {

@@ -7,8 +7,8 @@
 # Windows without the Visual C++ Redistributable. The installer needs Inno Setup 6; without it only
 # the zip is built, unless -RequireInstaller is given (as the release workflow does).
 #
-# -Jobs N runs at most N parallel build jobs in vcpkg, Cargo and MSBuild. Without it, each tool
-# uses every CPU core.
+# -Jobs N runs at most N parallel build jobs in Cargo and MSBuild. Without it, each uses every
+# CPU core.
 param(
     [switch]$RequireInstaller,
     [ValidateRange(1, [int]::MaxValue)]
@@ -21,9 +21,9 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $RepoRoot
 
-# Each tool takes the limit its own way: VCPKG_MAX_CONCURRENCY for vcpkg, --jobs for cargo install,
-# CARGO_BUILD_JOBS for the cargo build that cargokit runs inside `flutter build`, and
-# CMAKE_BUILD_PARALLEL_LEVEL for the `cmake --build` (MSBuild) that `flutter build` runs.
+# Each tool takes the limit its own way: --jobs for cargo install, CARGO_BUILD_JOBS for the cargo
+# build that cargokit runs inside `flutter build`, and CMAKE_BUILD_PARALLEL_LEVEL for the
+# `cmake --build` (MSBuild) that `flutter build` runs.
 $JobsArgs = @()
 if ($Jobs) {
     $JobsArgs = @("--jobs", $Jobs)
@@ -83,33 +83,6 @@ if ($LASTEXITCODE -ne 0 -or $installedRustTargets -notcontains "x86_64-pc-window
     Write-Error "Rust target x86_64-pc-windows-msvc is required. Run: rustup target add x86_64-pc-windows-msvc"
 }
 
-# Rubber Band comes from vcpkg (see rust/vcpkg.json)
-$VCPKG_ROOT = $env:VCPKG_ROOT
-if (-not $VCPKG_ROOT) {
-    # Try to find it in common locations if not set in env
-    $vcpkgCommand = Get-Command vcpkg.exe -ErrorAction SilentlyContinue
-    if (Test-Path "$env:USERPROFILE\vcpkg\vcpkg.exe") {
-        $VCPKG_ROOT = "$env:USERPROFILE\vcpkg"
-    } elseif (Test-Path "C:\vcpkg\vcpkg.exe") {
-        $VCPKG_ROOT = "C:\vcpkg"
-    } elseif ($vcpkgCommand) {
-        $VCPKG_ROOT = Split-Path -Parent $vcpkgCommand.Source
-    }
-}
-if (-not ($VCPKG_ROOT -and (Test-Path "$VCPKG_ROOT\vcpkg.exe"))) {
-    Write-Error "vcpkg is required to build Rubber Band. Install vcpkg and set VCPKG_ROOT."
-}
-
-# karbeat-rb/build.rs links and generates bindings from rust\vcpkg_installed\x64-windows, so
-# install the manifest in rust\vcpkg.json there (not into vcpkg's classic-mode tree).
-Write-Host "==> [Windows Build] Installing rubberband with vcpkg ($VCPKG_ROOT)..." -ForegroundColor Cyan
-if ($Jobs) {
-    $env:VCPKG_MAX_CONCURRENCY = $Jobs
-}
-$RustDir = Join-Path $RepoRoot "rust"
-& "$VCPKG_ROOT\vcpkg.exe" install --triplet x64-windows "--x-manifest-root=$RustDir" "--x-install-root=$RustDir\vcpkg_installed"
-Assert-LastExitCode "vcpkg install"
-
 # Install FRB codegen if missing. Keep it on the same version as the flutter_rust_bridge crate.
 $FrbVersion = "2.12.0"
 if (-not (Get-Command flutter_rust_bridge_codegen -ErrorAction SilentlyContinue)) {
@@ -167,9 +140,8 @@ if (-not (Test-Path $DistDir)) {
 # packaged with the new one.
 Remove-Item -LiteralPath (Join-Path $BuildDir "karbeat.exe") -Force -ErrorAction SilentlyContinue
 
-# The vcpkg DLLs (rubberband and its dependencies) are installed next to the exe by
-# windows/runner/CMakeLists.txt. The Visual C++ runtime is added here, app-locally, from the
-# redistributable folder of the Visual Studio that built the app, so the versions match.
+# The Visual C++ runtime is added next to the exe, app-locally, from the redistributable folder of
+# the Visual Studio that built the app, so the versions match.
 Write-Host "==> [Windows Build] Bundling the Visual C++ runtime..." -ForegroundColor Cyan
 $RedistRoot = $env:VCToolsRedistDir
 if (-not $RedistRoot -and (Test-Path -LiteralPath $vswherePath)) {

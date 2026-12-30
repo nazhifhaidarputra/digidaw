@@ -45,8 +45,7 @@ DigiDAW follows a feature-driven modular structure. Keep domain logic, UI screen
 | `karbeat-core-api` | UI-independent API layer between the core modules and UI bridges: modules → core API → FFI. |
 | `karbeat-dsp` | DSP primitives. Keep this crate generic and reusable. Time stretching and pitch shifting go through the traits in `stretcher/backend.rs`; the `Default*` aliases in `stretcher/mod.rs` pick the algorithm. |
 | `karbeat-analysis` | Offline music analysis: tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, without a neural network. |
-| `karbeat-rb` | Rubber Band bindings and safe wrappers. The only crate that links native Rubber Band or calls its C API. Used for offline renders. |
-| `karbeat-signalsmith` | Signalsmith Stretch bindings and safe wrappers. Compiles the vendored, header-only library behind a small C shim, and is the only crate that calls it. Used for real-time stretching and pitch shifting. |
+| `karbeat-stretcher` | Rust wrapper around Signalsmith Stretch. Compiles the vendored, header-only library behind a small C shim, and is the only crate that calls it. Used for real-time and offline stretching and pitch shifting. |
 | `karbeat-flutter-ffi` | Flutter-facing DTOs and bridge functions. |
 | `karbeat-plugins` | First-party plugin implementations and manifest export. |
 | `karbeat-l10n` | User interface translations: the Fluent `.ftl` files of every language, message formatting, and system-language matching. |
@@ -64,7 +63,7 @@ Within the Rust workspace, respect crate boundaries:
 * Device access, sample-rate bridging, fallbacks, and stream supervision live in `karat-audio`. `karbeat-audio/src/backend.rs` only connects the engine and the project's settings with it. No other crate uses CPAL directly.
 * The audio control plane (`commands`, `context`, `init`, `message`) lives in `karbeat-audio`; `karbeat-core` must not depend on `karbeat-audio`.
 * Generic DSP goes in `karbeat-dsp`.
-* Rubber Band FFI goes in `karbeat-rb`, and Signalsmith Stretch FFI in `karbeat-signalsmith`. Everything else reaches them through the `karbeat-dsp` stretch and pitch traits.
+* Signalsmith Stretch FFI goes in `karbeat-stretcher`. Everything else reaches it through the `karbeat-dsp` stretch and pitch traits.
 * Bridge DTOs and functions go in `karbeat-flutter-ffi`.
 * Plugin implementations go in `karbeat-plugins`.
 

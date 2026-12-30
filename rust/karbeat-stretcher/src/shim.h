@@ -4,8 +4,8 @@
  * Only construction allocates. Every other call works in buffers sized at construction, so
  * it neither allocates nor throws. */
 
-#ifndef KARBEAT_SIGNALSMITH_SHIM_H
-#define KARBEAT_SIGNALSMITH_SHIM_H
+#ifndef KARBEAT_STRETCHER_SHIM_H
+#define KARBEAT_STRETCHER_SHIM_H
 
 #ifdef __cplusplus
 #define KARBEAT_NOEXCEPT noexcept
@@ -17,9 +17,11 @@ extern "C" {
 /** Opaque stretcher owner. */
 typedef struct KarbeatStretch KarbeatStretch;
 
-/** Creates a stretcher with a 120 ms block every 15 ms and split computation; null on
- * failure. */
-KarbeatStretch *karbeat_stretch_new(int channels, float sample_rate) KARBEAT_NOEXCEPT;
+/** Creates a stretcher with a 120 ms block every 15 ms; null on failure. Non-zero
+ * `split_computation` spreads each block's work over the following interval, for one interval
+ * of extra output latency. */
+KarbeatStretch *karbeat_stretch_new(int channels, float sample_rate,
+                                    int split_computation) KARBEAT_NOEXCEPT;
 
 void karbeat_stretch_delete(KarbeatStretch *instance) KARBEAT_NOEXCEPT;
 
@@ -47,6 +49,12 @@ void karbeat_stretch_set_formant_compensation(KarbeatStretch *instance,
  * is the input frames per output frame expected next. */
 void karbeat_stretch_seek(KarbeatStretch *instance, const float *const *inputs, int frames,
                           double rate) KARBEAT_NOEXCEPT;
+
+/** Clears all buffered audio and starts at the first of `frames` input frames, so the next
+ * output frame is aligned with it. The input must hold the input latency plus the input that
+ * the output latency covers. Only for instances without split computation. */
+void karbeat_stretch_output_seek(KarbeatStretch *instance, const float *const *inputs,
+                                 int frames) KARBEAT_NOEXCEPT;
 
 /** Consumes `input_frames` frames per channel and writes `output_frames` frames per
  * channel. */

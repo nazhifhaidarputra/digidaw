@@ -897,6 +897,13 @@ pub struct ParameterSmoother {
     coefficient: f64,
 }
 
+/// Rests at 0.0 and jumps to new values, until it gets a coefficient.
+impl Default for ParameterSmoother {
+    fn default() -> Self {
+        Self::new(0.0, 1.0)
+    }
+}
+
 impl ParameterSmoother {
     /// Creates a new parameter smoother.
     /// - `initial_value`: The starting value of the parameter.

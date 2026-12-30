@@ -5,8 +5,8 @@ usage() {
     cat <<EOF
 Usage: $0 [-j N | --jobs N]
 
-  -j, --jobs N   Run at most N parallel build jobs in Cargo and Ninja. Without it, each tool
-                 uses every CPU core.
+  -j, --jobs N   Run at most N parallel build jobs in Cargo. Without it, Cargo uses every CPU
+                 core.
   -h, --help     Show this help and exit.
 EOF
 }
@@ -34,8 +34,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# Each tool takes the limit its own way: `-j` for cargo install and Ninja, and CARGO_BUILD_JOBS
-# for the cargo build that cargokit runs inside `flutter build`.
+# `-j` sets the limit for cargo install, and CARGO_BUILD_JOBS for the cargo build that cargokit
+# runs inside `flutter build`.
 JOBS_ARGS=()
 if [ -n "${JOBS+set}" ]; then
     case "$JOBS" in
@@ -115,36 +115,6 @@ fi
 # Add Android targets to Rust
 echo -e "\033[1;36m==> [Android Build] Adding Rust Android targets...\033[0m"
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-
-# =========================================================================================
-# CROSS-COMPILE RUBBER BAND FOR ANDROID
-# =========================================================================================
-echo -e "\033[1;36m==> [Android Build] Cross-compiling Rubber Band library...\033[0m"
-RUBBERBAND_DIR="rubberband_src"
-if [ ! -d "$RUBBERBAND_DIR" ]; then
-    git clone https://github.com/breakfastquay/rubberband.git "$RUBBERBAND_DIR"
-fi
-
-# We build strictly for arm64-v8a here, aligning with the flutter build target below
-mkdir -p "$RUBBERBAND_DIR/build-android-arm64"
-pushd "$RUBBERBAND_DIR/build-android-arm64" > /dev/null
-
-cmake .. \
-    -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI="arm64-v8a" \
-    -DANDROID_PLATFORM=android-21 \
-    -DBUILD_SHARED_LIBS=ON \
-    -G Ninja
-
-ninja "${JOBS_ARGS[@]}"
-popd > /dev/null
-
-# Copy the compiled shared library to the Flutter Android jniLibs folder so it gets bundled
-JNI_DIR="android/app/src/main/jniLibs/arm64-v8a"
-mkdir -p "$JNI_DIR"
-cp "$RUBBERBAND_DIR/build-android-arm64/librubberband.so" "$JNI_DIR/"
-echo -e "\033[1;32m==> Rubber Band compiled and injected into $JNI_DIR\033[0m"
-# =========================================================================================
 
 echo -e "\033[1;36m==> [Android Build] Running Flutter Rust Bridge Codegen...\033[0m"
 flutter_rust_bridge_codegen generate

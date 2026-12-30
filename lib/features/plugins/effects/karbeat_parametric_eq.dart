@@ -1,4 +1,3 @@
-import 'dart:ffi' as ffi;
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -10,11 +9,13 @@ import 'package:karbeat/core/utils/oklch.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/core/widgets/plugin_parameter_widget.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_segments.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/telemetry_numbers.dart';
 import 'package:karbeat/generated/plugins/param_eq.dart';
 import 'package:karbeat/src/rust/api/plugin.dart' as plugin_api;
 import 'package:karbeat/src/rust/api/plugin.dart';
 import 'package:karbeat/src/rust/api/plugins/opaque.dart';
-import 'package:karbeat/src/rust/api/plugins/types.dart';
 
 /// Math helpers for Logarithmic Frequency Mapping
 const double minFreq = 20.0;
@@ -65,6 +66,20 @@ class BandSpecs {
     required this.active,
     required this.type,
     required this.slope,
+  });
+}
+
+/// The parameters of one signal that an equalizer filters, and the name of the
+/// telemetry buffer with its spectrum and curve.
+class EqSectionSpecs {
+  final String buffer;
+  final UiPluginParameter baseGain;
+  final List<BandSpecs> bands;
+
+  const EqSectionSpecs({
+    required this.buffer,
+    required this.baseGain,
+    required this.bands,
   });
 }
 
@@ -167,6 +182,21 @@ class EqBand {
   }
 }
 
+/// What the screen knows of one [EqSectionSpecs].
+class _EqSection {
+  _EqSection(this.specs)
+    : masterGain = specs.baseGain.defaultValue,
+      bands = specs.bands.map(EqBand.fromSpecs).toList();
+
+  final EqSectionSpecs specs;
+  final List<EqBand> bands;
+  double masterGain;
+
+  // Curve and spectrum from the engine, as frequencies and levels in turn.
+  Float32List? magnitude;
+  Float32List? spectrum;
+}
+
 class KarbeatParametricEq extends AbstractPluginScreen {
   const KarbeatParametricEq({super.key, required super.target});
 
@@ -175,15 +205,44 @@ class KarbeatParametricEq extends AbstractPluginScreen {
 }
 
 class KarbeatParametricEqState
-    extends AbstractPluginScreenState<KarbeatParametricEq> {
-  // EQ-specific state
-  double masterGain = DigiParametricEQSpecs.baseGain.defaultValue;
-  late List<EqBand> bands;
+    extends EqualizerScreenState<KarbeatParametricEq> {
+  @override
+  String get pluginName => DigiParametricEQSpecs.name;
+
+  @override
+  List<EqSectionSpecs> get sectionSpecs => [
+    EqSectionSpecs(
+      buffer: 'telemetry',
+      baseGain: DigiParametricEQSpecs.baseGain,
+      bands: _bandSpecs,
+    ),
+  ];
+}
+
+/// Screen of an equalizer: the curve and the spectrum above a strip for each
+/// band. With more than one section, buttons choose which one it shows.
+abstract class EqualizerScreenState<T extends AbstractPluginScreen>
+    extends AbstractPluginScreenState<T> {
+  late final List<_EqSection> _sections = [
+    for (final specs in sectionSpecs) _EqSection(specs),
+  ];
+  int _sectionIndex = 0;
   int? _draggingNodeIndex;
 
-  // Backend-computed response curve (Zero-Copy lock-free buffers)
-  Float32List? _magnitudeBuffer;
-  Float32List? _spectrumBuffer;
+  /// Height below which the section buttons move beside the graph.
+  static const double _shortGraph = 240;
+  static const double _buttonColumnWidth = 104;
+
+  /// The signals the equalizer filters.
+  @protected
+  List<EqSectionSpecs> get sectionSpecs;
+
+  /// Names of the sections, for their buttons.
+  @protected
+  List<String> get sectionLabels => const [];
+
+  _EqSection get _section => _sections[_sectionIndex];
+  List<EqBand> get bands => _section.bands;
 
   final List<Color> _bandColors = [
     Colors.redAccent,
@@ -196,18 +255,15 @@ class KarbeatParametricEqState
     Colors.pinkAccent,
   ];
 
+  // 1. Tell the base class which blobs packed by Rust we want
   @override
-  String get pluginName => DigiParametricEQSpecs.name;
-
-  // 1. Tell the base class we want the 'telemetry' blob packed by Rust
-  @override
-  List<String> getRequestedZeroCopyBuffers() => ['telemetry'];
+  List<String> getRequestedZeroCopyBuffers() => [
+    for (final specs in sectionSpecs) specs.buffer,
+  ];
 
   @override
   void initState() {
     super.initState();
-    _initBandsFromParameters();
-
     plugin_api.executeLivePluginCommand(
       ctx: ctx,
       target: widget.target,
@@ -242,52 +298,27 @@ class KarbeatParametricEqState
   // 2. The base class's 60 FPS Ticker automatically feeds us the lock-free data
   @override
   void onZeroCopyBuffersReceived(Map<String, ZeroCopyHandle> buffers) {
-    final telemetryBuf = buffers['telemetry'];
-    if (telemetryBuf == null) return;
+    var isUpdated = false;
 
-    // FRB maps Rust's `ZeroCopyBuffer::Float32(Arc<[f32]>)` to this Dart subclass
-    switch (telemetryBuf.dataType()) {
-      case BufferDataTypeDto.float32:
-        final int length = telemetryBuf.lengthElements();
+    for (final section in _sections) {
+      final handle = buffers[section.specs.buffer];
+      final numbers = handle == null ? null : takeNumbers(handle);
 
-        // Ensure we have at least the RIFF-style header
-        if (length < 2) return;
+      // The lengths of the spectrum and of the curve come first
+      if (numbers == null || numbers.length < 2) continue;
+      final spectrumEnd = 2 + numbers[0].toInt();
+      final magnitudeEnd = spectrumEnd + numbers[1].toInt();
+      if (numbers.length < magnitudeEnd) continue;
 
-        // Cast the raw integer address into a C-style Float pointer
-        final ptr = ffi.Pointer<ffi.Float>.fromAddress(
-          telemetryBuf.memoryAddress(),
-        );
-
-        // Create a zero-cost Dart view directly over the Rust memory space
-        // This does NOT copy the array; it just creates a viewing window!
-        final flatData = ptr.asTypedList(length);
-
-        // Parse the header
-        final int spectrumLen = flatData[0].toInt();
-        final int magnitudeLen = flatData[1].toInt();
-
-        final int spectrumStart = 2;
-        final int magnitudeStart = spectrumStart + spectrumLen;
-
-        // Safety bounds check
-        if (flatData.length < magnitudeStart + magnitudeLen) return;
-
-        setState(() {
-          // ZERO-COST SPLIT: SublistView creates smaller windows into the main window
-          _spectrumBuffer = Float32List.sublistView(
-            flatData,
-            spectrumStart,
-            spectrumStart + spectrumLen,
-          );
-          _magnitudeBuffer = Float32List.sublistView(
-            flatData,
-            magnitudeStart,
-            magnitudeStart + magnitudeLen,
-          );
-        });
-        break;
-      default:
+      section.spectrum = Float32List.sublistView(numbers, 2, spectrumEnd);
+      section.magnitude = Float32List.sublistView(
+        numbers,
+        spectrumEnd,
+        magnitudeEnd,
+      );
+      isUpdated = true;
     }
+    if (isUpdated) setState(() {});
   }
 
   @override
@@ -296,51 +327,48 @@ class KarbeatParametricEqState
     _applyParametersToState();
   }
 
-  void _initBandsFromParameters() {
-    bands = _bandSpecs.map((specs) => EqBand.fromSpecs(specs)).toList();
-    _applyParametersToState();
-  }
-
   void _applyParametersToState() {
     final valuesById = {for (final p in parameters) p.id: p.value};
 
-    if (valuesById.containsKey(DigiParametricEQSpecs.baseGain.id)) {
-      masterGain = valuesById[DigiParametricEQSpecs.baseGain.id]!;
+    for (final section in _sections) {
+      final baseGain = valuesById[section.specs.baseGain.id];
+      if (baseGain != null) section.masterGain = baseGain;
+
+      for (final (index, band) in section.bands.indexed) {
+        _applyToBand(band, section.specs.bands[index], valuesById);
+      }
     }
+  }
 
-    for (int i = 0; i < bands.length && i < _bandSpecs.length; i++) {
-      final specs = _bandSpecs[i];
-      final band = bands[i];
+  void _applyToBand(EqBand band, BandSpecs specs, Map<int, double> valuesById) {
+    final activeVal = valuesById[specs.active.id];
+    if (activeVal != null) band.active = activeVal > 0.5;
 
-      final activeVal = valuesById[specs.active.id];
-      if (activeVal != null) band.active = activeVal > 0.5;
+    final typeVal = valuesById[specs.type.id];
+    if (typeVal != null) band.filterType = typeVal.toInt();
 
-      final typeVal = valuesById[specs.type.id];
-      if (typeVal != null) band.filterType = typeVal.toInt();
+    final freqVal = valuesById[specs.freq.id];
+    if (freqVal != null) band.freq = freqVal;
 
-      final freqVal = valuesById[specs.freq.id];
-      if (freqVal != null) band.freq = freqVal;
+    final qVal = valuesById[specs.q.id];
+    if (qVal != null) band.q = qVal;
 
-      final qVal = valuesById[specs.q.id];
-      if (qVal != null) band.q = qVal;
+    final gainVal = valuesById[specs.gain.id];
+    if (gainVal != null) band.gain = gainVal;
 
-      final gainVal = valuesById[specs.gain.id];
-      if (gainVal != null) band.gain = gainVal;
-
-      final slopeVal = valuesById[specs.slope.id];
-      if (slopeVal != null) band.order = slopeVal.toInt();
-    }
+    final slopeVal = valuesById[specs.slope.id];
+    if (slopeVal != null) band.order = slopeVal.toInt();
   }
 
   // ==== Backend Communication ====
 
   void _updateMasterGain(double value) {
-    setState(() => masterGain = value);
-    setParameter(DigiParametricEQSpecs.baseGain.id, value);
+    setState(() => _section.masterGain = value);
+    setParameter(_section.specs.baseGain.id, value);
   }
 
   void _updateBandParam(int bandIdx, int paramType, double value) {
-    final specs = _bandSpecs[bandIdx];
+    final specs = _section.specs.bands[bandIdx];
     late final UiPluginParameter targetParam;
 
     setState(() {
@@ -400,7 +428,7 @@ class KarbeatParametricEqState
 
     if (closestIndex != null) {
       setState(() => _draggingNodeIndex = closestIndex);
-      final specs = _bandSpecs[closestIndex];
+      final specs = _section.specs.bands[closestIndex];
       beginParameterEdit(specs.freq.id);
       beginParameterEdit(specs.gain.id);
     }
@@ -424,7 +452,7 @@ class KarbeatParametricEqState
     final index = _draggingNodeIndex;
     if (index == null) return;
 
-    final specs = _bandSpecs[index];
+    final specs = _section.specs.bands[index];
     endParameterEdit(specs.freq.id);
     endParameterEdit(specs.gain.id);
     setState(() => _draggingNodeIndex = null);
@@ -432,60 +460,13 @@ class KarbeatParametricEqState
 
   @override
   Widget buildPluginBody(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     return Container(
       color: colors.surface,
       child: Column(
         children: [
           // TOP: Response Curve
-          Expanded(
-            flex: 3,
-            child: Container(
-              margin: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow,
-                borderRadius: AppRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.border),
-              ),
-              child: ClipRRect(
-                borderRadius: AppRadius.inner(AppRadius.md, 1),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return GestureDetector(
-                      onPanStart: (d) => _onGraphPanStart(d, constraints),
-                      onPanUpdate: (d) => _onGraphPanUpdate(d, constraints),
-                      onPanEnd: (_) => _onGraphPanEnd(),
-                      onPanCancel: _onGraphPanEnd,
-                      child: CustomPaint(
-                        size: Size(constraints.maxWidth, constraints.maxHeight),
-                        painter: _EqResponsePainter(
-                          bands: bands,
-                          bandColors: _bandColors,
-                          activeNodeIndex: _draggingNodeIndex,
-                          magnitudeBuffer: _magnitudeBuffer,
-                          spectrumBuffer: _spectrumBuffer,
-                          gridColor: colors.onSurface.withValues(alpha: 0.08),
-                          axisColor: colors.onSurface.withValues(alpha: 0.54),
-                          spectrumColor: colors.onSurface,
-                          responseColor: colors.primary,
-                          labelStyle: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 10,
-                          ),
-                          nodeTextStyle: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.surface,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
+          Expanded(flex: 3, child: _buildGraph(context)),
 
           // BOTTOM: Controls
           Expanded(
@@ -526,11 +507,111 @@ class KarbeatParametricEqState
     );
   }
 
+  /// The graph, below the buttons of the sections. In a short window they are
+  /// beside it.
+  Widget _buildGraph(BuildContext context) {
+    final graph = _buildResponseCurve(context);
+    if (_sections.length < 2) return graph;
+
+    final buttons = PluginSegments(
+      labels: sectionLabels,
+      selected: _sectionIndex,
+      onSelected: (index) {
+        _onGraphPanEnd();
+        setState(() => _sectionIndex = index);
+      },
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxHeight < _shortGraph
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: _buttonColumnWidth,
+                  padding: const EdgeInsets.only(left: 16, top: 16),
+                  child: buttons,
+                ),
+                Expanded(child: graph),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: buttons,
+                ),
+                Expanded(child: graph),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildResponseCurve(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: AppRadius.circular(AppRadius.md),
+        border: Border.all(color: colors.border),
+      ),
+      child: ClipRRect(
+        borderRadius: AppRadius.inner(AppRadius.md, 1),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return GestureDetector(
+              onPanStart: (d) => _onGraphPanStart(d, constraints),
+              onPanUpdate: (d) => _onGraphPanUpdate(d, constraints),
+              onPanEnd: (_) => _onGraphPanEnd(),
+              onPanCancel: _onGraphPanEnd,
+              child: CustomPaint(
+                size: Size(constraints.maxWidth, constraints.maxHeight),
+                painter: _EqResponsePainter(
+                  bands: bands,
+                  bandColors: _bandColors,
+                  activeNodeIndex: _draggingNodeIndex,
+                  magnitudeBuffer: _section.magnitude,
+                  spectrumBuffer: _section.spectrum,
+                  otherCurves: [
+                    for (final (index, section) in _sections.indexed)
+                      if (index != _sectionIndex)
+                        (
+                          label: sectionLabels[index],
+                          magnitude: section.magnitude,
+                        ),
+                  ],
+                  otherColor: colors.secondary,
+                  gridColor: colors.onSurface.withValues(alpha: 0.08),
+                  axisColor: colors.onSurface.withValues(alpha: 0.54),
+                  spectrumColor: colors.onSurface,
+                  responseColor: colors.primary,
+                  labelStyle: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 10,
+                  ),
+                  nodeTextStyle: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.surface,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildBandStrip(int i) {
     final colors = Theme.of(context).colorScheme;
     final band = bands[i];
     final color = _bandColors[i % _bandColors.length];
-    final specs = _bandSpecs[i];
+    final specs = _section.specs.bands[i];
 
     // Find the live parameter (for current value/min/max) matching the
     // generated type/slope spec ids, falling back to the generated spec itself.
@@ -730,12 +811,12 @@ class KarbeatParametricEqState
     final colors = Theme.of(context).colorScheme;
     plugin_api.UiPluginParameter? p;
     for (final param in parameters) {
-      if (param.id == DigiParametricEQSpecs.baseGain.id) {
+      if (param.id == _section.specs.baseGain.id) {
         p = param;
         break;
       }
     }
-    p ??= DigiParametricEQSpecs.baseGain;
+    p ??= _section.specs.baseGain;
 
     return Container(
       width: 80,
@@ -775,7 +856,7 @@ class KarbeatParametricEqState
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              "${masterGain.toStringAsFixed(1)} dB",
+              "${_section.masterGain.toStringAsFixed(1)} dB",
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
             ),
           ),
@@ -826,6 +907,10 @@ class _EqResponsePainter extends CustomPainter {
   final int? activeNodeIndex;
   final Float32List? magnitudeBuffer;
   final Float32List? spectrumBuffer;
+
+  /// Curves of the sections that are not shown, drawn thin.
+  final List<({String label, Float32List? magnitude})> otherCurves;
+  final Color otherColor;
   final Color gridColor;
   final Color axisColor;
   final Color spectrumColor;
@@ -839,6 +924,8 @@ class _EqResponsePainter extends CustomPainter {
     required this.activeNodeIndex,
     required this.magnitudeBuffer,
     required this.spectrumBuffer,
+    required this.otherCurves,
+    required this.otherColor,
     required this.gridColor,
     required this.axisColor,
     required this.spectrumColor,
@@ -873,6 +960,10 @@ class _EqResponsePainter extends CustomPainter {
 
     if (spectrumBuffer != null && spectrumBuffer!.isNotEmpty) {
       _drawSpectrum(canvas, w, h);
+    }
+
+    for (final (:label, :magnitude) in otherCurves) {
+      if (magnitude != null) _drawOtherCurve(canvas, w, h, label, magnitude);
     }
 
     if (magnitudeBuffer != null && magnitudeBuffer!.isNotEmpty) {
@@ -950,6 +1041,37 @@ class _EqResponsePainter extends CustomPainter {
         ..strokeWidth = 1.0
         ..style = PaintingStyle.stroke
         ..isAntiAlias = true,
+    );
+  }
+
+  void _drawOtherCurve(
+    Canvas canvas,
+    double w,
+    double h,
+    String label,
+    Float32List magnitude,
+  ) {
+    final pts = _bufferToOffsets(
+      magnitude,
+      w,
+      h,
+      (db, height) => _gainToY(db.clamp(minGain, maxGain), height),
+    );
+    if (pts.isEmpty) return;
+
+    canvas.drawPath(
+      Path()..addPolygon(pts, false),
+      Paint()
+        ..color = otherColor
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke,
+    );
+    paintGraphLabel(
+      canvas,
+      label,
+      Offset(w - 8, pts.last.dy.clamp(16, h - 20) - 2),
+      (labelStyle ?? const TextStyle()).copyWith(color: otherColor),
+      anchor: Alignment.bottomRight,
     );
   }
 

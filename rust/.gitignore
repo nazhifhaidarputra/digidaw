@@ -3,5 +3,4 @@
 *.lib
 *.so
 *.dylib
-vcpkg_installed/
 vst3sdk/

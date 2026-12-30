@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
@@ -175,6 +176,9 @@ class _GraphDragAreaState extends State<_GraphDragArea> {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      // Starts where the pointer went down. By the time a movement counts as a
+      // drag, the pointer can already be off the handle.
+      dragStartBehavior: DragStartBehavior.down,
       onHorizontalDragStart: _start,
       onHorizontalDragUpdate: _move,
       onHorizontalDragEnd: _end,

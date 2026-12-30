@@ -9,4 +9,4 @@ Header-only, MIT licensed, copied unmodified. `build.rs` compiles them through `
 
 Only the files the stretcher includes are kept; the platform FFT back ends in `linear/platform`
 are left out, so the portable FFT is used everywhere. To update, copy the same files from new
-tags and rerun the `karbeat-signalsmith` and `karbeat-dsp` tests.
+tags and rerun the `karbeat-stretcher` and `karbeat-dsp` tests.

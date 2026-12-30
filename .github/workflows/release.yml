@@ -143,10 +143,10 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      # The runner image ships MSVC, LLVM and vcpkg. build_windows.ps1 needs clang.exe on PATH and
-      # libclang.dll for CPAL's ASIO bindings, vcpkg to build Rubber Band, and Inno Setup 6 to build
-      # the installer, which is installed here when the image lacks it.
-      - name: Point the build at LLVM, vcpkg and Inno Setup
+      # The runner image ships MSVC and LLVM. build_windows.ps1 needs clang.exe on PATH and
+      # libclang.dll for CPAL's ASIO bindings, and Inno Setup 6 to build the installer, which is
+      # installed here when the image lacks it.
+      - name: Point the build at LLVM and Inno Setup
         shell: pwsh
         run: |
           if (-not (Test-Path (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"))) {
@@ -159,7 +159,6 @@ jobs:
           }
           Add-Content -Path $env:GITHUB_PATH -Value $llvmBin
           Add-Content -Path $env:GITHUB_ENV -Value "LIBCLANG_PATH=$llvmBin"
-          Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT"
 
       # The script is written for Windows PowerShell, which developers run it with locally.
       # It writes the installer and the zip, each with a .sha256, into dist\.
@@ -215,8 +214,8 @@ jobs:
           - **Any distribution, without installing:** `chmod +x DigiDAW-<version>-x86_64.AppImage`, then run it.
             It needs GTK 3 and ALSA from the system, which every desktop has.
           - **Any distribution, per user:** extract `digidaw-<version>-linux-x64.tar.gz` into a folder and
-            run `./install.sh` from it. It installs the libraries DigiDAW needs (GTK 3, ALSA, FFTW,
-            libsamplerate, lilv) with your package manager, then adds DigiDAW to your app menu and a
+            run `./install.sh` from it. It installs the libraries DigiDAW needs (GTK 3, ALSA,
+            lilv) with your package manager, then adds DigiDAW to your app menu and a
             `digidaw` command. To remove it, run `~/.local/share/digidaw/uninstall.sh`; add `--purge`
             to also delete settings and crash recovery data.
 

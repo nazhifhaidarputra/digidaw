@@ -152,16 +152,16 @@ if wants appimage; then
     cp "$STAGE_DIR/app/data/app_icon.png" "$APPDIR/$APP_ID.png"
     ln -s "$APP_ID.png" "$APPDIR/.DirIcon"
 
-    # Carry the libraries few desktops have installed: FFTW, libsamplerate, and lilv with
-    # the libraries it needs. GTK 3 and ALSA come from the system, as on every desktop.
+    # Carry lilv with the libraries it needs, as few desktops have it installed. GTK 3 and
+    # ALSA come from the system, as on every desktop.
     BUNDLED_LIBRARIES="$(
         LD_LIBRARY_PATH="$STAGE_DIR/app/lib" ldd "$STAGE_DIR/app/lib/libkarbeat_flutter_ffi.so" 2>/dev/null |
             awk '$2 == "=>" && $3 ~ /^\// { print $1, $3 }'
     )"
     while read -r soname path; do
         case "$soname" in
-            libfftw3.so.* | libsamplerate.so.* | liblilv-0.so.* | libserd-0.so.* | \
-                libsord-0.so.* | libsratom-0.so.* | libzix-0.so.*)
+            liblilv-0.so.* | libserd-0.so.* | libsord-0.so.* | libsratom-0.so.* | \
+                libzix-0.so.*)
                 cp -L "$path" "$APPDIR/usr/lib/$soname"
                 ;;
         esac

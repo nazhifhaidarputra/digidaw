@@ -85,9 +85,7 @@ def main():
     # 2. Third-Party C/C++ Dependencies (The crucial part)
     print(f"\n{Colors.CYAN}--- External C/C++ Libraries ---{Colors.RESET}")
     # ADD NEW DEPENDENCIES HERE IN THE FUTURE
-    libraries = [
-        ('rubberband', 'Rubber Band Library'),
-    ]
+    libraries = []
     
     if sys.platform.startswith('linux'):
         # Linux-specific audio backends

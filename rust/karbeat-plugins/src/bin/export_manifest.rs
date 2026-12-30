@@ -1,6 +1,8 @@
 use karbeat_plugin_api::manifest::Manifestable;
 use karbeat_plugins::{
     effect::{
+        compressor::{DigidawCompressor, DigidawMultibandCompressor},
+        mid_side_eq::DigidawMidSideEQ,
         pitch_shifter::PitchShifter,
         reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
         sidechain::DigidawSidechainCompressor,
@@ -38,8 +40,11 @@ fn main() {
         MyRetro,
         KarbeatzerV2,
         DigiParametricEQ,
+        DigidawMidSideEQ,
         PitchShifter,
         DigidawSidechainCompressor,
+        DigidawCompressor,
+        DigidawMultibandCompressor,
         DigidawDelay,
         DigidawSchroederReverb,
         DigidawRoomReverb,

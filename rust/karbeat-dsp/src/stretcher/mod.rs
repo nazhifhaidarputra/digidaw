@@ -2,9 +2,8 @@
 //!
 //! [`backend`] defines the algorithm-neutral traits; the `Default*` aliases below pick the
 //! implementation every consumer uses. Swapping the algorithm means implementing those
-//! traits and changing the aliases. Real-time stretching and pitch shifting use Signalsmith
-//! Stretch, which is cheap enough to run per clip; offline renders use the Rubber Band Library
-//! for its quality and key-frame support.
+//! traits and changing the aliases. Real-time playback and offline renders both use Signalsmith
+//! Stretch.
 //!
 //! [`stretch_offline`] renders a whole input with the default offline stretcher; not real-time
 //! safe, so run it on a background worker. [`stretch_offline_parallel`] splits long input into
@@ -13,8 +12,8 @@
 use std::{error::Error, fmt};
 
 pub mod backend;
+mod output_map;
 mod parallel;
-pub mod rubberband;
 pub mod signalsmith;
 
 pub use backend::{LivePitchShifter, OfflineTimeStretcher, RealtimeTimeStretcher};
@@ -25,7 +24,7 @@ pub type DefaultLivePitchShifter = signalsmith::SignalsmithLiveShifter;
 /// The real-time time stretcher used by the audio engine.
 pub type DefaultRealtimeStretcher = signalsmith::SignalsmithRealtimeStretcher;
 /// The offline time stretcher used by background renders.
-pub type DefaultOfflineStretcher = rubberband::RubberBandOfflineStretcher;
+pub type DefaultOfflineStretcher = signalsmith::SignalsmithOfflineStretcher;
 
 /// Highest channel count accepted by an offline stretch.
 const MAX_CHANNELS: usize = 8;

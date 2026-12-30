@@ -29,11 +29,13 @@ struct KarbeatStretch {
 
 extern "C" {
 
-KarbeatStretch *karbeat_stretch_new(int channels, float sample_rate) noexcept {
+KarbeatStretch *karbeat_stretch_new(int channels, float sample_rate,
+                                    int split_computation) noexcept {
     try {
         auto *instance = new KarbeatStretch();
         instance->stretch.configure(channels, static_cast<int>(sample_rate * kBlockSeconds),
-                                    static_cast<int>(sample_rate * kIntervalSeconds), true);
+                                    static_cast<int>(sample_rate * kIntervalSeconds),
+                                    split_computation != 0);
         return instance;
     } catch (...) {
         return nullptr;
@@ -67,6 +69,11 @@ void karbeat_stretch_set_formant_compensation(KarbeatStretch *instance, int comp
 void karbeat_stretch_seek(KarbeatStretch *instance, const float *const *inputs, int frames,
                           double rate) noexcept {
     instance->stretch.seek(inputs, frames, rate);
+}
+
+void karbeat_stretch_output_seek(KarbeatStretch *instance, const float *const *inputs,
+                                 int frames) noexcept {
+    instance->stretch.outputSeek(inputs, frames);
 }
 
 void karbeat_stretch_process(KarbeatStretch *instance, const float *const *inputs,
