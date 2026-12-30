@@ -94,7 +94,7 @@ CARGO_BUILD_JOBS=$N flutter run -d linux
 # Release build, written to build/linux/x64/release/bundle/
 CARGO_BUILD_JOBS=$N flutter build linux --release
 
-# Release bundle with the build script; it also caps Ninja
+# Release bundle with the build script
 ./scripts/builder/build_linux.sh --jobs $N
 ```
 
@@ -128,6 +128,15 @@ cargo test -j $N -p karbeat-core <filter>  # run inside rust/
 ```
 
 To keep a limit for every command in a shell session, export it once: `export CARGO_BUILD_JOBS=$N`.
+
+On Linux, you can also keep the limits in a `.env` file, which git ignores. Copy `.env.example` to `.env`, set your values, and start commands through `with_env.sh`:
+
+```sh
+./scripts/with_env.sh flutter run -d linux
+./scripts/with_env.sh ./scripts/builder/build_linux.sh
+```
+
+`flutter test` has no variable for its limit, so it still needs `--concurrency`.
 
 ## Roadmap
 
