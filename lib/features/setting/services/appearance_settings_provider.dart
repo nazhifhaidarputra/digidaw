@@ -245,7 +245,7 @@ class AppearanceSettingsNotifier extends Notifier<AppearanceSettingsState> {
       backgroundImagePath: backgroundPath,
       backgroundFit: appearance.backgroundFit,
       backgroundCrop: appearance.backgroundCrop,
-      backgroundOverlayOpacity: appearance.backgroundOverlayOpacity,
+      backgroundOpacity: appearance.backgroundOpacity,
       font: font,
       fontFamily: fontFamily,
       colorThemes: colorThemes,
@@ -351,10 +351,8 @@ class AppearanceSettingsNotifier extends Notifier<AppearanceSettingsState> {
     return _persist(state.copyWith(backgroundCrop: crop));
   }
 
-  Future<Result<void>> setBackgroundOverlayOpacity(double opacity) {
-    return _persist(
-      state.copyWith(backgroundOverlayOpacity: opacity.clamp(0.0, 0.9)),
-    );
+  Future<Result<void>> setBackgroundOpacity(double opacity) {
+    return _persist(state.copyWith(backgroundOpacity: opacity.clamp(0.0, 1.0)));
   }
 
   Future<Result<void>> chooseBackgroundImage() async {
@@ -452,7 +450,7 @@ class AppearanceSettingsNotifier extends Notifier<AppearanceSettingsState> {
       backgroundImagePath: state.backgroundImagePath,
       backgroundFit: state.backgroundFit,
       backgroundCrop: state.backgroundCrop,
-      backgroundOverlayOpacity: state.backgroundOverlayOpacity,
+      backgroundOpacity: state.backgroundOpacity,
       font: state.font,
       colorThemeSource: state.colorThemeSource,
       customColorThemePaths: state.customColorThemePaths.unlock,

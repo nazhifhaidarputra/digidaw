@@ -477,8 +477,8 @@ pub struct UiAppearanceSettings {
     pub background_image: Option<String>,
     pub background_fit: UiBackgroundFit,
     pub background_crop: UiBackgroundCrop,
-    /// Opacity of the layer over the background image, from 0.0 to 0.9.
-    pub background_overlay: f64,
+    /// Opacity of the background image over the theme's surface color, from 0.0 to 1.0.
+    pub background_opacity: f64,
     pub font: UiFontChoice,
     pub color_theme: UiColorThemeChoice,
     pub custom_color_theme_paths: Vec<String>,
@@ -643,7 +643,7 @@ impl From<AppearanceSettings> for UiAppearanceSettings {
             background_image: optional_path_string(settings.background_image.as_ref()),
             background_fit: settings.background_fit.into(),
             background_crop: settings.background_crop.into(),
-            background_overlay: settings.background_overlay,
+            background_opacity: settings.background_opacity,
             font: settings.font.into(),
             color_theme: settings.color_theme.into(),
             custom_color_theme_paths: settings
@@ -663,7 +663,7 @@ impl From<UiAppearanceSettings> for AppearanceSettings {
             background_image: non_empty_path(settings.background_image),
             background_fit: settings.background_fit.into(),
             background_crop: settings.background_crop.into(),
-            background_overlay: settings.background_overlay,
+            background_opacity: settings.background_opacity,
             font: settings.font.into(),
             color_theme: settings.color_theme.into(),
             custom_color_theme_paths: settings
@@ -679,7 +679,7 @@ pub fn load_appearance_settings() -> anyhow::Result<UiAppearanceSettings> {
     read(|store| store.preferences().appearance.clone().into())
 }
 
-/// Saves the appearance settings and returns them as stored, with the overlay brought into range.
+/// Saves the appearance settings and returns them as stored, with the background opacity brought into range.
 pub fn save_appearance_settings(
     settings: UiAppearanceSettings,
 ) -> anyhow::Result<UiAppearanceSettings> {

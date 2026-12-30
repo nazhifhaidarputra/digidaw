@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 
 /// Draws the [crop] of a background [image] the way the workspace does.
@@ -9,6 +9,7 @@ class CroppedBackgroundImage extends StatelessWidget {
     required this.image,
     required this.crop,
     required this.fit,
+    this.opacity = 1,
     super.key,
   });
 
@@ -17,6 +18,9 @@ class CroppedBackgroundImage extends StatelessWidget {
   /// The part shown, in fractions of the image's size.
   final Rect crop;
   final AppBackgroundFit fit;
+
+  /// Opacity of the image over whatever is behind it.
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +43,9 @@ class CroppedBackgroundImage extends StatelessWidget {
               child: RawImage(
                 image: image,
                 fit: BoxFit.fill,
+                // RawImage does not repaint when its own opacity is replaced.
+                color: Colors.white.withValues(alpha: opacity),
+                colorBlendMode: BlendMode.modulate,
                 filterQuality: FilterQuality.medium,
               ),
             ),

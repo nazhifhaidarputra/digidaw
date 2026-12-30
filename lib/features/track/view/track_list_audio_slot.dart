@@ -534,7 +534,7 @@ class _AudioTrackSlotState extends ConsumerState<AudioTrackSlot>
                 ? colors.primary.withValues(alpha: 0.12)
                 : candidateData.isNotEmpty
                 ? colors.onSurface.withValues(alpha: 0.08)
-                : colors.surface.withValues(alpha: 0.72),
+                : null,
           ),
           child: Stack(
             clipBehavior: Clip.none,

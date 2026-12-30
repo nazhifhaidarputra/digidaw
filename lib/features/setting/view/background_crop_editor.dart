@@ -16,7 +16,7 @@ class BackgroundCropEditor extends ConsumerStatefulWidget {
   const BackgroundCropEditor({
     required this.crop,
     required this.fit,
-    required this.overlayOpacity,
+    required this.opacity,
     required this.onChanged,
     super.key,
   });
@@ -24,7 +24,7 @@ class BackgroundCropEditor extends ConsumerStatefulWidget {
   /// The crop in use, in fractions of the image's size.
   final Rect crop;
   final AppBackgroundFit fit;
-  final double overlayOpacity;
+  final double opacity;
 
   /// Called with the new crop when a drag ends.
   final ValueChanged<Rect> onChanged;
@@ -99,7 +99,7 @@ class _BackgroundCropEditorState extends ConsumerState<BackgroundCropEditor> {
                     image: image,
                     crop: crop,
                     fit: widget.fit,
-                    overlayOpacity: widget.overlayOpacity,
+                    opacity: widget.opacity,
                   ),
                 ),
               ],
@@ -322,13 +322,13 @@ class _Preview extends StatelessWidget {
     required this.image,
     required this.crop,
     required this.fit,
-    required this.overlayOpacity,
+    required this.opacity,
   });
 
   final ui.Image image;
   final Rect crop;
   final AppBackgroundFit fit;
-  final double overlayOpacity;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -339,12 +339,11 @@ class _Preview extends StatelessWidget {
       decoration: BoxDecoration(border: Border.all(color: colors.border)),
       child: ColoredBox(
         color: colors.surface,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CroppedBackgroundImage(image: image, crop: crop, fit: fit),
-            ColoredBox(color: Colors.black.withValues(alpha: overlayOpacity)),
-          ],
+        child: CroppedBackgroundImage(
+          image: image,
+          crop: crop,
+          fit: fit,
+          opacity: opacity,
         ),
       ),
     );

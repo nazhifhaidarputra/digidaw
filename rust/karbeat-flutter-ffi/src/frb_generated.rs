@@ -24640,7 +24640,7 @@ impl SseDecode for crate::api::settings::UiAppearanceSettings {
             <crate::api::settings::UiBackgroundFit>::sse_decode(deserializer);
         let mut var_backgroundCrop =
             <crate::api::settings::UiBackgroundCrop>::sse_decode(deserializer);
-        let mut var_backgroundOverlay = <f64>::sse_decode(deserializer);
+        let mut var_backgroundOpacity = <f64>::sse_decode(deserializer);
         let mut var_font = <crate::api::settings::UiFontChoice>::sse_decode(deserializer);
         let mut var_colorTheme =
             <crate::api::settings::UiColorThemeChoice>::sse_decode(deserializer);
@@ -24651,7 +24651,7 @@ impl SseDecode for crate::api::settings::UiAppearanceSettings {
             background_image: var_backgroundImage,
             background_fit: var_backgroundFit,
             background_crop: var_backgroundCrop,
-            background_overlay: var_backgroundOverlay,
+            background_opacity: var_backgroundOpacity,
             font: var_font,
             color_theme: var_colorTheme,
             custom_color_theme_paths: var_customColorThemePaths,
@@ -29397,7 +29397,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::settings::UiAppearanceSetting
             self.background_image.into_into_dart().into_dart(),
             self.background_fit.into_into_dart().into_dart(),
             self.background_crop.into_into_dart().into_dart(),
-            self.background_overlay.into_into_dart().into_dart(),
+            self.background_opacity.into_into_dart().into_dart(),
             self.font.into_into_dart().into_dart(),
             self.color_theme.into_into_dart().into_dart(),
             self.custom_color_theme_paths.into_into_dart().into_dart(),
@@ -34729,7 +34729,7 @@ impl SseEncode for crate::api::settings::UiAppearanceSettings {
         <Option<String>>::sse_encode(self.background_image, serializer);
         <crate::api::settings::UiBackgroundFit>::sse_encode(self.background_fit, serializer);
         <crate::api::settings::UiBackgroundCrop>::sse_encode(self.background_crop, serializer);
-        <f64>::sse_encode(self.background_overlay, serializer);
+        <f64>::sse_encode(self.background_opacity, serializer);
         <crate::api::settings::UiFontChoice>::sse_encode(self.font, serializer);
         <crate::api::settings::UiColorThemeChoice>::sse_encode(self.color_theme, serializer);
         <Vec<String>>::sse_encode(self.custom_color_theme_paths, serializer);

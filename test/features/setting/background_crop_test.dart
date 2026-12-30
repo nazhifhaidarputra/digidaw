@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:karbeat/features/setting/services/appearance_settings_provider.d
 import 'package:karbeat/features/setting/services/background_crop.dart';
 import 'package:karbeat/features/setting/view/background_crop_editor.dart';
 import 'package:karbeat/features/setting/view/cropped_background_image.dart';
+import 'package:karbeat/features/workspace/view/workspace_background.dart';
 
 Future<ui.Image> _image(int width, int height) {
   final recorder = ui.PictureRecorder();
@@ -20,6 +22,18 @@ Future<ui.Image> _image(int width, int height) {
       Paint()..color = const Color(0xFFFF0000),
     );
   return recorder.endRecording().toImage(width, height);
+}
+
+/// The RGBA pixels drawn by the repaint boundary with [key].
+Future<ByteData> _pixelsOf(WidgetTester tester, Key key) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+  final pixels = await tester.runAsync(() async {
+    final drawn = await boundary.toImage();
+    final data = await drawn.toByteData();
+    drawn.dispose();
+    return data!;
+  });
+  return pixels!;
 }
 
 void main() {
@@ -87,7 +101,7 @@ void main() {
                 builder: (context, setState) => BackgroundCropEditor(
                   crop: crop,
                   fit: AppBackgroundFit.cover,
-                  overlayOpacity: 0,
+                  opacity: 1,
                   onChanged: (value) => setState(() {
                     crop = value;
                     saved.add(value);
@@ -154,17 +168,54 @@ void main() {
         ),
       ),
     );
-    final boundary = tester.renderObject<RenderRepaintBoundary>(
-      find.byKey(key),
-    );
-    final pixels = await tester.runAsync(() async {
-      final drawn = await boundary.toImage();
-      final data = await drawn.toByteData();
-      drawn.dispose();
-      return data!;
-    });
+    final pixels = await _pixelsOf(tester, key);
     for (final (x, y) in [(5, 50), (50, 5), (95, 95)]) {
-      expect(pixels!.getUint32((y * 100 + x) * 4), 0x0000FFFF);
+      expect(pixels.getUint32((y * 100 + x) * 4), 0x0000FFFF);
     }
+  });
+
+  testWidgets('the opacity blends the image into the surface color', (
+    tester,
+  ) async {
+    final image = (await tester.runAsync(() => _image(400, 200)))!;
+    addTearDown(image.dispose);
+    const key = ValueKey('drawn');
+
+    Future<int> redAt(double opacity) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            workspaceBackgroundImageProvider.overrideWith((ref) async => image),
+          ],
+          child: MaterialApp(
+            theme: ThemeData(
+              colorScheme: const ColorScheme.dark(surface: Color(0xFF000000)),
+            ),
+            home: Center(
+              child: RepaintBoundary(
+                key: key,
+                child: SizedBox(
+                  width: 100,
+                  height: 100,
+                  child: WorkspaceBackground(
+                    fit: AppBackgroundFit.fill,
+                    // The red half.
+                    crop: const Rect.fromLTRB(0, 0, 0.5, 1),
+                    opacity: opacity,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pixels = await _pixelsOf(tester, key);
+      return pixels.getUint8((50 * 100 + 50) * 4);
+    }
+
+    expect(await redAt(0), 0);
+    expect(await redAt(0.4), closeTo(102, 1));
+    expect(await redAt(1), 255);
   });
 }

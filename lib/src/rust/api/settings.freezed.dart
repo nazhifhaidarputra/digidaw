@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UiAppearanceSettings {
 
- UiThemeMode get themeMode; UiColorPalette get colorPalette; String? get backgroundImage; UiBackgroundFit get backgroundFit; UiBackgroundCrop get backgroundCrop; double get backgroundOverlay; UiFontChoice get font; UiColorThemeChoice get colorTheme; List<String> get customColorThemePaths;
+ UiThemeMode get themeMode; UiColorPalette get colorPalette; String? get backgroundImage; UiBackgroundFit get backgroundFit; UiBackgroundCrop get backgroundCrop; double get backgroundOpacity; UiFontChoice get font; UiColorThemeChoice get colorTheme; List<String> get customColorThemePaths;
 /// Create a copy of UiAppearanceSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $UiAppearanceSettingsCopyWith<UiAppearanceSettings> get copyWith => _$UiAppearan
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiAppearanceSettings&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.colorPalette, colorPalette) || other.colorPalette == colorPalette)&&(identical(other.backgroundImage, backgroundImage) || other.backgroundImage == backgroundImage)&&(identical(other.backgroundFit, backgroundFit) || other.backgroundFit == backgroundFit)&&(identical(other.backgroundCrop, backgroundCrop) || other.backgroundCrop == backgroundCrop)&&(identical(other.backgroundOverlay, backgroundOverlay) || other.backgroundOverlay == backgroundOverlay)&&(identical(other.font, font) || other.font == font)&&(identical(other.colorTheme, colorTheme) || other.colorTheme == colorTheme)&&const DeepCollectionEquality().equals(other.customColorThemePaths, customColorThemePaths));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiAppearanceSettings&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.colorPalette, colorPalette) || other.colorPalette == colorPalette)&&(identical(other.backgroundImage, backgroundImage) || other.backgroundImage == backgroundImage)&&(identical(other.backgroundFit, backgroundFit) || other.backgroundFit == backgroundFit)&&(identical(other.backgroundCrop, backgroundCrop) || other.backgroundCrop == backgroundCrop)&&(identical(other.backgroundOpacity, backgroundOpacity) || other.backgroundOpacity == backgroundOpacity)&&(identical(other.font, font) || other.font == font)&&(identical(other.colorTheme, colorTheme) || other.colorTheme == colorTheme)&&const DeepCollectionEquality().equals(other.customColorThemePaths, customColorThemePaths));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,themeMode,colorPalette,backgroundImage,backgroundFit,backgroundCrop,backgroundOverlay,font,colorTheme,const DeepCollectionEquality().hash(customColorThemePaths));
+int get hashCode => Object.hash(runtimeType,themeMode,colorPalette,backgroundImage,backgroundFit,backgroundCrop,backgroundOpacity,font,colorTheme,const DeepCollectionEquality().hash(customColorThemePaths));
 
 @override
 String toString() {
-  return 'UiAppearanceSettings(themeMode: $themeMode, colorPalette: $colorPalette, backgroundImage: $backgroundImage, backgroundFit: $backgroundFit, backgroundCrop: $backgroundCrop, backgroundOverlay: $backgroundOverlay, font: $font, colorTheme: $colorTheme, customColorThemePaths: $customColorThemePaths)';
+  return 'UiAppearanceSettings(themeMode: $themeMode, colorPalette: $colorPalette, backgroundImage: $backgroundImage, backgroundFit: $backgroundFit, backgroundCrop: $backgroundCrop, backgroundOpacity: $backgroundOpacity, font: $font, colorTheme: $colorTheme, customColorThemePaths: $customColorThemePaths)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $UiAppearanceSettingsCopyWith<$Res>  {
   factory $UiAppearanceSettingsCopyWith(UiAppearanceSettings value, $Res Function(UiAppearanceSettings) _then) = _$UiAppearanceSettingsCopyWithImpl;
 @useResult
 $Res call({
- UiThemeMode themeMode, UiColorPalette colorPalette, String? backgroundImage, UiBackgroundFit backgroundFit, UiBackgroundCrop backgroundCrop, double backgroundOverlay, UiFontChoice font, UiColorThemeChoice colorTheme, List<String> customColorThemePaths
+ UiThemeMode themeMode, UiColorPalette colorPalette, String? backgroundImage, UiBackgroundFit backgroundFit, UiBackgroundCrop backgroundCrop, double backgroundOpacity, UiFontChoice font, UiColorThemeChoice colorTheme, List<String> customColorThemePaths
 });
 
 
@@ -62,14 +62,14 @@ class _$UiAppearanceSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UiAppearanceSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? themeMode = null,Object? colorPalette = null,Object? backgroundImage = freezed,Object? backgroundFit = null,Object? backgroundCrop = null,Object? backgroundOverlay = null,Object? font = null,Object? colorTheme = null,Object? customColorThemePaths = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? themeMode = null,Object? colorPalette = null,Object? backgroundImage = freezed,Object? backgroundFit = null,Object? backgroundCrop = null,Object? backgroundOpacity = null,Object? font = null,Object? colorTheme = null,Object? customColorThemePaths = null,}) {
   return _then(_self.copyWith(
 themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
 as UiThemeMode,colorPalette: null == colorPalette ? _self.colorPalette : colorPalette // ignore: cast_nullable_to_non_nullable
 as UiColorPalette,backgroundImage: freezed == backgroundImage ? _self.backgroundImage : backgroundImage // ignore: cast_nullable_to_non_nullable
 as String?,backgroundFit: null == backgroundFit ? _self.backgroundFit : backgroundFit // ignore: cast_nullable_to_non_nullable
 as UiBackgroundFit,backgroundCrop: null == backgroundCrop ? _self.backgroundCrop : backgroundCrop // ignore: cast_nullable_to_non_nullable
-as UiBackgroundCrop,backgroundOverlay: null == backgroundOverlay ? _self.backgroundOverlay : backgroundOverlay // ignore: cast_nullable_to_non_nullable
+as UiBackgroundCrop,backgroundOpacity: null == backgroundOpacity ? _self.backgroundOpacity : backgroundOpacity // ignore: cast_nullable_to_non_nullable
 as double,font: null == font ? _self.font : font // ignore: cast_nullable_to_non_nullable
 as UiFontChoice,colorTheme: null == colorTheme ? _self.colorTheme : colorTheme // ignore: cast_nullable_to_non_nullable
 as UiColorThemeChoice,customColorThemePaths: null == customColorThemePaths ? _self.customColorThemePaths : customColorThemePaths // ignore: cast_nullable_to_non_nullable
@@ -182,10 +182,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiThemeMode themeMode,  UiColorPalette colorPalette,  String? backgroundImage,  UiBackgroundFit backgroundFit,  UiBackgroundCrop backgroundCrop,  double backgroundOverlay,  UiFontChoice font,  UiColorThemeChoice colorTheme,  List<String> customColorThemePaths)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UiThemeMode themeMode,  UiColorPalette colorPalette,  String? backgroundImage,  UiBackgroundFit backgroundFit,  UiBackgroundCrop backgroundCrop,  double backgroundOpacity,  UiFontChoice font,  UiColorThemeChoice colorTheme,  List<String> customColorThemePaths)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiAppearanceSettings() when $default != null:
-return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.backgroundFit,_that.backgroundCrop,_that.backgroundOverlay,_that.font,_that.colorTheme,_that.customColorThemePaths);case _:
+return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.backgroundFit,_that.backgroundCrop,_that.backgroundOpacity,_that.font,_that.colorTheme,_that.customColorThemePaths);case _:
   return orElse();
 
 }
@@ -203,10 +203,10 @@ return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.b
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiThemeMode themeMode,  UiColorPalette colorPalette,  String? backgroundImage,  UiBackgroundFit backgroundFit,  UiBackgroundCrop backgroundCrop,  double backgroundOverlay,  UiFontChoice font,  UiColorThemeChoice colorTheme,  List<String> customColorThemePaths)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UiThemeMode themeMode,  UiColorPalette colorPalette,  String? backgroundImage,  UiBackgroundFit backgroundFit,  UiBackgroundCrop backgroundCrop,  double backgroundOpacity,  UiFontChoice font,  UiColorThemeChoice colorTheme,  List<String> customColorThemePaths)  $default,) {final _that = this;
 switch (_that) {
 case _UiAppearanceSettings():
-return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.backgroundFit,_that.backgroundCrop,_that.backgroundOverlay,_that.font,_that.colorTheme,_that.customColorThemePaths);}
+return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.backgroundFit,_that.backgroundCrop,_that.backgroundOpacity,_that.font,_that.colorTheme,_that.customColorThemePaths);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -220,10 +220,10 @@ return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.b
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiThemeMode themeMode,  UiColorPalette colorPalette,  String? backgroundImage,  UiBackgroundFit backgroundFit,  UiBackgroundCrop backgroundCrop,  double backgroundOverlay,  UiFontChoice font,  UiColorThemeChoice colorTheme,  List<String> customColorThemePaths)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UiThemeMode themeMode,  UiColorPalette colorPalette,  String? backgroundImage,  UiBackgroundFit backgroundFit,  UiBackgroundCrop backgroundCrop,  double backgroundOpacity,  UiFontChoice font,  UiColorThemeChoice colorTheme,  List<String> customColorThemePaths)?  $default,) {final _that = this;
 switch (_that) {
 case _UiAppearanceSettings() when $default != null:
-return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.backgroundFit,_that.backgroundCrop,_that.backgroundOverlay,_that.font,_that.colorTheme,_that.customColorThemePaths);case _:
+return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.backgroundFit,_that.backgroundCrop,_that.backgroundOpacity,_that.font,_that.colorTheme,_that.customColorThemePaths);case _:
   return null;
 
 }
@@ -235,7 +235,7 @@ return $default(_that.themeMode,_that.colorPalette,_that.backgroundImage,_that.b
 
 
 class _UiAppearanceSettings implements UiAppearanceSettings {
-  const _UiAppearanceSettings({required this.themeMode, required this.colorPalette, this.backgroundImage, required this.backgroundFit, required this.backgroundCrop, required this.backgroundOverlay, required this.font, required this.colorTheme, required final  List<String> customColorThemePaths}): _customColorThemePaths = customColorThemePaths;
+  const _UiAppearanceSettings({required this.themeMode, required this.colorPalette, this.backgroundImage, required this.backgroundFit, required this.backgroundCrop, required this.backgroundOpacity, required this.font, required this.colorTheme, required final  List<String> customColorThemePaths}): _customColorThemePaths = customColorThemePaths;
   
 
 @override final  UiThemeMode themeMode;
@@ -243,7 +243,7 @@ class _UiAppearanceSettings implements UiAppearanceSettings {
 @override final  String? backgroundImage;
 @override final  UiBackgroundFit backgroundFit;
 @override final  UiBackgroundCrop backgroundCrop;
-@override final  double backgroundOverlay;
+@override final  double backgroundOpacity;
 @override final  UiFontChoice font;
 @override final  UiColorThemeChoice colorTheme;
  final  List<String> _customColorThemePaths;
@@ -264,16 +264,16 @@ _$UiAppearanceSettingsCopyWith<_UiAppearanceSettings> get copyWith => __$UiAppea
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiAppearanceSettings&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.colorPalette, colorPalette) || other.colorPalette == colorPalette)&&(identical(other.backgroundImage, backgroundImage) || other.backgroundImage == backgroundImage)&&(identical(other.backgroundFit, backgroundFit) || other.backgroundFit == backgroundFit)&&(identical(other.backgroundCrop, backgroundCrop) || other.backgroundCrop == backgroundCrop)&&(identical(other.backgroundOverlay, backgroundOverlay) || other.backgroundOverlay == backgroundOverlay)&&(identical(other.font, font) || other.font == font)&&(identical(other.colorTheme, colorTheme) || other.colorTheme == colorTheme)&&const DeepCollectionEquality().equals(other._customColorThemePaths, _customColorThemePaths));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiAppearanceSettings&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.colorPalette, colorPalette) || other.colorPalette == colorPalette)&&(identical(other.backgroundImage, backgroundImage) || other.backgroundImage == backgroundImage)&&(identical(other.backgroundFit, backgroundFit) || other.backgroundFit == backgroundFit)&&(identical(other.backgroundCrop, backgroundCrop) || other.backgroundCrop == backgroundCrop)&&(identical(other.backgroundOpacity, backgroundOpacity) || other.backgroundOpacity == backgroundOpacity)&&(identical(other.font, font) || other.font == font)&&(identical(other.colorTheme, colorTheme) || other.colorTheme == colorTheme)&&const DeepCollectionEquality().equals(other._customColorThemePaths, _customColorThemePaths));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,themeMode,colorPalette,backgroundImage,backgroundFit,backgroundCrop,backgroundOverlay,font,colorTheme,const DeepCollectionEquality().hash(_customColorThemePaths));
+int get hashCode => Object.hash(runtimeType,themeMode,colorPalette,backgroundImage,backgroundFit,backgroundCrop,backgroundOpacity,font,colorTheme,const DeepCollectionEquality().hash(_customColorThemePaths));
 
 @override
 String toString() {
-  return 'UiAppearanceSettings(themeMode: $themeMode, colorPalette: $colorPalette, backgroundImage: $backgroundImage, backgroundFit: $backgroundFit, backgroundCrop: $backgroundCrop, backgroundOverlay: $backgroundOverlay, font: $font, colorTheme: $colorTheme, customColorThemePaths: $customColorThemePaths)';
+  return 'UiAppearanceSettings(themeMode: $themeMode, colorPalette: $colorPalette, backgroundImage: $backgroundImage, backgroundFit: $backgroundFit, backgroundCrop: $backgroundCrop, backgroundOpacity: $backgroundOpacity, font: $font, colorTheme: $colorTheme, customColorThemePaths: $customColorThemePaths)';
 }
 
 
@@ -284,7 +284,7 @@ abstract mixin class _$UiAppearanceSettingsCopyWith<$Res> implements $UiAppearan
   factory _$UiAppearanceSettingsCopyWith(_UiAppearanceSettings value, $Res Function(_UiAppearanceSettings) _then) = __$UiAppearanceSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- UiThemeMode themeMode, UiColorPalette colorPalette, String? backgroundImage, UiBackgroundFit backgroundFit, UiBackgroundCrop backgroundCrop, double backgroundOverlay, UiFontChoice font, UiColorThemeChoice colorTheme, List<String> customColorThemePaths
+ UiThemeMode themeMode, UiColorPalette colorPalette, String? backgroundImage, UiBackgroundFit backgroundFit, UiBackgroundCrop backgroundCrop, double backgroundOpacity, UiFontChoice font, UiColorThemeChoice colorTheme, List<String> customColorThemePaths
 });
 
 
@@ -301,14 +301,14 @@ class __$UiAppearanceSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UiAppearanceSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? themeMode = null,Object? colorPalette = null,Object? backgroundImage = freezed,Object? backgroundFit = null,Object? backgroundCrop = null,Object? backgroundOverlay = null,Object? font = null,Object? colorTheme = null,Object? customColorThemePaths = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? themeMode = null,Object? colorPalette = null,Object? backgroundImage = freezed,Object? backgroundFit = null,Object? backgroundCrop = null,Object? backgroundOpacity = null,Object? font = null,Object? colorTheme = null,Object? customColorThemePaths = null,}) {
   return _then(_UiAppearanceSettings(
 themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
 as UiThemeMode,colorPalette: null == colorPalette ? _self.colorPalette : colorPalette // ignore: cast_nullable_to_non_nullable
 as UiColorPalette,backgroundImage: freezed == backgroundImage ? _self.backgroundImage : backgroundImage // ignore: cast_nullable_to_non_nullable
 as String?,backgroundFit: null == backgroundFit ? _self.backgroundFit : backgroundFit // ignore: cast_nullable_to_non_nullable
 as UiBackgroundFit,backgroundCrop: null == backgroundCrop ? _self.backgroundCrop : backgroundCrop // ignore: cast_nullable_to_non_nullable
-as UiBackgroundCrop,backgroundOverlay: null == backgroundOverlay ? _self.backgroundOverlay : backgroundOverlay // ignore: cast_nullable_to_non_nullable
+as UiBackgroundCrop,backgroundOpacity: null == backgroundOpacity ? _self.backgroundOpacity : backgroundOpacity // ignore: cast_nullable_to_non_nullable
 as double,font: null == font ? _self.font : font // ignore: cast_nullable_to_non_nullable
 as UiFontChoice,colorTheme: null == colorTheme ? _self.colorTheme : colorTheme // ignore: cast_nullable_to_non_nullable
 as UiColorThemeChoice,customColorThemePaths: null == customColorThemePaths ? _self._customColorThemePaths : customColorThemePaths // ignore: cast_nullable_to_non_nullable

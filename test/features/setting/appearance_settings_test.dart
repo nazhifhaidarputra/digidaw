@@ -22,7 +22,7 @@ class _FakeAppearanceService extends AppearancePreferencesService {
     backgroundImagePath: null,
     backgroundFit: AppBackgroundFit.cover,
     backgroundCrop: fullBackgroundCrop,
-    backgroundOverlayOpacity: 0.35,
+    backgroundOpacity: 0.65,
     font: AppFontChoice.defaultFont,
     colorThemeSource: AppearanceAssetService.defaultColorThemeSource,
     customColorThemePaths: const [],
@@ -144,7 +144,7 @@ void main() {
         backgroundImagePath: null,
         backgroundFit: AppBackgroundFit.cover,
         backgroundCrop: fullBackgroundCrop,
-        backgroundOverlayOpacity: 0.35,
+        backgroundOpacity: 0.65,
         font: AppFontChoice.defaultFont,
         colorThemeSource: null,
         customColorThemePaths: const [],
@@ -183,6 +183,14 @@ void main() {
       container.read(appearanceSettingsProvider).themeMode,
       AppThemeMode.dark,
     );
+
+    final opacity = find.byKey(const ValueKey('background-opacity'));
+    await tester.ensureVisible(opacity);
+    expect(tester.widget<Slider>(opacity).value, 0.65);
+    await tester.drag(opacity, const Offset(2000, 0));
+    await tester.pump();
+    expect(container.read(appearanceSettingsProvider).backgroundOpacity, 1);
+    expect(service.saved?.backgroundOpacity, 1);
   });
 
   test('derived themes use requested brightness and palette', () {
@@ -307,7 +315,7 @@ void main() {
     const crop = Rect.fromLTRB(0.25, 0, 0.75, 1);
     expect((await notifier.setBackgroundCrop(crop)).isOk(), isTrue);
     expect(preferences.saved?.backgroundCrop, crop);
-    expect((await notifier.setBackgroundOverlayOpacity(0.6)).isOk(), isTrue);
+    expect((await notifier.setBackgroundOpacity(0.6)).isOk(), isTrue);
     expect((await notifier.chooseCustomFont()).isOk(), isTrue);
     expect(
       container.read(appearanceSettingsProvider).backgroundImagePath,
@@ -317,10 +325,7 @@ void main() {
       container.read(appearanceSettingsProvider).backgroundFit,
       AppBackgroundFit.contain,
     );
-    expect(
-      container.read(appearanceSettingsProvider).backgroundOverlayOpacity,
-      0.6,
-    );
+    expect(container.read(appearanceSettingsProvider).backgroundOpacity, 0.6);
     expect(
       container.read(appearanceSettingsProvider).font,
       const AppFontChoice.file('/tmp/studio.ttf'),
@@ -359,7 +364,7 @@ void main() {
         backgroundImagePath: '/gone/background.png',
         backgroundFit: AppBackgroundFit.fill,
         backgroundCrop: fullBackgroundCrop,
-        backgroundOverlayOpacity: 0.5,
+        backgroundOpacity: 0.5,
         font: const AppFontChoice.file('/gone/font.ttf'),
         colorThemeSource: null,
         customColorThemePaths: const [],
@@ -462,7 +467,7 @@ void main() {
           backgroundImagePath: null,
           backgroundFit: AppBackgroundFit.cover,
           backgroundCrop: fullBackgroundCrop,
-          backgroundOverlayOpacity: 0.35,
+          backgroundOpacity: 0.65,
           font: const AppFontChoice.bundled('Gone Sans'),
           colorThemeSource: null,
           customColorThemePaths: const [],
@@ -792,7 +797,7 @@ void main() {
           backgroundImagePath: null,
           backgroundFit: AppBackgroundFit.cover,
           backgroundCrop: fullBackgroundCrop,
-          backgroundOverlayOpacity: 0.35,
+          backgroundOpacity: 0.65,
           font: AppFontChoice.defaultFont,
           colorThemeSource: '/themes/mine.json',
           customColorThemePaths: const ['/themes/mine.json'],
@@ -855,7 +860,7 @@ void main() {
           backgroundImagePath: null,
           backgroundFit: AppBackgroundFit.cover,
           backgroundCrop: fullBackgroundCrop,
-          backgroundOverlayOpacity: 0.35,
+          backgroundOpacity: 0.65,
           font: AppFontChoice.defaultFont,
           colorThemeSource: '/themes/mine.json',
           customColorThemePaths: const ['/themes/mine.json'],

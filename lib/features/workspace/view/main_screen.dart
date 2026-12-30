@@ -74,7 +74,7 @@ class MainScreen extends ConsumerWidget {
           // path: state.backgroundImagePath,
           fit: state.backgroundFit,
           crop: state.backgroundCrop,
-          overlay: state.backgroundOverlayOpacity,
+          opacity: state.backgroundOpacity,
         ),
       ),
     );
@@ -396,7 +396,7 @@ class MainScreen extends ConsumerWidget {
                     child: WorkspaceBackground(
                       fit: background.fit,
                       crop: background.crop,
-                      overlayOpacity: background.overlay,
+                      opacity: background.opacity,
                     ),
                   ),
                   const Row(

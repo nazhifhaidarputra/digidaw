@@ -25,7 +25,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
           backgroundPath: state.backgroundImagePath,
           backgroundFit: state.backgroundFit,
           backgroundCrop: state.backgroundCrop,
-          overlay: state.backgroundOverlayOpacity,
+          backgroundOpacity: state.backgroundOpacity,
           font: state.font,
           fontFamily: state.fontFamily,
           colorThemes: state.colorThemes,
@@ -206,7 +206,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
                 BackgroundCropEditor(
                   crop: appearance.backgroundCrop,
                   fit: appearance.backgroundFit,
-                  overlayOpacity: appearance.overlay,
+                  opacity: appearance.backgroundOpacity,
                   onChanged: (crop) =>
                       unawaited(notifier.setBackgroundCrop(crop)),
                 ),
@@ -232,19 +232,19 @@ class AppearanceSettingsPage extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                tr('settings-appearance-overlay', {
-                  'percent': (appearance.overlay * 100).round(),
+                tr('settings-appearance-background-opacity', {
+                  'percent': (appearance.backgroundOpacity * 100).round(),
                 }),
               ),
               Slider(
-                key: const ValueKey('background-overlay'),
-                value: appearance.overlay,
+                key: const ValueKey('background-opacity'),
+                value: appearance.backgroundOpacity,
                 min: 0,
-                max: 0.9,
-                divisions: 18,
-                label: '${(appearance.overlay * 100).round()}%',
+                max: 1,
+                divisions: 20,
+                label: '${(appearance.backgroundOpacity * 100).round()}%',
                 onChanged: (value) {
-                  unawaited(notifier.setBackgroundOverlayOpacity(value));
+                  unawaited(notifier.setBackgroundOpacity(value));
                 },
               ),
               const SizedBox(height: 28),

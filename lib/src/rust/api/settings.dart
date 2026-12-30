@@ -98,7 +98,7 @@ Future<UiAudioPreferences> saveMetronomeSound({String? path}) =>
 Future<UiAppearanceSettings> loadAppearanceSettings() =>
     RustLib.instance.api.crateApiSettingsLoadAppearanceSettings();
 
-/// Saves the appearance settings and returns them as stored, with the overlay brought into range.
+/// Saves the appearance settings and returns them as stored, with the background opacity brought into range.
 Future<UiAppearanceSettings> saveAppearanceSettings({
   required UiAppearanceSettings settings,
 }) => RustLib.instance.api.crateApiSettingsSaveAppearanceSettings(
@@ -174,7 +174,7 @@ sealed class UiAppearanceSettings with _$UiAppearanceSettings {
     String? backgroundImage,
     required UiBackgroundFit backgroundFit,
     required UiBackgroundCrop backgroundCrop,
-    required double backgroundOverlay,
+    required double backgroundOpacity,
     required UiFontChoice font,
     required UiColorThemeChoice colorTheme,
     required List<String> customColorThemePaths,

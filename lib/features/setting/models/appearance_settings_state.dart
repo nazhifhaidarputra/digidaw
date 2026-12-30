@@ -63,7 +63,10 @@ abstract class AppearanceSettingsState with _$AppearanceSettingsState {
     /// The part of the background image that is shown, in fractions of the
     /// image's size.
     @Default(fullBackgroundCrop) Rect backgroundCrop,
-    @Default(0.35) double backgroundOverlayOpacity,
+
+    /// Opacity of the background image over the theme's surface colour. At 1
+    /// only the image shows.
+    @Default(0.65) double backgroundOpacity,
     @Default(AppFontChoice.defaultFont) AppFontChoice font,
 
     /// Family the theme uses for [font]; null leaves the platform's default

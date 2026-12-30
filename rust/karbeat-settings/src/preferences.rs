@@ -6,7 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as DeError};
+use toml::Value;
 
 use crate::{SettingsError, file::SettingsFile, lenient};
 
@@ -21,7 +22,7 @@ pub struct Preferences {
     #[serde(deserialize_with = "lenient::section")]
     pub audio: AudioPreferences,
     /// Theme, colors, background and font.
-    #[serde(deserialize_with = "lenient::section")]
+    #[serde(deserialize_with = "appearance_section")]
     pub appearance: AppearanceSettings,
     /// The workspace as it was last left.
     #[serde(deserialize_with = "lenient::section")]
@@ -286,8 +287,9 @@ pub struct AppearanceSettings {
     pub background_fit: BackgroundFit,
     /// Part of the background image that is shown.
     pub background_crop: BackgroundCrop,
-    /// Opacity of the layer over the background image, within [`Self::OVERLAY_RANGE`].
-    pub background_overlay: f64,
+    /// Opacity of the background image over the theme's surface color, within
+    /// [`Self::OPACITY_RANGE`].
+    pub background_opacity: f64,
     /// Interface font.
     pub font: FontChoice,
     /// Where the colors come from.
@@ -297,14 +299,14 @@ pub struct AppearanceSettings {
 }
 
 impl AppearanceSettings {
-    /// Allowed background overlay opacities.
-    pub const OVERLAY_RANGE: RangeInclusive<f64> = 0.0..=0.9;
-    /// Overlay opacity used when none is stored.
-    pub const DEFAULT_OVERLAY: f64 = 0.35;
+    /// Allowed opacities of the background image.
+    pub const OPACITY_RANGE: RangeInclusive<f64> = 0.0..=1.0;
+    /// Opacity of the background image when none is stored.
+    pub const DEFAULT_OPACITY: f64 = 0.65;
 
     fn normalize(&mut self) {
-        if !Self::OVERLAY_RANGE.contains(&self.background_overlay) {
-            self.background_overlay = Self::DEFAULT_OVERLAY;
+        if !Self::OPACITY_RANGE.contains(&self.background_opacity) {
+            self.background_opacity = Self::DEFAULT_OPACITY;
         }
         if !self.background_crop.is_valid() {
             self.background_crop = BackgroundCrop::FULL;
@@ -320,12 +322,34 @@ impl Default for AppearanceSettings {
             background_image: None,
             background_fit: BackgroundFit::default(),
             background_crop: BackgroundCrop::FULL,
-            background_overlay: Self::DEFAULT_OVERLAY,
+            background_opacity: Self::DEFAULT_OPACITY,
             font: FontChoice::default(),
             color_theme: ColorThemeChoice::default(),
             custom_color_theme_paths: Vec::new(),
         }
     }
+}
+
+/// Reads the appearance section. Older versions stored `background_overlay`, the opacity of a dark
+/// layer over the image, which becomes the opacity of the image itself.
+fn appearance_section<'de, D>(deserializer: D) -> Result<AppearanceSettings, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let mut section = Value::deserialize(deserializer)?;
+
+    if let Some(table) = section.as_table_mut()
+        && let Some(overlay) = table
+            .remove("background_overlay")
+            .as_ref()
+            .and_then(Value::as_float)
+    {
+        table
+            .entry("background_opacity")
+            .or_insert(Value::Float(1.0 - overlay));
+    }
+
+    lenient::section(section).map_err(DeError::custom)
 }
 
 /// The workspace as it was last left: the height of its top bar and the toggles of its control

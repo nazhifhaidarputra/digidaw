@@ -21079,7 +21079,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       backgroundImage: dco_decode_opt_String(arr[2]),
       backgroundFit: dco_decode_ui_background_fit(arr[3]),
       backgroundCrop: dco_decode_ui_background_crop(arr[4]),
-      backgroundOverlay: dco_decode_f_64(arr[5]),
+      backgroundOpacity: dco_decode_f_64(arr[5]),
       font: dco_decode_ui_font_choice(arr[6]),
       colorTheme: dco_decode_ui_color_theme_choice(arr[7]),
       customColorThemePaths: dco_decode_list_String(arr[8]),
@@ -26222,7 +26222,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_backgroundImage = sse_decode_opt_String(deserializer);
     var var_backgroundFit = sse_decode_ui_background_fit(deserializer);
     var var_backgroundCrop = sse_decode_ui_background_crop(deserializer);
-    var var_backgroundOverlay = sse_decode_f_64(deserializer);
+    var var_backgroundOpacity = sse_decode_f_64(deserializer);
     var var_font = sse_decode_ui_font_choice(deserializer);
     var var_colorTheme = sse_decode_ui_color_theme_choice(deserializer);
     var var_customColorThemePaths = sse_decode_list_String(deserializer);
@@ -26232,7 +26232,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       backgroundImage: var_backgroundImage,
       backgroundFit: var_backgroundFit,
       backgroundCrop: var_backgroundCrop,
-      backgroundOverlay: var_backgroundOverlay,
+      backgroundOpacity: var_backgroundOpacity,
       font: var_font,
       colorTheme: var_colorTheme,
       customColorThemePaths: var_customColorThemePaths,
@@ -31559,7 +31559,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.backgroundImage, serializer);
     sse_encode_ui_background_fit(self.backgroundFit, serializer);
     sse_encode_ui_background_crop(self.backgroundCrop, serializer);
-    sse_encode_f_64(self.backgroundOverlay, serializer);
+    sse_encode_f_64(self.backgroundOpacity, serializer);
     sse_encode_ui_font_choice(self.font, serializer);
     sse_encode_ui_color_theme_choice(self.colorTheme, serializer);
     sse_encode_list_String(self.customColorThemePaths, serializer);

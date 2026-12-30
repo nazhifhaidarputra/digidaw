@@ -1383,7 +1383,6 @@ class _AutomationLaneSlotState extends ConsumerState<AutomationLaneSlot>
       child: Container(
         height: widget.height,
         decoration: BoxDecoration(
-          color: colors.surface.withValues(alpha: 0.55),
           border: Border(
             bottom: BorderSide(color: colors.border, width: 1),
             right: BorderSide(color: colors.border, width: 1),
@@ -1609,10 +1608,7 @@ class AutomationLaneCollapsedSlot extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          trackColor.withValues(alpha: lane.enabled ? 0.18 : 0.08),
-          colors.surface,
-        ),
+        color: trackColor.withValues(alpha: lane.enabled ? 0.18 : 0.08),
         border: Border(
           bottom: BorderSide(color: colors.border, width: 1),
           right: BorderSide(color: colors.border, width: 1),

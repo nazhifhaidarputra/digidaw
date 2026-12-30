@@ -189,14 +189,14 @@ fn out_of_range_values_are_brought_into_range() {
     let dir = tempdir().unwrap();
     write(
         settings_file(&dir),
-        "[appearance]\nbackground_overlay = 3.5\n[logs]\nmaximum_entries = 10\n",
+        "[appearance]\nbackground_opacity = 3.5\n[logs]\nmaximum_entries = 10\n",
     )
     .unwrap();
 
     let (mut store, _) = open(&dir);
     assert_eq!(
-        store.preferences().appearance.background_overlay,
-        AppearanceSettings::DEFAULT_OVERLAY
+        store.preferences().appearance.background_opacity,
+        AppearanceSettings::DEFAULT_OPACITY
     );
     assert_eq!(
         store.preferences().logs.maximum_entries,
@@ -207,6 +207,38 @@ fn out_of_range_values_are_brought_into_range() {
         .update_preferences(|preferences| preferences.logs.maximum_entries = 5000)
         .unwrap();
     assert_eq!(updated.logs.maximum_entries, LogSettings::DEFAULT_ENTRIES);
+}
+
+#[test]
+fn a_stored_overlay_becomes_the_opacity_of_the_image() {
+    for (stored, expected) in [
+        ("background_overlay = 0.25", 0.75),
+        ("background_overlay = 0.25\nbackground_opacity = 0.5", 0.5),
+        (
+            "background_overlay = 3.5",
+            AppearanceSettings::DEFAULT_OPACITY,
+        ),
+        (
+            "background_overlay = \"dark\"",
+            AppearanceSettings::DEFAULT_OPACITY,
+        ),
+    ] {
+        let dir = tempdir().unwrap();
+        write(
+            settings_file(&dir),
+            format!("[appearance]\ntheme_mode = \"light\"\n{stored}\n"),
+        )
+        .unwrap();
+
+        let (store, recovered) = open(&dir);
+        assert!(recovered.is_empty());
+        let appearance = &store.preferences().appearance;
+        assert_eq!(appearance.background_opacity, expected, "{stored}");
+        assert_eq!(appearance.theme_mode, ThemeMode::Light);
+
+        let rewritten = read_to_string(settings_file(&dir)).unwrap();
+        assert!(!rewritten.contains("background_overlay"));
+    }
 }
 
 #[test]

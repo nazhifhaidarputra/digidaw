@@ -12,14 +12,14 @@ typedef AppearancePreferences = ({
   String? backgroundImagePath,
   AppBackgroundFit backgroundFit,
   Rect backgroundCrop,
-  double backgroundOverlayOpacity,
+  double backgroundOpacity,
   AppFontChoice font,
   String? colorThemeSource,
   List<String> customColorThemePaths,
 });
 
-/// Stores the appearance settings. Rust brings a stored overlay opacity back
-/// into range and drops values it cannot read.
+/// Stores the appearance settings. Rust brings a stored background opacity
+/// back into range and drops values it cannot read.
 class AppearancePreferencesService {
   /// The color theme source for a stored [choice]. The bundled theme maps to
   /// [AppearanceAssetService.defaultColorThemeSource], and the accent palette
@@ -94,7 +94,7 @@ class AppearancePreferencesService {
           stored.backgroundCrop.width,
           stored.backgroundCrop.height,
         ),
-        backgroundOverlayOpacity: stored.backgroundOverlay,
+        backgroundOpacity: stored.backgroundOpacity,
         font: fontFromStored(stored.font),
         colorThemeSource: colorThemeSourceFromStored(stored.colorTheme),
         customColorThemePaths: stored.customColorThemePaths,
@@ -122,7 +122,7 @@ class AppearancePreferencesService {
             width: value.backgroundCrop.width,
             height: value.backgroundCrop.height,
           ),
-          backgroundOverlay: value.backgroundOverlayOpacity,
+          backgroundOpacity: value.backgroundOpacity,
           font: fontToStored(value.font),
           colorTheme: colorThemeSourceToStored(value.colorThemeSource),
           customColorThemePaths: value.customColorThemePaths,

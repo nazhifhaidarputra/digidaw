@@ -4,11 +4,14 @@ import 'package:karbeat/features/setting/models/appearance_settings_state.dart';
 import 'package:karbeat/features/setting/services/appearance_settings_provider.dart';
 import 'package:karbeat/features/setting/view/cropped_background_image.dart';
 
+/// The background image blended into the theme's surface colour. The piano roll
+/// grid and the track lanes paint no background of their own, so [opacity]
+/// alone sets how much of the image shows behind them.
 class WorkspaceBackground extends ConsumerWidget {
   const WorkspaceBackground({
     required this.fit,
     required this.crop,
-    required this.overlayOpacity,
+    required this.opacity,
     super.key,
   });
 
@@ -16,7 +19,7 @@ class WorkspaceBackground extends ConsumerWidget {
 
   /// The part of the image shown, in fractions of its size.
   final Rect crop;
-  final double overlayOpacity;
+  final double opacity;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,14 +33,13 @@ class WorkspaceBackground extends ConsumerWidget {
         error: (_, _) => const SizedBox.expand(),
         data: (image) => image == null
             ? const SizedBox.expand()
-            : Stack(
-                fit: StackFit.expand,
-                children: [
-                  CroppedBackgroundImage(image: image, crop: crop, fit: fit),
-                  ColoredBox(
-                    color: Colors.black.withValues(alpha: overlayOpacity),
-                  ),
-                ],
+            : SizedBox.expand(
+                child: CroppedBackgroundImage(
+                  image: image,
+                  crop: crop,
+                  fit: fit,
+                  opacity: opacity,
+                ),
               ),
       ),
     );
