@@ -1,7 +1,9 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
@@ -9,6 +11,9 @@ import 'package:karbeat/core/utils/oklch.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/core/widgets/plugin_parameter_widget.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/anchored_panel.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_controls.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_segments.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/telemetry_numbers.dart';
@@ -67,6 +72,8 @@ class BandSpecs {
     required this.type,
     required this.slope,
   });
+
+  List<UiPluginParameter> get all => [freq, gain, q, active, type, slope];
 }
 
 /// The parameters of one signal that an equalizer filters, and the name of the
@@ -222,12 +229,43 @@ class KarbeatParametricEqState
 /// Screen of an equalizer: the curve and the spectrum above a strip for each
 /// band. With more than one section, buttons choose which one it shows.
 abstract class EqualizerScreenState<T extends AbstractPluginScreen>
-    extends AbstractPluginScreenState<T> {
+    extends AbstractPluginScreenState<T>
+    with PluginControls<T> {
   late final List<_EqSection> _sections = [
     for (final specs in sectionSpecs) _EqSection(specs),
   ];
   int _sectionIndex = 0;
   int? _draggingNodeIndex;
+  int? _hoveredNodeIndex;
+
+  /// The band that the graph and the strips mark as chosen.
+  int? _selectedNodeIndex;
+
+  /// Where the editor of the chosen band is, as shares of the graph's size.
+  /// It stays there while its own knobs move the band. Null while it is closed.
+  Offset? _editorAnchor;
+
+  /// The Q that a touchpad scrolls.
+  UiPluginParameter? _scrolledQ;
+
+  final _graphFocus = FocusNode(debugLabel: 'Equalizer graph');
+  final _editorFocus = FocusNode(
+    debugLabel: 'Equalizer band editor',
+    skipTraversal: true,
+  );
+  bool _isGraphFocused = false;
+
+  late final List<GlobalKey> _stripKeys = [
+    for (final _ in sectionSpecs.first.bands) GlobalKey(),
+  ];
+
+  /// How close to a band the pointer has to be, in pixels.
+  static const double _nodeReach = 30;
+
+  /// Pixels to scroll from the lowest Q to the highest.
+  static const double _fullScroll = 2500;
+
+  static const double _editorWidth = 300;
 
   /// Height below which the section buttons move beside the graph.
   static const double _shortGraph = 240;
@@ -292,6 +330,8 @@ abstract class EqualizerScreenState<T extends AbstractPluginScreen>
       command: "SET_SPECTRUM_ACTIVE",
       payloadJson: '{"active": false}',
     );
+    _graphFocus.dispose();
+    _editorFocus.dispose();
     super.dispose();
   }
 
@@ -408,30 +448,165 @@ abstract class EqualizerScreenState<T extends AbstractPluginScreen>
 
   // === Graph Interaction ===
 
-  void _onGraphPanStart(DragStartDetails details, BoxConstraints constraints) {
-    final localPos = details.localPosition;
-    double minDistance = double.infinity;
-    int? closestIndex;
+  static Offset _placeOf(EqBand band, Size size) =>
+      Offset(_freqToX(band.freq, size.width), _gainToY(band.gain, size.height));
 
-    for (int i = 0; i < bands.length; i++) {
-      if (!bands[i].active) continue;
-
-      final nx = _freqToX(bands[i].freq, constraints.maxWidth);
-      final ny = _gainToY(bands[i].gain, constraints.maxHeight);
-
-      final dist = sqrt(pow(nx - localPos.dx, 2) + pow(ny - localPos.dy, 2));
-      if (dist < 30.0 && dist < minDistance) {
-        minDistance = dist;
-        closestIndex = i;
+  /// The band closest to [position]. One that is switched off only counts when
+  /// no other is in reach.
+  int? _bandAt(Offset position, Size size) {
+    int? closest({required bool isActive}) {
+      var distance = _nodeReach;
+      int? index;
+      for (final (i, band) in bands.indexed) {
+        if (band.active != isActive) continue;
+        final next = (_placeOf(band, size) - position).distance;
+        if (next >= distance) continue;
+        distance = next;
+        index = i;
       }
+      return index;
     }
 
-    if (closestIndex != null) {
-      setState(() => _draggingNodeIndex = closestIndex);
-      final specs = _section.specs.bands[closestIndex];
-      beginParameterEdit(specs.freq.id);
-      beginParameterEdit(specs.gain.id);
+    return closest(isActive: true) ?? closest(isActive: false);
+  }
+
+  /// Marks band [index] and scrolls to its strip.
+  void _selectBand(int index) {
+    setState(() => _selectedNodeIndex = index);
+
+    final strip = _stripKeys[index].currentContext;
+    if (strip == null) return;
+    for (final policy in const [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      Scrollable.ensureVisible(
+        strip,
+        alignmentPolicy: policy,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+      );
     }
+  }
+
+  void _openEditor(int index) {
+    _selectBand(index);
+    setState(() => _editorAnchor = _placeOf(bands[index], const Size(1, 1)));
+    _editorFocus.requestFocus();
+  }
+
+  void _closeEditor() => setState(() => _editorAnchor = null);
+
+  void _onGraphTap(Offset position, Size size) {
+    final index = _bandAt(position, size);
+    if (index == null) {
+      setState(() {
+        _selectedNodeIndex = null;
+        _editorAnchor = null;
+      });
+    } else if (index == _selectedNodeIndex && _editorAnchor != null) {
+      _closeEditor();
+    } else {
+      _openEditor(index);
+    }
+  }
+
+  void _hoverGraph(int? index) {
+    if (index != _hoveredNodeIndex) setState(() => _hoveredNodeIndex = index);
+  }
+
+  /// Narrows or widens a band, by the same factor for the same distance.
+  void _scrollQ(UiPluginParameter spec, double distance) {
+    final position = KnobTaper.logarithmic.toPosition(
+      valueOf(spec),
+      spec.min,
+      spec.max,
+    );
+    setParameter(
+      spec.id,
+      KnobTaper.logarithmic.toValue(
+        position - distance / _fullScroll,
+        spec.min,
+        spec.max,
+      ),
+    );
+  }
+
+  void _onGraphScroll(PointerSignalEvent event, Size size) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
+    final index = _bandAt(event.localPosition, size);
+    if (index == null) return;
+
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final spec = _section.specs.bands[index].q;
+      beginParameterEdit(spec.id);
+      _scrollQ(spec, event.scrollDelta.dy);
+      endParameterEdit(spec.id);
+    });
+  }
+
+  void _onTouchpadStart(PointerPanZoomStartEvent event, Size size) {
+    final index = _bandAt(event.localPosition, size);
+    if (index == null) return;
+    final spec = _section.specs.bands[index].q;
+    _scrolledQ = spec;
+    beginParameterEdit(spec.id);
+  }
+
+  void _onTouchpadScroll(PointerPanZoomUpdateEvent event) {
+    final spec = _scrolledQ;
+    if (spec != null) _scrollQ(spec, -event.panDelta.dy);
+  }
+
+  void _onTouchpadEnd() {
+    final spec = _scrolledQ;
+    if (spec != null) endParameterEdit(spec.id);
+    _scrolledQ = null;
+  }
+
+  /// The arrow keys go from band to band, and Enter opens the editor.
+  KeyEventResult _onGraphKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent || !node.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    final selected = _selectedNodeIndex;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowRight:
+        _selectBand(selected == null ? 0 : (selected + 1) % bands.length);
+      case LogicalKeyboardKey.arrowLeft:
+        _selectBand(((selected ?? bands.length) - 1) % bands.length);
+      case LogicalKeyboardKey.enter when selected != null:
+        _openEditor(selected);
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Gives band [index] the values it has in a new equalizer, as one edit.
+  void _resetBand(int index) {
+    final specs = _section.specs.bands[index].all;
+    for (final spec in specs) {
+      beginParameterEdit(spec.id);
+    }
+    for (final spec in specs) {
+      setParameter(spec.id, spec.value);
+    }
+    for (final spec in specs) {
+      endParameterEdit(spec.id);
+    }
+  }
+
+  void _onGraphPanStart(DragStartDetails details, BoxConstraints constraints) {
+    final index = _bandAt(details.localPosition, constraints.biggest);
+    if (index == null) return;
+
+    _selectBand(index);
+    setState(() => _draggingNodeIndex = index);
+    final specs = _section.specs.bands[index];
+    beginParameterEdit(specs.freq.id);
+    beginParameterEdit(specs.gain.id);
   }
 
   void _onGraphPanUpdate(
@@ -455,11 +630,28 @@ abstract class EqualizerScreenState<T extends AbstractPluginScreen>
     final specs = _section.specs.bands[index];
     endParameterEdit(specs.freq.id);
     endParameterEdit(specs.gain.id);
-    setState(() => _draggingNodeIndex = null);
+    setState(() {
+      _draggingNodeIndex = null;
+      // An open editor follows the band it belongs to.
+      if (_editorAnchor != null) {
+        _editorAnchor = _placeOf(bands[index], const Size(1, 1));
+      }
+    });
   }
 
   @override
-  Widget buildPluginBody(BuildContext context) {
+  Widget buildInterface(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      if (_editorAnchor != null)
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          _closeEditor();
+          _graphFocus.requestFocus();
+        },
+    },
+    child: _buildPage(context),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
       color: colors.surface,
@@ -518,7 +710,12 @@ abstract class EqualizerScreenState<T extends AbstractPluginScreen>
       selected: _sectionIndex,
       onSelected: (index) {
         _onGraphPanEnd();
-        setState(() => _sectionIndex = index);
+        setState(() {
+          _sectionIndex = index;
+          _selectedNodeIndex = null;
+          _hoveredNodeIndex = null;
+          _editorAnchor = null;
+        });
       },
     );
 
@@ -549,61 +746,220 @@ abstract class EqualizerScreenState<T extends AbstractPluginScreen>
   }
 
   Widget _buildResponseCurve(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
 
     return Container(
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         borderRadius: AppRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.border),
+        border: Border.all(
+          color: _isGraphFocused ? colors.primary : colors.border,
+        ),
       ),
       child: ClipRRect(
         borderRadius: AppRadius.inner(AppRadius.md, 1),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return GestureDetector(
-              onPanStart: (d) => _onGraphPanStart(d, constraints),
-              onPanUpdate: (d) => _onGraphPanUpdate(d, constraints),
-              onPanEnd: (_) => _onGraphPanEnd(),
-              onPanCancel: _onGraphPanEnd,
-              child: CustomPaint(
-                size: Size(constraints.maxWidth, constraints.maxHeight),
-                painter: _EqResponsePainter(
-                  bands: bands,
-                  bandColors: _bandColors,
-                  activeNodeIndex: _draggingNodeIndex,
-                  magnitudeBuffer: _section.magnitude,
-                  spectrumBuffer: _section.spectrum,
-                  otherCurves: [
-                    for (final (index, section) in _sections.indexed)
-                      if (index != _sectionIndex)
-                        (
-                          label: sectionLabels[index],
-                          magnitude: section.magnitude,
-                        ),
-                  ],
-                  otherColor: colors.secondary,
-                  gridColor: colors.onSurface.withValues(alpha: 0.08),
-                  axisColor: colors.onSurface.withValues(alpha: 0.54),
-                  spectrumColor: colors.onSurface,
-                  responseColor: colors.primary,
-                  labelStyle: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 10,
-                  ),
-                  nodeTextStyle: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.surface,
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+        child: Focus(
+          focusNode: _graphFocus,
+          onKeyEvent: _onGraphKey,
+          onFocusChange: (_) =>
+              setState(() => _isGraphFocused = _graphFocus.hasPrimaryFocus),
+          child: Semantics(
+            label: tr('plugins-frequency-response'),
+            child: LayoutBuilder(
+              builder: (context, constraints) => AnchoredPanel(
+                // Out of the way while the band is dragged.
+                anchor: _draggingNodeIndex == null ? _editorAnchor : null,
+                panel: _buildEditor,
+                child: _buildGraphInput(constraints, _buildCurves(context)),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildGraphInput(BoxConstraints constraints, Widget child) {
+    final size = constraints.biggest;
+    return MouseRegion(
+      cursor: _hoveredNodeIndex == null
+          ? MouseCursor.defer
+          : SystemMouseCursors.grab,
+      onHover: (event) => _hoverGraph(_bandAt(event.localPosition, size)),
+      onExit: (_) => _hoverGraph(null),
+      child: Listener(
+        onPointerSignal: (event) => _onGraphScroll(event, size),
+        onPointerPanZoomStart: (event) => _onTouchpadStart(event, size),
+        onPointerPanZoomUpdate: _onTouchpadScroll,
+        onPointerPanZoomEnd: (_) => _onTouchpadEnd(),
+        child: GestureDetector(
+          // Two fingers on a touchpad scroll the Q. They would drag otherwise.
+          supportedDevices: {...PointerDeviceKind.values}
+            ..remove(PointerDeviceKind.trackpad),
+          dragStartBehavior: DragStartBehavior.down,
+          onTapUp: (d) => _onGraphTap(d.localPosition, size),
+          onSecondaryTapUp: (d) => _onGraphTap(d.localPosition, size),
+          onPanStart: (d) => _onGraphPanStart(d, constraints),
+          onPanUpdate: (d) => _onGraphPanUpdate(d, constraints),
+          onPanEnd: (_) => _onGraphPanEnd(),
+          onPanCancel: _onGraphPanEnd,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCurves(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return CustomPaint(
+      size: Size.infinite,
+      painter: _EqResponsePainter(
+        bands: bands,
+        bandColors: _bandColors,
+        activeNodeIndex: _draggingNodeIndex,
+        hoveredNodeIndex: _hoveredNodeIndex,
+        selectedNodeIndex: _selectedNodeIndex,
+        magnitudeBuffer: _section.magnitude,
+        spectrumBuffer: _section.spectrum,
+        otherCurves: [
+          for (final (index, section) in _sections.indexed)
+            if (index != _sectionIndex)
+              (label: sectionLabels[index], magnitude: section.magnitude),
+        ],
+        otherColor: colors.secondary,
+        gridColor: colors.onSurface.withValues(alpha: 0.08),
+        axisColor: colors.onSurface.withValues(alpha: 0.54),
+        spectrumColor: colors.onSurface,
+        responseColor: colors.primary,
+        surfaceColor: colors.surfaceContainerHigh,
+        labelStyle: theme.textTheme.labelSmall?.copyWith(
+          color: colors.onSurfaceVariant,
+          fontSize: 10,
+        ),
+        nodeTextStyle: theme.textTheme.labelSmall?.copyWith(
+          color: colors.surface,
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+        ),
+        readoutStyle: theme.textTheme.labelSmall?.copyWith(
+          color: colors.onSurface,
+          fontSize: 11,
+          letterSpacing: 0,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+
+  /// Every setting of the chosen band, shown beside it on the graph.
+  Widget _buildEditor(BuildContext context) {
+    final index = _selectedNodeIndex;
+    if (index == null) return const SizedBox.shrink();
+    final specs = _section.specs.bands[index];
+    const menuWidth = (_editorWidth - 24 - 12) / 2;
+
+    return Focus(
+      focusNode: _editorFocus,
+      child: SizedBox(
+        width: _editorWidth,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              _buildEditorHeader(context, index),
+              Row(
+                spacing: 12,
+                children: [
+                  choiceMenu(specs.type, width: menuWidth),
+                  choiceMenu(specs.slope, width: menuWidth),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  knob(
+                    specs.freq,
+                    label: tr('plugins-eq-frequency'),
+                    format: formatHz,
+                    taper: KnobTaper.logarithmic,
+                    diameter: 44,
+                  ),
+                  knob(
+                    specs.gain,
+                    label: tr('plugins-eq-gain'),
+                    format: formatDb,
+                    diameter: 44,
+                  ),
+                  knob(
+                    specs.q,
+                    format: formatNumber,
+                    taper: KnobTaper.logarithmic,
+                    diameter: 44,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEditorHeader(BuildContext context, int index) {
+    final colors = Theme.of(context).colorScheme;
+    final buttonStyle = IconButton.styleFrom(
+      minimumSize: const Size.square(32),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _bandColors[index % _bandColors.length],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            tr('plugins-band', {'number': index + 1}),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: colors.onSurface,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 24,
+          child: FittedBox(
+            child: headerSwitch(_section.specs.bands[index].active),
+          ),
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          style: buttonStyle,
+          icon: const Icon(Icons.refresh, size: 18),
+          tooltip: tr('common-reset-default'),
+          onPressed: () => _resetBand(index),
+        ),
+        IconButton(
+          style: buttonStyle,
+          icon: const Icon(Icons.close, size: 18),
+          tooltip: tr('common-close'),
+          onPressed: _closeEditor,
+        ),
+      ],
     );
   }
 
@@ -628,14 +984,21 @@ abstract class EqualizerScreenState<T extends AbstractPluginScreen>
     final slopeChoices = slopeParam.choices;
 
     return Container(
+      key: _stripKeys[i],
       width: 120,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       margin: const EdgeInsets.only(right: 8),
       decoration: BoxDecoration(
-        color: colors.surfaceContainer.withValues(alpha: 0.5),
+        color: i == _selectedNodeIndex
+            ? colors.surfaceContainerHigh
+            : colors.surfaceContainer.withValues(alpha: 0.5),
         borderRadius: AppRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: band.active ? color.withAlpha(100) : Colors.transparent,
+          color: switch (band.active) {
+            _ when i == _selectedNodeIndex => color,
+            true => color.withAlpha(100),
+            false => Colors.transparent,
+          },
         ),
       ),
       child: SingleChildScrollView(
@@ -905,6 +1268,8 @@ class _EqResponsePainter extends CustomPainter {
   final List<EqBand> bands;
   final List<Color> bandColors;
   final int? activeNodeIndex;
+  final int? hoveredNodeIndex;
+  final int? selectedNodeIndex;
   final Float32List? magnitudeBuffer;
   final Float32List? spectrumBuffer;
 
@@ -915,13 +1280,19 @@ class _EqResponsePainter extends CustomPainter {
   final Color axisColor;
   final Color spectrumColor;
   final Color responseColor;
+
+  /// Background of the readout.
+  final Color surfaceColor;
   final TextStyle? labelStyle;
   final TextStyle? nodeTextStyle;
+  final TextStyle? readoutStyle;
 
   _EqResponsePainter({
     required this.bands,
     required this.bandColors,
     required this.activeNodeIndex,
+    required this.hoveredNodeIndex,
+    required this.selectedNodeIndex,
     required this.magnitudeBuffer,
     required this.spectrumBuffer,
     required this.otherCurves,
@@ -930,8 +1301,10 @@ class _EqResponsePainter extends CustomPainter {
     required this.axisColor,
     required this.spectrumColor,
     required this.responseColor,
+    required this.surfaceColor,
     required this.labelStyle,
     required this.nodeTextStyle,
+    required this.readoutStyle,
   });
 
   List<Offset> _bufferToOffsets(
@@ -1107,60 +1480,104 @@ class _EqResponsePainter extends CustomPainter {
   }
 
   void _drawNodes(Canvas canvas, double w, double h) {
-    final tp = TextPainter(textDirection: TextDirection.ltr);
-
-    for (int i = 0; i < bands.length; i++) {
-      if (!bands[i].active) continue;
-
-      final x = _freqToX(bands[i].freq, w);
-      final y = _gainToY(bands[i].gain, h);
-      final color = bandColors[i];
-      final isDragging = activeNodeIndex == i;
-      final radius = isDragging ? 8.0 : 6.0;
-
-      canvas.drawLine(
-        Offset(x, y),
-        Offset(x, h / 2),
-        Paint()
-          ..color = color.withAlpha(isDragging ? 150 : 50)
-          ..strokeWidth = 1,
-      );
-
-      canvas.drawCircle(
-        Offset(x, y),
-        radius,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.fill,
-      );
-
-      canvas.drawCircle(
-        Offset(x, y),
-        radius,
-        Paint()
-          ..color = spectrumColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
-
-      tp.text = TextSpan(text: '${i + 1}', style: nodeTextStyle);
-      tp.layout();
-      tp.paint(canvas, Offset(x - tp.width / 2, y - tp.height / 2));
+    // Bands that are switched off lie below the others.
+    for (final isActive in const [false, true]) {
+      for (final (i, band) in bands.indexed) {
+        if (band.active == isActive) _drawNode(canvas, i, w, h);
+      }
     }
+
+    final read = activeNodeIndex ?? hoveredNodeIndex;
+    if (read != null) _drawReadout(canvas, bands[read], w, h);
   }
 
+  /// A band as a dot, or as a ring when it is switched off.
+  void _drawNode(Canvas canvas, int i, double w, double h) {
+    final band = bands[i];
+    final at = Offset(_freqToX(band.freq, w), _gainToY(band.gain, h));
+    final color = bandColors[i];
+    final isDragging = activeNodeIndex == i;
+    final isSelected = selectedNodeIndex == i;
+    final radius = isDragging || isSelected || hoveredNodeIndex == i
+        ? 8.0
+        : 6.0;
+
+    canvas.drawLine(
+      at,
+      Offset(at.dx, h / 2),
+      Paint()
+        ..color = color.withAlpha(isDragging || isSelected ? 150 : 50)
+        ..strokeWidth = 1,
+    );
+    canvas.drawCircle(
+      at,
+      radius,
+      Paint()..color = band.active ? color : surfaceColor,
+    );
+    canvas.drawCircle(
+      at,
+      radius,
+      Paint()
+        ..color = band.active ? spectrumColor : color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isSelected || !band.active ? 2 : 1,
+    );
+    if (isSelected) {
+      canvas.drawCircle(
+        at,
+        radius + 4,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+    paintGraphLabel(
+      canvas,
+      '${i + 1}',
+      at,
+      (nodeTextStyle ?? const TextStyle()).copyWith(
+        color: band.active ? null : spectrumColor,
+      ),
+      anchor: Alignment.center,
+    );
+  }
+
+  /// The values of [band], above it or below it where there is no room.
+  void _drawReadout(Canvas canvas, EqBand band, double w, double h) {
+    const padding = 6.0;
+    const distance = 18.0;
+    final text = TextPainter(
+      text: TextSpan(
+        text:
+            '${formatHz(band.freq)}   ${formatDb(band.gain)}   '
+            'Q ${formatNumber(band.q)}',
+        style: readoutStyle,
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    final width = text.width + 2 * padding;
+    final height = text.height + padding;
+    final y = _gainToY(band.gain, h);
+    final above = y - distance - height;
+    final box = Rect.fromLTWH(
+      (_freqToX(band.freq, w) - width / 2).clamp(4, max(4, w - width - 4)),
+      above >= 4 ? above : y + distance,
+      width,
+      height,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(box, const Radius.circular(4)),
+      Paint()..color = surfaceColor,
+    );
+    text.paint(canvas, box.topLeft + const Offset(padding, padding / 2));
+    text.dispose();
+  }
+
+  /// The bands change in place, so they can't be compared.
   @override
-  bool shouldRepaint(covariant _EqResponsePainter old) =>
-      old.magnitudeBuffer != magnitudeBuffer ||
-      old.spectrumBuffer != spectrumBuffer ||
-      old.activeNodeIndex != activeNodeIndex ||
-      old.bands != bands ||
-      old.gridColor != gridColor ||
-      old.axisColor != axisColor ||
-      old.spectrumColor != spectrumColor ||
-      old.responseColor != responseColor ||
-      old.labelStyle != labelStyle ||
-      old.nodeTextStyle != nodeTextStyle;
+  bool shouldRepaint(covariant _EqResponsePainter old) => true;
 }
 
 Path _buildSmoothPath(List<Offset> pts) {

@@ -207,6 +207,14 @@ final List<_Plugin> _plugins = [
     without: const [],
   ),
   (
+    name: 'parametric EQ',
+    id: DigiParametricEQSpecs.id,
+    target: _effect,
+    specs: DigiParametricEQSpecs.allParameters,
+    // The band strips have their own labels.
+    without: DigiParametricEQSpecs.allParameters,
+  ),
+  (
     name: 'mid/side EQ',
     id: DigidawMidSideEQSpecs.id,
     target: _effect,
@@ -706,6 +714,228 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await dragBand();
     expect(sentTo(DigidawMidSideEQSpecs.sideBand4Gain).last, greaterThan(0));
+  });
+
+  group('parametric EQ graph', () {
+    Rect graphRect(WidgetTester tester) => tester.getRect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            widget.painter.runtimeType.toString() == '_EqResponsePainter',
+      ),
+    );
+
+    /// Where a band of a new equalizer is.
+    Offset placeOf(WidgetTester tester, double hz) {
+      final graph = graphRect(tester);
+      return Offset(
+        graph.left + graph.width * math.log(hz / 20) / math.log(1000),
+        graph.center.dy,
+      );
+    }
+
+    Future<void> pumpEq(
+      WidgetTester tester, {
+      Size size = const Size(1280, 720),
+    }) => pump(
+      tester,
+      _plugins.firstWhere((plugin) => plugin.name == 'parametric EQ'),
+      size: size,
+    );
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    testWidgets('a click on a band edits all of it', (tester) async {
+      await pumpEq(tester);
+      expect(find.text('Band 5'), findsNothing);
+
+      await tester.tapAt(placeOf(tester, 1000));
+      await settle(tester);
+      expect(find.text('Band 5'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Peaking'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Notch'));
+      await settle(tester);
+      expect(sentTo(DigiParametricEQSpecs.band4Type), [6]);
+      expect(find.text('Band 5'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Db12'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Db48'));
+      await settle(tester);
+      expect(sentTo(DigiParametricEQSpecs.band4Slope), [3]);
+
+      await tester.tap(find.byTooltip('Reset to default'));
+      await settle(tester);
+      expect(sentTo(DigiParametricEQSpecs.band4Freq), [1000]);
+      expect(sentTo(DigiParametricEQSpecs.band4Type), [0]);
+      expect(sentTo(DigiParametricEQSpecs.band4Slope), [0]);
+    });
+
+    testWidgets('a band that is switched off can be switched on again', (
+      tester,
+    ) async {
+      await pumpEq(tester);
+      final toggle = find.bySemanticsLabel('Active');
+
+      await tester.tapAt(placeOf(tester, 1000));
+      await settle(tester);
+      await tester.tap(toggle);
+      await settle(tester);
+      await tester.tap(find.byTooltip('Close'));
+      await settle(tester);
+      expect(find.text('Band 5'), findsNothing);
+
+      await tester.tapAt(placeOf(tester, 1000));
+      await settle(tester);
+      await tester.tap(toggle);
+      await settle(tester);
+      expect(sentTo(DigiParametricEQSpecs.band4Active), [0, 1]);
+    });
+
+    testWidgets('the editor stays put while its knob moves the band', (
+      tester,
+    ) async {
+      await pumpEq(tester);
+      await tester.tapAt(placeOf(tester, 1000));
+      await settle(tester);
+
+      final title = find.text('Band 5');
+      final before = tester.getTopLeft(title);
+      final knob = find.byWidgetPredicate(
+        (widget) =>
+            widget is DigidawParameterKnob && widget.style?.label == 'Freq',
+      );
+      await dragOn(tester, knob, const Offset(0, -40));
+      expect(sentTo(DigiParametricEQSpecs.band4Freq).last, greaterThan(1000));
+      expect(tester.getTopLeft(title), before);
+    });
+
+    testWidgets('dragging the band moves its open editor', (tester) async {
+      await pumpEq(tester);
+      final place = placeOf(tester, 1000);
+      await tester.tapAt(place);
+      await settle(tester);
+      final title = find.text('Band 5');
+      final before = tester.getTopLeft(title);
+
+      final gesture = await tester.startGesture(
+        place,
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var step = 0; step < 10; step++) {
+        await gesture.moveBy(const Offset(-20, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(title, findsNothing);
+      await gesture.up();
+      await settle(tester);
+      expect(tester.getTopLeft(title).dx, closeTo(before.dx - 200, 1));
+    });
+
+    testWidgets('scrolling on a band changes its Q', (tester) async {
+      await pumpEq(tester);
+      final mouse = TestPointer(1, PointerDeviceKind.mouse);
+
+      // Away from every band, nothing happens.
+      mouse.hover(graphRect(tester).topCenter + const Offset(0, 10));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -100)));
+      mouse.hover(placeOf(tester, 1000));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, -100)));
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 200)));
+
+      final sent = sentTo(DigiParametricEQSpecs.band4Q);
+      final start = DigiParametricEQSpecs.band4Q.defaultValue;
+      expect(sent, hasLength(2));
+      expect(sent.first, greaterThan(start));
+      expect(sent.last, lessThan(start));
+    });
+
+    testWidgets('scrolling on a touchpad is one edit of the Q', (tester) async {
+      await pumpEq(tester);
+      final gesture = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      await gesture.panZoomStart(placeOf(tester, 1000));
+      for (final pan in [30.0, 60.0, 90.0]) {
+        await gesture.panZoomUpdate(placeOf(tester, 1000), pan: Offset(0, pan));
+      }
+      await gesture.panZoomEnd();
+      await tester.pump();
+
+      expect(sentTo(DigiParametricEQSpecs.band4Q), hasLength(3));
+      verify(
+        () => api.crateApiPluginEndPluginParameterEdit(
+          ctx: any(named: 'ctx'),
+          target: any(named: 'target'),
+          paramId: UiParamId.id(DigiParametricEQSpecs.band4Q.id),
+        ),
+      ).called(1);
+      verifyNever(
+        () => api.crateApiPluginSetPluginParameter(
+          ctx: any(named: 'ctx'),
+          target: any(named: 'target'),
+          paramId: UiParamId.id(DigiParametricEQSpecs.band4Gain.id),
+          value: any(named: 'value'),
+        ),
+      );
+    });
+
+    testWidgets('the keyboard chooses a band, opens it and closes it', (
+      tester,
+    ) async {
+      await pumpEq(tester);
+      final graph = find.byWidgetPredicate(
+        (widget) =>
+            widget is Focus &&
+            widget.focusNode?.debugLabel == 'Equalizer graph',
+      );
+      tester.widget<Focus>(graph).focusNode!.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(find.text('Band 2'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(find.text('Band 2'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(find.text('Band 1'), findsOneWidget);
+    });
+
+    testWidgets('the editor fits narrow and short windows', (tester) async {
+      for (final size in const [Size(400, 700), Size(844, 390)]) {
+        await pumpEq(tester, size: size);
+        for (final hz in [60.0, 1000.0, 8000.0]) {
+          await tester.tapAt(placeOf(tester, hz));
+          await settle(tester);
+          final editor = tester.getRect(
+            find.ancestor(
+              of: find.byTooltip('Close'),
+              matching: find.byType(SingleChildScrollView),
+            ),
+          );
+          expect((Offset.zero & size).contains(editor.topLeft), isTrue);
+          expect((Offset.zero & size).contains(editor.bottomRight), isTrue);
+          expect(editor.contains(placeOf(tester, hz)), isFalse);
+          expect(tester.takeException(), isNull);
+
+          await tester.tap(find.byTooltip('Close'));
+          await settle(tester);
+        }
+      }
+    });
   });
 
   test('meters fall slowly and rise at once', () {
