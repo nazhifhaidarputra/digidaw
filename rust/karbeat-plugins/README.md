@@ -53,8 +53,8 @@ The plugin system is split into these crates:
 
 4. **`karbeat-plugins`** (License: GPL-3.0 with Linking Exception)
    - The first-party plugins:
-     - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `DigiWavetable`, `Sampler` (plays one project audio source, realtime pitch shifted per note).
-     - **Effects**: `DigiParametricEQ`, `DigidawMidSideEQ`, `Pitcher` (real-time pitch shifting), `DigidawCompressor`, `DigidawMultibandCompressor` (two to six bands), `DigidawSidechainCompressor`, `PeakController`.
+     - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `Wavi` (wavetable, granular and spectral synth with a modulation matrix, sequencers and an effect rack), `Sampler` (plays one project audio source, realtime pitch shifted per note).
+     - **Effects**: `DigiParametricEQ`, `DigidawMidSideEQ`, `Pitcher` (real-time pitch shifting), `DigidawCompressor`, `DigidawMultibandCompressor` (two to six bands), `DigidawOttCompressor` (turns loud parts down and quiet parts up in two to six bands), `DigidawSidechainCompressor`, `DigidawLimiter`, `DigidawChorus`, `DigidawFlanger`, `DigidawPhaser`, `DigidawDistortion`, `DigidawWaveShaper`, `PeakController`.
    - `PluginRegistry`: Registers plugins and creates them by `u32` ID.
    - `export_manifest`: CLI binary that exports JSON parameter schemas for the Flutter frontend.
 

@@ -7,6 +7,7 @@ import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/envelope_graph.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_menu.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_segments.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/preview_keyboard.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/waveform_shape.dart';
@@ -44,12 +45,8 @@ mixin PluginControls<T extends AbstractPluginScreen>
   // ==========================================================================
 
   /// The parameter of [spec] with its current value.
-  plugin_api.UiPluginParameter live(plugin_api.UiPluginParameter spec) {
-    return parameters.firstWhere(
-      (parameter) => parameter.id == spec.id,
-      orElse: () => spec,
-    );
-  }
+  plugin_api.UiPluginParameter live(plugin_api.UiPluginParameter spec) =>
+      parameterOf(spec.id) ?? spec;
 
   double valueOf(plugin_api.UiPluginParameter spec) => live(spec).value;
 
@@ -79,10 +76,13 @@ mixin PluginControls<T extends AbstractPluginScreen>
   // CONTROLS
   // ==========================================================================
 
+  /// Knob for [spec]. [label] replaces its name where the name says less.
   Widget knob(
     plugin_api.UiPluginParameter spec, {
     required String Function(double value) format,
     KnobTaper taper = KnobTaper.linear,
+    KnobRange? range,
+    String? label,
     double diameter = 52,
   }) {
     return SizedBox(
@@ -90,7 +90,12 @@ mixin PluginControls<T extends AbstractPluginScreen>
       child: _floatControl(
         spec,
         DawControlStyle.knob,
-        DawParamStyle(label: spec.name, format: format, taper: taper),
+        DawParamStyle(
+          label: label ?? spec.name,
+          format: format,
+          taper: taper,
+          range: range,
+        ),
         diameter: diameter,
       ),
     );
@@ -130,7 +135,7 @@ mixin PluginControls<T extends AbstractPluginScreen>
     final parameter = live(spec);
     return DawFloatParam(
       paramId: parameter.id,
-      name: parameter.name,
+      name: style.label,
       value: parameter.value,
       min: parameter.min,
       max: parameter.max,
@@ -171,6 +176,32 @@ mixin PluginControls<T extends AbstractPluginScreen>
           glyph: glyph,
           radius: radius ?? 4,
         ),
+      ),
+    );
+  }
+
+  /// Button that opens the options of a choice parameter, for lists too long
+  /// for buttons.
+  Widget choiceMenu(
+    plugin_api.UiPluginParameter spec, {
+    double width = 148,
+    String? label,
+  }) {
+    final parameter = live(spec);
+    return ParameterInteractionWrapper<double>(
+      parameterName: parameter.name,
+      value: parameter.value,
+      defaultValue: parameter.defaultValue,
+      min: parameter.min,
+      max: parameter.max,
+      step: 1,
+      onChanged: (value) => setOnce(spec, value),
+      child: PluginMenu(
+        label: label ?? parameter.name,
+        options: parameter.choices,
+        selected: choiceOf(spec),
+        width: width,
+        onSelected: (index) => setOnce(spec, index.toDouble()),
       ),
     );
   }

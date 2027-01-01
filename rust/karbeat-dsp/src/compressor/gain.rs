@@ -32,7 +32,7 @@ const ENDED_REDUCTION: Db<f64> = Db::new(1.0e-9);
 pub const MAX_LOOKAHEAD_MS: f64 = 20.0;
 
 /// The release has faded to less than a hundredth after this many release times.
-const RELEASES_TO_SETTLE: f64 = 5.0;
+pub(super) const RELEASES_TO_SETTLE: f64 = 5.0;
 
 // =====================================
 // Settings
@@ -187,6 +187,56 @@ impl CompressorMix {
 // Gain
 // =====================================
 
+/// The bent corner around a threshold.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Knee {
+    width: f32,
+
+    /// Turns the square of how far a level is into the knee into its overshoot.
+    scale: f32,
+}
+
+impl Knee {
+    pub fn new(width: Db<f64>) -> Self {
+        let width = width.get();
+
+        Self {
+            width: width as f32,
+            scale: if width > 0.0 {
+                (0.5 / width) as f32
+            } else {
+                0.0
+            },
+        }
+    }
+
+    /// Decibels past the threshold, for levels `distance` past the start of the knee. They
+    /// are 0 before it.
+    #[inline(always)]
+    pub fn overshoot(&self, distance: f32x8) -> f32x8 {
+        let width = f32x8::splat(self.width);
+        let into_knee = distance.max(f32x8::ZERO).min(width);
+        let past_knee = (distance - width).max(f32x8::ZERO);
+
+        into_knee * into_knee * f32x8::splat(self.scale) + past_knee
+    }
+}
+
+/// Share of the old value that is kept each sample on the way to a new one.
+pub(super) fn kept_per_sample(milliseconds: f64, sample_rate: f64) -> f64 {
+    (-1.0 / (milliseconds * 0.001 * sample_rate)).exp()
+}
+
+/// Decibels of amplitudes. Silence and broken input stay numbers.
+#[inline(always)]
+pub(super) fn decibels_of(amplitudes: f32x8) -> f32x8 {
+    amplitudes
+        .max(f32x8::splat(QUIETEST_LEVEL))
+        .min(f32x8::splat(LOUDEST_LEVEL))
+        .ln()
+        * f32x8::splat(DB_PER_NEPER)
+}
+
 /// [`CompressorSettings`] in the form the gain is calculated from.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct GainCurve {
@@ -194,10 +244,7 @@ pub(super) struct GainCurve {
     knee_start: f32,
     knee_start_db: f32,
 
-    knee: f32,
-
-    /// Turns the square of how far a level is into the knee into its overshoot.
-    knee_scale: f32,
+    knee: Knee,
 
     /// Share of the overshoot that is taken away.
     slope: f32,
@@ -211,18 +258,16 @@ pub(super) struct GainCurve {
 
 impl GainCurve {
     pub fn new(settings: &CompressorSettings, sample_rate: f64) -> Self {
-        let knee = settings.knee.get().get();
-        let knee_start = settings.threshold.get() - Db::new(knee / 2.0);
-        let kept = |milliseconds: f64| (-1.0 / (milliseconds * 0.001 * sample_rate)).exp();
+        let knee = settings.knee.get();
+        let knee_start = settings.threshold.get() - knee / 2.0;
 
         Self {
             knee_start: knee_start.to_linear().get() as f32,
             knee_start_db: knee_start.get() as f32,
-            knee: knee as f32,
-            knee_scale: if knee > 0.0 { (0.5 / knee) as f32 } else { 0.0 },
+            knee: Knee::new(knee),
             slope: (1.0 - 1.0 / settings.ratio.get().max(1.0)) as f32,
-            attack: kept(settings.attack_ms.get()),
-            release: kept(settings.release_ms.get()),
+            attack: kept_per_sample(settings.attack_ms.get(), sample_rate),
+            release: kept_per_sample(settings.release_ms.get(), sample_rate),
             makeup: settings.makeup.get(),
         }
     }
@@ -242,19 +287,9 @@ impl GainCurve {
     #[inline(always)]
     fn reductions(&self, levels: f32x8) -> f32x8 {
         let above = levels.simd_gt(f32x8::splat(self.knee_start));
-        let level = levels
-            .max(f32x8::splat(QUIETEST_LEVEL))
-            .min(f32x8::splat(LOUDEST_LEVEL))
-            .ln()
-            * f32x8::splat(DB_PER_NEPER);
+        let distance = decibels_of(levels) - f32x8::splat(self.knee_start_db);
 
-        let distance = level - f32x8::splat(self.knee_start_db);
-        let knee = f32x8::splat(self.knee);
-        let into_knee = distance.max(f32x8::ZERO).min(knee);
-        let past_knee = (distance - knee).max(f32x8::ZERO);
-        let overshoot = into_knee * into_knee * f32x8::splat(self.knee_scale) + past_knee;
-
-        (overshoot * f32x8::splat(self.slope)) & above
+        (self.knee.overshoot(distance) * f32x8::splat(self.slope)) & above
     }
 }
 
@@ -356,13 +391,13 @@ impl GainFollower {
 
 /// Amplitude factors of decibels.
 #[inline(always)]
-fn gain_of(decibels: f32x8) -> f32x8 {
+pub(super) fn gain_of(decibels: f32x8) -> f32x8 {
     (decibels * f32x8::splat(1.0 / DB_PER_NEPER)).exp()
 }
 
 /// Applies `function` to eight values at a time.
 #[inline(always)]
-fn map_lanes(values: &[f32; CHUNK], function: impl Fn(f32x8) -> f32x8) -> [f32; CHUNK] {
+pub(super) fn map_lanes(values: &[f32; CHUNK], function: impl Fn(f32x8) -> f32x8) -> [f32; CHUNK] {
     let mut results = [0.0; CHUNK];
     let (inputs, _) = values.as_chunks::<8>();
     let (outputs, _) = results.as_chunks_mut::<8>();

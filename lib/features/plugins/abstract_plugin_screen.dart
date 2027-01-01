@@ -30,6 +30,9 @@ abstract class AbstractPluginScreenState<T extends AbstractPluginScreen>
   bool isLoading = true;
   String? errorMessage;
 
+  /// Places in [parameters] by parameter id.
+  Map<int, int> _places = const {};
+
   // Track parameters the user is currently dragging so we don't overwrite them with telemetry
   final Set<int> _touchedParams = {};
 
@@ -113,8 +116,8 @@ abstract class AbstractPluginScreenState<T extends AbstractPluginScreen>
 
       if (_touchedParams.contains(paramId)) continue;
 
-      final index = parameters.indexWhere((p) => p.id == paramId);
-      if (index != -1 && parameters[index].value != paramValue) {
+      final index = _places[paramId];
+      if (index != null && parameters[index].value != paramValue) {
         parameters[index] = plugin_api.UiPluginParameter(
           id: parameters[index].id,
           path: parameters[index].path,
@@ -155,6 +158,9 @@ abstract class AbstractPluginScreenState<T extends AbstractPluginScreen>
       setState(() {
         specs.sort((a, b) => a.id.compareTo(b.id));
         parameters = specs;
+        _places = {
+          for (final (index, parameter) in specs.indexed) parameter.id: index,
+        };
         isLoading = false;
       });
       onParametersUpdated();
@@ -168,11 +174,18 @@ abstract class AbstractPluginScreenState<T extends AbstractPluginScreen>
     }
   }
 
+  /// The parameter with [paramId] and its current value.
+  @protected
+  plugin_api.UiPluginParameter? parameterOf(int paramId) {
+    final index = _places[paramId];
+    return index == null ? null : parameters[index];
+  }
+
   @protected
   Future<void> setParameter(int paramId, double value) async {
     setState(() {
-      final index = parameters.indexWhere((p) => p.id == paramId);
-      if (index != -1) {
+      final index = _places[paramId];
+      if (index != null) {
         parameters[index] = plugin_api.UiPluginParameter(
           id: parameters[index].id,
           path: parameters[index].path,
@@ -407,6 +420,10 @@ abstract class AbstractPluginScreenState<T extends AbstractPluginScreen>
     return buildDynamicPluginBody(context);
   }
 
+  /// Buttons at the end of the title bar.
+  @protected
+  List<Widget> buildTitleActions(BuildContext context) => const [];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -415,6 +432,7 @@ abstract class AbstractPluginScreenState<T extends AbstractPluginScreen>
           pluginName,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
         ),
+        actions: buildTitleActions(context),
       ),
       body: buildPluginBody(context),
     );

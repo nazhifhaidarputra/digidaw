@@ -26,16 +26,17 @@ use crossbeam_utils::CachePadded;
 use hashbrown::HashMap;
 use karbeat_core::{
     core::project::{AssetLibrary, RoutingConnection, RoutingNode, RoutingTap, SidechainRoute},
-    shared::{AudioSourceId, BusId, EffectId, TrackId},
+    shared::{BusId, EffectId, TrackId},
 };
 use karbeat_host::retire::Retiree;
 use karbeat_plugin_api::{
     traits::AudioPlugin,
-    types::{AudioSourceView, ParamChange, ProcessContext},
+    types::{AudioSourceView, LENT_SOURCES, ParamChange, ProcessContext},
 };
 use karbeat_plugin_types::Linear;
 
 use crate::{
+    builtin_plugin::lend_source,
     dsp_engine::{LevelJob, schedule::LevelSchedule},
     engine::{
         helper::{
@@ -238,18 +239,14 @@ impl<'a> BlockCtx<'a> {
             .unwrap_or(&[])
     }
 
-    /// The project audio source `plugin` plays, such as a sampler's sample, when it is loaded.
-    fn audio_source(&self, plugin: &dyn AudioPlugin) -> Option<AudioSourceView<'a>> {
-        let waveform = self
-            .sources
-            .source_map
-            .get(AudioSourceId::from_u64(plugin.audio_source()?))?;
-        Some(AudioSourceView {
-            samples: waveform.active_samples()?,
-            channels: usize::from(waveform.channels).max(1),
-            sample_rate: waveform.sample_rate,
-            gain: waveform.playback_gain(),
-        })
+    /// The project audio sources `plugin` plays, as far as they are loaded.
+    fn audio_sources(
+        &self,
+        plugin: &dyn AudioPlugin,
+    ) -> [Option<AudioSourceView<'a>>; LENT_SOURCES] {
+        plugin
+            .audio_sources()
+            .map(|source| lend_source(self.sources, source?))
     }
 }
 
@@ -1040,7 +1037,7 @@ impl RenderJob<'_> {
             let mut generator_ctx = ctx.base.clone();
             generator_ctx.midi_events = &voice.midi_events;
             generator_ctx.param_changes = ctx.changes(&PluginTarget::Generator(voice.id));
-            generator_ctx.audio_source = ctx.audio_source(&**generator.plugin);
+            generator_ctx.audio_sources = ctx.audio_sources(&**generator.plugin);
             process_plugin_wrapper(
                 &mut **generator.plugin,
                 &mut slot.post,

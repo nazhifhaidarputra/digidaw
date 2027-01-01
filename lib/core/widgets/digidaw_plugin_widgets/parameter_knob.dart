@@ -184,6 +184,8 @@ class _DigidawParameterKnobState extends State<DigidawParameterKnob> {
               activeColor: widget.activeColor ?? colors.primary,
               inactiveColor:
                   widget.inactiveColor ?? colors.surfaceContainerHighest,
+              range: widget.style?.range,
+              rangeColor: colors.secondary,
             ),
           ),
         ),
@@ -201,6 +203,10 @@ class _StudioKnobPainter extends CustomPainter {
   /// Ring drawn while the knob has keyboard focus.
   final Color? focusColor;
 
+  /// What modulation covers, drawn inside the track.
+  final KnobRange? range;
+  final Color rangeColor;
+
   // 270° sweep, leaving a 90° gap at the bottom like a hardware knob.
   static const double _startAngle = 0.75 * math.pi; // 135°
   static const double _sweepAngle = 1.5 * math.pi; // 270°
@@ -210,7 +216,9 @@ class _StudioKnobPainter extends CustomPainter {
     required this.pressed,
     required this.activeColor,
     required this.inactiveColor,
+    required this.rangeColor,
     this.focusColor,
+    this.range,
   });
 
   @override
@@ -258,6 +266,19 @@ class _StudioKnobPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = trackWidth
           ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    if (range case final range?) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: trackRadius - 4),
+        _startAngle + _sweepAngle * range.from,
+        _sweepAngle * (range.to - range.from),
+        false,
+        Paint()
+          ..color = rangeColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
       );
     }
 
@@ -335,6 +356,8 @@ class _StudioKnobPainter extends CustomPainter {
         oldDelegate.pressed != pressed ||
         oldDelegate.activeColor != activeColor ||
         oldDelegate.inactiveColor != inactiveColor ||
-        oldDelegate.focusColor != focusColor;
+        oldDelegate.focusColor != focusColor ||
+        oldDelegate.range != range ||
+        oldDelegate.rangeColor != rangeColor;
   }
 }

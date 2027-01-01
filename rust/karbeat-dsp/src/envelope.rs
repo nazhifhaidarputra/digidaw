@@ -18,6 +18,19 @@ pub trait Envelope {
     fn peak_level(&self) -> Linear<f32> {
         Linear::UNITY
     }
+
+    /// Silence before the attack.
+    fn delay_ms(&self) -> f32 {
+        0.0
+    }
+    /// Time at the peak before the decay.
+    fn hold_ms(&self) -> f32 {
+        0.0
+    }
+    /// Bend of the attack, decay, and release, for [`AdvancedEnvelopeSettings::apply_tension`].
+    fn tensions(&self) -> [f32; 3] {
+        [0.0; 3]
+    }
 }
 
 /// Standard ADSR envelope settings
@@ -186,10 +199,10 @@ pub struct AdvancedEnvelopeSettings {
     #[param(id = "attack_tension", name = "Attack Tension", group = "Envelope", min = -1.0, max = 1.0, default = 0.0, step = 0.01)]
     pub attack_tension: f32,
 
-    #[param(id = "decay_tension", name = "Decay Tension", group = "Envelope", min = -1.0, max = 1.0, default = 0.5, step = 0.01)]
+    #[param(id = "decay_tension", name = "Decay Tension", group = "Envelope", min = -1.0, max = 1.0, default = -0.3, step = 0.01)]
     pub decay_tension: f32,
 
-    #[param(id = "release_tension", name = "Release Tension", group = "Envelope", min = -1.0, max = 1.0, default = 0.5, step = 0.01)]
+    #[param(id = "release_tension", name = "Release Tension", group = "Envelope", min = -1.0, max = 1.0, default = -0.3, step = 0.01)]
     pub release_tension: f32,
 }
 
@@ -241,6 +254,19 @@ impl Envelope for AdvancedEnvelopeSettings {
     }
     fn peak_level(&self) -> Linear<f32> {
         self.peak_level.get()
+    }
+    fn delay_ms(&self) -> f32 {
+        self.delay_ms.get()
+    }
+    fn hold_ms(&self) -> f32 {
+        self.hold_ms.get()
+    }
+    fn tensions(&self) -> [f32; 3] {
+        [
+            self.attack_tension.get(),
+            self.decay_tension.get(),
+            self.release_tension.get(),
+        ]
     }
 }
 
@@ -446,6 +472,8 @@ impl AdsrProcessor {
     pub fn process<T: Envelope>(&mut self, settings: &T) -> Linear<f32> {
         let levels = self.adsr.shared_mut();
         levels.phase_time += 1.0 / levels.sample_rate;
+        let bend = AdvancedEnvelopeSettings::apply_tension;
+        let [attack_tension, decay_tension, release_tension] = settings.tensions();
 
         self.adsr = match self.adsr {
             AnyAdsr::Idle(mut adsr) => {
@@ -456,9 +484,11 @@ impl AdsrProcessor {
                 let attack_sec = settings.attack_ms() / 1000.0;
                 let peak = settings.peak_level().get();
 
-                adsr.shared.current_level = (adsr.shared.phase_time / attack_sec) * peak;
+                let elapsed = (adsr.shared.phase_time - settings.delay_ms() / 1000.0).max(0.0);
 
-                if adsr.shared.phase_time >= attack_sec {
+                adsr.shared.current_level = bend(elapsed / attack_sec, attack_tension) * peak;
+
+                if elapsed >= attack_sec {
                     adsr.attack_done(peak).into()
                 } else {
                     adsr.into()
@@ -470,10 +500,11 @@ impl AdsrProcessor {
                 let peak = settings.peak_level().get();
 
                 // Interpolate from peak down to sustain_level
-                let progress = adsr.shared.phase_time / decay_sec;
+                let elapsed = (adsr.shared.phase_time - settings.hold_ms() / 1000.0).max(0.0);
+                let progress = bend(elapsed / decay_sec, decay_tension);
                 adsr.shared.current_level = peak - (peak - sustain) * progress;
 
-                if adsr.shared.phase_time >= decay_sec {
+                if elapsed >= decay_sec {
                     adsr.decay_done(sustain).into()
                 } else {
                     adsr.into()
@@ -485,7 +516,7 @@ impl AdsrProcessor {
             }
             AnyAdsr::Release(mut adsr) => {
                 let release_sec = settings.release_ms() / 1000.0;
-                let progress = adsr.shared.phase_time / release_sec;
+                let progress = bend(adsr.shared.phase_time / release_sec, release_tension);
 
                 // Fade from the captured note_off level down to 0
                 adsr.shared.current_level = adsr.shared.release_start_level * (1.0 - progress);
@@ -499,5 +530,59 @@ impl AdsrProcessor {
         };
 
         self.current_level()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: f32 = 1_000.0;
+
+    /// Level after each of `count` milliseconds.
+    fn run(envelope: &mut AdsrProcessor, settings: &impl Envelope, count: usize) -> Vec<f32> {
+        (0..count)
+            .map(|_| envelope.process(settings).get())
+            .collect()
+    }
+
+    #[test]
+    fn delay_and_hold_shift_the_later_phases() {
+        let mut settings = AdvancedEnvelopeSettings::default();
+        settings.delay_ms.set_base(20.0);
+        settings.attack_ms.set_base(10.0);
+        settings.hold_ms.set_base(30.0);
+        settings.decay_ms.set_base(50.0);
+        settings.sustain_level.set_base(Linear::new(0.25));
+        settings.release_ms.set_base(40.0);
+
+        let mut envelope = AdsrProcessor::new(RATE);
+        envelope.note_on();
+        let levels = run(&mut envelope, &settings, 150);
+        assert!(levels[..19].iter().all(|level| *level == 0.0));
+        assert!(levels[32..58].iter().all(|level| *level > 0.999));
+        assert!(levels[70] < 0.95 && levels[70] > 0.25);
+        assert!((levels[140] - 0.25).abs() < 1.0e-6);
+
+        envelope.note_off();
+        run(&mut envelope, &settings, 42);
+        assert_eq!(envelope.state(), EnvelopeState::Idle);
+    }
+
+    #[test]
+    fn negative_tension_decays_fast_first() {
+        let mut settings = AdvancedEnvelopeSettings::default();
+        settings.attack_ms.set_base(1.0);
+        settings.decay_ms.set_base(100.0);
+        settings.sustain_level.set_base(Linear::SILENCE);
+        let mut halfway = |tension| {
+            settings.decay_tension.set_base(tension);
+            let mut envelope = AdsrProcessor::new(RATE);
+            envelope.note_on();
+            run(&mut envelope, &settings, 51)[50]
+        };
+        assert!((halfway(0.0) - 0.5).abs() < 0.03);
+        assert!(halfway(-0.5) < 0.2);
+        assert!(halfway(0.5) > 0.8);
     }
 }

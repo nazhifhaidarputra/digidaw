@@ -1508,7 +1508,7 @@ impl AudioEngine {
             loop_end_beat,
             midi_events: &[],
             param_changes: &[],
-            audio_source: None,
+            audio_sources: Default::default(),
         };
 
         // Shared state is claimed here, in the order the graph renders in, so a parallel render

@@ -32,8 +32,11 @@ class PluginRegistryFlutter {
         DigidawCompressor(target: target),
     DigidawMultibandCompressorSpecs.id: (target, pluginId) =>
         DigidawMultibandCompressor(target: target),
-    DigidawDelaySpecs.id: (target, pluginId) =>
-        DigidawDelay(target: target),
+    DigidawOttCompressorSpecs.id: (target, pluginId) =>
+        DigidawOttCompressor(target: target),
+    DigidawLimiterSpecs.id: (target, pluginId) =>
+        DigidawLimiter(target: target),
+    DigidawDelaySpecs.id: (target, pluginId) => DigidawDelay(target: target),
     DigidawSchroederReverbSpecs.id: (target, pluginId) =>
         DigidawSchroederReverb(target: target),
     DigidawRoomReverbSpecs.id: (target, pluginId) =>
@@ -42,6 +45,14 @@ class PluginRegistryFlutter {
         DigidawHallReverb(target: target),
     DigidawStereoShaperSpecs.id: (target, pluginId) =>
         DigidawStereoShaper(target: target),
+    DigidawChorusSpecs.id: (target, pluginId) => DigidawChorus(target: target),
+    DigidawFlangerSpecs.id: (target, pluginId) =>
+        DigidawFlanger(target: target),
+    DigidawPhaserSpecs.id: (target, pluginId) => DigidawPhaser(target: target),
+    DigidawDistortionSpecs.id: (target, pluginId) =>
+        DigidawDistortion(target: target),
+    DigidawWaveShaperSpecs.id: (target, pluginId) =>
+        DigidawWaveShaper(target: target),
   };
 
   // ===========================================================================
@@ -51,6 +62,7 @@ class PluginRegistryFlutter {
     KarbeatzerV2Specs.id: (target, id) => KarbeatzerScreen(target: target),
     MyRetroSpecs.id: (target, id) => MyRetroSynth(target: target),
     SamplerSpecs.id: (target, id) => SamplerScreen(target: target),
+    WaviSpecs.id: (target, id) => WaviScreen(target: target),
   };
 
   // ===========================================================================

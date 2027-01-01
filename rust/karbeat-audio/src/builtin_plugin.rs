@@ -1,11 +1,17 @@
-use karbeat_plugin_api::{traits::AudioPlugin, types::BusConfig};
+use karbeat_plugin_api::{
+    traits::AudioPlugin,
+    types::{AudioSourceView, BusConfig},
+};
 use karbeat_plugins::registry::PluginFactory;
 
 use crate::{
     commands::PreparedPluginTelemetry,
     render_state::{PluginBox, retiring_plugin},
 };
-use karbeat_core::core::project::plugin::PluginInstance;
+use karbeat_core::{
+    core::project::{AssetLibrary, plugin::PluginInstance},
+    shared::AudioSourceId,
+};
 use std::slice::from_ref;
 
 /// Builds a first-party plugin with `plugin`'s saved state and parameters, for its values only.
@@ -27,16 +33,30 @@ pub fn restore_builtin_plugin(
     restored
 }
 
+/// The project audio source with this handle, when it is loaded. Real-time safe.
+pub fn lend_source(library: &AssetLibrary, handle: u64) -> Option<AudioSourceView<'_>> {
+    let waveform = library.source_map.get(AudioSourceId::from_u64(handle))?;
+    Some(AudioSourceView {
+        samples: waveform.active_samples()?,
+        channels: usize::from(waveform.channels).max(1),
+        sample_rate: waveform.sample_rate,
+        gain: waveform.playback_gain(),
+    })
+}
+
 /// Builds a first-party plugin processor restored to `plugin`'s saved state and parameters.
+/// `library` holds the audio sources it may play.
 pub fn prepare_builtin_plugin(
     factory: PluginFactory,
     plugin: &PluginInstance,
+    library: &AssetLibrary,
     sample_rate: u32,
     block_size: usize,
 ) -> (PluginBox, PreparedPluginTelemetry) {
     let mut prepared = restore_builtin_plugin(factory, plugin);
     // Applying saved values is not a user edit. Automation must be able to drive them again.
     prepared.clear_parameter_overrides();
+    prepared.analyse_sources(&|handle| lend_source(library, handle));
     prepared.prepare(sample_rate as f32, block_size.max(512));
     let bus = BusConfig {
         name: "Main".into(),
@@ -77,7 +97,7 @@ mod tests {
                     .unwrap(),
                 ..PluginInstance::new_with_id(registry_id, &name)
             };
-            let (restored, _) = prepare_builtin_plugin(factory, &saved, 48_000, 512);
+            let (restored, _) = prepare_builtin_plugin(factory, &saved, &AssetLibrary::default(), 48_000, 512);
             let untouched = factory();
             let mut edited = 0;
             for spec in live.get_parameter_specs() {
@@ -114,7 +134,7 @@ mod tests {
             parameter_specs: specs,
             ..PluginInstance::new_with_id(registry_id, &name)
         };
-        let (restored, _) = prepare_builtin_plugin(factory, &saved, 48_000, 512);
+        let (restored, _) = prepare_builtin_plugin(factory, &saved, &AssetLibrary::default(), 48_000, 512);
         assert!((restored.get_parameter(gain) - 6.0).abs() < 1e-4);
     }
 }

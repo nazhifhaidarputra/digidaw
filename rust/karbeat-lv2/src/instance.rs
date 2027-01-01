@@ -728,7 +728,7 @@ mod lsp_sampler {
             loop_end_beat: None,
             midi_events: events,
             param_changes: &[],
-            audio_source: None,
+            audio_sources: Default::default(),
         };
         processor.process(
             &mut AudioBuffers {

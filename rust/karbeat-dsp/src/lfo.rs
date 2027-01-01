@@ -3,10 +3,62 @@
     reason = "LFO phase calculations intentionally convert bounded waveform indices"
 )]
 
-use karbeat_macros::karbeat_plugin;
+use karbeat_macros::{EnumParam, karbeat_plugin};
+use serde::{Deserialize, Serialize};
 
 use crate::oscillator::Waveform;
 use std::f64::consts::TAU;
+
+/// Fastest movement of a chorus, flanger, or phaser.
+pub const MAX_SWEEP_HZ: f32 = 40.0;
+
+/// Note lengths for everything that follows the tempo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, EnumParam, Deserialize, Serialize)]
+pub enum BeatDivision {
+    EightBars,
+    FourBars,
+    TwoBars,
+    Bar,
+    Half,
+    HalfTriplet,
+    DottedQuarter,
+    #[default]
+    Quarter,
+    QuarterTriplet,
+    DottedEighth,
+    Eighth,
+    EighthTriplet,
+    DottedSixteenth,
+    Sixteenth,
+    SixteenthTriplet,
+    ThirtySecond,
+    SixtyFourth,
+}
+
+impl BeatDivision {
+    /// Length in beats, with four beats to a bar.
+    pub fn beats(self) -> f64 {
+        match self {
+            Self::EightBars => 32.0,
+            Self::FourBars => 16.0,
+            Self::TwoBars => 8.0,
+            Self::Bar => 4.0,
+            Self::Half => 2.0,
+            Self::HalfTriplet => 4.0 / 3.0,
+            Self::DottedQuarter => 1.5,
+            Self::Quarter => 1.0,
+            Self::QuarterTriplet => 2.0 / 3.0,
+            Self::DottedEighth => 0.75,
+            Self::Eighth => 0.5,
+            Self::EighthTriplet => 1.0 / 3.0,
+            Self::DottedSixteenth => 0.375,
+            Self::Sixteenth => 0.25,
+            Self::SixteenthTriplet => 1.0 / 6.0,
+            Self::ThirtySecond => 0.125,
+            Self::SixtyFourth => 0.0625,
+        }
+    }
+}
 
 /// A reusable module/component to
 /// help creating plugin in which LFO

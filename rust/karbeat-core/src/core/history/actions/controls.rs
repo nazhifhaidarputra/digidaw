@@ -219,6 +219,19 @@ impl HistoryAction for ControlsMoved {
     }
 }
 
+/// Writes `state` to the copies that tracks keep of a generator.
+fn copy_state_to_tracks(app: &mut ApplicationState, generator_id: GeneratorId, state: &Vec<u8>) {
+    for generator in app
+        .tracks
+        .values_mut()
+        .filter_map(|track| track.generator.as_mut())
+        .filter(|generator| generator.id == generator_id)
+    {
+        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
+        plugin.plugin_state.clone_from(state);
+    }
+}
+
 /// The audio source a sampler plays was changed.
 #[derive(Debug)]
 pub struct SamplerSourceChanged {
@@ -258,16 +271,7 @@ impl SamplerSourceChanged {
         swap(&mut plugin.plugin_state, &mut self.state);
         let state = plugin.plugin_state.clone();
 
-        // The track keeps a copy of its generator.
-        for generator in app
-            .tracks
-            .values_mut()
-            .filter_map(|track| track.generator.as_mut())
-            .filter(|generator| generator.id == self.generator_id)
-        {
-            let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
-            plugin.plugin_state.clone_from(&state);
-        }
+        copy_state_to_tracks(app, self.generator_id, &state);
         Ok(EngineSync::plugin(PluginSync::SetSamplerSource {
             generator_id: self.generator_id,
             source,
@@ -288,5 +292,82 @@ impl HistoryAction for SamplerSourceChanged {
 
     fn label(&self) -> &'static str {
         "Change Sampler Source"
+    }
+}
+
+/// The saved state of a built-in generator was replaced, for changes that only a freshly built
+/// plugin can play, such as another preset.
+#[derive(Debug)]
+pub struct GeneratorStateChanged {
+    generator_id: GeneratorId,
+    label: &'static str,
+    before: Vec<u8>,
+    after: Vec<u8>,
+}
+
+impl GeneratorStateChanged {
+    /// Records that the state went from `before` to `after`. `label` names the edit.
+    pub fn new(
+        generator_id: GeneratorId,
+        label: &'static str,
+        before: Vec<u8>,
+        after: Vec<u8>,
+    ) -> Self {
+        Self {
+            generator_id,
+            label,
+            before,
+            after,
+        }
+    }
+
+    /// Makes the change that was described to [`Self::new`].
+    pub fn apply(&self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        self.restore(app, &self.after)
+    }
+
+    fn restore(
+        &self,
+        app: &mut ApplicationState,
+        state: &Vec<u8>,
+    ) -> Result<EngineSync, HistoryError> {
+        let generator = app
+            .generator_pool
+            .get_mut(self.generator_id)
+            .ok_or(HistoryError::missing("Generator"))?;
+        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
+        plugin.plugin_state.clone_from(state);
+        copy_state_to_tracks(app, self.generator_id, state);
+
+        let track = app.tracks.values().find(|track| {
+            track
+                .generator
+                .as_ref()
+                .is_some_and(|generator| generator.id == self.generator_id)
+        });
+        Ok(track.map_or_else(EngineSync::none, |track| {
+            EngineSync::plugin(PluginSync::InstallGenerator {
+                generator_id: self.generator_id,
+                track_id: track.id,
+            })
+        }))
+    }
+}
+
+impl HistoryAction for GeneratorStateChanged {
+    fn undo(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        self.restore(app, &self.before)
+    }
+
+    fn redo(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
+        self.apply(app)
+    }
+
+    fn label(&self) -> &'static str {
+        self.label
+    }
+
+    fn size_bytes(&self) -> usize {
+        self.before.len().saturating_add(self.after.len())
     }
 }

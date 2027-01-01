@@ -101,3 +101,46 @@ pub fn glide(smoother: &mut ParameterSmoother, target: f64, frames: usize) -> [f
     }
     values
 }
+
+/// Settings that glide to new values, one step per sample. They start at their first values.
+#[derive(Clone, Copy, Debug)]
+pub struct Glides<const N: usize> {
+    smoothers: [ParameterSmoother; N],
+    started: bool,
+}
+
+impl<const N: usize> Default for Glides<N> {
+    fn default() -> Self {
+        Self::new(48_000.0)
+    }
+}
+
+impl<const N: usize> Glides<N> {
+    pub fn new(sample_rate: f64) -> Self {
+        Self {
+            smoothers: [ParameterSmoother::new(0.0, glide_coefficient(sample_rate)); N],
+            started: false,
+        }
+    }
+
+    /// Jumps to the next values that [`Self::aim`] gets.
+    pub fn reset(&mut self) {
+        self.started = false;
+    }
+
+    pub fn aim(&mut self, targets: [f64; N]) {
+        for (smoother, target) in self.smoothers.iter_mut().zip(targets) {
+            smoother.set_target(target);
+            // Arrives exactly, so settled values no longer change.
+            if !self.started || smoother.is_settled() {
+                smoother.reset(target);
+            }
+        }
+        self.started = true;
+    }
+
+    #[inline]
+    pub fn advance(&mut self) -> [f64; N] {
+        self.smoothers.each_mut().map(ParameterSmoother::next)
+    }
+}

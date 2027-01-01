@@ -45,13 +45,23 @@ class GainMeters extends ChangeNotifier {
 
 /// Bars for the input level and the gain reduction of [band].
 class GainMeterBars extends StatelessWidget {
-  const GainMeterBars({super.key, required this.meters, this.band = 0});
+  const GainMeterBars({
+    super.key,
+    required this.meters,
+    this.band = 0,
+    this.showsGain = false,
+  });
 
   static const double _levelRange = 60;
   static const double _reductionRange = 24;
+  static const double _gainRange = 36;
 
   final GainMeters meters;
   final int band;
+
+  /// Whether the second bar shows gain in both directions from its middle, for
+  /// a compressor that also turns up.
+  final bool showsGain;
 
   @override
   Widget build(BuildContext context) {
@@ -72,14 +82,23 @@ class GainMeterBars extends StatelessWidget {
                 share: 1 + levelDb / _levelRange,
                 color: colors.primary,
               ),
-              // A reduction grows from the right, the way the gain falls.
-              _MeterBar(
-                label: tr('plugins-compressor-reduction'),
-                value: formatDb(-reductionDb),
-                share: reductionDb / _reductionRange,
-                color: colors.secondary,
-                fromEnd: true,
-              ),
+              if (showsGain)
+                _MeterBar(
+                  label: tr('plugins-compressor-gain-change'),
+                  value: formatDb(-reductionDb),
+                  share: -reductionDb / _gainRange,
+                  color: colors.secondary,
+                  origin: _BarOrigin.middle,
+                )
+              else
+                // A reduction grows from the right, the way the gain falls.
+                _MeterBar(
+                  label: tr('plugins-compressor-reduction'),
+                  value: formatDb(-reductionDb),
+                  share: reductionDb / _reductionRange,
+                  color: colors.secondary,
+                  origin: _BarOrigin.end,
+                ),
             ],
           );
         },
@@ -88,25 +107,33 @@ class GainMeterBars extends StatelessWidget {
   }
 }
 
+/// Where a bar starts.
+enum _BarOrigin { start, middle, end }
+
 class _MeterBar extends StatelessWidget {
   const _MeterBar({
     required this.label,
     required this.value,
     required this.share,
     required this.color,
-    this.fromEnd = false,
+    this.origin = _BarOrigin.start,
   });
 
   final String label;
   final String value;
+
+  /// Share of the width. From the middle it can be negative.
   final double share;
   final Color color;
-  final bool fromEnd;
+  final _BarOrigin origin;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final style = TextStyle(color: colors.onSurfaceVariant, fontSize: 12);
+    final width = origin == _BarOrigin.middle
+        ? share.abs().clamp(0.0, 1.0) / 2
+        : share.clamp(0.0, 1.0);
 
     return Semantics(
       label: label,
@@ -136,8 +163,14 @@ class _MeterBar extends StatelessWidget {
               borderRadius: AppRadius.circular(2),
             ),
             child: FractionallySizedBox(
-              widthFactor: share.clamp(0.0, 1.0),
-              alignment: fromEnd ? Alignment.centerRight : Alignment.centerLeft,
+              widthFactor: width,
+              alignment: Alignment(switch (origin) {
+                _BarOrigin.start => -1,
+                _BarOrigin.end => 1,
+                // Places the left edge, which is a share of the free width.
+                _BarOrigin.middle =>
+                  (share < 0 ? 1 - 2 * width : 1) / (1 - width) - 1,
+              }, 0),
               child: ColoredBox(color: color),
             ),
           ),

@@ -11,12 +11,15 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/features/plugins/effects/delay_echo_graph.dart';
 import 'package:karbeat/features/plugins/effects/gain_meters.dart';
+import 'package:karbeat/features/plugins/effects/limiter_graph.dart';
 import 'package:karbeat/features/plugins/effects/multiband_graph.dart';
 import 'package:karbeat/features/plugins/effects/pitch_ruler.dart';
 import 'package:karbeat/features/plugins/effects/reverb_decay_graph.dart';
 import 'package:karbeat/features/plugins/effects/reverb_decay_spectrum.dart';
 import 'package:karbeat/features/plugins/effects/sidechain_curves.dart';
 import 'package:karbeat/features/plugins/effects/stereo_field.dart';
+import 'package:karbeat/features/plugins/effects/sweep_graphs.dart';
+import 'package:karbeat/features/plugins/effects/transfer_curve.dart';
 import 'package:karbeat/features/plugins/generators/filter_response.dart';
 import 'package:karbeat/features/plugins/plugin_registry.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/envelope_graph.dart';
@@ -186,12 +189,72 @@ final List<_Plugin> _plugins = [
     ],
   ),
   (
+    name: 'OTT compressor',
+    id: DigidawOttCompressorSpecs.id,
+    target: _effect,
+    specs: DigidawOttCompressorSpecs.allParameters,
+    // Only the first of the three bands is selected.
+    without: [
+      for (final spec in DigidawOttCompressorSpecs.allParameters)
+        if (RegExp('^(band[1-5]|crossover[234])/').hasMatch(spec.path)) spec,
+    ],
+  ),
+  (
+    name: 'limiter',
+    id: DigidawLimiterSpecs.id,
+    target: _effect,
+    specs: DigidawLimiterSpecs.allParameters,
+    without: const [],
+  ),
+  (
     name: 'mid/side EQ',
     id: DigidawMidSideEQSpecs.id,
     target: _effect,
     specs: DigidawMidSideEQSpecs.allParameters,
     // The band strips have their own labels, and show one signal at a time.
     without: DigidawMidSideEQSpecs.allParameters,
+  ),
+  (
+    name: 'chorus',
+    id: DigidawChorusSpecs.id,
+    target: _effect,
+    specs: DigidawChorusSpecs.allParameters,
+    // Takes the place of the rate when the tempo sets the speed.
+    without: const [DigidawChorusSpecs.division],
+  ),
+  (
+    name: 'flanger',
+    id: DigidawFlangerSpecs.id,
+    target: _effect,
+    specs: DigidawFlangerSpecs.allParameters,
+    // Takes the place of the rate when the tempo sets the speed.
+    without: const [DigidawFlangerSpecs.division],
+  ),
+  (
+    name: 'phaser',
+    id: DigidawPhaserSpecs.id,
+    target: _effect,
+    specs: DigidawPhaserSpecs.allParameters,
+    // Takes the place of the rate when the tempo sets the speed.
+    without: const [DigidawPhaserSpecs.division],
+  ),
+  (
+    name: 'distortion',
+    id: DigidawDistortionSpecs.id,
+    target: _effect,
+    specs: DigidawDistortionSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'wave shaper',
+    id: DigidawWaveShaperSpecs.id,
+    target: _effect,
+    specs: DigidawWaveShaperSpecs.allParameters,
+    // Only the first point is selected, and being on shows it.
+    without: [
+      for (final spec in DigidawWaveShaperSpecs.allParameters)
+        if (RegExp('^point([1-9]|.*/on)').hasMatch(spec.path)) spec,
+    ],
   ),
   (
     name: 'schroeder reverb',
@@ -553,6 +616,60 @@ void main() {
     });
   });
 
+  testWidgets('a drag on the OTT graph moves the closest threshold', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      _plugins.firstWhere((plugin) => plugin.name == 'OTT compressor'),
+    );
+    final graph = tester.getRect(graphOf<MultibandPainter>());
+
+    // Just below the lower threshold of the middle band, and just above the
+    // upper one.
+    for (final (y, spec) in [
+      (0.76, DigidawOttCompressorSpecs.band1Below),
+      (0.48, DigidawOttCompressorSpecs.band1Above),
+    ]) {
+      final gesture = await tester.startGesture(
+        graph.topLeft + Offset(graph.width / 2, graph.height * y),
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveBy(const Offset(0, 1));
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(sentTo(spec), isNotEmpty);
+    }
+  });
+
+  testWidgets('a drag on the limiter graph moves the ceiling', (tester) async {
+    await pump(
+      tester,
+      _plugins.firstWhere((plugin) => plugin.name == 'limiter'),
+    );
+    await dragOn(tester, graphOf<LimiterPainter>(), const Offset(0, -26));
+    // From -12 dB in the middle, a tenth of 48 dB up.
+    expect(sentTo(DigidawLimiterSpecs.ceiling).last, closeTo(-7.2, 0.3));
+  });
+
+  test('the limiter graph stands still once all of it is silent', () {
+    final history = LimiterHistory();
+    var repaints = 0;
+    history.addListener(() => repaints++);
+    const silence = (levelDb: GainMeters.floorDb, reductionDb: 0.0);
+
+    history.add(silence);
+    expect(repaints, 0);
+    history.add((levelDb: -6, reductionDb: 3));
+    for (var moment = 0; moment < LimiterHistory.length + 50; moment++) {
+      history.add(silence);
+    }
+    expect(repaints, LimiterHistory.length + 1);
+    expect(history[0], silence);
+  });
+
   testWidgets('the mid/side EQ edits the signal that is chosen', (
     tester,
   ) async {
@@ -628,6 +745,168 @@ void main() {
     expect(reverbLevelDb(1), 0);
     expect(reverbLevelDb(0.5), closeTo(-6.02, 0.01));
     expect(reverbLevelDb(0), -60);
+  });
+
+  _Plugin named(String name) =>
+      _plugins.firstWhere((plugin) => plugin.name == name);
+
+  void expectOneEditOf(UiPluginParameter spec) => verify(
+    () => api.crateApiPluginEndPluginParameterEdit(
+      ctx: any(named: 'ctx'),
+      target: any(named: 'target'),
+      paramId: UiParamId.id(spec.id),
+    ),
+  ).called(1);
+
+  group('chorus, flanger, and phaser', () {
+    testWidgets('the tempo replaces the rate', (tester) async {
+      await pump(tester, named('chorus'));
+      expect(find.text('Rate'), findsOneWidget);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(sentTo(DigidawChorusSpecs.sync), [1]);
+      expect(find.text('Rate'), findsNothing);
+      expect(find.text('Division'), findsOneWidget);
+    });
+
+    testWidgets('dragging the chorus graph up adds delay', (tester) async {
+      await pump(tester, named('chorus'));
+
+      await dragOn(tester, graphOf<ChorusPainter>(), const Offset(0, -50));
+
+      // The centre is at 18 ms, and the drag goes on from there.
+      expect(sentTo(DigidawChorusSpecs.delay).last, greaterThan(20));
+      expectOneEditOf(DigidawChorusSpecs.delay);
+    });
+
+    testWidgets('dragging the notches moves them', (tester) async {
+      await pump(tester, named('flanger'));
+      await dragOn(
+        tester,
+        graphOf<FlangerResponsePainter>(),
+        const Offset(50, 0),
+      );
+      // The centre, 632 Hz, is the first notch of a delay of 0.79 ms.
+      expect(sentTo(DigidawFlangerSpecs.delay).last, lessThan(0.79));
+
+      await pump(tester, named('phaser'));
+      await dragOn(
+        tester,
+        graphOf<PhaserResponsePainter>(),
+        const Offset(50, 0),
+      );
+      expect(sentTo(DigidawPhaserSpecs.centre).last, greaterThan(632));
+    });
+  });
+
+  group('distortions', () {
+    testWidgets('the curve drags by less than a step at a time', (
+      tester,
+    ) async {
+      await pump(tester, named('distortion'));
+      final graph = graphOf<TransferCurvePainter>();
+      final gesture = await tester.startGesture(
+        tester.getCenter(graph),
+        kind: PointerDeviceKind.mouse,
+      );
+      for (var step = 0; step < 60; step++) {
+        await gesture.moveBy(const Offset(1, -1));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+
+      final size = tester.getSize(graph);
+      expect(
+        sentTo(DigidawDistortionSpecs.bias).last,
+        closeTo(-120 / size.width, 0.02),
+      );
+      expect(
+        sentTo(DigidawDistortionSpecs.drive).last,
+        closeTo(12 + 60 / size.height * 48, 1),
+      );
+      expectOneEditOf(DigidawDistortionSpecs.bias);
+      expectOneEditOf(DigidawDistortionSpecs.drive);
+    });
+
+    testWidgets('the filter only works when it has a position', (tester) async {
+      await pump(tester, named('distortion'));
+      expect(
+        tester.widget<PluginInactive>(find.byType(PluginInactive)).inactive,
+        isTrue,
+      );
+
+      await tester.tap(find.text('Before'));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        tester.widget<PluginInactive>(find.byType(PluginInactive)).inactive,
+        isFalse,
+      );
+    });
+
+    testWidgets('a point of the curve stops at its neighbour', (tester) async {
+      await pump(tester, named('wave shaper'));
+      await tester.tap(find.text('Add point'));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Point 2 of 3'), findsOneWidget);
+      expect(sentTo(DigidawWaveShaperSpecs.point2On), [1]);
+
+      await dragOn(
+        tester,
+        graphOf<TransferCurvePainter>(),
+        const Offset(2000, -95),
+      );
+
+      // Its place is after that of the last point, so it stays a step away.
+      expect(sentTo(DigidawWaveShaperSpecs.point2X).last, 0.999);
+      expect(
+        sentTo(DigidawWaveShaperSpecs.point2Y).last,
+        closeTo(95 / 178, 0.02),
+      );
+      expectOneEditOf(DigidawWaveShaperSpecs.point2X);
+    });
+
+    testWidgets('a double click adds and removes points', (tester) async {
+      await pump(tester, named('wave shaper'));
+      final graph = graphOf<TransferCurvePainter>();
+
+      Future<void> doubleClick(Offset at) async {
+        await tester.tapAt(at);
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tapAt(at);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      final at = tester.getCenter(graph) + const Offset(60, -80);
+      await doubleClick(at);
+      expect(find.text('Point 2 of 3'), findsOneWidget);
+
+      await doubleClick(at);
+      expect(find.text('Point 1 of 2'), findsOneWidget);
+
+      // Two points have to stay.
+      await doubleClick(tester.getBottomLeft(graph) + const Offset(2, -2));
+      expect(find.text('Point 1 of 2'), findsOneWidget);
+    });
+
+    testWidgets('a starting curve replaces the points', (tester) async {
+      await pump(tester, named('wave shaper'));
+      await tester.tap(find.text('Line'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Sine').hitTestable());
+      // The menu closes in one frame and acts after it.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Point 1 of 7'), findsOneWidget);
+      expect(find.text('Sine'), findsOneWidget);
+
+      await tester.tap(find.text('Remove point'));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Custom'), findsOneWidget);
+    });
   });
 
   testWidgets('the tap controls only work in the MultiTap type', (

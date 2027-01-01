@@ -88,7 +88,7 @@ mod tests {
             loop_end_beat: None,
             midi_events: &[],
             param_changes: &[],
-            audio_source: None,
+            audio_sources: Default::default(),
         };
         for instrument in [true, false] {
             let mut input = [0.25, -0.5, 0.75];

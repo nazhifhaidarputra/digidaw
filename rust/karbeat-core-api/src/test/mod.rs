@@ -24,3 +24,4 @@ pub mod track_clone_api_tests;
 pub mod track_group_api_tests;
 pub mod transport_api_tests;
 pub mod undo_redo_tests;
+pub mod wavi_api_tests;

@@ -7,6 +7,7 @@ import 'package:karbeat/app/theme/app_depth.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
+import 'package:karbeat/core/widgets/recursive_dropdown.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_controls.dart';
@@ -195,7 +196,7 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen>
             children: [
               knob(
                 SamplerSpecs.rootNote,
-                format: (note) => _noteName(note.round()),
+                format: (note) => formatNoteName(note.round()),
               ),
               knob(SamplerSpecs.fineTune, format: formatCents),
             ],
@@ -293,30 +294,25 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen>
           icon: const Icon(Icons.folder_open, size: 16),
           label: Text(tr('plugins-sampler-load-sample')),
         ),
-        MenuAnchor(
-          menuChildren: [
-            MenuItemButton(
-              leadingIcon: Icon(
-                sourceId == null ? Icons.check : Icons.music_note,
-                size: 18,
-              ),
-              onPressed: () => _setSource(null),
-              child: Text(tr('plugins-sampler-built-in-tone')),
+        RecursiveDropdown(
+          entries: (_) => [
+            DropdownItem(
+              label: tr('plugins-sampler-built-in-tone'),
+              isChecked: sourceId == null,
+              leading: const Icon(Icons.music_note, size: 18),
+              onSelected: () => _setSource(null),
             ),
-            if (sources.isNotEmpty) const Divider(height: 9),
+            if (sources.isNotEmpty) const DropdownDivider(),
             for (final MapEntry(:key, :value) in sources.entries)
-              MenuItemButton(
-                leadingIcon: Icon(
-                  key == sourceId ? Icons.check : Icons.audio_file,
-                  size: 18,
-                ),
-                onPressed: () => _setSource(key),
-                child: Text(value.name),
+              DropdownItem(
+                label: value.name,
+                isChecked: key == sourceId,
+                leading: const Icon(Icons.audio_file, size: 18),
+                onSelected: () => _setSource(key),
               ),
           ],
-          builder: (context, controller, _) => OutlinedButton.icon(
-            onPressed: () =>
-                controller.isOpen ? controller.close() : controller.open(),
+          builder: (context, toggle) => OutlinedButton.icon(
+            onPressed: toggle,
             icon: const Icon(Icons.library_music, size: 16),
             label: Text(tr('plugins-sampler-choose-source')),
           ),
@@ -436,7 +432,7 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen>
         ),
         Text(
           tr('plugins-sampler-root', {
-            'note': _noteName(valueOf(SamplerSpecs.rootNote).round()),
+            'note': formatNoteName(valueOf(SamplerSpecs.rootNote).round()),
           }),
           style: style,
         ),
@@ -450,26 +446,6 @@ class SamplerScreenState extends AbstractPluginScreenState<SamplerScreen>
       ],
     );
   }
-}
-
-/// Name of MIDI key [key], with middle C (60) as C4.
-String _noteName(int key) {
-  const names = [
-    'C',
-    'C♯',
-    'D',
-    'D♯',
-    'E',
-    'F',
-    'F♯',
-    'G',
-    'G♯',
-    'A',
-    'A♯',
-    'B',
-  ];
-  final clamped = key.clamp(0, 127);
-  return '${names[clamped % 12]}${clamped ~/ 12 - 1}';
 }
 
 /// The parameters that change what a note plays, as the waveform shows it.

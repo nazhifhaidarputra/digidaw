@@ -1,9 +1,12 @@
 // src/core/plugin/registry.rs
 use crate::{
     effect::{
-        compressor::{DigidawCompressor, DigidawMultibandCompressor},
+        compressor::{DigidawCompressor, DigidawMultibandCompressor, DigidawOttCompressor},
         delay::DigidawDelay,
+        distortion::{DigidawDistortion, DigidawWaveShaper},
+        limiter::DigidawLimiter,
         mid_side_eq::DigidawMidSideEQ,
+        modulation::{DigidawChorus, DigidawFlanger, DigidawPhaser},
         parametric_eq::DigiParametricEQ,
         pitch_shifter::PitchShifter,
         reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
@@ -14,6 +17,7 @@ use crate::{
         karbeatzer_v2::KarbeatzerV2,
         my_retro::MyRetro,
         sampler::{SAMPLER_ID, Sampler},
+        wavi::{WAVI_ID, Wavi},
     },
 };
 use hashbrown::HashMap;
@@ -71,6 +75,7 @@ impl PluginRegistry {
             ("synth_karbeatzer_v2", "Karbeatzer V2", KarbeatzerV2),
             ("synth_my_retro", "My Retro", MyRetro),
             (SAMPLER_ID, "Sampler", Sampler),
+            (WAVI_ID, "Wavi", Wavi),
             ("effect_param_eq", "Parametric EQ", DigiParametricEQ),
             (
                 "effect_mid_side_eq",
@@ -89,6 +94,12 @@ impl PluginRegistry {
                 "DigiDAW Multiband Compressor",
                 DigidawMultibandCompressor
             ),
+            (
+                "effect_ott_compressor",
+                "DigiDAW OTT Compressor",
+                DigidawOttCompressor
+            ),
+            ("effect_limiter", "DigiDAW Limiter", DigidawLimiter),
             ("effect_delay", "DigiDAW Delay", DigidawDelay),
             (
                 "effect_schroeder_reverb",
@@ -109,6 +120,15 @@ impl PluginRegistry {
                 "effect_stereo_shaper",
                 "DigiDAW Stereo Shaper",
                 DigidawStereoShaper
+            ),
+            ("effect_chorus", "DigiDAW Chorus", DigidawChorus),
+            ("effect_flanger", "DigiDAW Flanger", DigidawFlanger),
+            ("effect_phaser", "DigiDAW Phaser", DigidawPhaser),
+            ("effect_distortion", "DigiDAW Distortion", DigidawDistortion),
+            (
+                "effect_wave_shaper",
+                "DigiDAW Wave Shaper",
+                DigidawWaveShaper
             ),
         );
         registry

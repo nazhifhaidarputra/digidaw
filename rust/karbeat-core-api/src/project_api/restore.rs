@@ -125,7 +125,13 @@ pub(super) fn hydration_command(
             continue;
         };
         let (prepared, telemetry) =
-            prepare_builtin_plugin(factory, plugin, sample_rate, block_size);
+            prepare_builtin_plugin(
+                factory,
+                plugin,
+                &app.asset_library,
+                sample_rate,
+                block_size,
+            );
         let entry = (plugin.registry_id, prepared, telemetry);
         match target {
             PluginTarget::Generator(id) => {

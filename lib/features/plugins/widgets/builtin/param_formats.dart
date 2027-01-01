@@ -54,6 +54,26 @@ String formatHaas(double ms) {
 
 String formatPhase(double cycles) => '${(cycles * 360).toStringAsFixed(0)}°';
 
+/// Name of MIDI key [key], with middle C (60) as C4.
+String formatNoteName(int key) {
+  const names = [
+    'C',
+    'C♯',
+    'D',
+    'D♯',
+    'E',
+    'F',
+    'F♯',
+    'G',
+    'G♯',
+    'A',
+    'A♯',
+    'B',
+  ];
+  final clamped = key.clamp(0, 127);
+  return '${names[clamped % 12]}${clamped ~/ 12 - 1}';
+}
+
 String formatNumber(double value) => value.toStringAsFixed(2);
 
 String formatCount(double value) => value.round().toString();

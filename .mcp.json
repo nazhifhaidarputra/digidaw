@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "digidaw-project": {
+      "command": "cargo",
+      "args": [
+        "run",
+        "--quiet",
+        "--jobs",
+        "4",
+        "--manifest-path",
+        "rust/Cargo.toml",
+        "--package",
+        "karbeat-mcp"
+      ]
+    }
+  }
+}

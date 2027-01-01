@@ -934,7 +934,7 @@ impl AudioPlugin for Sampler {
 
         // The tone is taken out for the block so voices can borrow the rest of the sampler.
         let tone = take(&mut self.tone);
-        let sample = Self::sample(self.source, context.audio_source, &tone, self.sample_rate);
+        let sample = Self::sample(self.source, context.audio_source(), &tone, self.sample_rate);
         let events = context.midi_events;
         let mut frame = 0;
         let mut event = 0;
@@ -1076,7 +1076,7 @@ mod tests {
             loop_end_beat: None,
             midi_events: events,
             param_changes: &[],
-            audio_source,
+            audio_sources: [audio_source, None, None],
         }
     }
 

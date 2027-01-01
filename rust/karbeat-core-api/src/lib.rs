@@ -81,6 +81,8 @@ pub mod track_group_api;
 pub mod track_clone_api;
 /// Playback, looping, tempo, playhead, and pattern transport APIs.
 pub mod transport_api;
+/// Presets, wavetables, clips, effects, and modulation of the Wavi synth.
+pub mod wavi_api;
 
 /// Reverts the most recent history step and republishes what it changed to the audio thread.
 ///

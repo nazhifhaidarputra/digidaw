@@ -96,6 +96,7 @@ class _ShortcutFocusAnchorState extends State<ShortcutFocusAnchor> {
     if (focusedContext.findAncestorStateOfType<EditableTextState>() != null) {
       return null;
     }
+    if (_isInOpenMenu(focusedContext)) return null;
 
     final region = focusedContext
         .findAncestorWidgetOfExactType<KeyboardFocusRegion>();
@@ -103,6 +104,21 @@ class _ShortcutFocusAnchorState extends State<ShortcutFocusAnchor> {
       return region.focusNode;
     }
     return _anchor;
+  }
+
+  /// Whether any menu around [context] is open. The nearest one can be the
+  /// closed submenu of a row in an open menu.
+  static bool _isInOpenMenu(BuildContext context) {
+    bool isOpenAt(BuildContext context) =>
+        MenuController.maybeOf(context)?.isOpen ?? false;
+
+    if (isOpenAt(context)) return true;
+    var isOpen = false;
+    context.visitAncestorElements((element) {
+      isOpen = isOpenAt(element);
+      return !isOpen && MenuController.maybeOf(element) != null;
+    });
+    return isOpen;
   }
 
   @override

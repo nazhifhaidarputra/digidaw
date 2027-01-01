@@ -1,10 +1,17 @@
+export 'chorus.dart';
 export 'compressor.dart';
 export 'delay.dart';
+export 'distortion.dart';
+export 'flanger.dart';
 export 'karbeat_parametric_eq.dart';
+export 'limiter.dart';
 export 'mid_side_eq.dart';
 export 'multiband_compressor.dart';
+export 'ott_compressor.dart';
+export 'phaser.dart';
 export 'pitch_shifter.dart';
 export 'schroeder_reverb.dart';
 export 'sidechain_compressor.dart';
 export 'space_reverb.dart';
 export 'stereo_shaper.dart';
+export 'wave_shaper.dart';

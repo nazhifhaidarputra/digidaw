@@ -16,6 +16,7 @@ members = [
     "karbeat-plugin-types", "karbeat-vst3", "karbeat-clap", "karbeat-lv2", "karbeat-stretcher", "karbeat-audio",
     "karbeat-settings",
     "karbeat-l10n",
+    "karbeat-mcp",
 ]
 
 [workspace.package]

@@ -7,7 +7,10 @@ use std::{
 };
 
 // Import the newly defined types for non-interleaved audio and IO configuration
-use crate::types::{AudioBuffers, BusConfig, PluginCategory, ProcessContext, SharedBuffer};
+use crate::types::{
+    AudioBuffers, BusConfig, LENT_SOURCES, PluginCategory, ProcessContext, SharedBuffer,
+    SourceLender,
+};
 
 // ============================================================================
 // CONTEXTS & TYPES
@@ -140,11 +143,21 @@ pub trait AudioPlugin: Any + Send {
     /// Opaque handle of the project audio source the plugin plays, such as a sampler's sample.
     ///
     /// The engine looks the source up before every process call and lends it through
-    /// [`ProcessContext::audio_source`], so the audio stays owned by the project and the plugin
+    /// [`ProcessContext::audio_sources`], so the audio stays owned by the project and the plugin
     /// state only stores the handle. Called on the audio thread; it must be real-time safe.
     fn audio_source(&self) -> Option<u64> {
         None
     }
+
+    /// Handles of every project audio source the plugin plays, for plugins that play more than
+    /// one. Real-time safe, like [`Self::audio_source`].
+    fn audio_sources(&self) -> [Option<u64>; LENT_SOURCES] {
+        [self.audio_source(), None, None]
+    }
+
+    /// Lets the plugin prepare what it needs to know about its audio sources ahead of time,
+    /// such as their spectra. Called before [`Self::prepare`], never on the audio thread.
+    fn analyse_sources(&mut self, _sources: &SourceLender<'_>) {}
 
     fn set_parameter(&mut self, id: u32, value: f32);
     fn get_parameter(&self, id: u32) -> f32;

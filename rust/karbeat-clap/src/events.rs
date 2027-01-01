@@ -505,7 +505,7 @@ mod tests {
             loop_end_beat: Some(8.0),
             midi_events: events,
             param_changes: &[],
-            audio_source: None,
+            audio_sources: Default::default(),
         }
     }
 

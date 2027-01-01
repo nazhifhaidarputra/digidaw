@@ -95,7 +95,7 @@ pub fn exercise_state_gateway(descriptor: PluginDescriptor, config: ProcessingCo
                     loop_end_beat: None,
                     midi_events: if block == 0 { &notes } else { &[] },
                     param_changes: &[],
-                    audio_source: None,
+                    audio_sources: Default::default(),
                 };
                 let mut channels: [&mut [f32]; 2] = [&mut left, &mut right];
                 let mut output = [AudioBusBuffer {
@@ -205,7 +205,7 @@ pub fn exercise_state_gateway(descriptor: PluginDescriptor, config: ProcessingCo
                 loop_end_beat: None,
                 midi_events: if block == 0 { &notes } else { &[] },
                 param_changes: &[],
-                audio_source: None,
+                audio_sources: Default::default(),
             };
             let mut channels: [&mut [f32]; 2] = [&mut left, &mut right];
             let mut output = [AudioBusBuffer {

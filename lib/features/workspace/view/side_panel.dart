@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:karbeat/app/theme/app_radius.dart';
 import 'package:karbeat/core/input/input.dart';
 import 'package:karbeat/core/input/shortcut_models.dart';
+import 'package:karbeat/core/widgets/recursive_dropdown.dart';
 import 'package:karbeat/shared/models/menu_group.dart';
 
 class ContextPanel extends ConsumerWidget {
@@ -67,7 +66,8 @@ class ContextPanel extends ConsumerWidget {
                 if (submenu != null) {
                   return _SubmenuEntry(
                     action: action,
-                    items: submenu(
+                    entries: (ref) => submenu(
+                      ref,
                       (callback) => onAction(
                         DawToolbarMenuAction(
                           action.titleId,
@@ -160,95 +160,29 @@ class _ActionEntry extends ConsumerWidget {
   }
 }
 
-/// An action whose [items] open in a submenu beside the panel when it is
-/// hovered or tapped, like a submenu of a desktop menu bar.
-class _SubmenuEntry extends StatefulWidget {
-  const _SubmenuEntry({required this.action, required this.items});
+/// An action whose [entries] open beside the panel when it is hovered or
+/// tapped, like a submenu of a desktop menu bar.
+class _SubmenuEntry extends StatelessWidget {
+  const _SubmenuEntry({required this.action, required this.entries});
 
   final DawToolbarMenuAction action;
-  final List<Widget> items;
+  final DropdownEntriesBuilder entries;
 
   @override
-  State<_SubmenuEntry> createState() => _SubmenuEntryState();
-}
-
-class _SubmenuEntryState extends State<_SubmenuEntry> {
-  final _controller = MenuController();
-  Timer? _closeTimer;
-  bool _triggerHovered = false;
-  bool _menuHovered = false;
-
-  /// How long the pointer may be between the entry and the submenu before the
-  /// submenu closes. It gives the pointer time to cross the gap between them.
-  static const _closeDelay = Duration(milliseconds: 250);
-
-  @override
-  void dispose() {
-    _closeTimer?.cancel();
-    super.dispose();
-  }
-
-  void _setTriggerHovered(bool hovered) {
-    _triggerHovered = hovered;
-    if (hovered) {
-      _closeTimer?.cancel();
-    } else {
-      _scheduleClose();
-    }
-  }
-
-  void _setMenuHovered(bool hovered) {
-    _menuHovered = hovered;
-    if (hovered) {
-      _closeTimer?.cancel();
-    } else {
-      _scheduleClose();
-    }
-  }
-
-  void _scheduleClose() {
-    _closeTimer?.cancel();
-    if (_triggerHovered || _menuHovered) return;
-    _closeTimer = Timer(_closeDelay, () {
-      if (!mounted) return;
-      _controller.close();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return MenuAnchor(
-      controller: _controller,
-      // The submenu's top-left meets the entry's top-right, past the panel's
-      // padding, with its first item level with the entry.
-      style: const MenuStyle(alignment: AlignmentDirectional.topEnd),
-      alignmentOffset: const Offset(8, -8),
-      menuChildren: [
-        for (final item in widget.items)
-          MouseRegion(
-            onEnter: (_) => _setMenuHovered(true),
-            onExit: (_) => _setMenuHovered(false),
-            child: item,
-          ),
-      ],
-      child: MouseRegion(
-        onEnter: (_) {
-          _setTriggerHovered(true);
-          _controller.open();
-        },
-        onExit: (_) => _setTriggerHovered(false),
-        child: _ActionEntry(
-          action: widget.action,
-          onTap: () =>
-              _controller.isOpen ? _controller.close() : _controller.open(),
-          trailing: Icon(
-            Icons.chevron_right,
-            size: 18,
-            color: colors.onSurfaceVariant,
-          ),
-        ),
+  Widget build(BuildContext context) => RecursiveDropdown(
+    entries: entries,
+    opensOnHover: true,
+    opensBeside: true,
+    // Past the panel's padding, with the first row level with the entry.
+    offset: const Offset(8, -8),
+    builder: (context, toggle) => _ActionEntry(
+      action: action,
+      onTap: toggle,
+      trailing: Icon(
+        Icons.chevron_right,
+        size: 18,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
-    );
-  }
+    ),
+  );
 }

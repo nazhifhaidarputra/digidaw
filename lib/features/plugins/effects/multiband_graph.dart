@@ -7,7 +7,12 @@ import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
 
 /// What the graph shows of a band.
-typedef BandView = ({double thresholdDb, bool isActive, bool isHeard});
+typedef BandView = ({
+  double thresholdDb,
+  double? lowerThresholdDb,
+  bool isActive,
+  bool isHeard,
+});
 
 /// The parts of the graph a drag can move: the split above band [index], or
 /// the threshold of band [index].
@@ -145,14 +150,24 @@ class MultibandPainter extends CustomPainter {
       );
     }
 
-    final threshold = _yOf(band.thresholdDb);
-    canvas.drawLine(
-      Offset(left, threshold),
-      Offset(right, threshold),
-      Paint()
-        ..color = band.isActive ? ink.line : ink.axis
-        ..strokeWidth = isSelected ? 3 : 2,
-    );
+    // A band that is turned up rises from its level.
+    if (reductionDb < -0.05 && levelDb > _minDb) {
+      final raised = _yOf(levelDb - reductionDb);
+      canvas.drawRect(
+        Rect.fromLTRB(left, raised, right, _yOf(levelDb)),
+        Paint()..color = ink.line.withValues(alpha: 0.3),
+      );
+    }
+
+    for (final db in [band.thresholdDb, ?band.lowerThresholdDb]) {
+      canvas.drawLine(
+        Offset(left, _yOf(db)),
+        Offset(right, _yOf(db)),
+        Paint()
+          ..color = band.isActive ? ink.line : ink.axis
+          ..strokeWidth = isSelected ? 3 : 2,
+      );
+    }
 
     _paintBandLabels(canvas, index, band, left, right, reductionDb);
   }

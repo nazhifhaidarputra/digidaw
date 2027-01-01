@@ -37,6 +37,7 @@ import 'api/track_group.dart';
 import 'api/transport.dart';
 import 'api/utils.dart';
 import 'api/waveform.dart';
+import 'api/wavi.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -518,6 +519,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTrackInput dco_decode_box_autoadd_ui_track_input(dynamic raw);
 
   @protected
+  UiWaviClip dco_decode_box_autoadd_ui_wavi_clip(dynamic raw);
+
+  @protected
+  UiWaviEffect dco_decode_box_autoadd_ui_wavi_effect(dynamic raw);
+
+  @protected
+  UiWaviLfo dco_decode_box_autoadd_ui_wavi_lfo(dynamic raw);
+
+  @protected
+  UiWaviTableEdit dco_decode_box_autoadd_ui_wavi_table_edit(dynamic raw);
+
+  @protected
   UiWorkspaceSettings dco_decode_box_autoadd_ui_workspace_settings(dynamic raw);
 
   @protected
@@ -574,6 +587,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<AutomationRegionDto> dco_decode_list_automation_region_dto(dynamic raw);
+
+  @protected
+  List<int?> dco_decode_list_opt_CastedPrimitive_u_64(dynamic raw);
+
+  @protected
+  List<String?> dco_decode_list_opt_String(dynamic raw);
 
   @protected
   List<ParameterSpecDTO> dco_decode_list_parameter_spec_dto(dynamic raw);
@@ -820,6 +839,39 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiTrack> dco_decode_list_ui_track(dynamic raw);
+
+  @protected
+  List<UiWaviChain> dco_decode_list_ui_wavi_chain(dynamic raw);
+
+  @protected
+  List<UiWaviClip> dco_decode_list_ui_wavi_clip(dynamic raw);
+
+  @protected
+  List<UiWaviDestination> dco_decode_list_ui_wavi_destination(dynamic raw);
+
+  @protected
+  List<UiWaviEffect> dco_decode_list_ui_wavi_effect(dynamic raw);
+
+  @protected
+  List<UiWaviEffectKind> dco_decode_list_ui_wavi_effect_kind(dynamic raw);
+
+  @protected
+  List<UiWaviKnob> dco_decode_list_ui_wavi_knob(dynamic raw);
+
+  @protected
+  List<UiWaviLfo> dco_decode_list_ui_wavi_lfo(dynamic raw);
+
+  @protected
+  List<UiWaviNote> dco_decode_list_ui_wavi_note(dynamic raw);
+
+  @protected
+  List<UiWaviPoint> dco_decode_list_ui_wavi_point(dynamic raw);
+
+  @protected
+  List<UiWaviPreset> dco_decode_list_ui_wavi_preset(dynamic raw);
+
+  @protected
+  List<UiWaviStep> dco_decode_list_ui_wavi_step(dynamic raw);
 
   @protected
   MasterAutomationTargetDto dco_decode_master_automation_target_dto(
@@ -1518,6 +1570,57 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiTransportToggles dco_decode_ui_transport_toggles(dynamic raw);
 
   @protected
+  UiWaviCatalog dco_decode_ui_wavi_catalog(dynamic raw);
+
+  @protected
+  UiWaviChain dco_decode_ui_wavi_chain(dynamic raw);
+
+  @protected
+  UiWaviClip dco_decode_ui_wavi_clip(dynamic raw);
+
+  @protected
+  UiWaviDestination dco_decode_ui_wavi_destination(dynamic raw);
+
+  @protected
+  UiWaviEffect dco_decode_ui_wavi_effect(dynamic raw);
+
+  @protected
+  UiWaviEffectKind dco_decode_ui_wavi_effect_kind(dynamic raw);
+
+  @protected
+  UiWaviFrame dco_decode_ui_wavi_frame(dynamic raw);
+
+  @protected
+  UiWaviKnob dco_decode_ui_wavi_knob(dynamic raw);
+
+  @protected
+  UiWaviLfo dco_decode_ui_wavi_lfo(dynamic raw);
+
+  @protected
+  UiWaviNote dco_decode_ui_wavi_note(dynamic raw);
+
+  @protected
+  UiWaviPatch dco_decode_ui_wavi_patch(dynamic raw);
+
+  @protected
+  UiWaviPoint dco_decode_ui_wavi_point(dynamic raw);
+
+  @protected
+  UiWaviPreset dco_decode_ui_wavi_preset(dynamic raw);
+
+  @protected
+  UiWaviScale dco_decode_ui_wavi_scale(dynamic raw);
+
+  @protected
+  UiWaviStep dco_decode_ui_wavi_step(dynamic raw);
+
+  @protected
+  UiWaviTable dco_decode_ui_wavi_table(dynamic raw);
+
+  @protected
+  UiWaviTableEdit dco_decode_ui_wavi_table_edit(dynamic raw);
+
+  @protected
   UiWorkspaceSettings dco_decode_ui_workspace_settings(dynamic raw);
 
   @protected
@@ -2095,6 +2198,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiWaviClip sse_decode_box_autoadd_ui_wavi_clip(SseDeserializer deserializer);
+
+  @protected
+  UiWaviEffect sse_decode_box_autoadd_ui_wavi_effect(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiWaviLfo sse_decode_box_autoadd_ui_wavi_lfo(SseDeserializer deserializer);
+
+  @protected
+  UiWaviTableEdit sse_decode_box_autoadd_ui_wavi_table_edit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   UiWorkspaceSettings sse_decode_box_autoadd_ui_workspace_settings(
     SseDeserializer deserializer,
   );
@@ -2165,6 +2284,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AutomationRegionDto> sse_decode_list_automation_region_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<int?> sse_decode_list_opt_CastedPrimitive_u_64(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<String?> sse_decode_list_opt_String(SseDeserializer deserializer);
 
   @protected
   List<ParameterSpecDTO> sse_decode_list_parameter_spec_dto(
@@ -2475,6 +2602,47 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiTrack> sse_decode_list_ui_track(SseDeserializer deserializer);
+
+  @protected
+  List<UiWaviChain> sse_decode_list_ui_wavi_chain(SseDeserializer deserializer);
+
+  @protected
+  List<UiWaviClip> sse_decode_list_ui_wavi_clip(SseDeserializer deserializer);
+
+  @protected
+  List<UiWaviDestination> sse_decode_list_ui_wavi_destination(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiWaviEffect> sse_decode_list_ui_wavi_effect(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiWaviEffectKind> sse_decode_list_ui_wavi_effect_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiWaviKnob> sse_decode_list_ui_wavi_knob(SseDeserializer deserializer);
+
+  @protected
+  List<UiWaviLfo> sse_decode_list_ui_wavi_lfo(SseDeserializer deserializer);
+
+  @protected
+  List<UiWaviNote> sse_decode_list_ui_wavi_note(SseDeserializer deserializer);
+
+  @protected
+  List<UiWaviPoint> sse_decode_list_ui_wavi_point(SseDeserializer deserializer);
+
+  @protected
+  List<UiWaviPreset> sse_decode_list_ui_wavi_preset(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiWaviStep> sse_decode_list_ui_wavi_step(SseDeserializer deserializer);
 
   @protected
   MasterAutomationTargetDto sse_decode_master_automation_target_dto(
@@ -3337,6 +3505,59 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiWaviCatalog sse_decode_ui_wavi_catalog(SseDeserializer deserializer);
+
+  @protected
+  UiWaviChain sse_decode_ui_wavi_chain(SseDeserializer deserializer);
+
+  @protected
+  UiWaviClip sse_decode_ui_wavi_clip(SseDeserializer deserializer);
+
+  @protected
+  UiWaviDestination sse_decode_ui_wavi_destination(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UiWaviEffect sse_decode_ui_wavi_effect(SseDeserializer deserializer);
+
+  @protected
+  UiWaviEffectKind sse_decode_ui_wavi_effect_kind(SseDeserializer deserializer);
+
+  @protected
+  UiWaviFrame sse_decode_ui_wavi_frame(SseDeserializer deserializer);
+
+  @protected
+  UiWaviKnob sse_decode_ui_wavi_knob(SseDeserializer deserializer);
+
+  @protected
+  UiWaviLfo sse_decode_ui_wavi_lfo(SseDeserializer deserializer);
+
+  @protected
+  UiWaviNote sse_decode_ui_wavi_note(SseDeserializer deserializer);
+
+  @protected
+  UiWaviPatch sse_decode_ui_wavi_patch(SseDeserializer deserializer);
+
+  @protected
+  UiWaviPoint sse_decode_ui_wavi_point(SseDeserializer deserializer);
+
+  @protected
+  UiWaviPreset sse_decode_ui_wavi_preset(SseDeserializer deserializer);
+
+  @protected
+  UiWaviScale sse_decode_ui_wavi_scale(SseDeserializer deserializer);
+
+  @protected
+  UiWaviStep sse_decode_ui_wavi_step(SseDeserializer deserializer);
+
+  @protected
+  UiWaviTable sse_decode_ui_wavi_table(SseDeserializer deserializer);
+
+  @protected
+  UiWaviTableEdit sse_decode_ui_wavi_table_edit(SseDeserializer deserializer);
+
+  @protected
   UiWorkspaceSettings sse_decode_ui_workspace_settings(
     SseDeserializer deserializer,
   );
@@ -4011,6 +4232,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_ui_wavi_clip(
+    UiWaviClip self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_wavi_effect(
+    UiWaviEffect self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_wavi_lfo(
+    UiWaviLfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ui_wavi_table_edit(
+    UiWaviTableEdit self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ui_workspace_settings(
     UiWorkspaceSettings self,
     SseSerializer serializer,
@@ -4096,6 +4341,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<AutomationRegionDto> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_opt_CastedPrimitive_u_64(
+    List<int?> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_opt_String(List<String?> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_parameter_spec_dto(
@@ -4482,6 +4736,72 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_ui_track(List<UiTrack> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_ui_wavi_chain(
+    List<UiWaviChain> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_clip(
+    List<UiWaviClip> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_destination(
+    List<UiWaviDestination> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_effect(
+    List<UiWaviEffect> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_effect_kind(
+    List<UiWaviEffectKind> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_knob(
+    List<UiWaviKnob> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_lfo(
+    List<UiWaviLfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_note(
+    List<UiWaviNote> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_point(
+    List<UiWaviPoint> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_preset(
+    List<UiWaviPreset> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_wavi_step(
+    List<UiWaviStep> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_master_automation_target_dto(
@@ -5533,6 +5853,66 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_ui_transport_toggles(
     UiTransportToggles self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_wavi_catalog(UiWaviCatalog self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_chain(UiWaviChain self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_clip(UiWaviClip self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_destination(
+    UiWaviDestination self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_wavi_effect(UiWaviEffect self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_effect_kind(
+    UiWaviEffectKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ui_wavi_frame(UiWaviFrame self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_knob(UiWaviKnob self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_lfo(UiWaviLfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_note(UiWaviNote self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_patch(UiWaviPatch self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_point(UiWaviPoint self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_preset(UiWaviPreset self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_scale(UiWaviScale self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_step(UiWaviStep self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_table(UiWaviTable self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ui_wavi_table_edit(
+    UiWaviTableEdit self,
     SseSerializer serializer,
   );
 

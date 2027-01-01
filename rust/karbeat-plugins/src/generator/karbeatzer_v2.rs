@@ -565,7 +565,7 @@ mod voice_lifetime_tests {
             loop_end_beat: None,
             midi_events,
             param_changes: &[],
-            audio_source: None,
+            audio_sources: Default::default(),
         };
 
         synth.process(&mut buffers, &context);

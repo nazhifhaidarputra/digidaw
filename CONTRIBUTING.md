@@ -48,6 +48,7 @@ DigiDAW follows a feature-driven modular structure. Keep domain logic, UI screen
 | `karbeat-stretcher` | Rust wrapper around Signalsmith Stretch. Compiles the vendored, header-only library behind a small C shim, and is the only crate that calls it. Used for real-time and offline stretching and pitch shifting. |
 | `karbeat-flutter-ffi` | Flutter-facing DTOs and bridge functions. |
 | `karbeat-plugins` | First-party plugin implementations and manifest export. |
+| `karbeat-mcp` | Development MCP server that lets agents create, edit, and render `.dgdaw` files. Not part of the app. See its [README](rust/karbeat-mcp/README.md). |
 | `karbeat-l10n` | User interface translations: the Fluent `.ftl` files of every language, message formatting, and system-language matching. |
 | `karbeat-host-api` | Low-level contracts for hosting external plugins. |
 | `karbeat-host` | Format-independent async host client, service, and static executor router. |

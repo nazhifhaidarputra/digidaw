@@ -750,6 +750,9 @@ impl DawContext {
                 let Some((plugin, telemetry)) = self.prepare_restored_plugin(&instance) else {
                     return;
                 };
+                // The new plugin has the values of its saved state, whatever the last one had.
+                self.plugin_controls
+                    .forget_values(PluginTarget::Generator(generator_id));
                 AudioCommand::InstallGenerator {
                     generator_id,
                     track_id,
@@ -936,6 +939,7 @@ impl DawContext {
         Some(prepare_builtin_plugin(
             factory,
             instance,
+            &self.app_state.asset_library,
             dsp.sample_rate,
             usize::try_from(dsp.block_size).unwrap_or(usize::MAX),
         ))

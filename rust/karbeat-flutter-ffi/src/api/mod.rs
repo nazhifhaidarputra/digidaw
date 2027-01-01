@@ -30,3 +30,4 @@ pub mod track_group;
 pub mod transport;
 pub mod utils;
 pub mod waveform;
+pub mod wavi;

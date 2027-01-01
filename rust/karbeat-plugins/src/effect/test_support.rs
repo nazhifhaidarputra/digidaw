@@ -8,7 +8,7 @@ use karbeat_plugin_api::{
 
 pub(super) const SAMPLE_RATE: f32 = 48_000.0;
 
-fn context() -> ProcessContext<'static> {
+pub(super) fn context() -> ProcessContext<'static> {
     ProcessContext {
         bpm: 120.0,
         time_sig_numerator: 4,
@@ -24,7 +24,7 @@ fn context() -> ProcessContext<'static> {
         loop_end_beat: None,
         midi_events: &[],
         param_changes: &[],
-        audio_source: None,
+        audio_sources: Default::default(),
     }
 }
 

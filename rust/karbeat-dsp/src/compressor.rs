@@ -20,9 +20,11 @@ use crate::{
 
 mod gain;
 mod multiband;
+mod ott;
 
 pub use gain::{CompressorMix, CompressorSettings, GainMeter, MAX_LOOKAHEAD_MS};
-pub use multiband::{CompressorBand, MultibandCompressor, SplitFrequency};
+pub use multiband::{CompressorBand, Crossovers, MultibandCompressor, SplitFrequency};
+pub use ott::{OttAmount, OttBand, OttCompressor};
 
 use gain::{GainCurve, GainFollower, Lookahead, samples_of};
 
@@ -615,11 +617,11 @@ mod tests {
             let mut single = Compressor::default();
             single.lookahead_ms.set_base(1.3);
             let mut multiband = MultibandCompressor::default();
-            multiband.band_count.set_base(6);
+            multiband.crossovers.band_count.set_base(6);
             multiband.settle_parameters();
             // Both start with something that glides.
             single.settings.makeup.set_base(Db::new(6.0));
-            multiband.splits[1].hertz.set_base(900.0);
+            multiband.crossovers.splits[1].hertz.set_base(900.0);
 
             let mut compressed = audio.clone();
             let mut split = audio.clone();

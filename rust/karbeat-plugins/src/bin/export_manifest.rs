@@ -1,8 +1,11 @@
 use karbeat_plugin_api::manifest::Manifestable;
 use karbeat_plugins::{
     effect::{
-        compressor::{DigidawCompressor, DigidawMultibandCompressor},
+        compressor::{DigidawCompressor, DigidawMultibandCompressor, DigidawOttCompressor},
+        distortion::{DigidawDistortion, DigidawWaveShaper},
+        limiter::DigidawLimiter,
         mid_side_eq::DigidawMidSideEQ,
+        modulation::{DigidawChorus, DigidawFlanger, DigidawPhaser},
         pitch_shifter::PitchShifter,
         reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
         sidechain::DigidawSidechainCompressor,
@@ -45,12 +48,20 @@ fn main() {
         DigidawSidechainCompressor,
         DigidawCompressor,
         DigidawMultibandCompressor,
+        DigidawOttCompressor,
+        DigidawLimiter,
         DigidawDelay,
         DigidawSchroederReverb,
         DigidawRoomReverb,
         DigidawHallReverb,
         DigidawStereoShaper,
-        Sampler
+        DigidawChorus,
+        DigidawFlanger,
+        DigidawPhaser,
+        DigidawDistortion,
+        DigidawWaveShaper,
+        Sampler,
+        Wavi
     );
 
     println!("INFO: All manifests exported successfully to Flutter assets!");

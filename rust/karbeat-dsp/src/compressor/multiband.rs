@@ -40,6 +40,101 @@ pub struct SplitFrequency {
     pub hertz: f64,
 }
 
+/// How many bands there are, and where the signal is split into them.
+#[derive(Clone, Debug)]
+#[karbeat_plugin]
+pub struct Crossovers {
+    #[param(
+        id = "bands",
+        name = "Bands",
+        group = "Crossovers",
+        default = 4,
+        min = 2,
+        max = 6,
+        step = 1
+    )]
+    pub band_count: i32,
+
+    #[nested(prefix = "crossover")]
+    pub splits: Vec<SplitFrequency>,
+
+    splitter: BandSplitter,
+}
+
+impl Default for Crossovers {
+    fn default() -> Self {
+        Self::base_default()
+    }
+}
+
+impl Crossovers {
+    pub(super) fn new(bands: i32, splits: [f64; MAX_SPLITS]) -> Self {
+        let mut crossovers = Self::base_default();
+        crossovers.band_count.set_default(bands);
+        crossovers.splits = splits
+            .into_iter()
+            .zip(1..)
+            .map(|(hertz, number)| {
+                let mut split = SplitFrequency::base_default();
+                split.hertz.name = format!("Crossover {number}");
+                split.hertz.set_default(hertz);
+                split
+            })
+            .collect();
+        crossovers
+    }
+
+    pub fn active_bands(&self) -> usize {
+        (self.band_count.get().max(1) as usize).min(MAX_BANDS)
+    }
+
+    pub(super) fn prepare(&mut self, sample_rate: f64) {
+        self.configure();
+        self.splitter.prepare(sample_rate);
+    }
+
+    pub(super) fn settle(&mut self) {
+        self.configure();
+        self.splitter.settle();
+    }
+
+    pub(super) fn reset(&mut self) {
+        self.splitter.reset();
+    }
+
+    /// Takes over the parameters.
+    pub(super) fn configure(&mut self) {
+        let mut hertz = [0.0; MAX_SPLITS];
+        for (hertz, split) in hertz.iter_mut().zip(&self.splits) {
+            *hertz = split.hertz.get();
+        }
+        self.splitter.configure(self.active_bands(), hertz);
+    }
+
+    /// Frames that [`Self::split`] takes next, at most [`CHUNK`].
+    pub(super) fn next_frames(&self) -> usize {
+        self.splitter.next_frames()
+    }
+
+    /// Splits the audio in the first band into all of them.
+    pub(super) fn split(&mut self, audio: &mut [[Frame; CHUNK]; MAX_BANDS], frames: usize) {
+        self.splitter.split(audio, frames);
+    }
+}
+
+/// Which bands are heard: the soloed ones, or all.
+pub(super) fn heard_levels(solos: impl Iterator<Item = bool> + Clone) -> [f64; MAX_BANDS] {
+    let any_solo = solos.clone().any(|solo| solo);
+    let mut levels = [0.0; MAX_BANDS];
+
+    for (level, solo) in levels.iter_mut().zip(solos) {
+        if solo || !any_solo {
+            *level = 1.0;
+        }
+    }
+    levels
+}
+
 /// One band with its own compressor.
 #[derive(Clone, Debug)]
 #[karbeat_plugin]
@@ -94,19 +189,8 @@ impl CompressorBand {
 #[derive(Clone, Debug)]
 #[karbeat_plugin]
 pub struct MultibandCompressor {
-    #[param(
-        id = "bands",
-        name = "Bands",
-        group = "Crossovers",
-        default = 4,
-        min = 2,
-        max = 6,
-        step = 1
-    )]
-    pub band_count: i32,
-
-    #[nested(prefix = "crossover")]
-    pub splits: Vec<SplitFrequency>,
+    #[nested(prefix = "")]
+    pub crossovers: Crossovers,
 
     #[nested(prefix = "band")]
     pub bands: Vec<CompressorBand>,
@@ -126,23 +210,13 @@ pub struct MultibandCompressor {
     pub mix: CompressorMix,
 
     sample_rate: f64,
-    splitter: BandSplitter,
 }
 
 impl Default for MultibandCompressor {
     fn default() -> Self {
         let mut compressor = Self::base_default();
 
-        compressor.splits = DEFAULT_SPLITS
-            .into_iter()
-            .zip(1..)
-            .map(|(hertz, number)| {
-                let mut split = SplitFrequency::base_default();
-                split.hertz.name = format!("Crossover {number}");
-                split.hertz.set_default(hertz);
-                split
-            })
-            .collect();
+        compressor.crossovers = Crossovers::new(4, DEFAULT_SPLITS);
         compressor.bands = (1..=MAX_BANDS).map(CompressorBand::new).collect();
         compressor.prepare(48_000.0);
         compressor
@@ -161,14 +235,13 @@ impl MultibandCompressor {
             band.level.set_coefficient(glide_coefficient(sample_rate));
         }
 
-        self.configure_splitter();
-        self.splitter.prepare(sample_rate);
+        self.crossovers.prepare(sample_rate);
         self.settle_parameters();
     }
 
     /// Forgets the audio and the gain reduction, without allocating.
     pub fn reset(&mut self) {
-        self.splitter.reset();
+        self.crossovers.reset();
         for band in &mut self.bands {
             band.follower.reset();
             band.lookahead.reset();
@@ -176,8 +249,7 @@ impl MultibandCompressor {
     }
 
     pub fn settle_parameters(&mut self) {
-        self.configure_splitter();
-        self.splitter.settle();
+        self.crossovers.settle();
         self.mix.settle();
 
         let levels = self.band_levels();
@@ -189,7 +261,7 @@ impl MultibandCompressor {
     }
 
     pub fn active_bands(&self) -> usize {
-        (self.band_count.get().max(1) as usize).min(MAX_BANDS)
+        self.crossovers.active_bands()
     }
 
     pub fn latency_samples(&self) -> usize {
@@ -228,7 +300,7 @@ impl MultibandCompressor {
         let levels = self.band_levels();
         let lookahead = self.latency_samples();
 
-        self.configure_splitter();
+        self.crossovers.configure();
         let mut curves = [GainCurve::new(&self.bands[0].settings, self.sample_rate); MAX_BANDS];
         for (curve, band) in curves.iter_mut().zip(&mut self.bands).take(active) {
             *curve = band.curve(self.sample_rate);
@@ -238,9 +310,9 @@ impl MultibandCompressor {
         let mut audio = [[Frame::ZERO; CHUNK]; MAX_BANDS];
         let mut start = 0;
         while start < total {
-            let frames = self.splitter.next_frames().min(total - start);
+            let frames = self.crossovers.next_frames().min(total - start);
             load_frames(channels, start, &mut audio[0][..frames]);
-            self.splitter.split(&mut audio, frames);
+            self.crossovers.split(&mut audio, frames);
 
             let (wet, dry) = self.mix.next(frames);
             let mut sum = [Frame::ZERO; CHUNK];
@@ -261,26 +333,9 @@ impl MultibandCompressor {
         }
     }
 
-    fn configure_splitter(&mut self) {
-        let mut hertz = DEFAULT_SPLITS;
-        for (hertz, split) in hertz.iter_mut().zip(&self.splits) {
-            *hertz = split.hertz.get();
-        }
-        self.splitter.configure(self.active_bands(), hertz);
-    }
-
-    /// Which bands are heard: the soloed ones, or all.
     fn band_levels(&self) -> [f64; MAX_BANDS] {
         let active = &self.bands[..self.active_bands()];
-        let any_solo = active.iter().any(|band| band.solo.get());
-        let mut levels = [0.0; MAX_BANDS];
-
-        for (level, band) in levels.iter_mut().zip(active) {
-            if band.solo.get() || !any_solo {
-                *level = 1.0;
-            }
-        }
-        levels
+        heard_levels(active.iter().map(|band| band.solo.get()))
     }
 }
 
@@ -333,7 +388,7 @@ mod tests {
     fn a_ratio_of_one_keeps_every_level() {
         for bands in 2..=6 {
             let mut compressor = MultibandCompressor::default();
-            compressor.band_count.set_base(bands);
+            compressor.crossovers.band_count.set_base(bands);
             for band in &mut compressor.bands {
                 band.settings.ratio.set_base(1.0);
             }

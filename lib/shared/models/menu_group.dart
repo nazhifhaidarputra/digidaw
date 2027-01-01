@@ -5,6 +5,7 @@ import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/app/providers/workspace_state.dart';
 import 'package:karbeat/core/input/shortcut_models.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/widgets/recursive_dropdown.dart';
 import 'package:karbeat/features/setting/services/general_settings_provider.dart';
 import 'package:karbeat/features/setting/view/setting_screen.dart';
 import 'package:karbeat/features/workspace/services/project_file_actions.dart';
@@ -54,7 +55,7 @@ class DawToolbarMenuAction {
   /// Whether the action is listed; listed always when null.
   final bool Function(WidgetRef ref)? isVisible;
 
-  /// Items of a submenu that opens beside the action, as in a desktop menu
+  /// Rows of a submenu that opens beside the action, as in a desktop menu
   /// bar, instead of running [callback].
   final DawToolbarSubmenuBuilder? submenu;
 
@@ -72,12 +73,13 @@ class DawToolbarMenuAction {
 
 typedef DawToolbarMenuActionCallback = void Function(BuildContext, WidgetRef);
 
-/// Builds the items of a submenu; [run] closes every menu and runs a
-/// callback, as choosing a plain action does.
+/// Closes every menu and runs a callback, as choosing a plain action does.
+typedef DawToolbarMenuRunner =
+    void Function(DawToolbarMenuActionCallback callback);
+
+/// Builds the rows of a submenu, which act through [run].
 typedef DawToolbarSubmenuBuilder =
-    List<Widget> Function(
-      void Function(DawToolbarMenuActionCallback callback) run,
-    );
+    List<DropdownEntry> Function(WidgetRef ref, DawToolbarMenuRunner run);
 
 /// Factory for toolbar menu group
 ///
@@ -107,7 +109,7 @@ class DawToolbarMenuGroupFactory {
         isVisible: (ref) => ref.watch(
           generalSettingsProvider.select((state) => state.showRecentProjects),
         ),
-        submenu: (run) => [RecentProjectsMenuItems(run: run)],
+        submenu: recentProjectEntries,
       ),
       DawToolbarMenuAction(
         'app-menu-save-project',
@@ -124,10 +126,7 @@ class DawToolbarMenuGroupFactory {
           await saveCurrentProject(ref, saveAs: true);
         },
       ),
-      DawToolbarMenuAction(
-        'app-menu-import',
-        submenu: (run) => [ImportMenuItems(run: run)],
-      ),
+      DawToolbarMenuAction('app-menu-import', submenu: importEntries),
       DawToolbarMenuAction(
         'app-menu-export-project',
         shortcut: WorkspaceShortcutKeys.export,

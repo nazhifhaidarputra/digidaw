@@ -142,10 +142,23 @@ pub struct ProcessContext<'a> {
     /// Sample-accurate parameter changes that occur *within* this audio block.
     pub param_changes: &'a [ParamChange],
     // pub aux_buffer: Cell<Option<&'a [f32]>>,
-    /// The project audio source the plugin asked for with
-    /// [`crate::traits::AudioPlugin::audio_source`], when the project has it loaded.
-    pub audio_source: Option<AudioSourceView<'a>>,
+    /// The project audio sources the plugin asked for with
+    /// [`crate::traits::AudioPlugin::audio_sources`], as far as the project has them loaded.
+    pub audio_sources: [Option<AudioSourceView<'a>>; LENT_SOURCES],
 }
+
+impl<'a> ProcessContext<'a> {
+    /// The source of a plugin that plays only one.
+    pub fn audio_source(&self) -> Option<AudioSourceView<'a>> {
+        self.audio_sources.first().copied().flatten()
+    }
+}
+
+/// Most project audio sources a plugin can play at the same time.
+pub const LENT_SOURCES: usize = 3;
+
+/// Looks up project audio sources by their handle.
+pub type SourceLender<'a> = dyn Fn(u64) -> Option<AudioSourceView<'a>> + 'a;
 
 /// Read-only view of a project audio source, lent to a plugin for one process call.
 #[derive(Clone, Copy, Debug)]

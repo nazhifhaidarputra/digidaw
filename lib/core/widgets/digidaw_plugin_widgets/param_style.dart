@@ -28,12 +28,16 @@ enum KnobTaper {
   }
 }
 
+/// Part of a knob's turn that modulation covers, from 0 to 1 each.
+typedef KnobRange = ({double from, double to});
+
 /// How a parameter control reads its value and names itself.
 class DawParamStyle {
   const DawParamStyle({
     required this.label,
     required this.format,
     this.taper = KnobTaper.linear,
+    this.range,
   });
 
   /// Name read out by screen readers.
@@ -44,4 +48,7 @@ class DawParamStyle {
 
   /// Taper of a knob; sliders stay linear.
   final KnobTaper taper;
+
+  /// Where modulation moves a knob; `null` when nothing does.
+  final KnobRange? range;
 }

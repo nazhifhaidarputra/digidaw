@@ -27,7 +27,10 @@ use std::{
 };
 
 use karbeat_plugins::{
-    generator::sampler::{SAMPLER_ID, SET_SOURCE_COMMAND},
+    generator::{
+        sampler::{SAMPLER_ID, SET_SOURCE_COMMAND},
+        wavi::{WAVI_ID, presets::PRESETS, state_of_preset},
+    },
     registry::PluginRegistry,
 };
 use rtrb::RingBuffer;
@@ -38,6 +41,7 @@ use super::test_support::{
     install_generator, play, project, publish, set_mixer, tone,
 };
 use crate::{
+    builtin_plugin::prepare_builtin_plugin,
     commands::{AudioCommand, AudioFeedback, EffectTarget, MixerChannelTarget, retiring},
     engine::{AudioEngine, InputSource, PlaybackMode, RecordTake, TakeShared, tests::IdleProbe},
     event::{PluginTarget, TransportFeedback},
@@ -46,7 +50,7 @@ use crate::{
 use karbeat_core::{
     core::project::{
         ApplicationState, ClipSourceType, EnvelopePoint, Fade, GainEnvelope, MixerChannelParams,
-        RoutingConnection, RoutingNode, RoutingTap, SidechainRoute,
+        PluginInstance, RoutingConnection, RoutingNode, RoutingTap, SidechainRoute,
         audio_waveform::AudioSampleMode,
         track::{
             controller_lane::{ControllerPoint, ControllerShape, ControllerTarget},
@@ -58,6 +62,7 @@ use karbeat_core::{
 use karbeat_host::{HostInstanceId, HostedProcessor, ProcessingConfig};
 use karbeat_utils::{
     audio::{Db, Linear},
+    hash::hash_str,
     types::NormalizedF32,
 };
 
@@ -836,6 +841,39 @@ fn a_sampler_renders_its_notes_without_allocating() {
     }
 }
 
+/// Wavi playing the chord pattern with a preset that uses free LFOs, unison, and a reverb.
+fn wavi_chord() -> Scenario {
+    let mut app = project();
+    let (track, generator) = add_synth_track(&mut app, WAVI_ID);
+    let pattern = chord_pattern(&mut app);
+    app.create_new_clip(Some(pattern.to_u64()), ClipSourceType::Midi, track, 4)
+        .expect("pattern clip");
+    let mut engine = engine(512);
+    publish(&mut engine, &app);
+
+    let preset = PRESETS
+        .iter()
+        .position(|preset| preset.name == "Sidechain Chords")
+        .expect("preset");
+    let registry_id = hash_str(WAVI_ID);
+    let (factory, name) = PluginRegistry::new_with_defaults()
+        .create_plugin_by_id(registry_id)
+        .expect("registered generator");
+    let mut instance = PluginInstance::new_with_id(registry_id, &name);
+    instance.plugin_state = state_of_preset(preset).expect("preset state");
+    let (plugin, telemetry) =
+        prepare_builtin_plugin(factory, &instance, &app.asset_library, SAMPLE_RATE, 512);
+    engine.process_command(AudioCommand::InstallGenerator {
+        generator_id: generator,
+        track_id: track,
+        registry_id,
+        plugin,
+        telemetry: Some(telemetry),
+    });
+    play(&mut engine, 0);
+    Scenario::new(engine)
+}
+
 /// The worker pool renders every scenario sample for sample like a single thread, and the
 /// coordinating thread still never allocates.
 #[test]
@@ -1068,5 +1106,6 @@ mod realtime_matches_export {
         clip_tempo_modes,
         synth_chain,
         routing_pdc,
+        wavi_chord,
     );
 }

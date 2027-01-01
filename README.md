@@ -14,7 +14,7 @@ It is released for **Linux x64 and Windows x64**. Android can be built from sour
 - **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. The Time Rift tool drags empty room open at any point, moving everything after it on every track. Automation regions can be named, copied, saved as templates, and dissolved, and a Clips panel lists every clip and region in the project. Undo and redo are backed by the engine's action history.
 - **Piano roll**: MIDI note drawing and editing, note copy/paste, sustain pedal, pitch bend and CC lanes, and an on-screen MIDI keyboard with velocity, sustain, pitch and mod wheels, and a knob for any controller.
 - **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters. Every effect slot has an automatable wet/dry Mix, a master scope shows the output as a waveform or a spectrum, and a meter shows its loudness (LUFS) and peak.
-- **Built-in instruments and effects**: The Karbeatzer V2 and My Retro synthesizers and a Sampler, plus Parametric EQ, Mid/Side EQ, Compressor, Multiband Compressor, Sidechain Compressor, Delay, Room, Hall, and Schroeder Reverbs, Pitch Shifter, and Stereo Shaper effects.
+- **Built-in instruments and effects**: The Karbeatzer V2, My Retro, and Wavi (wavetable) synthesizers and a Sampler, plus Parametric EQ, Mid/Side EQ, Compressor, Multiband Compressor, OTT Compressor, Sidechain Compressor, Limiter, Delay, Room, Hall, and Schroeder Reverbs, Pitch Shifter, Stereo Shaper, Chorus, Flanger, Phaser, Distortion, and Wave Shaper effects.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.
 - **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and offline renders.
 - **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, a manual tempo for sources the detector gets wrong, and fit-to-tempo for audio sources.
@@ -149,8 +149,9 @@ On Linux, you can also keep the limits in a `.env` file, which git ignores. Copy
 - [x] Automation for mixer channels, buses, and plugin parameters
 - [x] Clip-level manipulation (copy, cut, paste, slice, resize, move, and batch operations) for both audio and MIDI clips
 - [x] Piano roll MIDI note drawing and editing
-- [x] Built-in synthesizers (Karbeatzer V2 and My Retro)
+- [x] Built-in synthesizers (Karbeatzer V2, My Retro, and the Wavi wavetable synth)
 - [x] Parametric and mid/side EQs, delay, room, hall, and Schroeder reverbs, pitch shifter, and compressors (standard, multiband with up to 6 bands, and sidechain)
+- [x] Chorus, flanger, phaser, distortion (nine types), and a wave shaper with a drawn curve
 - [x] Mixer routing and bus automation lanes
 - [x] Pitch shifting and time stretching with Signalsmith Stretch, in real time and in offline renders
 - [x] Action history (undo/redo)
@@ -182,9 +183,7 @@ On Linux, you can also keep the limits in a `.env` file, which git ignores. Copy
 
 ### Planned
 
-- [ ] Wavetable synthesizer (early work in progress)
 - [ ] Sample-based synthesizer for real instruments
-- [ ] More audio effects (distortion, compressor, multiband compressor, flanger, phaser, chorus)
 - [ ] AU host support (macOS)
 - [ ] macOS version
 - [ ] iOS version
