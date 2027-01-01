@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:karbeat/app/providers/notification_provider.dart';
-import 'package:karbeat/app/providers/project_provider.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
@@ -204,16 +203,16 @@ mixin WaviEditing<T extends AbstractPluginScreen>
     return result.isOk();
   }
 
-  Future<void> undoEdit() =>
-      _stepHistory(ref.read(projectProvider.notifier).undoLastAction);
-
-  Future<void> redoEdit() =>
-      _stepHistory(ref.read(projectProvider.notifier).redoLastAction);
-
-  Future<void> _stepHistory(Future<Result<void>> Function() step) async {
-    await step();
-    if (mounted) await loadPatch();
+  /// Loads a preset after the edits that are still on their way.
+  @override
+  Future<bool> replaceSettings(Future<void> Function() change) {
+    final done = _lastEdit.then((_) => super.replaceSettings(change));
+    _lastEdit = done;
+    return done;
   }
+
+  @override
+  Future<void> onSettingsReplaced() => loadPatch();
 
   void _report(Exception error, String title) {
     if (!mounted) return;

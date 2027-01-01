@@ -16,6 +16,7 @@ pub mod network;
 pub mod pattern;
 pub mod plugin;
 pub mod plugins;
+pub mod presets;
 pub mod project;
 pub mod midi_input;
 pub mod recording;

@@ -1,4 +1,4 @@
-//! Presets, wavetables, drawn LFOs, steps, clips, effects, and modulation of the Wavi synth.
+//! Wavetables, drawn LFOs, steps, clips, effects, and modulation of the Wavi synth.
 
 use flutter_rust_bridge::frb;
 use karbeat_core::{
@@ -14,7 +14,6 @@ use karbeat_plugins::{
             BuiltinImpulse, BuiltinTable, EffectKind, FRAME_SIZE, LfoDrawing, LfoPoint, RackChain,
             RackSlot, SplitPart, TableData, WaviPatch, harmonics_of,
         },
-        presets::PRESETS,
         rack::{Knob, Scale},
         sequencer::{ArpStep, ClipNote, NoteClip},
         table_editor::{EDITED_HARMONICS, TableEdit},
@@ -31,14 +30,6 @@ const OVERVIEW_POINTS: usize = 128;
 // =====================================
 // What Wavi offers
 // =====================================
-
-/// A sound that comes with Wavi.
-#[derive(Clone, Debug)]
-#[frb(dart_metadata=("freezed"))]
-pub struct UiWaviPreset {
-    pub name: String,
-    pub category: String,
-}
 
 /// How the knob of an effect turns into a value.
 #[derive(Clone, Debug)]
@@ -108,7 +99,6 @@ pub struct UiWaviDestination {
 #[derive(Clone, Debug)]
 #[frb(dart_metadata=("freezed"))]
 pub struct UiWaviCatalog {
-    pub presets: Vec<UiWaviPreset>,
     /// The first one is an empty place.
     pub effects: Vec<UiWaviEffectKind>,
     pub impulses: Vec<String>,
@@ -157,13 +147,6 @@ pub fn wavi_catalog() -> UiWaviCatalog {
         })
         .collect();
     UiWaviCatalog {
-        presets: PRESETS
-            .iter()
-            .map(|preset| UiWaviPreset {
-                name: preset.name.to_owned(),
-                category: preset.category.to_owned(),
-            })
-            .collect(),
         effects,
         impulses: labels::<BuiltinImpulse>(),
         sources: labels::<ModulationSource>(),
@@ -385,7 +368,6 @@ impl From<RackChain> for UiWaviChain {
 #[derive(Clone, Debug)]
 #[frb(dart_metadata=("freezed"))]
 pub struct UiWaviPatch {
-    pub preset: Option<String>,
     /// Name of each oscillator's own wavetable; `None` while it plays a built-in one.
     pub tables: Vec<Option<String>>,
     /// Audio sources of granular and spectral oscillators.
@@ -399,7 +381,6 @@ pub struct UiWaviPatch {
 impl From<WaviPatch> for UiWaviPatch {
     fn from(patch: WaviPatch) -> Self {
         Self {
-            preset: patch.preset,
             tables: patch
                 .tables
                 .into_iter()
@@ -418,13 +399,6 @@ pub fn get_wavi_patch(ctx: &DawContext, generator_id: u64) -> Result<UiWaviPatch
     read_ctx!(ctx);
     wavi_api::wavi_patch(ctx, GeneratorId::from_u64(generator_id))
         .map(Into::into)
-        .map_err(|error| error.to_string())
-}
-
-/// Replaces all settings with factory preset `index` of the catalog.
-pub fn load_wavi_preset(ctx: &DawContext, generator_id: u64, index: u32) -> Result<(), String> {
-    project_ctx!(ctx);
-    wavi_api::load_wavi_preset(ctx, GeneratorId::from_u64(generator_id), place(index))
         .map_err(|error| error.to_string())
 }
 
@@ -807,7 +781,6 @@ mod tests {
     #[test]
     fn the_catalog_matches_the_synth() {
         let catalog = wavi_catalog();
-        assert_eq!(catalog.presets.len(), PRESETS.len());
         assert_eq!(catalog.effects.len(), EffectKind::variants().len());
         assert!(catalog.effects[0].knobs.is_empty());
         assert_eq!(catalog.sources[0], "None");

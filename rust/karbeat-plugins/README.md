@@ -40,7 +40,7 @@ The plugin system is split into these crates:
 2. **`karbeat-plugin-api`** (License: Apache-2.0 / MIT)
    - The `AudioPlugin` trait, which replaces the old `KarbeatEffect` and `KarbeatGenerator`.
    - Non-interleaved channel buffers (`AudioBuffers`), and the transport and sample-accurate automation (`ProcessContext`).
-   - Project audio for plugins that play it: a plugin names a source with `audio_source()`, and the engine lends that source's samples through `ProcessContext::audio_source` on every process call, so the audio stays owned by the project and the plugin state only keeps the handle.
+   - Project audio for plugins that play it: a plugin names a source with `audio_source()`, and the engine lends that source's samples through `ProcessContext::audio_source` on every process call, so the audio stays owned by the project and the plugin state only keeps the handle. A plugin that plays more than one names them with `audio_sources()`, and implements `map_sources()` so that a preset can bring its audio to another project.
    - Plugin Delay Compensation (PDC) hooks (`latency_samples()`, `tail_samples()`, `has_latency_changed()`).
    - Factory trait `AudioPluginBuilder` and JSON export trait `Manifestable`.
 
@@ -53,8 +53,8 @@ The plugin system is split into these crates:
 
 4. **`karbeat-plugins`** (License: GPL-3.0 with plugin exception)
    - The first-party plugins:
-     - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `Wavi` (wavetable, granular and spectral synth with a modulation matrix, sequencers and an effect rack), `Sampler` (plays one project audio source, realtime pitch shifted per note).
-     - **Effects**: `DigiParametricEQ`, `DigidawMidSideEQ`, `Pitcher` (real-time pitch shifting), `DigidawCompressor`, `DigidawMultibandCompressor` (two to six bands), `DigidawOttCompressor` (turns loud parts down and quiet parts up in two to six bands), `DigidawSidechainCompressor`, `DigidawLimiter`, `DigidawChorus`, `DigidawFlanger`, `DigidawPhaser`, `DigidawDistortion`, `DigidawWaveShaper`, `PeakController`.
+     - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `Wavi` (wavetable, granular and spectral synth with a modulation matrix, sequencers and an effect rack), `Sampler` (plays one project audio source, realtime pitch shifted per note), `DrumPads` (sixteen pads that each play a project audio source).
+     - **Effects**: `DigiParametricEQ`, `DigidawMidSideEQ`, `Pitcher` (real-time pitch shifting), `DigidawCompressor`, `DigidawMultibandCompressor` (two to six bands), `DigidawOttCompressor` (turns loud parts down and quiet parts up in two to six bands), `DigidawSidechainCompressor`, `DigidawLimiter`, `DigidawNoiseGate`, `DigidawChorus`, `DigidawFlanger`, `DigidawPhaser`, `DigidawDistortion`, `DigidawWaveShaper`, `PeakController`.
    - `PluginRegistry`: Registers plugins and creates them by `u32` ID.
    - `export_manifest`: CLI binary that exports JSON parameter schemas for the Flutter frontend.
 

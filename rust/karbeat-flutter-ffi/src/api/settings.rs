@@ -42,6 +42,9 @@ const SETTINGS_FOLDER: &str = "settings";
 /// Name of the folder holding the rendered metronome clicks inside the settings folder.
 const METRONOME_FOLDER: &str = "metronome";
 
+/// Name of the folder holding the saved plugin presets inside the app support directory.
+const PRESETS_FOLDER: &str = "presets";
+
 fn read<R>(read: impl FnOnce(&SettingsStore) -> R) -> anyhow::Result<R> {
     let store = SETTINGS.read();
     let store = store.as_ref().ok_or_else(not_open)?;
@@ -391,6 +394,11 @@ pub fn save_audio_dsp(sample_rate: u32, block_size: u32) -> anyhow::Result<UiAud
 /// Folder holding the custom metronome clicks, inside the settings folder.
 pub(crate) fn metronome_folder() -> anyhow::Result<PathBuf> {
     read(|store| store.dir().join(METRONOME_FOLDER))
+}
+
+/// The folder with the saved plugin presets of every plugin, beside the settings folder.
+pub(crate) fn presets_folder() -> anyhow::Result<PathBuf> {
+    read(|store| store.dir().with_file_name(PRESETS_FOLDER))
 }
 
 /// Records the file the custom metronome clicks were rendered from; `None` uses the built-in

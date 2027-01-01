@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UiWaviCatalog {
 
- List<UiWaviPreset> get presets; List<UiWaviEffectKind> get effects; List<String> get impulses; List<String> get sources; List<UiWaviDestination> get destinations;
+ List<UiWaviEffectKind> get effects; List<String> get impulses; List<String> get sources; List<UiWaviDestination> get destinations;
 /// Create a copy of UiWaviCatalog
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $UiWaviCatalogCopyWith<UiWaviCatalog> get copyWith => _$UiWaviCatalogCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiWaviCatalog&&const DeepCollectionEquality().equals(other.presets, presets)&&const DeepCollectionEquality().equals(other.effects, effects)&&const DeepCollectionEquality().equals(other.impulses, impulses)&&const DeepCollectionEquality().equals(other.sources, sources)&&const DeepCollectionEquality().equals(other.destinations, destinations));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiWaviCatalog&&const DeepCollectionEquality().equals(other.effects, effects)&&const DeepCollectionEquality().equals(other.impulses, impulses)&&const DeepCollectionEquality().equals(other.sources, sources)&&const DeepCollectionEquality().equals(other.destinations, destinations));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(presets),const DeepCollectionEquality().hash(effects),const DeepCollectionEquality().hash(impulses),const DeepCollectionEquality().hash(sources),const DeepCollectionEquality().hash(destinations));
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(effects),const DeepCollectionEquality().hash(impulses),const DeepCollectionEquality().hash(sources),const DeepCollectionEquality().hash(destinations));
 
 @override
 String toString() {
-  return 'UiWaviCatalog(presets: $presets, effects: $effects, impulses: $impulses, sources: $sources, destinations: $destinations)';
+  return 'UiWaviCatalog(effects: $effects, impulses: $impulses, sources: $sources, destinations: $destinations)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $UiWaviCatalogCopyWith<$Res>  {
   factory $UiWaviCatalogCopyWith(UiWaviCatalog value, $Res Function(UiWaviCatalog) _then) = _$UiWaviCatalogCopyWithImpl;
 @useResult
 $Res call({
- List<UiWaviPreset> presets, List<UiWaviEffectKind> effects, List<String> impulses, List<String> sources, List<UiWaviDestination> destinations
+ List<UiWaviEffectKind> effects, List<String> impulses, List<String> sources, List<UiWaviDestination> destinations
 });
 
 
@@ -62,10 +62,9 @@ class _$UiWaviCatalogCopyWithImpl<$Res>
 
 /// Create a copy of UiWaviCatalog
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? presets = null,Object? effects = null,Object? impulses = null,Object? sources = null,Object? destinations = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? effects = null,Object? impulses = null,Object? sources = null,Object? destinations = null,}) {
   return _then(_self.copyWith(
-presets: null == presets ? _self.presets : presets // ignore: cast_nullable_to_non_nullable
-as List<UiWaviPreset>,effects: null == effects ? _self.effects : effects // ignore: cast_nullable_to_non_nullable
+effects: null == effects ? _self.effects : effects // ignore: cast_nullable_to_non_nullable
 as List<UiWaviEffectKind>,impulses: null == impulses ? _self.impulses : impulses // ignore: cast_nullable_to_non_nullable
 as List<String>,sources: null == sources ? _self.sources : sources // ignore: cast_nullable_to_non_nullable
 as List<String>,destinations: null == destinations ? _self.destinations : destinations // ignore: cast_nullable_to_non_nullable
@@ -151,10 +150,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<UiWaviPreset> presets,  List<UiWaviEffectKind> effects,  List<String> impulses,  List<String> sources,  List<UiWaviDestination> destinations)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<UiWaviEffectKind> effects,  List<String> impulses,  List<String> sources,  List<UiWaviDestination> destinations)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiWaviCatalog() when $default != null:
-return $default(_that.presets,_that.effects,_that.impulses,_that.sources,_that.destinations);case _:
+return $default(_that.effects,_that.impulses,_that.sources,_that.destinations);case _:
   return orElse();
 
 }
@@ -172,10 +171,10 @@ return $default(_that.presets,_that.effects,_that.impulses,_that.sources,_that.d
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<UiWaviPreset> presets,  List<UiWaviEffectKind> effects,  List<String> impulses,  List<String> sources,  List<UiWaviDestination> destinations)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<UiWaviEffectKind> effects,  List<String> impulses,  List<String> sources,  List<UiWaviDestination> destinations)  $default,) {final _that = this;
 switch (_that) {
 case _UiWaviCatalog():
-return $default(_that.presets,_that.effects,_that.impulses,_that.sources,_that.destinations);}
+return $default(_that.effects,_that.impulses,_that.sources,_that.destinations);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -189,10 +188,10 @@ return $default(_that.presets,_that.effects,_that.impulses,_that.sources,_that.d
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<UiWaviPreset> presets,  List<UiWaviEffectKind> effects,  List<String> impulses,  List<String> sources,  List<UiWaviDestination> destinations)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<UiWaviEffectKind> effects,  List<String> impulses,  List<String> sources,  List<UiWaviDestination> destinations)?  $default,) {final _that = this;
 switch (_that) {
 case _UiWaviCatalog() when $default != null:
-return $default(_that.presets,_that.effects,_that.impulses,_that.sources,_that.destinations);case _:
+return $default(_that.effects,_that.impulses,_that.sources,_that.destinations);case _:
   return null;
 
 }
@@ -204,15 +203,8 @@ return $default(_that.presets,_that.effects,_that.impulses,_that.sources,_that.d
 
 
 class _UiWaviCatalog implements UiWaviCatalog {
-  const _UiWaviCatalog({required final  List<UiWaviPreset> presets, required final  List<UiWaviEffectKind> effects, required final  List<String> impulses, required final  List<String> sources, required final  List<UiWaviDestination> destinations}): _presets = presets,_effects = effects,_impulses = impulses,_sources = sources,_destinations = destinations;
+  const _UiWaviCatalog({required final  List<UiWaviEffectKind> effects, required final  List<String> impulses, required final  List<String> sources, required final  List<UiWaviDestination> destinations}): _effects = effects,_impulses = impulses,_sources = sources,_destinations = destinations;
   
-
- final  List<UiWaviPreset> _presets;
-@override List<UiWaviPreset> get presets {
-  if (_presets is EqualUnmodifiableListView) return _presets;
-  // ignore: implicit_dynamic_type
-  return EqualUnmodifiableListView(_presets);
-}
 
  final  List<UiWaviEffectKind> _effects;
 @override List<UiWaviEffectKind> get effects {
@@ -253,16 +245,16 @@ _$UiWaviCatalogCopyWith<_UiWaviCatalog> get copyWith => __$UiWaviCatalogCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiWaviCatalog&&const DeepCollectionEquality().equals(other._presets, _presets)&&const DeepCollectionEquality().equals(other._effects, _effects)&&const DeepCollectionEquality().equals(other._impulses, _impulses)&&const DeepCollectionEquality().equals(other._sources, _sources)&&const DeepCollectionEquality().equals(other._destinations, _destinations));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiWaviCatalog&&const DeepCollectionEquality().equals(other._effects, _effects)&&const DeepCollectionEquality().equals(other._impulses, _impulses)&&const DeepCollectionEquality().equals(other._sources, _sources)&&const DeepCollectionEquality().equals(other._destinations, _destinations));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_presets),const DeepCollectionEquality().hash(_effects),const DeepCollectionEquality().hash(_impulses),const DeepCollectionEquality().hash(_sources),const DeepCollectionEquality().hash(_destinations));
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_effects),const DeepCollectionEquality().hash(_impulses),const DeepCollectionEquality().hash(_sources),const DeepCollectionEquality().hash(_destinations));
 
 @override
 String toString() {
-  return 'UiWaviCatalog(presets: $presets, effects: $effects, impulses: $impulses, sources: $sources, destinations: $destinations)';
+  return 'UiWaviCatalog(effects: $effects, impulses: $impulses, sources: $sources, destinations: $destinations)';
 }
 
 
@@ -273,7 +265,7 @@ abstract mixin class _$UiWaviCatalogCopyWith<$Res> implements $UiWaviCatalogCopy
   factory _$UiWaviCatalogCopyWith(_UiWaviCatalog value, $Res Function(_UiWaviCatalog) _then) = __$UiWaviCatalogCopyWithImpl;
 @override @useResult
 $Res call({
- List<UiWaviPreset> presets, List<UiWaviEffectKind> effects, List<String> impulses, List<String> sources, List<UiWaviDestination> destinations
+ List<UiWaviEffectKind> effects, List<String> impulses, List<String> sources, List<UiWaviDestination> destinations
 });
 
 
@@ -290,10 +282,9 @@ class __$UiWaviCatalogCopyWithImpl<$Res>
 
 /// Create a copy of UiWaviCatalog
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? presets = null,Object? effects = null,Object? impulses = null,Object? sources = null,Object? destinations = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? effects = null,Object? impulses = null,Object? sources = null,Object? destinations = null,}) {
   return _then(_UiWaviCatalog(
-presets: null == presets ? _self._presets : presets // ignore: cast_nullable_to_non_nullable
-as List<UiWaviPreset>,effects: null == effects ? _self._effects : effects // ignore: cast_nullable_to_non_nullable
+effects: null == effects ? _self._effects : effects // ignore: cast_nullable_to_non_nullable
 as List<UiWaviEffectKind>,impulses: null == impulses ? _self._impulses : impulses // ignore: cast_nullable_to_non_nullable
 as List<String>,sources: null == sources ? _self._sources : sources // ignore: cast_nullable_to_non_nullable
 as List<String>,destinations: null == destinations ? _self._destinations : destinations // ignore: cast_nullable_to_non_nullable
@@ -2668,7 +2659,7 @@ as int,
 /// @nodoc
 mixin _$UiWaviPatch {
 
- String? get preset; List<String?> get tables; List<int?> get sources; List<UiWaviLfo> get lfos; List<UiWaviStep> get steps; List<UiWaviClip> get clips; List<UiWaviChain> get rack;
+ List<String?> get tables; List<int?> get sources; List<UiWaviLfo> get lfos; List<UiWaviStep> get steps; List<UiWaviClip> get clips; List<UiWaviChain> get rack;
 /// Create a copy of UiWaviPatch
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2679,16 +2670,16 @@ $UiWaviPatchCopyWith<UiWaviPatch> get copyWith => _$UiWaviPatchCopyWithImpl<UiWa
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiWaviPatch&&(identical(other.preset, preset) || other.preset == preset)&&const DeepCollectionEquality().equals(other.tables, tables)&&const DeepCollectionEquality().equals(other.sources, sources)&&const DeepCollectionEquality().equals(other.lfos, lfos)&&const DeepCollectionEquality().equals(other.steps, steps)&&const DeepCollectionEquality().equals(other.clips, clips)&&const DeepCollectionEquality().equals(other.rack, rack));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiWaviPatch&&const DeepCollectionEquality().equals(other.tables, tables)&&const DeepCollectionEquality().equals(other.sources, sources)&&const DeepCollectionEquality().equals(other.lfos, lfos)&&const DeepCollectionEquality().equals(other.steps, steps)&&const DeepCollectionEquality().equals(other.clips, clips)&&const DeepCollectionEquality().equals(other.rack, rack));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,preset,const DeepCollectionEquality().hash(tables),const DeepCollectionEquality().hash(sources),const DeepCollectionEquality().hash(lfos),const DeepCollectionEquality().hash(steps),const DeepCollectionEquality().hash(clips),const DeepCollectionEquality().hash(rack));
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(tables),const DeepCollectionEquality().hash(sources),const DeepCollectionEquality().hash(lfos),const DeepCollectionEquality().hash(steps),const DeepCollectionEquality().hash(clips),const DeepCollectionEquality().hash(rack));
 
 @override
 String toString() {
-  return 'UiWaviPatch(preset: $preset, tables: $tables, sources: $sources, lfos: $lfos, steps: $steps, clips: $clips, rack: $rack)';
+  return 'UiWaviPatch(tables: $tables, sources: $sources, lfos: $lfos, steps: $steps, clips: $clips, rack: $rack)';
 }
 
 
@@ -2699,7 +2690,7 @@ abstract mixin class $UiWaviPatchCopyWith<$Res>  {
   factory $UiWaviPatchCopyWith(UiWaviPatch value, $Res Function(UiWaviPatch) _then) = _$UiWaviPatchCopyWithImpl;
 @useResult
 $Res call({
- String? preset, List<String?> tables, List<int?> sources, List<UiWaviLfo> lfos, List<UiWaviStep> steps, List<UiWaviClip> clips, List<UiWaviChain> rack
+ List<String?> tables, List<int?> sources, List<UiWaviLfo> lfos, List<UiWaviStep> steps, List<UiWaviClip> clips, List<UiWaviChain> rack
 });
 
 
@@ -2716,10 +2707,9 @@ class _$UiWaviPatchCopyWithImpl<$Res>
 
 /// Create a copy of UiWaviPatch
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? preset = freezed,Object? tables = null,Object? sources = null,Object? lfos = null,Object? steps = null,Object? clips = null,Object? rack = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? tables = null,Object? sources = null,Object? lfos = null,Object? steps = null,Object? clips = null,Object? rack = null,}) {
   return _then(_self.copyWith(
-preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
-as String?,tables: null == tables ? _self.tables : tables // ignore: cast_nullable_to_non_nullable
+tables: null == tables ? _self.tables : tables // ignore: cast_nullable_to_non_nullable
 as List<String?>,sources: null == sources ? _self.sources : sources // ignore: cast_nullable_to_non_nullable
 as List<int?>,lfos: null == lfos ? _self.lfos : lfos // ignore: cast_nullable_to_non_nullable
 as List<UiWaviLfo>,steps: null == steps ? _self.steps : steps // ignore: cast_nullable_to_non_nullable
@@ -2807,10 +2797,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? preset,  List<String?> tables,  List<int?> sources,  List<UiWaviLfo> lfos,  List<UiWaviStep> steps,  List<UiWaviClip> clips,  List<UiWaviChain> rack)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<String?> tables,  List<int?> sources,  List<UiWaviLfo> lfos,  List<UiWaviStep> steps,  List<UiWaviClip> clips,  List<UiWaviChain> rack)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiWaviPatch() when $default != null:
-return $default(_that.preset,_that.tables,_that.sources,_that.lfos,_that.steps,_that.clips,_that.rack);case _:
+return $default(_that.tables,_that.sources,_that.lfos,_that.steps,_that.clips,_that.rack);case _:
   return orElse();
 
 }
@@ -2828,10 +2818,10 @@ return $default(_that.preset,_that.tables,_that.sources,_that.lfos,_that.steps,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? preset,  List<String?> tables,  List<int?> sources,  List<UiWaviLfo> lfos,  List<UiWaviStep> steps,  List<UiWaviClip> clips,  List<UiWaviChain> rack)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<String?> tables,  List<int?> sources,  List<UiWaviLfo> lfos,  List<UiWaviStep> steps,  List<UiWaviClip> clips,  List<UiWaviChain> rack)  $default,) {final _that = this;
 switch (_that) {
 case _UiWaviPatch():
-return $default(_that.preset,_that.tables,_that.sources,_that.lfos,_that.steps,_that.clips,_that.rack);}
+return $default(_that.tables,_that.sources,_that.lfos,_that.steps,_that.clips,_that.rack);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -2845,10 +2835,10 @@ return $default(_that.preset,_that.tables,_that.sources,_that.lfos,_that.steps,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? preset,  List<String?> tables,  List<int?> sources,  List<UiWaviLfo> lfos,  List<UiWaviStep> steps,  List<UiWaviClip> clips,  List<UiWaviChain> rack)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<String?> tables,  List<int?> sources,  List<UiWaviLfo> lfos,  List<UiWaviStep> steps,  List<UiWaviClip> clips,  List<UiWaviChain> rack)?  $default,) {final _that = this;
 switch (_that) {
 case _UiWaviPatch() when $default != null:
-return $default(_that.preset,_that.tables,_that.sources,_that.lfos,_that.steps,_that.clips,_that.rack);case _:
+return $default(_that.tables,_that.sources,_that.lfos,_that.steps,_that.clips,_that.rack);case _:
   return null;
 
 }
@@ -2860,10 +2850,9 @@ return $default(_that.preset,_that.tables,_that.sources,_that.lfos,_that.steps,_
 
 
 class _UiWaviPatch implements UiWaviPatch {
-  const _UiWaviPatch({this.preset, required final  List<String?> tables, required final  List<int?> sources, required final  List<UiWaviLfo> lfos, required final  List<UiWaviStep> steps, required final  List<UiWaviClip> clips, required final  List<UiWaviChain> rack}): _tables = tables,_sources = sources,_lfos = lfos,_steps = steps,_clips = clips,_rack = rack;
+  const _UiWaviPatch({required final  List<String?> tables, required final  List<int?> sources, required final  List<UiWaviLfo> lfos, required final  List<UiWaviStep> steps, required final  List<UiWaviClip> clips, required final  List<UiWaviChain> rack}): _tables = tables,_sources = sources,_lfos = lfos,_steps = steps,_clips = clips,_rack = rack;
   
 
-@override final  String? preset;
  final  List<String?> _tables;
 @override List<String?> get tables {
   if (_tables is EqualUnmodifiableListView) return _tables;
@@ -2917,16 +2906,16 @@ _$UiWaviPatchCopyWith<_UiWaviPatch> get copyWith => __$UiWaviPatchCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiWaviPatch&&(identical(other.preset, preset) || other.preset == preset)&&const DeepCollectionEquality().equals(other._tables, _tables)&&const DeepCollectionEquality().equals(other._sources, _sources)&&const DeepCollectionEquality().equals(other._lfos, _lfos)&&const DeepCollectionEquality().equals(other._steps, _steps)&&const DeepCollectionEquality().equals(other._clips, _clips)&&const DeepCollectionEquality().equals(other._rack, _rack));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiWaviPatch&&const DeepCollectionEquality().equals(other._tables, _tables)&&const DeepCollectionEquality().equals(other._sources, _sources)&&const DeepCollectionEquality().equals(other._lfos, _lfos)&&const DeepCollectionEquality().equals(other._steps, _steps)&&const DeepCollectionEquality().equals(other._clips, _clips)&&const DeepCollectionEquality().equals(other._rack, _rack));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,preset,const DeepCollectionEquality().hash(_tables),const DeepCollectionEquality().hash(_sources),const DeepCollectionEquality().hash(_lfos),const DeepCollectionEquality().hash(_steps),const DeepCollectionEquality().hash(_clips),const DeepCollectionEquality().hash(_rack));
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_tables),const DeepCollectionEquality().hash(_sources),const DeepCollectionEquality().hash(_lfos),const DeepCollectionEquality().hash(_steps),const DeepCollectionEquality().hash(_clips),const DeepCollectionEquality().hash(_rack));
 
 @override
 String toString() {
-  return 'UiWaviPatch(preset: $preset, tables: $tables, sources: $sources, lfos: $lfos, steps: $steps, clips: $clips, rack: $rack)';
+  return 'UiWaviPatch(tables: $tables, sources: $sources, lfos: $lfos, steps: $steps, clips: $clips, rack: $rack)';
 }
 
 
@@ -2937,7 +2926,7 @@ abstract mixin class _$UiWaviPatchCopyWith<$Res> implements $UiWaviPatchCopyWith
   factory _$UiWaviPatchCopyWith(_UiWaviPatch value, $Res Function(_UiWaviPatch) _then) = __$UiWaviPatchCopyWithImpl;
 @override @useResult
 $Res call({
- String? preset, List<String?> tables, List<int?> sources, List<UiWaviLfo> lfos, List<UiWaviStep> steps, List<UiWaviClip> clips, List<UiWaviChain> rack
+ List<String?> tables, List<int?> sources, List<UiWaviLfo> lfos, List<UiWaviStep> steps, List<UiWaviClip> clips, List<UiWaviChain> rack
 });
 
 
@@ -2954,10 +2943,9 @@ class __$UiWaviPatchCopyWithImpl<$Res>
 
 /// Create a copy of UiWaviPatch
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? preset = freezed,Object? tables = null,Object? sources = null,Object? lfos = null,Object? steps = null,Object? clips = null,Object? rack = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? tables = null,Object? sources = null,Object? lfos = null,Object? steps = null,Object? clips = null,Object? rack = null,}) {
   return _then(_UiWaviPatch(
-preset: freezed == preset ? _self.preset : preset // ignore: cast_nullable_to_non_nullable
-as String?,tables: null == tables ? _self._tables : tables // ignore: cast_nullable_to_non_nullable
+tables: null == tables ? _self._tables : tables // ignore: cast_nullable_to_non_nullable
 as List<String?>,sources: null == sources ? _self._sources : sources // ignore: cast_nullable_to_non_nullable
 as List<int?>,lfos: null == lfos ? _self._lfos : lfos // ignore: cast_nullable_to_non_nullable
 as List<UiWaviLfo>,steps: null == steps ? _self._steps : steps // ignore: cast_nullable_to_non_nullable
@@ -3221,260 +3209,6 @@ x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
 as double,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
 as double,tension: null == tension ? _self.tension : tension // ignore: cast_nullable_to_non_nullable
 as double,
-  ));
-}
-
-
-}
-
-/// @nodoc
-mixin _$UiWaviPreset {
-
- String get name; String get category;
-/// Create a copy of UiWaviPreset
-/// with the given fields replaced by the non-null parameter values.
-@JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-$UiWaviPresetCopyWith<UiWaviPreset> get copyWith => _$UiWaviPresetCopyWithImpl<UiWaviPreset>(this as UiWaviPreset, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiWaviPreset&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,name,category);
-
-@override
-String toString() {
-  return 'UiWaviPreset(name: $name, category: $category)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class $UiWaviPresetCopyWith<$Res>  {
-  factory $UiWaviPresetCopyWith(UiWaviPreset value, $Res Function(UiWaviPreset) _then) = _$UiWaviPresetCopyWithImpl;
-@useResult
-$Res call({
- String name, String category
-});
-
-
-
-
-}
-/// @nodoc
-class _$UiWaviPresetCopyWithImpl<$Res>
-    implements $UiWaviPresetCopyWith<$Res> {
-  _$UiWaviPresetCopyWithImpl(this._self, this._then);
-
-  final UiWaviPreset _self;
-  final $Res Function(UiWaviPreset) _then;
-
-/// Create a copy of UiWaviPreset
-/// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? category = null,}) {
-  return _then(_self.copyWith(
-name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as String,
-  ));
-}
-
-}
-
-
-/// Adds pattern-matching-related methods to [UiWaviPreset].
-extension UiWaviPresetPatterns on UiWaviPreset {
-/// A variant of `map` that fallback to returning `orElse`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _UiWaviPreset value)?  $default,{required TResult orElse(),}){
-final _that = this;
-switch (_that) {
-case _UiWaviPreset() when $default != null:
-return $default(_that);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// Callbacks receives the raw object, upcasted.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case final Subclass2 value:
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _UiWaviPreset value)  $default,){
-final _that = this;
-switch (_that) {
-case _UiWaviPreset():
-return $default(_that);}
-}
-/// A variant of `map` that fallback to returning `null`.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case final Subclass value:
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _UiWaviPreset value)?  $default,){
-final _that = this;
-switch (_that) {
-case _UiWaviPreset() when $default != null:
-return $default(_that);case _:
-  return null;
-
-}
-}
-/// A variant of `when` that fallback to an `orElse` callback.
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return orElse();
-/// }
-/// ```
-
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String category)?  $default,{required TResult orElse(),}) {final _that = this;
-switch (_that) {
-case _UiWaviPreset() when $default != null:
-return $default(_that.name,_that.category);case _:
-  return orElse();
-
-}
-}
-/// A `switch`-like method, using callbacks.
-///
-/// As opposed to `map`, this offers destructuring.
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case Subclass2(:final field2):
-///     return ...;
-/// }
-/// ```
-
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String category)  $default,) {final _that = this;
-switch (_that) {
-case _UiWaviPreset():
-return $default(_that.name,_that.category);}
-}
-/// A variant of `when` that fallback to returning `null`
-///
-/// It is equivalent to doing:
-/// ```dart
-/// switch (sealedClass) {
-///   case Subclass(:final field):
-///     return ...;
-///   case _:
-///     return null;
-/// }
-/// ```
-
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String category)?  $default,) {final _that = this;
-switch (_that) {
-case _UiWaviPreset() when $default != null:
-return $default(_that.name,_that.category);case _:
-  return null;
-
-}
-}
-
-}
-
-/// @nodoc
-
-
-class _UiWaviPreset implements UiWaviPreset {
-  const _UiWaviPreset({required this.name, required this.category});
-  
-
-@override final  String name;
-@override final  String category;
-
-/// Create a copy of UiWaviPreset
-/// with the given fields replaced by the non-null parameter values.
-@override @JsonKey(includeFromJson: false, includeToJson: false)
-@pragma('vm:prefer-inline')
-_$UiWaviPresetCopyWith<_UiWaviPreset> get copyWith => __$UiWaviPresetCopyWithImpl<_UiWaviPreset>(this, _$identity);
-
-
-
-@override
-bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiWaviPreset&&(identical(other.name, name) || other.name == name)&&(identical(other.category, category) || other.category == category));
-}
-
-
-@override
-int get hashCode => Object.hash(runtimeType,name,category);
-
-@override
-String toString() {
-  return 'UiWaviPreset(name: $name, category: $category)';
-}
-
-
-}
-
-/// @nodoc
-abstract mixin class _$UiWaviPresetCopyWith<$Res> implements $UiWaviPresetCopyWith<$Res> {
-  factory _$UiWaviPresetCopyWith(_UiWaviPreset value, $Res Function(_UiWaviPreset) _then) = __$UiWaviPresetCopyWithImpl;
-@override @useResult
-$Res call({
- String name, String category
-});
-
-
-
-
-}
-/// @nodoc
-class __$UiWaviPresetCopyWithImpl<$Res>
-    implements _$UiWaviPresetCopyWith<$Res> {
-  __$UiWaviPresetCopyWithImpl(this._self, this._then);
-
-  final _UiWaviPreset _self;
-  final $Res Function(_UiWaviPreset) _then;
-
-/// Create a copy of UiWaviPreset
-/// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? category = null,}) {
-  return _then(_UiWaviPreset(
-name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
-as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as String,
   ));
 }
 

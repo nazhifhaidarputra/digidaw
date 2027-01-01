@@ -8,7 +8,7 @@ use crate::{
         history::{EngineSync, HistoryAction, HistoryError, PluginSync},
         project::{
             ApplicationState, AudioSourceId, EffectTarget, GeneratorInstanceType,
-            MixerChannelParams, MixerChannelTarget, PluginTarget,
+            MixerChannelParams, MixerChannelTarget, PluginInstance, PluginTarget,
         },
     },
     shared::id::{EffectId, GeneratorId},
@@ -295,26 +295,51 @@ impl HistoryAction for SamplerSourceChanged {
     }
 }
 
-/// The saved state of a built-in generator was replaced, for changes that only a freshly built
-/// plugin can play, such as another preset.
-#[derive(Debug)]
-pub struct GeneratorStateChanged {
-    generator_id: GeneratorId,
-    label: &'static str,
-    before: Vec<u8>,
-    after: Vec<u8>,
+/// What a built-in plugin is set to, as the project saves it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PluginSettings {
+    /// State the plugin saved.
+    pub state: Vec<u8>,
+    /// Name of the preset the plugin was last set to.
+    pub preset: Option<String>,
 }
 
-impl GeneratorStateChanged {
-    /// Records that the state went from `before` to `after`. `label` names the edit.
+impl From<&PluginInstance> for PluginSettings {
+    fn from(plugin: &PluginInstance) -> Self {
+        Self {
+            state: plugin.plugin_state.clone(),
+            preset: plugin.preset.clone(),
+        }
+    }
+}
+
+impl PluginSettings {
+    fn store(&self, plugin: &mut PluginInstance) {
+        plugin.plugin_state.clone_from(&self.state);
+        plugin.preset.clone_from(&self.preset);
+    }
+}
+
+/// The settings of a built-in plugin were replaced, for changes that only a freshly built plugin
+/// can play, such as another preset.
+#[derive(Debug)]
+pub struct PluginStateChanged {
+    target: PluginTarget,
+    label: &'static str,
+    before: PluginSettings,
+    after: PluginSettings,
+}
+
+impl PluginStateChanged {
+    /// Records that the settings went from `before` to `after`. `label` names the edit.
     pub fn new(
-        generator_id: GeneratorId,
+        target: PluginTarget,
         label: &'static str,
-        before: Vec<u8>,
-        after: Vec<u8>,
+        before: PluginSettings,
+        after: PluginSettings,
     ) -> Self {
         Self {
-            generator_id,
+            target,
             label,
             before,
             after,
@@ -329,32 +354,60 @@ impl GeneratorStateChanged {
     fn restore(
         &self,
         app: &mut ApplicationState,
-        state: &Vec<u8>,
+        settings: &PluginSettings,
     ) -> Result<EngineSync, HistoryError> {
-        let generator = app
-            .generator_pool
-            .get_mut(self.generator_id)
-            .ok_or(HistoryError::missing("Generator"))?;
-        let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
-        plugin.plugin_state.clone_from(state);
-        copy_state_to_tracks(app, self.generator_id, state);
+        let plugin = app
+            .plugin_instance_mut(self.target)
+            .ok_or(HistoryError::missing("Plugin"))?;
+        settings.store(plugin);
 
-        let track = app.tracks.values().find(|track| {
-            track
-                .generator
-                .as_ref()
-                .is_some_and(|generator| generator.id == self.generator_id)
-        });
-        Ok(track.map_or_else(EngineSync::none, |track| {
-            EngineSync::plugin(PluginSync::InstallGenerator {
-                generator_id: self.generator_id,
-                track_id: track.id,
-            })
+        let (target, effect_id) = match self.target {
+            PluginTarget::Generator(generator_id) => {
+                return Ok(Self::restore_tracks(app, generator_id, settings));
+            }
+            PluginTarget::TrackEffect(track_id, effect_id) => {
+                (EffectTarget::Track(track_id), effect_id)
+            }
+            PluginTarget::BusEffect(bus_id, effect_id) => (EffectTarget::Bus(bus_id), effect_id),
+            PluginTarget::MasterEffect(effect_id) => (EffectTarget::Master, effect_id),
+        };
+        Ok(EngineSync::plugin(PluginSync::InstallEffect {
+            target,
+            effect_id,
         }))
+    }
+
+    /// Stores `settings` in the copies that tracks keep of their generator.
+    fn restore_tracks(
+        app: &mut ApplicationState,
+        generator_id: GeneratorId,
+        settings: &PluginSettings,
+    ) -> EngineSync {
+        let mut sync = EngineSync::none();
+
+        for (track_id, track) in &mut app.tracks {
+            let Some(generator) = track
+                .generator
+                .as_mut()
+                .filter(|generator| generator.id == generator_id)
+            else {
+                continue;
+            };
+            let GeneratorInstanceType::Plugin(plugin) = &mut generator.instance_type;
+            settings.store(plugin);
+
+            if sync.is_empty() {
+                sync = EngineSync::plugin(PluginSync::InstallGenerator {
+                    generator_id,
+                    track_id,
+                });
+            }
+        }
+        sync
     }
 }
 
-impl HistoryAction for GeneratorStateChanged {
+impl HistoryAction for PluginStateChanged {
     fn undo(&mut self, app: &mut ApplicationState) -> Result<EngineSync, HistoryError> {
         self.restore(app, &self.before)
     }
@@ -368,6 +421,9 @@ impl HistoryAction for GeneratorStateChanged {
     }
 
     fn size_bytes(&self) -> usize {
-        self.before.len().saturating_add(self.after.len())
+        self.before
+            .state
+            .len()
+            .saturating_add(self.after.state.len())
     }
 }

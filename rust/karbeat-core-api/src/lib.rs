@@ -27,6 +27,8 @@ pub mod bounce_api;
 pub mod clip_api;
 /// Note and clip clipboard APIs.
 pub mod clipboard_api;
+/// The audio on the drum pads.
+pub mod drum_pads_api;
 /// UI-facing structured error types.
 pub mod error;
 /// Lifecycle and control APIs for externally hosted plugins.
@@ -47,6 +49,8 @@ pub mod pattern_api;
 pub mod plugin_api;
 /// Undo steps for what the user changes inside external plugins.
 pub mod plugin_history_api;
+/// Saving and loading the settings of built-in plugins as presets.
+pub mod preset_api;
 /// External plugin discovery, scanning, caching, and cancellation APIs.
 pub mod plugin_discovery_api;
 /// Project metadata, persistence, export, initialization, and hydration APIs.

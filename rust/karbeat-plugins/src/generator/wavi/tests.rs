@@ -319,7 +319,7 @@ fn the_state_keeps_everything() {
         );
     }
     assert_eq!(restored.patch(), &patch);
-    assert_eq!(restored.audio_sources(), [None, Some(77), None]);
+    assert_eq!(restored.audio_sources()[..3], [None, Some(77), None]);
     assert_eq!(patch_of_state(&state).unwrap(), patch);
     assert_eq!(restored.get_state(), state);
 }
@@ -447,7 +447,7 @@ fn recorded_sound_plays_through_granular_and_spectral() {
             wavi.analyse_sources(&lend);
             wavi.prepare(RATE, 512);
             let stage = Stage {
-                sources: [lend(5), None, None],
+                sources: [lend(5); LENT_SOURCES],
                 ..Stage::default()
             };
             let [left, _] = stage.play(&mut wavi, 24_000, &[on(0, 81)]);

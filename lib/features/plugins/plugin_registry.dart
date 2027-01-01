@@ -36,6 +36,8 @@ class PluginRegistryFlutter {
         DigidawOttCompressor(target: target),
     DigidawLimiterSpecs.id: (target, pluginId) =>
         DigidawLimiter(target: target),
+    DigidawNoiseGateSpecs.id: (target, pluginId) =>
+        DigidawNoiseGate(target: target),
     DigidawDelaySpecs.id: (target, pluginId) => DigidawDelay(target: target),
     DigidawSchroederReverbSpecs.id: (target, pluginId) =>
         DigidawSchroederReverb(target: target),
@@ -61,6 +63,7 @@ class PluginRegistryFlutter {
   static final Map<int, PluginScreenBuilder> _generators = {
     KarbeatzerV2Specs.id: (target, id) => KarbeatzerScreen(target: target),
     MyRetroSpecs.id: (target, id) => MyRetroSynth(target: target),
+    DrumPadsSpecs.id: (target, id) => DrumPadsScreen(target: target),
     SamplerSpecs.id: (target, id) => SamplerScreen(target: target),
     WaviSpecs.id: (target, id) => WaviScreen(target: target),
   };

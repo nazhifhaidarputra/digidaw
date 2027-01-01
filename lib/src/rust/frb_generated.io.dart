@@ -21,6 +21,7 @@ import 'api/pattern.dart';
 import 'api/plugin.dart';
 import 'api/plugins/opaque.dart';
 import 'api/plugins/types.dart';
+import 'api/presets.dart';
 import 'api/project.dart';
 import 'api/recording.dart';
 import 'api/sample_browser.dart';
@@ -795,6 +796,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<UiOutputDeviceInfo> dco_decode_list_ui_output_device_info(dynamic raw);
 
   @protected
+  List<UiPadSource> dco_decode_list_ui_pad_source(dynamic raw);
+
+  @protected
   List<UiPluginInfo> dco_decode_list_ui_plugin_info(dynamic raw);
 
   @protected
@@ -802,6 +806,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiPluginScanFailure> dco_decode_list_ui_plugin_scan_failure(dynamic raw);
+
+  @protected
+  List<UiPresetInfo> dco_decode_list_ui_preset_info(dynamic raw);
 
   @protected
   List<UiRecentProject> dco_decode_list_ui_recent_project(dynamic raw);
@@ -864,9 +871,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiWaviPoint> dco_decode_list_ui_wavi_point(dynamic raw);
-
-  @protected
-  List<UiWaviPreset> dco_decode_list_ui_wavi_preset(dynamic raw);
 
   @protected
   List<UiWaviStep> dco_decode_list_ui_wavi_step(dynamic raw);
@@ -1433,6 +1437,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiOutputHostSelection dco_decode_ui_output_host_selection(dynamic raw);
 
   @protected
+  UiPadSource dco_decode_ui_pad_source(dynamic raw);
+
+  @protected
   UiParamId dco_decode_ui_param_id(dynamic raw);
 
   @protected
@@ -1451,6 +1458,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UiPluginParameter dco_decode_ui_plugin_parameter(dynamic raw);
 
   @protected
+  UiPluginPresets dco_decode_ui_plugin_presets(dynamic raw);
+
+  @protected
   UiPluginScanEvent dco_decode_ui_plugin_scan_event(dynamic raw);
 
   @protected
@@ -1461,6 +1471,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiPluginTarget dco_decode_ui_plugin_target(dynamic raw);
+
+  @protected
+  UiPresetInfo dco_decode_ui_preset_info(dynamic raw);
 
   @protected
   UiProjectMetadata dco_decode_ui_project_metadata(dynamic raw);
@@ -1602,9 +1615,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiWaviPoint dco_decode_ui_wavi_point(dynamic raw);
-
-  @protected
-  UiWaviPreset dco_decode_ui_wavi_preset(dynamic raw);
 
   @protected
   UiWaviScale dco_decode_ui_wavi_scale(dynamic raw);
@@ -2536,6 +2546,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<UiPadSource> sse_decode_list_ui_pad_source(SseDeserializer deserializer);
+
+  @protected
   List<UiPluginInfo> sse_decode_list_ui_plugin_info(
     SseDeserializer deserializer,
   );
@@ -2547,6 +2560,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiPluginScanFailure> sse_decode_list_ui_plugin_scan_failure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<UiPresetInfo> sse_decode_list_ui_preset_info(
     SseDeserializer deserializer,
   );
 
@@ -2633,11 +2651,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<UiWaviPoint> sse_decode_list_ui_wavi_point(SseDeserializer deserializer);
-
-  @protected
-  List<UiWaviPreset> sse_decode_list_ui_wavi_preset(
-    SseDeserializer deserializer,
-  );
 
   @protected
   List<UiWaviStep> sse_decode_list_ui_wavi_step(SseDeserializer deserializer);
@@ -3334,6 +3347,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiPadSource sse_decode_ui_pad_source(SseDeserializer deserializer);
+
+  @protected
   UiParamId sse_decode_ui_param_id(SseDeserializer deserializer);
 
   @protected
@@ -3354,6 +3370,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UiPluginPresets sse_decode_ui_plugin_presets(SseDeserializer deserializer);
+
+  @protected
   UiPluginScanEvent sse_decode_ui_plugin_scan_event(
     SseDeserializer deserializer,
   );
@@ -3370,6 +3389,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiPluginTarget sse_decode_ui_plugin_target(SseDeserializer deserializer);
+
+  @protected
+  UiPresetInfo sse_decode_ui_preset_info(SseDeserializer deserializer);
 
   @protected
   UiProjectMetadata sse_decode_ui_project_metadata(
@@ -3539,9 +3561,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UiWaviPoint sse_decode_ui_wavi_point(SseDeserializer deserializer);
-
-  @protected
-  UiWaviPreset sse_decode_ui_wavi_preset(SseDeserializer deserializer);
 
   @protected
   UiWaviScale sse_decode_ui_wavi_scale(SseDeserializer deserializer);
@@ -4658,6 +4677,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ui_pad_source(
+    List<UiPadSource> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_ui_plugin_info(
     List<UiPluginInfo> self,
     SseSerializer serializer,
@@ -4672,6 +4697,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_plugin_scan_failure(
     List<UiPluginScanFailure> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ui_preset_info(
+    List<UiPresetInfo> self,
     SseSerializer serializer,
   );
 
@@ -4786,12 +4817,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ui_wavi_point(
     List<UiWaviPoint> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_ui_wavi_preset(
-    List<UiWaviPreset> self,
     SseSerializer serializer,
   );
 
@@ -5639,6 +5664,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_pad_source(UiPadSource self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ui_param_id(UiParamId self, SseSerializer serializer);
 
   @protected
@@ -5666,6 +5694,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ui_plugin_presets(
+    UiPluginPresets self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ui_plugin_scan_event(
     UiPluginScanEvent self,
     SseSerializer serializer,
@@ -5688,6 +5722,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     UiPluginTarget self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_ui_preset_info(UiPresetInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_project_metadata(
@@ -5895,9 +5932,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_ui_wavi_point(UiWaviPoint self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_ui_wavi_preset(UiWaviPreset self, SseSerializer serializer);
 
   @protected
   void sse_encode_ui_wavi_scale(UiWaviScale self, SseSerializer serializer);

@@ -45,7 +45,7 @@ const SILENT_STATE: f32 = 1.0e-15;
 
 /// Coefficients of a [`Section`], the same for every channel.
 #[derive(Clone, Copy, Debug, Default)]
-struct SectionTuning {
+pub(crate) struct SectionTuning {
     a1: Frame,
     a2: Frame,
     a3: Frame,
@@ -55,7 +55,7 @@ impl SectionTuning {
     /// Damping of a Butterworth filter, two of which make a Linkwitz-Riley filter.
     const DAMPING: f64 = SQRT_2;
 
-    fn new(hertz: f64, sample_rate: f64) -> Self {
+    pub fn new(hertz: f64, sample_rate: f64) -> Self {
         let g = (PI * hertz / sample_rate).tan();
         let a1 = 1.0 / (1.0 + g * (g + Self::DAMPING));
         let a2 = g * a1;
@@ -72,7 +72,7 @@ impl SectionTuning {
 /// A state-variable filter, which has several outputs at once. It stays stable while its
 /// frequency moves, and precise at low frequencies.
 #[derive(Clone, Copy, Debug, Default)]
-struct Section {
+pub(crate) struct Section {
     first: Frame,
     second: Frame,
 }
@@ -80,7 +80,7 @@ struct Section {
 impl Section {
     /// The low-pass and the allpass output.
     #[inline(always)]
-    fn process(&mut self, input: Frame, tuning: &SectionTuning) -> (Frame, Frame) {
+    pub fn process(&mut self, input: Frame, tuning: &SectionTuning) -> (Frame, Frame) {
         let high = input - self.second;
         let band = tuning.a1 * self.first + tuning.a2 * high;
         let low = self.second + tuning.a2 * self.first + tuning.a3 * high;
@@ -93,7 +93,7 @@ impl Section {
         (low, all)
     }
 
-    fn silence_faded(&mut self) {
+    pub fn silence_faded(&mut self) {
         let audible = |state: Frame| state & state.abs().simd_gt(Frame::splat(SILENT_STATE));
 
         self.first = audible(self.first);

@@ -37,6 +37,8 @@ enum UiJobKind {
   projectSave,
   channelTemplateSave,
   channelTemplateLoad,
+  presetSave,
+  presetLoad,
   projectRestore,
   audioImport,
   waveformRender,

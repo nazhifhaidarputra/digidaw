@@ -44,6 +44,44 @@ Future<int?> pickAndImportAudioSource(
   return null;
 }
 
+/// Opens the audio picker for several files, imports the first [most] of them
+/// into the source list, and returns the ids of the new sources. Failed
+/// imports are reported and left out. [onTooMany] is told how many files were
+/// past [most].
+Future<List<int>> pickAndImportAudioSources(
+  BuildContext context,
+  WidgetRef ref, {
+  required int most,
+  required ValueChanged<int> onTooMany,
+}) async {
+  final paths = await _pick(
+    ref,
+    () => pickFiles(
+      purpose: FilePickerPurpose.audio,
+      title: tr('source-choose-audio'),
+      filters: [FileTypeFilter.audio()],
+    ),
+  );
+  if (paths == null || paths.isEmpty || !context.mounted) return const [];
+
+  final projectNotifier = ref.read(projectProvider.notifier);
+  final imported = <int>[];
+  for (final path in paths.take(most)) {
+    if (!context.mounted) break;
+    final result = await ref
+        .read(blockingTaskProvider.notifier)
+        .run(
+          label: tr('source-loading-audio'),
+          task: () => projectNotifier.loadAudioSource(path),
+        );
+    if (result case Ok(:final value)) imported.add(value);
+  }
+  if (!context.mounted) return const [];
+  ref.invalidate(audioSourcesProvider);
+  if (paths.length > most) onTooMany(paths.length - most);
+  return imported;
+}
+
 /// Opens the audio picker and swaps the audio of source [sourceId] for the
 /// chosen file. Clips that play the source keep their place.
 Future<void> replaceAudioSourceWithPicker(
@@ -72,13 +110,19 @@ Future<void> replaceAudioSourceWithPicker(
 
 /// The path of an audio file the user picks, or `null` when they cancel or
 /// the picker fails, which is reported.
-Future<String?> _pickAudioFile(WidgetRef ref) async {
+Future<String?> _pickAudioFile(WidgetRef ref) => _pick(
+  ref,
+  () => pickFile(
+    purpose: FilePickerPurpose.audio,
+    title: tr('source-choose-audio'),
+    filters: [FileTypeFilter.audio()],
+  ),
+);
+
+/// Runs a picker. Returns null when it fails, which is reported.
+Future<T?> _pick<T>(WidgetRef ref, Future<T?> Function() picker) async {
   try {
-    return await pickFile(
-      purpose: FilePickerPurpose.audio,
-      title: tr('source-choose-audio'),
-      filters: [FileTypeFilter.audio()],
-    );
+    return await picker();
   } catch (error, stackTrace) {
     AppLogger.error('Could not select an audio file: $error');
     ref

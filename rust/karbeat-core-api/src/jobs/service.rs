@@ -43,6 +43,8 @@ pub enum JobKind {
     ProjectSave,
     ChannelTemplateSave,
     ChannelTemplateLoad,
+    PresetSave,
+    PresetLoad,
     ProjectRestore,
     AudioImport,
     WaveformRender,

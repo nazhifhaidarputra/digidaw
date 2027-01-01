@@ -6,11 +6,13 @@ use karbeat_plugins::{
         limiter::DigidawLimiter,
         mid_side_eq::DigidawMidSideEQ,
         modulation::{DigidawChorus, DigidawFlanger, DigidawPhaser},
+        noise_gate::DigidawNoiseGate,
         pitch_shifter::PitchShifter,
         reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
         sidechain::DigidawSidechainCompressor,
         stereo_shaper::DigidawStereoShaper,
     },
+    generator::drum_pads::DrumPads,
     plugins::*,
 };
 use std::env::var;
@@ -50,6 +52,7 @@ fn main() {
         DigidawMultibandCompressor,
         DigidawOttCompressor,
         DigidawLimiter,
+        DigidawNoiseGate,
         DigidawDelay,
         DigidawSchroederReverb,
         DigidawRoomReverb,
@@ -61,6 +64,7 @@ fn main() {
         DigidawDistortion,
         DigidawWaveShaper,
         Sampler,
+        DrumPads,
         Wavi
     );
 

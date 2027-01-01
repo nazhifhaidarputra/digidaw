@@ -20,6 +20,7 @@ import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/plugin.dart';
+import 'package:karbeat/src/rust/api/presets.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/api/wavi.dart';
 import 'package:karbeat/src/rust/frb_generated.dart';
@@ -91,10 +92,6 @@ class _ProjectNotifier extends ProjectNotifier {
 // =====================================
 
 final _catalog = UiWaviCatalog(
-  presets: const [
-    UiWaviPreset(name: 'Init', category: 'Basic'),
-    UiWaviPreset(name: 'Growl Bass', category: 'Bass'),
-  ],
   effects: const [
     UiWaviEffectKind(name: 'Empty', knobs: [], parts: []),
     UiWaviEffectKind(
@@ -256,6 +253,20 @@ void main() {
 
   setUp(() {
     reset(api);
+    when(
+      () => api.crateApiPresetsGetPluginPresets(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+      ),
+    ).thenAnswer(
+      (_) async => const UiPluginPresets(
+        factory_: [
+          UiPresetInfo(name: 'Init', category: 'Basic'),
+          UiPresetInfo(name: 'Growl Bass', category: 'Bass'),
+        ],
+        saved: [],
+      ),
+    );
     changed.clear();
     _undone = 0;
     when(
@@ -342,13 +353,6 @@ void main() {
       (_) async =>
           UiWaviFrame(samples: Float32List(2048), harmonics: Float32List(128)),
     );
-    when(
-      () => api.crateApiWaviLoadWaviPreset(
-        ctx: any(named: 'ctx'),
-        generatorId: any(named: 'generatorId'),
-        index: any(named: 'index'),
-      ),
-    ).thenAnswer((_) async {});
     when(
       () => api.crateApiWaviAssignWaviModulation(
         ctx: any(named: 'ctx'),
@@ -452,15 +456,22 @@ void main() {
   // =====================================
 
   testWidgets('the picker loads a preset', (tester) async {
+    when(
+      () => api.crateApiPresetsLoadFactoryPreset(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+        index: any(named: 'index'),
+      ),
+    ).thenAnswer((_) async {});
     await pump(tester);
-    await tap(tester, find.text('Init'));
+    await tap(tester, find.text('No preset'));
     await tap(tester, find.text('Bass').hitTestable());
     await tap(tester, find.text('Growl Bass').hitTestable());
 
     verify(
-      () => api.crateApiWaviLoadWaviPreset(
+      () => api.crateApiPresetsLoadFactoryPreset(
         ctx: any(named: 'ctx'),
-        generatorId: _generatorId,
+        target: _target,
         index: 1,
       ),
     ).called(1);
@@ -473,7 +484,7 @@ void main() {
       tester,
       screen: const ShortcutFocusAnchor(child: WaviScreen(target: _target)),
     );
-    await tap(tester, find.text('Init'));
+    await tap(tester, find.text('No preset'));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);

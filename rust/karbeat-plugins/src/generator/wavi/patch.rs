@@ -254,6 +254,20 @@ impl WaviPatch {
             .filter_map(|slot| slot.impulse_source);
         self.sources.iter().flatten().copied().chain(impulses)
     }
+
+    /// Replaces every handle that [`Self::audio_sources`] lists with what `map` returns for it.
+    /// Effects that do not play their impulse lose it.
+    pub fn map_sources(&mut self, map: &mut dyn FnMut(u64) -> Option<u64>) {
+        for source in &mut self.sources {
+            *source = source.and_then(&mut *map);
+        }
+        for slot in self.rack.iter_mut().flat_map(|chain| &mut chain.slots) {
+            slot.impulse_source = slot
+                .impulse_source
+                .filter(|_| slot.kind == EffectKind::Convolution)
+                .and_then(&mut *map);
+        }
+    }
 }
 
 #[cfg(test)]

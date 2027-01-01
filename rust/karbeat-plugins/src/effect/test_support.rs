@@ -6,9 +6,9 @@ use karbeat_plugin_api::{
     types::{AudioBusBuffer, ProcessingMode},
 };
 
-pub(super) const SAMPLE_RATE: f32 = 48_000.0;
+pub(crate) const SAMPLE_RATE: f32 = 48_000.0;
 
-pub(super) fn context() -> ProcessContext<'static> {
+pub(crate) fn context() -> ProcessContext<'static> {
     ProcessContext {
         bpm: 120.0,
         time_sig_numerator: 4,
@@ -29,7 +29,7 @@ pub(super) fn context() -> ProcessContext<'static> {
 }
 
 /// Plays `input`, one list of samples per channel, in blocks of `block` frames.
-pub(super) fn play(
+pub(crate) fn play(
     plugin: &mut dyn AudioPlugin,
     input: &[Vec<f32>],
     block: usize,
@@ -66,7 +66,7 @@ pub(super) fn play(
 }
 
 /// Repeatable noise. Each `seed` gives another one.
-pub(super) fn noise(mut seed: u32, frames: usize) -> Vec<f32> {
+pub(crate) fn noise(mut seed: u32, frames: usize) -> Vec<f32> {
     (0..frames)
         .map(|_| {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
@@ -76,7 +76,7 @@ pub(super) fn noise(mut seed: u32, frames: usize) -> Vec<f32> {
 }
 
 /// Sets the parameter at `path`, such as `band0/gain`.
-pub(super) fn set(plugin: &mut dyn AudioPlugin, path: &str, value: f32) {
+pub(crate) fn set(plugin: &mut dyn AudioPlugin, path: &str, value: f32) {
     let spec = plugin
         .get_parameter_specs()
         .into_iter()
@@ -89,7 +89,7 @@ pub(super) fn set(plugin: &mut dyn AudioPlugin, path: &str, value: f32) {
 }
 
 /// The numbers that the UI gets under `name`.
-pub(super) fn telemetry(plugin: &dyn AudioPlugin, name: &str) -> Vec<f32> {
+pub(crate) fn telemetry(plugin: &dyn AudioPlugin, name: &str) -> Vec<f32> {
     match plugin.get_zero_copy_buffer(name) {
         Some(SharedBuffer::Float32(numbers)) => numbers.to_vec(),
         _ => panic!("no buffer named {name}"),
@@ -97,7 +97,7 @@ pub(super) fn telemetry(plugin: &dyn AudioPlugin, name: &str) -> Vec<f32> {
 }
 
 /// Checks that no two parameters share an id, and that a saved state brings each value back.
-pub(super) fn assert_parameters_are_saved(plugin: &mut dyn AudioPlugin, new: &mut dyn AudioPlugin) {
+pub(crate) fn assert_parameters_are_saved(plugin: &mut dyn AudioPlugin, new: &mut dyn AudioPlugin) {
     let specs = plugin.get_parameter_specs();
     let ids: HashSet<u32> = specs.iter().map(|spec| spec.id).collect();
     assert_eq!(ids.len(), specs.len());

@@ -61,6 +61,10 @@ pub struct PluginInstance {
     /// blended, whether or not it has a mix control of its own. Generators ignore it.
     #[serde(default = "full_mix")]
     pub mix: Param<f32>,
+
+    /// Name of the preset the plugin was last set to. Changes since then do not remove it.
+    #[serde(default)]
+    pub preset: Option<String>,
 }
 
 fn full_mix() -> Param<f32> {
@@ -81,6 +85,7 @@ impl PartialEq for PluginInstance {
             && self.plugin_state == other.plugin_state
             && self.external == other.external
             && self.display_name == other.display_name
+            && self.preset == other.preset
             && self.mix.get_base() == other.mix.get_base()
         // Note: We ignore parameter_specs for equality checks because they are just metadata
     }
@@ -98,6 +103,7 @@ impl PluginInstance {
             external: None,
             display_name: None,
             mix: full_mix(),
+            preset: None,
         }
     }
 
@@ -112,6 +118,7 @@ impl PluginInstance {
             external: None,
             display_name: None,
             mix: full_mix(),
+            preset: None,
         }
     }
 
@@ -166,6 +173,18 @@ mod tests {
 
         plugin.display_name = Some("Lead 1".into());
         assert_eq!(plugin.label(), "Lead 1 (Vital)");
+        let restored: PluginInstance =
+            serde_json::from_slice(&serde_json::to_vec(&plugin).unwrap()).unwrap();
+        assert_eq!(restored, plugin);
+    }
+
+    #[test]
+    fn the_preset_name_is_optional_in_saved_projects() {
+        let json = r#"{"registry_id":42,"name":"Wavi","bypass":false}"#;
+        let mut plugin: PluginInstance = serde_json::from_str(json).unwrap();
+        assert_eq!(plugin.preset, None);
+
+        plugin.preset = Some("Warm Keys".into());
         let restored: PluginInstance =
             serde_json::from_slice(&serde_json::to_vec(&plugin).unwrap()).unwrap();
         assert_eq!(restored, plugin);

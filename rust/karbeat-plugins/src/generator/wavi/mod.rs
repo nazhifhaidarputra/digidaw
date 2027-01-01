@@ -325,7 +325,19 @@ impl AudioPlugin for Wavi {
     }
 
     fn audio_sources(&self) -> [Option<u64>; LENT_SOURCES] {
-        self.patch.sources
+        let mut sources = [None; LENT_SOURCES];
+        for (lent, source) in sources.iter_mut().zip(self.patch.sources) {
+            *lent = source;
+        }
+        sources
+    }
+
+    fn map_sources(&mut self, map: &mut dyn FnMut(u64) -> Option<u64>) {
+        let mut patch = self.patch.clone();
+        patch.map_sources(map);
+        if let Err(error) = self.set_patch(patch) {
+            tracing::error!("Could not replace the audio sources of Wavi: {error}");
+        }
     }
 
     fn has_pending_work(&self) -> bool {
@@ -399,6 +411,16 @@ impl AudioPlugin for Wavi {
             .iter()
             .enumerate()
             .filter_map(|(index, preset)| Some((preset.name.to_owned(), state_of_preset(index)?)))
+            .collect()
+    }
+
+    fn factory_preset_infos(&self) -> Vec<PresetInfo> {
+        PRESETS
+            .iter()
+            .map(|preset| PresetInfo {
+                name: preset.name.to_owned(),
+                category: preset.category.to_owned(),
+            })
             .collect()
     }
 

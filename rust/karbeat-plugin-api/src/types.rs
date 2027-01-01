@@ -155,7 +155,15 @@ impl<'a> ProcessContext<'a> {
 }
 
 /// Most project audio sources a plugin can play at the same time.
-pub const LENT_SOURCES: usize = 3;
+pub const LENT_SOURCES: usize = 16;
+
+/// What a list shows of a preset that a plugin brings with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PresetInfo {
+    pub name: String,
+    /// Heading the preset is listed under. Empty for plugins with only a few presets.
+    pub category: String,
+}
 
 /// Looks up project audio sources by their handle.
 pub type SourceLender<'a> = dyn Fn(u64) -> Option<AudioSourceView<'a>> + 'a;

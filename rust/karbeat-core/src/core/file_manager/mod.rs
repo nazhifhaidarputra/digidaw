@@ -12,6 +12,8 @@ pub mod memmap;
 pub mod midi;
 /// Standard MIDI file writer.
 pub mod midi_export;
+/// Preset files of built-in plugins.
+pub mod preset;
 /// Project archive loading, migration, and extraction.
 pub mod project_loader;
 

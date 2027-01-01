@@ -11,6 +11,7 @@ pub mod mixer_api_tests;
 pub mod monitor_api_tests;
 pub mod note_api_tests;
 pub mod pattern_api_tests;
+pub mod preset_api_tests;
 pub mod project_api_tests;
 pub mod random_history_tests;
 pub mod recording_api_tests;

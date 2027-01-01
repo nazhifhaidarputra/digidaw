@@ -20,7 +20,9 @@ pub(crate) use pools::PoolSwap;
 
 pub use batch::Batch;
 pub use clips::ClipsRifted;
-pub use controls::{ControlValue, ControlsMoved, GeneratorStateChanged, SamplerSourceChanged};
+pub use controls::{
+    ControlValue, ControlsMoved, PluginSettings, PluginStateChanged, SamplerSourceChanged,
+};
 pub use hosted::{HostedSettings, HostedStateChanged};
 
 /// Swaps one pool slot with the value history holds for the other side of an edit.

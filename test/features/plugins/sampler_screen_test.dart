@@ -9,6 +9,7 @@ import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/plugin.dart';
+import 'package:karbeat/src/rust/api/presets.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/frb_generated.dart';
 import 'package:mocktail/mocktail.dart';
@@ -95,6 +96,12 @@ void main() {
   setUp(() {
     reset(api);
     when(
+      () => api.crateApiPresetsGetPluginPresets(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+      ),
+    ).thenAnswer((_) async => const UiPluginPresets(factory_: [], saved: []));
+    when(
       () => api.crateApiPluginGetPluginParameterSpecs(
         ctx: any(named: 'ctx'),
         target: any(named: 'target'),
@@ -180,7 +187,7 @@ void main() {
     await _pump(tester);
 
     await tester.drag(
-      find.byKey(const ValueKey('sampler-end-grip')),
+      find.byKey(const ValueKey('sample-end-grip')),
       const Offset(-300, 0),
     );
     await tester.pump(const Duration(milliseconds: 50));

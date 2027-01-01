@@ -123,7 +123,7 @@ impl<'a> Player<'a> {
             loop_end_beat: None,
             midi_events: events,
             param_changes: &[],
-            audio_sources: [self.source; 3],
+            audio_sources: [self.source; LENT_SOURCES],
         };
         self.wavi.process(
             &mut AudioBuffers {

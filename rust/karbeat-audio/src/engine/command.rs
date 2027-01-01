@@ -435,24 +435,32 @@ impl AudioEngine {
                     EffectTarget::Master => PluginTarget::MasterEffect(effect_id),
                 };
 
-                match target {
-                    EffectTarget::Track(track_id) => {
-                        self.plugin_state
-                            .add_track_effect(track_id.to_u32() as usize, instance);
-                        tracing::info!("[AudioEngine] Added effect to track {:?}", track_id);
-                    }
-                    EffectTarget::Bus(bus_id) => {
-                        self.plugin_state
-                            .add_bus_effect(bus_id.to_u32() as usize, instance);
-                        tracing::info!(
-                            "[AudioEngine] Added effect {:?} to bus {:?}",
-                            effect_id,
-                            bus_id
-                        );
-                    }
-                    EffectTarget::Master => {
-                        self.plugin_state.master_effects.push(instance);
-                        tracing::info!("[AudioEngine] Added effect {:?} to master", effect_id);
+                let installed = self
+                    .get_effect_list_mut(&target)
+                    .and_then(|effects| effects.iter_mut().find(|effect| effect.id == effect_id));
+                if let Some(installed) = installed {
+                    // The effect keeps its place. Dropping the previous plugin retires it.
+                    *installed = instance;
+                } else {
+                    match target {
+                        EffectTarget::Track(track_id) => {
+                            self.plugin_state
+                                .add_track_effect(track_id.to_u32() as usize, instance);
+                            tracing::info!("[AudioEngine] Added effect to track {:?}", track_id);
+                        }
+                        EffectTarget::Bus(bus_id) => {
+                            self.plugin_state
+                                .add_bus_effect(bus_id.to_u32() as usize, instance);
+                            tracing::info!(
+                                "[AudioEngine] Added effect {:?} to bus {:?}",
+                                effect_id,
+                                bus_id
+                            );
+                        }
+                        EffectTarget::Master => {
+                            self.plugin_state.master_effects.push(instance);
+                            tracing::info!("[AudioEngine] Added effect {:?} to master", effect_id);
+                        }
                     }
                 }
 

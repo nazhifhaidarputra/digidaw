@@ -7,6 +7,7 @@ export 'karbeat_parametric_eq.dart';
 export 'limiter.dart';
 export 'mid_side_eq.dart';
 export 'multiband_compressor.dart';
+export 'noise_gate.dart';
 export 'ott_compressor.dart';
 export 'phaser.dart';
 export 'pitch_shifter.dart';

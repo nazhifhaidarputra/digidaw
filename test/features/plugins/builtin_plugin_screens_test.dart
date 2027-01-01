@@ -13,6 +13,7 @@ import 'package:karbeat/features/plugins/effects/delay_echo_graph.dart';
 import 'package:karbeat/features/plugins/effects/gain_meters.dart';
 import 'package:karbeat/features/plugins/effects/limiter_graph.dart';
 import 'package:karbeat/features/plugins/effects/multiband_graph.dart';
+import 'package:karbeat/features/plugins/effects/noise_gate_graph.dart';
 import 'package:karbeat/features/plugins/effects/pitch_ruler.dart';
 import 'package:karbeat/features/plugins/effects/reverb_decay_graph.dart';
 import 'package:karbeat/features/plugins/effects/reverb_decay_spectrum.dart';
@@ -31,6 +32,7 @@ import 'package:karbeat/src/rust/api/automation.dart';
 import 'package:karbeat/src/rust/api/mixer.dart';
 import 'package:karbeat/src/rust/api/pattern.dart';
 import 'package:karbeat/src/rust/api/plugin.dart';
+import 'package:karbeat/src/rust/api/presets.dart';
 import 'package:karbeat/src/rust/api/project.dart';
 import 'package:karbeat/src/rust/frb_generated.dart';
 import 'package:mocktail/mocktail.dart';
@@ -207,6 +209,24 @@ final List<_Plugin> _plugins = [
     without: const [],
   ),
   (
+    name: 'noise gate',
+    id: DigidawNoiseGateSpecs.id,
+    target: _effect,
+    specs: DigidawNoiseGateSpecs.allParameters,
+    without: const [],
+  ),
+  (
+    name: 'drum pads',
+    id: DrumPadsSpecs.id,
+    target: _generator,
+    specs: DrumPadsSpecs.allParameters,
+    // Only the first pad is selected.
+    without: [
+      for (final spec in DrumPadsSpecs.allParameters)
+        if (RegExp('^pad([1-9])').hasMatch(spec.path)) spec,
+    ],
+  ),
+  (
     name: 'parametric EQ',
     id: DigiParametricEQSpecs.id,
     target: _effect,
@@ -355,6 +375,18 @@ void main() {
 
   setUp(() {
     reset(api);
+    when(
+      () => api.crateApiPresetsGetPluginPresets(
+        ctx: any(named: 'ctx'),
+        target: any(named: 'target'),
+      ),
+    ).thenAnswer((_) async => const UiPluginPresets(factory_: [], saved: []));
+    when(
+      () => api.crateApiPluginGetDrumPadSources(
+        ctx: any(named: 'ctx'),
+        generatorId: any(named: 'generatorId'),
+      ),
+    ).thenAnswer((_) async => List.filled(16, null));
     when(
       () => api.crateApiPluginSetPluginTelemetrySubs(
         ctx: any(named: 'ctx'),
@@ -660,6 +692,33 @@ void main() {
     await dragOn(tester, graphOf<LimiterPainter>(), const Offset(0, -26));
     // From -12 dB in the middle, a tenth of 48 dB up.
     expect(sentTo(DigidawLimiterSpecs.ceiling).last, closeTo(-7.2, 0.3));
+  });
+
+  testWidgets('a drag on the gate graph moves the threshold', (tester) async {
+    await pump(
+      tester,
+      _plugins.firstWhere((plugin) => plugin.name == 'noise gate'),
+    );
+    await dragOn(tester, graphOf<NoiseGateCurvePainter>(), const Offset(50, 0));
+    expect(sentTo(DigidawNoiseGateSpecs.threshold).last, greaterThan(-40));
+  });
+
+  test('a gate opens, holds, and closes', () {
+    const settings = (
+      thresholdDb: -40.0,
+      hysteresisDb: 4.0,
+      rangeDb: 80.0,
+      attackMs: 10.0,
+      holdMs: 50.0,
+      releaseMs: 100.0,
+      lookaheadMs: 0.0,
+    );
+    double gainAt(double ms) => NoiseGateTimePainter.gainAt(settings, 100, ms);
+
+    expect(gainAt(-1), closeTo(0.0001, 1e-9));
+    expect(gainAt(10), closeTo(0.95, 0.001));
+    expect(gainAt(149), closeTo(1, 0.001));
+    expect(gainAt(250), closeTo(0.05, 0.001));
   });
 
   test('the limiter graph stands still once all of it is silent', () {

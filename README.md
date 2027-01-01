@@ -14,7 +14,7 @@ It is released for **Linux x64 and Windows x64**. Android can be built from sour
 - **Arrangement and editing**: Audio and MIDI clips, patterns, ghost clips, and copy, cut, paste, slice, resize, move, and batch editing. The Time Rift tool drags empty room open at any point, moving everything after it on every track. Automation regions can be named, copied, saved as templates, and dissolved, and a Clips panel lists every clip and region in the project. Undo and redo are backed by the engine's action history.
 - **Piano roll**: MIDI note drawing and editing, note copy/paste, sustain pedal, pitch bend and CC lanes, and an on-screen MIDI keyboard with velocity, sustain, pitch and mod wheels, and a knob for any controller.
 - **Mixer**: Tracks, buses, master bus, routing, metering, sidechain routing, and automation lanes for mixer channels and plugin parameters. Every effect slot has an automatable wet/dry Mix, a master scope shows the output as a waveform or a spectrum, and a meter shows its loudness (LUFS) and peak.
-- **Built-in instruments and effects**: The Karbeatzer V2, My Retro, and Wavi (wavetable) synthesizers and a Sampler, plus Parametric EQ, Mid/Side EQ, Compressor, Multiband Compressor, OTT Compressor, Sidechain Compressor, Limiter, Delay, Room, Hall, and Schroeder Reverbs, Pitch Shifter, Stereo Shaper, Chorus, Flanger, Phaser, Distortion, and Wave Shaper effects.
+- **Built-in instruments and effects**: The Karbeatzer V2, My Retro, and Wavi (wavetable) synthesizers, a Sampler, and Drum Pads, plus Parametric EQ, Mid/Side EQ, Compressor, Multiband Compressor, OTT Compressor, Sidechain Compressor, Limiter, Noise Gate, Delay, Room, Hall, and Schroeder Reverbs, Pitch Shifter, Stereo Shaper, Chorus, Flanger, Phaser, Distortion, and Wave Shaper effects. Their settings can be saved as presets and loaded in any project, together with the samples they play.
 - **Plugin hosting**: VST3 and CLAP on Linux and Windows, and LV2 on Linux.
 - **Time stretching and pitch shifting**: Signalsmith Stretch for real-time playback and offline renders.
 - **Tempo tools**: Tempo, beat, and downbeat detection with multi-band spectral flux and autocorrelation, a manual tempo for sources the detector gets wrong, and fit-to-tempo for audio sources.
@@ -170,6 +170,8 @@ On Linux, you can also keep the limits in a `.env` file, which git ignores. Copy
 - [x] Crash reporting and crash recovery
 - [x] Theme customization and configurable keyboard shortcuts
 - [x] Audio sampler: plays one audio file across the keyboard, with realtime pitch shifting
+- [x] Drum pads: sixteen samples on one track
+- [x] Presets of built-in plugins
 - [x] MIDI file (`.mid`) import onto sampler tracks
 - [x] MIDI file (`.mid`) export of the MIDI tracks
 - [x] Count-in and punch in/out for recording

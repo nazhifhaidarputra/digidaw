@@ -7,6 +7,7 @@ use crate::{
         limiter::DigidawLimiter,
         mid_side_eq::DigidawMidSideEQ,
         modulation::{DigidawChorus, DigidawFlanger, DigidawPhaser},
+        noise_gate::{DigidawNoiseGate, NOISE_GATE_ID},
         parametric_eq::DigiParametricEQ,
         pitch_shifter::PitchShifter,
         reverb::{DigidawHallReverb, DigidawRoomReverb, DigidawSchroederReverb},
@@ -14,6 +15,7 @@ use crate::{
         stereo_shaper::DigidawStereoShaper,
     },
     generator::{
+        drum_pads::{DRUM_PADS_ID, DrumPads},
         karbeatzer_v2::KarbeatzerV2,
         my_retro::MyRetro,
         sampler::{SAMPLER_ID, Sampler},
@@ -42,6 +44,7 @@ macro_rules! register_plugins {
 
 #[derive(Clone)]
 pub struct RegisteredPlugin {
+    id_string: String,
     name: String,
     factory: PluginFactory,
     parameter_specs: Vec<ParameterSpec>,
@@ -75,6 +78,7 @@ impl PluginRegistry {
             ("synth_karbeatzer_v2", "Karbeatzer V2", KarbeatzerV2),
             ("synth_my_retro", "My Retro", MyRetro),
             (SAMPLER_ID, "Sampler", Sampler),
+            (DRUM_PADS_ID, "Drum Pads", DrumPads),
             (WAVI_ID, "Wavi", Wavi),
             ("effect_param_eq", "Parametric EQ", DigiParametricEQ),
             (
@@ -100,6 +104,7 @@ impl PluginRegistry {
                 DigidawOttCompressor
             ),
             ("effect_limiter", "DigiDAW Limiter", DigidawLimiter),
+            (NOISE_GATE_ID, "DigiDAW Noise Gate", DigidawNoiseGate),
             ("effect_delay", "DigiDAW Delay", DigidawDelay),
             (
                 "effect_schroeder_reverb",
@@ -142,6 +147,7 @@ impl PluginRegistry {
         self.plugins.insert(
             id,
             RegisteredPlugin {
+                id_string: id_str.to_owned(),
                 name: name.to_string(),
                 factory: factory,
                 parameter_specs,
@@ -160,6 +166,11 @@ impl PluginRegistry {
             // let plugin = (reg.factory)();
             (reg.factory, reg.name.clone())
         })
+    }
+
+    /// The identifier the plugin was registered with, which its numeric ID was made from.
+    pub fn id_string(&self, id: u32) -> Option<&str> {
+        self.plugins.get(&id).map(|reg| reg.id_string.as_str())
     }
 
     // =========================================================================

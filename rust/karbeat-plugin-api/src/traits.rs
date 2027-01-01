@@ -8,7 +8,8 @@ use std::{
 
 // Import the newly defined types for non-interleaved audio and IO configuration
 use crate::types::{
-    AudioBuffers, BusConfig, LENT_SOURCES, PluginCategory, ProcessContext, SharedBuffer,
+    AudioBuffers, BusConfig, LENT_SOURCES, PluginCategory, PresetInfo, ProcessContext,
+    SharedBuffer,
     SourceLender,
 };
 
@@ -152,8 +153,19 @@ pub trait AudioPlugin: Any + Send {
     /// Handles of every project audio source the plugin plays, for plugins that play more than
     /// one. Real-time safe, like [`Self::audio_source`].
     fn audio_sources(&self) -> [Option<u64>; LENT_SOURCES] {
-        [self.audio_source(), None, None]
+        let mut sources = [None; LENT_SOURCES];
+        if let Some(first) = sources.first_mut() {
+            *first = self.audio_source();
+        }
+        sources
     }
+
+    /// Replaces the handle of every project audio source in the plugin's state with what `map`
+    /// returns for it. Where it returns `None`, the plugin is left without a source.
+    ///
+    /// Handles mean something only inside one project, so a preset that carries its audio to
+    /// another one gets new handles there. Never called on the audio thread.
+    fn map_sources(&mut self, _map: &mut dyn FnMut(u64) -> Option<u64>) {}
 
     /// Lets the plugin prepare what it needs to know about its audio sources ahead of time,
     /// such as their spectra. Called before [`Self::prepare`], never on the audio thread.
@@ -261,6 +273,18 @@ pub trait AudioPlugin: Any + Send {
     /// If your plugin doesn't have internal presets, return an empty Vec.
     fn get_factory_presets(&self) -> Vec<(String, Vec<u8>)> {
         Vec::new()
+    }
+
+    /// Names of [`Self::get_factory_presets`], in the same order. Plugins for which the state of
+    /// a preset takes time to make can list the names without it.
+    fn factory_preset_infos(&self) -> Vec<PresetInfo> {
+        self.get_factory_presets()
+            .into_iter()
+            .map(|(name, _)| PresetInfo {
+                name,
+                category: String::new(),
+            })
+            .collect()
     }
 
     /// Loads a specific preset by index.

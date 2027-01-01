@@ -11,6 +11,7 @@ import 'package:karbeat/core/input/intents/workspace/action_history_intent.dart'
 import 'package:karbeat/core/l10n/localizer.dart';
 import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/features/plugins/generators/wavi/wavi_curve_editor.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/history_buttons.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_section.dart';
@@ -491,33 +492,6 @@ class _WaviTableEditorState extends ConsumerState<WaviTableEditor> {
         ),
       ],
     ),
-  );
-}
-
-/// Undo and redo, which the main window's menus cannot reach while another
-/// page covers them.
-class HistoryButtons extends StatelessWidget {
-  const HistoryButtons({super.key, required this.onUndo, required this.onRedo});
-
-  final VoidCallback onUndo;
-  final VoidCallback onRedo;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      IconButton(
-        onPressed: onUndo,
-        tooltip: tr('app-menu-undo'),
-        icon: const Icon(Icons.undo, size: 20),
-      ),
-      IconButton(
-        onPressed: onRedo,
-        tooltip: tr('app-menu-redo'),
-        icon: const Icon(Icons.redo, size: 20),
-      ),
-      const SizedBox(width: 8),
-    ],
   );
 }
 

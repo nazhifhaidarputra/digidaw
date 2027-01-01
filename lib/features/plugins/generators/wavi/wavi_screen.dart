@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:karbeat/app/theme/app_depth.dart';
-import 'package:karbeat/core/input/intents/workspace/action_history_intent.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
-import 'package:karbeat/core/widgets/recursive_dropdown.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
 import 'package:karbeat/features/plugins/generators/wavi/wavi_editing.dart';
 import 'package:karbeat/features/plugins/generators/wavi/wavi_formats.dart';
@@ -11,17 +9,14 @@ import 'package:karbeat/features/plugins/generators/wavi/wavi_modulators.dart';
 import 'package:karbeat/features/plugins/generators/wavi/wavi_oscillators.dart';
 import 'package:karbeat/features/plugins/generators/wavi/wavi_rack.dart';
 import 'package:karbeat/features/plugins/generators/wavi/wavi_sequencers.dart';
-import 'package:karbeat/features/plugins/generators/wavi/wavi_table_editor.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_controls.dart';
-import 'package:karbeat/features/plugins/widgets/builtin/plugin_menu.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_section.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_segments.dart';
 import 'package:karbeat/generated/plugins/plugins.dart';
-import 'package:karbeat/src/rust/api/wavi.dart' as wavi_api;
 
-/// Screen of the Wavi synth. Presets and the modulation sources stay on top,
-/// so that a source can be dragged onto a knob of every page.
+/// Screen of the Wavi synth. The modulation sources stay on top, so that a
+/// source can be dragged onto a knob of every page.
 class WaviScreen extends AbstractPluginScreen {
   const WaviScreen({super.key, required super.target});
 
@@ -45,20 +40,6 @@ class WaviScreenState extends AbstractPluginScreenState<WaviScreen>
   String get pluginName => WaviSpecs.name;
 
   @override
-  List<Widget> buildTitleActions(BuildContext context) => [
-    HistoryButtons(onUndo: undoEdit, onRedo: redoEdit),
-  ];
-
-  @override
-  Widget build(BuildContext context) => Actions(
-    actions: {
-      UndoIntent: CallbackAction<UndoIntent>(onInvoke: (_) => undoEdit()),
-      RedoIntent: CallbackAction<RedoIntent>(onInvoke: (_) => redoEdit()),
-    },
-    child: Focus(autofocus: true, child: super.build(context)),
-  );
-
-  @override
   Widget buildInterface(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final isSmall = constraints.maxWidth < 700 || constraints.maxHeight < 600;
@@ -79,12 +60,7 @@ class WaviScreenState extends AbstractPluginScreenState<WaviScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: isSmall ? 6 : 12,
                 children: [
-                  Wrap(
-                    spacing: 24,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.end,
-                    children: [_buildPresets(), _buildPages()],
-                  ),
+                  Align(alignment: Alignment.centerLeft, child: _buildPages()),
                   _buildSources(isSmall: isSmall),
                 ],
               ),
@@ -151,70 +127,6 @@ class WaviScreenState extends AbstractPluginScreenState<WaviScreen>
     ],
     selected: _page.index,
     onSelected: (index) => setState(() => _page = _Page.values[index]),
-  );
-
-  // ==========================================================================
-  // PRESETS
-  // ==========================================================================
-
-  Widget _buildPresets() {
-    final name = patch?.preset;
-    final current = catalog.presets.indexWhere((preset) => preset.name == name);
-    final categories = <String, List<(int, wavi_api.UiWaviPreset)>>{};
-    for (final entry in catalog.presets.indexed) {
-      (categories[entry.$2.category] ??= []).add(entry);
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        PluginMenuButton(
-          label: tr('plugins-wavi-preset'),
-          value: name ?? catalog.presets.first.name,
-          width: 220,
-          entries: (_) => [
-            for (final MapEntry(:key, :value) in categories.entries)
-              DropdownSubmenu(
-                label: key,
-                isChecked: value.any((entry) => entry.$1 == current),
-                entries: (_) => [
-                  for (final (index, preset) in value)
-                    DropdownItem(
-                      label: preset.name,
-                      isChecked: index == current,
-                      onSelected: () => _loadPreset(index),
-                    ),
-                ],
-              ),
-          ],
-        ),
-        IconButton(
-          onPressed: () => _stepPreset(current, -1),
-          tooltip: tr('plugins-wavi-previous-preset'),
-          icon: const Icon(Icons.chevron_left),
-        ),
-        IconButton(
-          onPressed: () => _stepPreset(current, 1),
-          tooltip: tr('plugins-wavi-next-preset'),
-          icon: const Icon(Icons.chevron_right),
-        ),
-      ],
-    );
-  }
-
-  /// A new synth has the sound of the first preset, without its name.
-  void _stepPreset(int current, int direction) {
-    final from = current == -1 ? 0 : current;
-    _loadPreset((from + direction) % catalog.presets.length);
-  }
-
-  Future<void> _loadPreset(int index) => editPatch(
-    () => wavi_api.loadWaviPreset(
-      ctx: ctx,
-      generatorId: generatorId,
-      index: index,
-    ),
   );
 
   // ==========================================================================

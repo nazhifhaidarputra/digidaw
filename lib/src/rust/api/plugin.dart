@@ -13,7 +13,7 @@ import 'project.dart';
 part 'plugin.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `UiPluginCommandResponse`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `hash`, `into_id`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `hash`, `into_id`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `from_info_to_effect`, `from_info_to_synth`, `parse_plugin_response`
 
 /// Get all available generators with their registry IDs (preferred for UI)
@@ -193,6 +193,26 @@ Future<void> setSamplerSource({
   sourceId: sourceId,
 );
 
+/// The audio source on each drum pad of generator `generator_id`, from the first pad.
+Future<List<int?>> getDrumPadSources({
+  required DawContext ctx,
+  required int generatorId,
+}) => RustLib.instance.api.crateApiPluginGetDrumPadSources(
+  ctx: ctx,
+  generatorId: generatorId,
+);
+
+/// Puts audio sources of the project on drum pads, as one undoable step.
+Future<void> setDrumPadSources({
+  required DawContext ctx,
+  required int generatorId,
+  required List<UiPadSource> changes,
+}) => RustLib.instance.api.crateApiPluginSetDrumPadSources(
+  ctx: ctx,
+  generatorId: generatorId,
+  changes: changes,
+);
+
 /// Get the snapshot telemetry from the audio engine.
 ///
 /// Reads the session's telemetry hub without the core lock: the plugin map is an `ArcSwap` and
@@ -220,6 +240,26 @@ Future<void> setPluginTelemetrySubs({
 );
 
 enum KarbeatPluginType { generator, effect }
+
+/// Audio source to put on a pad; `None` empties it.
+class UiPadSource {
+  /// Counted from 0.
+  final int pad;
+  final int? sourceId;
+
+  const UiPadSource({required this.pad, this.sourceId});
+
+  @override
+  int get hashCode => pad.hashCode ^ sourceId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UiPadSource &&
+          runtimeType == other.runtimeType &&
+          pad == other.pad &&
+          sourceId == other.sourceId;
+}
 
 @freezed
 sealed class UiParamId with _$UiParamId {

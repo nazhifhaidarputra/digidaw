@@ -160,7 +160,7 @@ impl Backstage {
     fn share<'a>(
         &'a self,
         params: &'a Wavi,
-        audio: &[Option<AudioSourceView<'a>>; OSCILLATORS],
+        audio: &[Option<AudioSourceView<'a>>; LENT_SOURCES],
     ) -> Option<Shared<'a>> {
         let controls = self.controls.as_ref()?;
         Some(Shared {
@@ -565,7 +565,7 @@ impl Sound {
         params: &Wavi,
         note: Note,
         song: Option<SongPlace>,
-        audio: &[Option<AudioSourceView<'_>>; OSCILLATORS],
+        audio: &[Option<AudioSourceView<'_>>; LENT_SOURCES],
     ) {
         let Some(shared) = self.backstage.share(params, audio) else {
             return;
@@ -588,7 +588,7 @@ impl Sound {
         params: &Wavi,
         message: &MidiMessage,
         song: Option<SongPlace>,
-        audio: &[Option<AudioSourceView<'_>>; OSCILLATORS],
+        audio: &[Option<AudioSourceView<'_>>; LENT_SOURCES],
     ) {
         match *message {
             // The sequencers have taken the keys over.
@@ -758,7 +758,7 @@ impl Sound {
     fn render(
         &mut self,
         params: &Wavi,
-        audio: &[Option<AudioSourceView<'_>>; OSCILLATORS],
+        audio: &[Option<AudioSourceView<'_>>; LENT_SOURCES],
         left: &mut [f32],
         right: &mut [f32],
     ) {

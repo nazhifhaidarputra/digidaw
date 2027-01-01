@@ -5,7 +5,7 @@ use anyhow::{Context, anyhow, ensure};
 use karbeat_audio::{context::DawContext, event::PluginTarget};
 use karbeat_core::{
     core::{
-        history::actions::GeneratorStateChanged,
+        history::actions::PluginSettings,
         project::{AudioWaveform, GeneratorId, PluginInstance, generator::GeneratorInstanceType},
     },
     shared::id::AudioSourceId,
@@ -20,12 +20,15 @@ use karbeat_plugins::generator::wavi::{
     patch::{EffectKind, LfoDrawing, RackSlot, TableData, WaviPatch},
     patch_of_state,
     sequencer::{ArpStep, NoteClip},
-    state_of_preset,
     table_editor::{self, TableEdit},
 };
 use karbeat_utils::hash::hash_str;
 
-use super::{plugin_api::set_plugin_parameter, project_api::capture_live_state};
+use super::{
+    plugin_api::set_plugin_parameter,
+    preset_api::{load_factory_preset, replace_settings},
+    project_api::capture_live_state,
+};
 
 // =====================================
 // Reading and replacing the state
@@ -62,24 +65,6 @@ fn live_wavi(ctx: &mut DawContext, generator_id: GeneratorId) -> anyhow::Result<
     Ok(wavi)
 }
 
-/// Replaces the saved state and installs a Wavi that plays it. Sounding notes stop.
-fn replace_state(
-    ctx: &mut DawContext,
-    generator_id: GeneratorId,
-    label: &'static str,
-    after: Vec<u8>,
-) -> anyhow::Result<()> {
-    let before = wavi_instance(ctx, generator_id)?.plugin_state.clone();
-    if before == after {
-        return Ok(());
-    }
-    let change = GeneratorStateChanged::new(generator_id, label, before, after);
-    let sync = change.apply(ctx.app_state.unrecorded())?;
-    ctx.apply_engine_sync(sync);
-    ctx.push_history(change);
-    Ok(())
-}
-
 /// Changes the Wavi of generator `generator_id` as one undoable step named `label`.
 pub fn edit_wavi<T>(
     ctx: &mut DawContext,
@@ -92,7 +77,16 @@ pub fn edit_wavi<T>(
     let result = edit(&mut wavi)?;
     let after = wavi.get_state();
     if after != before {
-        replace_state(ctx, generator_id, label, after)?;
+        let preset = wavi_instance(ctx, generator_id)?.preset.clone();
+        replace_settings(
+            ctx,
+            PluginTarget::Generator(generator_id),
+            label,
+            PluginSettings {
+                state: after,
+                preset,
+            },
+        )?;
     }
     Ok(result)
 }
@@ -118,9 +112,8 @@ pub fn load_wavi_preset(
     generator_id: GeneratorId,
     index: usize,
 ) -> anyhow::Result<()> {
-    let state = state_of_preset(index).ok_or_else(|| anyhow!("Wavi has no preset {index}"))?;
-    live_wavi(ctx, generator_id)?;
-    replace_state(ctx, generator_id, "Load Preset", state)
+    wavi_instance(ctx, generator_id)?;
+    load_factory_preset(ctx, PluginTarget::Generator(generator_id), index)
 }
 
 // =====================================

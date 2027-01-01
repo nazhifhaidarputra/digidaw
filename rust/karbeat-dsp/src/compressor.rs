@@ -19,10 +19,12 @@ use crate::{
 };
 
 mod gain;
+mod gate;
 mod multiband;
 mod ott;
 
 pub use gain::{CompressorMix, CompressorSettings, GainMeter, MAX_LOOKAHEAD_MS};
+pub use gate::NoiseGate;
 pub use multiband::{CompressorBand, Crossovers, MultibandCompressor, SplitFrequency};
 pub use ott::{OttAmount, OttBand, OttCompressor};
 

@@ -50,10 +50,10 @@ class GainMeterBars extends StatelessWidget {
     required this.meters,
     this.band = 0,
     this.showsGain = false,
+    this.levelRange = 60,
+    this.reductionRange = 24,
   });
 
-  static const double _levelRange = 60;
-  static const double _reductionRange = 24;
   static const double _gainRange = 36;
 
   final GainMeters meters;
@@ -62,6 +62,10 @@ class GainMeterBars extends StatelessWidget {
   /// Whether the second bar shows gain in both directions from its middle, for
   /// a compressor that also turns up.
   final bool showsGain;
+
+  /// Spans of the two bars, in dB.
+  final double levelRange;
+  final double reductionRange;
 
   @override
   Widget build(BuildContext context) {
@@ -78,8 +82,8 @@ class GainMeterBars extends StatelessWidget {
             children: [
               _MeterBar(
                 label: tr('plugins-compressor-input'),
-                value: levelDb <= -_levelRange ? '−∞ dB' : formatDb(levelDb),
-                share: 1 + levelDb / _levelRange,
+                value: levelDb <= -levelRange ? '−∞ dB' : formatDb(levelDb),
+                share: 1 + levelDb / levelRange,
                 color: colors.primary,
               ),
               if (showsGain)
@@ -95,7 +99,7 @@ class GainMeterBars extends StatelessWidget {
                 _MeterBar(
                   label: tr('plugins-compressor-reduction'),
                   value: formatDb(-reductionDb),
-                  share: reductionDb / _reductionRange,
+                  share: reductionDb / reductionRange,
                   color: colors.secondary,
                   origin: _BarOrigin.end,
                 ),

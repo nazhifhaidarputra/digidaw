@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:karbeat/app/providers/notification_provider.dart';
+import 'package:karbeat/app/providers/project_provider.dart';
+import 'package:karbeat/core/input/intents/workspace/action_history_intent.dart';
 import 'package:karbeat/core/l10n/localizer.dart';
+import 'package:karbeat/core/utils/result_type.dart';
 import 'package:karbeat/core/widgets/digidaw_plugin_widgets/widgets.dart';
 import 'package:karbeat/core/widgets/fine_grained_input.dart';
 import 'package:karbeat/core/widgets/plugin_parameter_widget.dart';
 import 'package:karbeat/features/plugins/abstract_plugin_screen.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/envelope_graph.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/history_buttons.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/param_formats.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_graph.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_menu.dart';
+import 'package:karbeat/features/plugins/widgets/builtin/plugin_preset_bar.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/plugin_segments.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/preview_keyboard.dart';
 import 'package:karbeat/features/plugins/widgets/builtin/waveform_shape.dart';
+import 'package:karbeat/features/source/services/audio_waveform_services.dart';
 import 'package:karbeat/src/rust/api/plugin.dart' as plugin_api;
 
 /// Parameters of an attack, decay, sustain and release envelope.
@@ -28,6 +35,9 @@ mixin PluginControls<T extends AbstractPluginScreen>
     on AbstractPluginScreenState<T> {
   EnvelopeHandle? _envelopeHandle;
 
+  /// Counts how often all settings were replaced.
+  int _replacements = 0;
+
   /// The loaded state of the plugin's interface.
   @protected
   Widget buildInterface(BuildContext context);
@@ -39,6 +49,67 @@ mixin PluginControls<T extends AbstractPluginScreen>
     }
     return buildInterface(context);
   }
+
+  @override
+  List<Widget> buildTitleActions(BuildContext context) => [
+    PluginPresetBar(
+      target: widget.target,
+      revision: _replacements,
+      replace: replaceSettings,
+    ),
+    HistoryButtons(onUndo: undoEdit, onRedo: redoEdit),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      UndoIntent: CallbackAction<UndoIntent>(onInvoke: (_) => undoEdit()),
+      RedoIntent: CallbackAction<RedoIntent>(onInvoke: (_) => redoEdit()),
+    },
+    child: Focus(autofocus: true, child: super.build(context)),
+  );
+
+  // ==========================================================================
+  // ALL SETTINGS
+  // ==========================================================================
+
+  /// Runs [change], which replaces all settings of the plugin, and refreshes
+  /// the screen. Returns whether it worked; a failure is reported.
+  Future<bool> replaceSettings(Future<void> Function() change) async {
+    final result = await attemptAsync(change);
+    if (!mounted) return false;
+    if (result case Error(:final error)) {
+      ref
+          .read(notificationProvider.notifier)
+          .error(error, title: tr('plugins-preset-load-failed'));
+      return false;
+    }
+    await _refresh();
+    return true;
+  }
+
+  Future<void> undoEdit() =>
+      _stepHistory(ref.read(projectProvider.notifier).undoLastAction);
+
+  Future<void> redoEdit() =>
+      _stepHistory(ref.read(projectProvider.notifier).redoLastAction);
+
+  Future<void> _stepHistory(Future<Result<void>> Function() step) async {
+    await step();
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _refresh() async {
+    // A preset can bring audio, and undo takes it away again.
+    ref.invalidate(audioSourcesProvider);
+    setState(() => _replacements++);
+    await onSettingsReplaced();
+  }
+
+  /// Loads what the screen shows besides the parameters, which follow the
+  /// engine by themselves.
+  @protected
+  Future<void> onSettingsReplaced() async {}
 
   // ==========================================================================
   // PARAMETER ACCESS
@@ -317,10 +388,16 @@ mixin PluginControls<T extends AbstractPluginScreen>
   // LAYOUT
   // ==========================================================================
 
-  /// Scrolling page of [children], with a keyboard below for instruments.
-  Widget pluginPage(List<Widget> children, {double maxWidth = 1120}) {
+  /// Scrolling page of [children], with a keyboard below for instruments
+  /// unless [hasKeyboard] is off.
+  Widget pluginPage(
+    List<Widget> children, {
+    double maxWidth = 1120,
+    bool hasKeyboard = true,
+  }) {
     final generatorId = switch (widget.target) {
-      plugin_api.UiPluginTarget_Generator(:final field0) => field0,
+      plugin_api.UiPluginTarget_Generator(:final field0) when hasKeyboard =>
+        field0,
       _ => null,
     };
 

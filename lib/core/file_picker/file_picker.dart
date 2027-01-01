@@ -47,14 +47,46 @@ Future<String?> pickFile({
   required List<FileTypeFilter> filters,
   String? initialDirectory,
 }) async {
+  final paths = await _open(
+    purpose: purpose,
+    title: title,
+    filters: filters,
+    initialDirectory: initialDirectory,
+    allowsMultiple: false,
+  );
+  return paths.firstOrNull;
+}
+
+/// Asks for one or more existing files. Returns none when the user cancels.
+///
+/// Opens where the last file of this [purpose] was.
+Future<List<String>> pickFiles({
+  required FilePickerPurpose purpose,
+  required String title,
+  required List<FileTypeFilter> filters,
+}) => _open(
+  purpose: purpose,
+  title: title,
+  filters: filters,
+  allowsMultiple: true,
+);
+
+Future<List<String>> _open({
+  required FilePickerPurpose purpose,
+  required String title,
+  required List<FileTypeFilter> filters,
+  required bool allowsMultiple,
+  String? initialDirectory,
+}) async {
   if (_drawsPicker) {
-    return _show(
+    return _choose(
       purpose: purpose,
       mode: FilePickerMode.open,
       title: title,
       confirmLabel: tr('common-file-open'),
       filters: filters,
       initialDirectory: initialDirectory,
+      allowsMultiple: allowsMultiple,
     );
   }
   final audio = filters.every((filter) => filter.isAudio);
@@ -63,8 +95,9 @@ Future<String?> pickFile({
     initialDirectory: initialDirectory,
     type: audio ? native.FileType.audio : native.FileType.custom,
     allowedExtensions: audio ? null : _extensions(filters),
+    allowMultiple: allowsMultiple,
   );
-  return result?.files.single.path;
+  return [...?result?.paths.nonNulls];
 }
 
 /// Asks where to save a file. Returns null when the user cancels, or a path
@@ -137,6 +170,29 @@ Future<String?> _show({
   String suggestedName = '',
   String? initialDirectory,
 }) async {
+  final paths = await _choose(
+    purpose: purpose,
+    mode: mode,
+    title: title,
+    confirmLabel: confirmLabel,
+    filters: filters,
+    suggestedName: suggestedName,
+    initialDirectory: initialDirectory,
+  );
+  return paths.firstOrNull;
+}
+
+/// Shows the app's own picker. Returns no paths when the user cancels.
+Future<List<String>> _choose({
+  required FilePickerPurpose purpose,
+  required FilePickerMode mode,
+  required String title,
+  required String confirmLabel,
+  required List<FileTypeFilter> filters,
+  String suggestedName = '',
+  String? initialDirectory,
+  bool allowsMultiple = false,
+}) async {
   final startFolder = initialDirectory ?? await _lastFolder(purpose);
   final navigator = filePickerNavigatorKey.currentState;
   if (navigator == null || !navigator.mounted) {
@@ -152,9 +208,10 @@ Future<String?> _show({
       filters: filters,
       suggestedName: suggestedName,
       startFolder: startFolder,
+      allowsMultiple: allowsMultiple,
     ),
   );
-  if (choice == null) return null;
+  if (choice == null) return const [];
 
   final saved = await attemptAsync(
     () => settings_api.saveFileDialogFolder(
@@ -165,7 +222,7 @@ Future<String?> _show({
   if (saved case Error(:final error)) {
     AppLogger.warn('Could not remember the folder of the file picker: $error');
   }
-  return choice.path;
+  return choice.paths;
 }
 
 Future<String?> _lastFolder(FilePickerPurpose purpose) async {

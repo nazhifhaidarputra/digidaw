@@ -10,7 +10,7 @@ import 'project.dart';
 part 'wavi.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `index_of`, `labels`, `part_names`, `place`, `table`, `variant_of`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// What the Wavi screen lets the user choose from.
 UiWaviCatalog waviCatalog() => RustLib.instance.api.crateApiWaviWaviCatalog();
@@ -21,17 +21,6 @@ Future<UiWaviPatch> getWaviPatch({
 }) => RustLib.instance.api.crateApiWaviGetWaviPatch(
   ctx: ctx,
   generatorId: generatorId,
-);
-
-/// Replaces all settings with factory preset `index` of the catalog.
-Future<void> loadWaviPreset({
-  required DawContext ctx,
-  required int generatorId,
-  required int index,
-}) => RustLib.instance.api.crateApiWaviLoadWaviPreset(
-  ctx: ctx,
-  generatorId: generatorId,
-  index: index,
 );
 
 /// Sets the audio source an oscillator plays in granular and spectral mode.
@@ -228,7 +217,6 @@ Future<void> resetWaviTable({
 @freezed
 sealed class UiWaviCatalog with _$UiWaviCatalog {
   const factory UiWaviCatalog({
-    required List<UiWaviPreset> presets,
     required List<UiWaviEffectKind> effects,
     required List<String> impulses,
     required List<String> sources,
@@ -327,7 +315,6 @@ sealed class UiWaviNote with _$UiWaviNote {
 @freezed
 sealed class UiWaviPatch with _$UiWaviPatch {
   const factory UiWaviPatch({
-    String? preset,
     required List<String?> tables,
     required List<int?> sources,
     required List<UiWaviLfo> lfos,
@@ -345,13 +332,6 @@ sealed class UiWaviPoint with _$UiWaviPoint {
     required double y,
     required double tension,
   }) = _UiWaviPoint;
-}
-
-/// A sound that comes with Wavi.
-@freezed
-sealed class UiWaviPreset with _$UiWaviPreset {
-  const factory UiWaviPreset({required String name, required String category}) =
-      _UiWaviPreset;
 }
 
 @freezed

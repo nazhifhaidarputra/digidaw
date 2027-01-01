@@ -10,7 +10,10 @@ use karbeat_audio::event::PluginTarget;
 use karbeat_core::core::project::TrackId;
 use karbeat_core::plugin_types::ParameterValueType;
 use karbeat_core::shared::id::*;
-use karbeat_core_api::plugin_api::{self, IntoParamId};
+use karbeat_core_api::{
+    drum_pads_api,
+    plugin_api::{self, IntoParamId},
+};
 use karbeat_plugins::registry::PluginInfo;
 use karbeat_utils::{hash::hash_str, parser::FromPluginCommand};
 pub use parking_lot::Mutex;
@@ -464,6 +467,50 @@ pub fn set_sampler_source(
         source_id.map(AudioSourceId::from_u64),
     )
     .map_err(|error| error.to_string())
+}
+
+// ============================================================================
+// DRUM PADS
+// ============================================================================
+
+/// Audio source to put on a pad; `None` empties it.
+#[derive(Clone, Copy, Debug)]
+pub struct UiPadSource {
+    /// Counted from 0.
+    pub pad: u32,
+    pub source_id: Option<u64>,
+}
+
+/// The audio source on each drum pad of generator `generator_id`, from the first pad.
+pub fn get_drum_pad_sources(
+    ctx: &DawContext,
+    generator_id: u64,
+) -> Result<Vec<Option<u64>>, String> {
+    read_ctx!(ctx);
+    let sources = drum_pads_api::drum_pad_sources(ctx, GeneratorId::from_u64(generator_id))
+        .map_err(|error| error.to_string())?;
+    Ok(sources
+        .into_iter()
+        .map(|source| source.map(AudioSourceId::to_u64))
+        .collect())
+}
+
+/// Puts audio sources of the project on drum pads, as one undoable step.
+pub fn set_drum_pad_sources(
+    ctx: &DawContext,
+    generator_id: u64,
+    changes: Vec<UiPadSource>,
+) -> Result<(), String> {
+    project_ctx!(ctx);
+    let changes: Vec<_> = changes
+        .into_iter()
+        .map(|change| {
+            let pad = usize::try_from(change.pad).unwrap_or(usize::MAX);
+            (pad, change.source_id.map(AudioSourceId::from_u64))
+        })
+        .collect();
+    drum_pads_api::set_drum_pad_sources(ctx, GeneratorId::from_u64(generator_id), &changes)
+        .map_err(|error| error.to_string())
 }
 
 // ============================================================================

@@ -779,6 +779,7 @@ impl DawContext {
                 else {
                     return;
                 };
+                self.plugin_controls.forget_values(target.effect(effect_id));
                 let _ = self.send_audio_command(AudioCommand::InstallEffect {
                     target,
                     effect_id,

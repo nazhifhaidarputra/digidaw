@@ -77,6 +77,7 @@ void main() {
     String suggestedName = '',
     String? startFolder = '/home/ada/Music',
     Size size = const Size(1000, 700),
+    bool allowsMultiple = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -120,6 +121,7 @@ void main() {
                     filters: mode == FilePickerMode.folder ? const [] : filters,
                     suggestedName: suggestedName,
                     startFolder: startFolder,
+                    allowsMultiple: allowsMultiple,
                   ),
                 );
                 closed = true;
@@ -162,10 +164,42 @@ void main() {
     await doubleClick(tester, 'drums');
     expect(closed, isFalse);
     await doubleClick(tester, 'kick.wav');
-    expect(choice, (
-      path: '/home/ada/Music/drums/kick.wav',
-      folder: '/home/ada/Music/drums',
-    ));
+    expect(choice?.paths, ['/home/ada/Music/drums/kick.wav']);
+    expect(choice?.folder, '/home/ada/Music/drums');
+  });
+
+  testWidgets('Ctrl and Shift clicks choose several files', (tester) async {
+    await open(
+      tester,
+      mode: FilePickerMode.open,
+      filters: const [
+        FileTypeFilter(label: 'Audio', extensions: ['wav', 'flac']),
+      ],
+      allowsMultiple: true,
+    );
+    final flac = find.text('song.flac').first;
+
+    await tester.tap(find.text('song.wav').first);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(flac);
+    await tester.pumpAndSettle();
+    expect(find.text('2 files selected'), findsOneWidget);
+    await tester.tap(flac);
+    await tester.pumpAndSettle();
+    expect(find.text('2 files selected'), findsNothing);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(flac);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+
+    expect(choice?.paths, [
+      '/home/ada/Music/song.flac',
+      '/home/ada/Music/song.wav',
+    ]);
   });
 
   testWidgets('the list is usable from the keyboard', (tester) async {
@@ -220,7 +254,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(choice?.path, '/home/ada/Music/final.wav');
+    expect(choice?.paths.single, '/home/ada/Music/final.wav');
   });
 
   testWidgets('replacing a file is confirmed under its final name', (
@@ -244,7 +278,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr('common-file-replace')));
     await tester.pumpAndSettle();
-    expect(choice?.path, '/home/ada/Music/song.wav');
+    expect(choice?.paths.single, '/home/ada/Music/song.wav');
   });
 
   testWidgets('a new folder is opened and can be chosen', (tester) async {
@@ -258,10 +292,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(choice, (
-      path: '/home/ada/Music/Takes',
-      folder: '/home/ada/Music/Takes',
-    ));
+    expect(choice?.paths, ['/home/ada/Music/Takes']);
+    expect(choice?.folder, '/home/ada/Music/Takes');
   });
 
   testWidgets('a selected audio file plays until the picker closes', (
@@ -284,7 +316,7 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(playback.last, 'stop');
-    expect(choice?.path, '/home/ada/Music/song.wav');
+    expect(choice?.paths.single, '/home/ada/Music/song.wav');
   });
 
   testWidgets('a double click opens a file without playing it', (tester) async {

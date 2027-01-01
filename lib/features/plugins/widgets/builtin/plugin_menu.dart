@@ -39,6 +39,52 @@ class PluginMenu extends StatelessWidget {
   }
 }
 
+/// Button that shows [value] and opens [entries]. Screen readers call it
+/// [label], which nothing on the screen says.
+class PluginDropdownButton extends StatelessWidget {
+  const PluginDropdownButton({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.entries,
+    this.isEnabled = true,
+  });
+
+  final String label;
+  final String value;
+  final DropdownEntriesBuilder entries;
+  final bool isEnabled;
+
+  @override
+  Widget build(BuildContext context) => RecursiveDropdown(
+    entries: entries,
+    builder: (context, toggle) => Semantics(
+      label: label,
+      value: value,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.only(left: 10, right: 4),
+          minimumSize: const Size(0, 36),
+        ),
+        onPressed: isEnabled ? toggle : null,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down, size: 20),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// Button with a name above it that opens [entries].
 class PluginMenuButton extends StatelessWidget {
   const PluginMenuButton({
@@ -73,33 +119,7 @@ class PluginMenuButton extends StatelessWidget {
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
             ),
           ),
-          RecursiveDropdown(
-            entries: entries,
-            builder: (context, toggle) => Semantics(
-              label: label,
-              value: value,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.only(left: 10, right: 4),
-                  minimumSize: const Size(0, 36),
-                ),
-                onPressed: toggle,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                    const Icon(Icons.arrow_drop_down, size: 20),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          PluginDropdownButton(label: label, value: value, entries: entries),
         ],
       ),
     );

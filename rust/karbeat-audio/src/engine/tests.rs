@@ -1256,6 +1256,44 @@ fn render_tone_track(linked_to_master: bool) -> f32 {
 }
 
 #[test]
+fn installing_an_effect_again_replaces_it_in_place() {
+    let mut engine = engine(64);
+    for id in [1, 2, 3] {
+        engine.process_command(AudioCommand::InstallEffect {
+            target: EffectTarget::Master,
+            effect_id: EffectId::from(id),
+            registry_id: 0,
+            plugin: retiring_plugin(Box::new(ToneEffect)),
+            telemetry: None,
+        });
+    }
+    let registry_ids = |engine: &AudioEngine| -> Vec<(EffectId, u32)> {
+        let effects = &engine.plugin_state.master_effects;
+        effects.iter().map(|it| (it.id, it.registry_id)).collect()
+    };
+    engine.process_command(AudioCommand::SetPluginTelemetrySubscription {
+        target: PluginTarget::MasterEffect(EffectId::from(2)),
+        buffers: retiring(Default::default()),
+        active: true,
+    });
+    engine.process_command(AudioCommand::InstallEffect {
+        target: EffectTarget::Master,
+        effect_id: EffectId::from(2),
+        registry_id: 9,
+        plugin: retiring_plugin(Box::new(ToneEffect)),
+        telemetry: None,
+    });
+
+    assert_eq!(
+        registry_ids(&engine),
+        [(1, 0), (2, 9), (3, 0)].map(|(id, registry)| (EffectId::from(id), registry))
+    );
+    // A screen that is open goes on getting its meters.
+    let subscriptions = &engine.telemetry.active_telemetry_subscriptions;
+    assert!(subscriptions.contains_key(&PluginTarget::MasterEffect(EffectId::from(2))));
+}
+
+#[test]
 fn unlinked_track_does_not_reach_master() {
     assert!(render_tone_track(true) > 1.0);
     assert_eq!(render_tone_track(false), 0.0);

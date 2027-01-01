@@ -428,6 +428,7 @@ pub fn execute_install(
         }),
         display_name: pending.preset.display_name.take(),
         mix: effect_mix_param(mix),
+        preset: None,
     };
 
     let mut replaced_generator = None;

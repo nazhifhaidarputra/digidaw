@@ -28,6 +28,8 @@ use karbeat_utils::hash::hash_str;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use super::sample::{Region, Sample};
+
 /// Registry identifier string of the sampler.
 pub const SAMPLER_ID: &str = "synth_sampler";
 /// Notes the sampler plays at once. A note past that takes over the oldest voice.
@@ -139,108 +141,6 @@ impl Envelope for SamplerEnvelope {
 struct SamplerState {
     parameters: HashMap<u32, f32>,
     source: Option<u64>,
-}
-
-/// The audio a block plays from.
-#[derive(Clone, Copy)]
-struct Sample<'a> {
-    samples: &'a [f32],
-    channels: usize,
-    frames: usize,
-    /// Source frames per output frame at the sample's own pitch.
-    rate_step: f64,
-    gain: Linear<f32>,
-}
-
-impl Sample<'_> {
-    fn at(&self, index: usize) -> [f32; 2] {
-        let base = index * self.channels;
-        let left = self.samples[base];
-        let right = if self.channels > 1 {
-            self.samples[base + 1]
-        } else {
-            left
-        };
-        [left, right]
-    }
-
-    /// Frame at fractional source position `position`, linearly interpolated; silence outside
-    /// the sample.
-    fn frame(&self, position: f64) -> [f32; 2] {
-        if position.is_nan() || position < 0.0 {
-            return [0.0; 2];
-        }
-        let index = position.floor();
-        let first = index as usize;
-        if first >= self.frames {
-            return [0.0; 2];
-        }
-        let a = self.at(first);
-        let b = if first + 1 < self.frames {
-            self.at(first + 1)
-        } else {
-            a
-        };
-        let fraction = (position - index) as f32;
-        [
-            a[0] + (b[0] - a[0]) * fraction,
-            a[1] + (b[1] - a[1]) * fraction,
-        ]
-    }
-}
-
-/// The part of the sample notes play, in source frames.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Region {
-    start: f64,
-    end: f64,
-    reverse: bool,
-    looping: bool,
-}
-
-impl Region {
-    /// The region between the shares `start` and `end` of `frames`; at least one frame plays
-    /// unless the sample is empty.
-    fn new(start: f32, end: f32, frames: usize, reverse: bool, looping: bool) -> Self {
-        let frames = frames as f64;
-        let (from, to) = (f64::from(start.min(end)), f64::from(start.max(end)));
-        let start = (from * frames).floor().clamp(0.0, frames);
-        let end = (to * frames)
-            .ceil()
-            .clamp(start, frames)
-            .max((start + 1.0).min(frames));
-        Self {
-            start,
-            end,
-            reverse,
-            looping,
-        }
-    }
-
-    fn length(&self) -> f64 {
-        self.end - self.start
-    }
-
-    /// Source position `played` frames into the region along the play direction, or `None` past
-    /// the end of a region that does not loop.
-    fn position(&self, played: f64) -> Option<f64> {
-        let length = self.length();
-        if length <= 0.0 {
-            return None;
-        }
-        let played = if self.looping {
-            played.rem_euclid(length)
-        } else if played >= length {
-            return None;
-        } else {
-            played
-        };
-        Some(if self.reverse {
-            (self.end - 1.0 - played).max(self.start)
-        } else {
-            self.start + played
-        })
-    }
 }
 
 /// Parameter values every voice of a block shares.
@@ -668,15 +568,15 @@ impl Sampler {
             (Some(_), None) => return None,
             (None, _) => (tone, 1, sample_rate as u32, Linear::UNITY),
         };
-        let channels = channels.max(1);
-        let frames = samples.len() / channels;
-        (frames > 0 && rate > 0 && sample_rate > 0.0).then(|| Sample {
-            samples,
-            channels,
-            frames,
-            rate_step: f64::from(rate) / f64::from(sample_rate),
-            gain,
-        })
+        Sample::new(
+            AudioSourceView {
+                samples,
+                channels,
+                sample_rate: rate,
+                gain,
+            },
+            sample_rate,
+        )
     }
 
     fn voice_params(&self, frames: usize) -> VoiceParams {
@@ -915,6 +815,10 @@ impl AudioPlugin for Sampler {
         self.source
     }
 
+    fn map_sources(&mut self, map: &mut dyn FnMut(u64) -> Option<u64>) {
+        self.set_source(self.source.and_then(map));
+    }
+
     fn process(&mut self, buffers: &mut AudioBuffers, context: &ProcessContext) {
         for change in context.param_changes {
             self.set_parameter(change.param_id, change.normalized_value);
@@ -1057,6 +961,12 @@ mod tests {
     const RATE: f32 = 48_000.0;
     const BLOCK: usize = 512;
 
+    fn lent(source: Option<AudioSourceView<'_>>) -> [Option<AudioSourceView<'_>>; LENT_SOURCES] {
+        let mut sources = [None; LENT_SOURCES];
+        sources[0] = source;
+        sources
+    }
+
     fn context<'a>(
         events: &'a [MidiEvent],
         audio_source: Option<AudioSourceView<'a>>,
@@ -1076,7 +986,7 @@ mod tests {
             loop_end_beat: None,
             midi_events: events,
             param_changes: &[],
-            audio_sources: [audio_source, None, None],
+            audio_sources: lent(audio_source),
         }
     }
 

@@ -17,8 +17,8 @@ import 'package:path/path.dart' as p;
 
 enum FilePickerMode { open, save, folder }
 
-/// The path the user chose, and the folder to open in next time.
-typedef FilePickerChoice = ({String path, String folder});
+/// The paths the user chose, and the folder to open in next time.
+typedef FilePickerChoice = ({List<String> paths, String folder});
 
 enum _SortColumn { name, size, modified }
 
@@ -33,6 +33,7 @@ class FilePickerDialog extends ConsumerStatefulWidget {
     this.filters = const [],
     this.suggestedName = '',
     this.startFolder,
+    this.allowsMultiple = false,
   });
 
   final FilePickerMode mode;
@@ -47,6 +48,9 @@ class FilePickerDialog extends ConsumerStatefulWidget {
 
   /// Folder shown first; the home folder when null or missing.
   final String? startFolder;
+
+  /// Whether Ctrl and Shift clicks choose several files to open.
+  final bool allowsMultiple;
 
   @override
   ConsumerState<FilePickerDialog> createState() => _FilePickerDialogState();
@@ -81,6 +85,10 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   int _request = 0;
 
   String? _selected;
+
+  /// Paths of all files chosen with Ctrl or Shift; empty when only [_selected]
+  /// is.
+  final Set<String> _marked = {};
   DateTime? _selectedAt;
   int _filterIndex = 0;
   bool _showHidden = false;
@@ -139,6 +147,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
       _folderError = null;
       _inputError = null;
       _selected = null;
+      _marked.clear();
       _entries = const [];
     });
     final result = await _service.list(_folder);
@@ -212,6 +221,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   void _select(FileEntry entry) {
     setState(() {
       _selected = entry.path;
+      _marked.clear();
       _inputError = null;
       if (widget.mode == FilePickerMode.save && !entry.isFolder) {
         _nameController.text = entry.name;
@@ -219,8 +229,52 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     });
   }
 
+  /// Adds [entry] to the chosen files, or takes it away.
+  void _toggleMark(FileEntry entry) {
+    setState(() {
+      if (_marked.isEmpty) {
+        if (_selectedEntry case final selected? when !selected.isFolder) {
+          _marked.add(selected.path);
+        }
+      }
+      if (_marked.remove(entry.path)) {
+        _selected = _marked.lastOrNull;
+      } else {
+        _marked.add(entry.path);
+        _selected = entry.path;
+      }
+    });
+  }
+
+  /// Chooses the files from the selected one to [entry].
+  void _markTo(FileEntry entry) {
+    final entries = _visibleEntries;
+    final end = entries.indexWhere((other) => other.path == entry.path);
+    final selected = entries.indexWhere((other) => other.path == _selected);
+    final start = selected == -1 ? end : selected;
+    final range = entries.sublist(
+      math.min(start, end),
+      math.max(start, end) + 1,
+    );
+
+    setState(() {
+      _marked.addAll([
+        for (final entry in range)
+          if (!entry.isFolder) entry.path,
+      ]);
+      _selected = entry.path;
+    });
+  }
+
   void _onEntryTap(FileEntry entry) {
     _listFocus.requestFocus();
+    if (widget.allowsMultiple && !entry.isFolder) {
+      final keyboard = HardwareKeyboard.instance;
+      if (keyboard.isShiftPressed) return _markTo(entry);
+      if (keyboard.isControlPressed || keyboard.isMetaPressed) {
+        return _toggleMark(entry);
+      }
+    }
     final now = DateTime.now();
     final previous = _selectedAt;
     final isDoubleClick =
@@ -248,6 +302,11 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
   Future<void> _confirm() async {
     final entry = _selectedEntry;
     switch (widget.mode) {
+      case FilePickerMode.open when _marked.isNotEmpty:
+        _finishAll([
+          for (final entry in _visibleEntries)
+            if (_marked.contains(entry.path)) entry.path,
+        ]);
       case FilePickerMode.open:
         if (entry == null) return;
         if (entry.isFolder) {
@@ -345,12 +404,14 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
     if (mounted) setState(() => _inputError = message);
   }
 
-  void _finish(String path) {
-    if (!mounted) return;
+  void _finish(String path) => _finishAll([path]);
+
+  void _finishAll(List<String> paths) {
+    if (!mounted || paths.isEmpty) return;
     final folder = widget.mode == FilePickerMode.folder
-        ? path
-        : p.dirname(path);
-    Navigator.of(context).pop<FilePickerChoice>((path: path, folder: folder));
+        ? paths.first
+        : p.dirname(paths.first);
+    Navigator.of(context).pop<FilePickerChoice>((paths: paths, folder: folder));
   }
 
   Future<void> _createFolder() async {
@@ -615,7 +676,11 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
                   _moveSelection(-1),
               const SingleActivator(LogicalKeyboardKey.backspace): _openParent,
               const SingleActivator(LogicalKeyboardKey.enter): () {
-                if (_selectedEntry case final entry?) _activate(entry);
+                if (_marked.isNotEmpty) {
+                  unawaited(_confirm());
+                } else if (_selectedEntry case final entry?) {
+                  _activate(entry);
+                }
               },
             },
             child: Focus(
@@ -680,7 +745,7 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
           final entry = entries[index];
           return _FileRow(
             entry: entry,
-            isSelected: entry.path == _selected,
+            isSelected: entry.path == _selected || _marked.contains(entry.path),
             narrow: narrow,
             onTap: () => _onEntryTap(entry),
           );
@@ -716,10 +781,16 @@ class _FilePickerDialogState extends ConsumerState<FilePickerDialog> {
                         onSubmitted: (_) => _confirm(),
                       )
                     : Text(
-                        _selected ??
-                            (widget.mode == FilePickerMode.folder
-                                ? _folder
-                                : ''),
+                        switch (_selected) {
+                          _ when _marked.length > 1 => tr(
+                            'common-file-selected-count',
+                            {'count': _marked.length},
+                          ),
+                          final path? => path,
+                          null when widget.mode == FilePickerMode.folder =>
+                            _folder,
+                          null => '',
+                        },
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
