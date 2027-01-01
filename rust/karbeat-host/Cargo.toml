@@ -2,7 +2,7 @@
 name = "karbeat-host"
 version.workspace = true
 edition.workspace = true
-license = "Apache-2.0 OR MIT"
+license = "GPL-3.0-only"
 description = "Format-independent asynchronous external plugin host facade"
 
 [dependencies]

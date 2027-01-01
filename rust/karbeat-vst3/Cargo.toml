@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 description = "Package which handles VST3 Host implementation"
 exclude = ["/vst3sdk"]
-license = "GPL 3.0"
+license = "GPL-3.0-only"
 
 [dependencies]
 vst3 = "0.3.0"

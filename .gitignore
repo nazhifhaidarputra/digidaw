@@ -70,7 +70,7 @@ AGENTS.md
 
 # Local implementation handoff plans
 .phases/
-
+/docs/
 # Packages written by scripts/builder/package_linux.sh
 /dist/
 

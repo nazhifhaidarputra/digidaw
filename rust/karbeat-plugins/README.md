@@ -51,7 +51,7 @@ The plugin system is split into these crates:
      - `#[derive(EnumParam)]`: Enables Rust enums to be used directly as choice parameters.
      - `#[derive(AutoParams)]`: Allows sub-components to expose `Param<T>` fields recursively.
 
-4. **`karbeat-plugins`** (License: GPL-3.0 with Linking Exception)
+4. **`karbeat-plugins`** (License: GPL-3.0 with plugin exception)
    - The first-party plugins:
      - **Synths / Generators**: `KarbeatzerV2`, `MyRetro`, `Wavi` (wavetable, granular and spectral synth with a modulation matrix, sequencers and an effect rack), `Sampler` (plays one project audio source, realtime pitch shifted per note).
      - **Effects**: `DigiParametricEQ`, `DigidawMidSideEQ`, `Pitcher` (real-time pitch shifting), `DigidawCompressor`, `DigidawMultibandCompressor` (two to six bands), `DigidawOttCompressor` (turns loud parts down and quiet parts up in two to six bands), `DigidawSidechainCompressor`, `DigidawLimiter`, `DigidawChorus`, `DigidawFlanger`, `DigidawPhaser`, `DigidawDistortion`, `DigidawWaveShaper`, `PeakController`.

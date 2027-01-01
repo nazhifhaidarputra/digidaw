@@ -235,11 +235,15 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing the Rust engine, the Flu
 
 The parts of this project have different licenses, so that it stays open source while you can still write proprietary plugins for it:
 
-- **Framework & API Crates** (`karbeat-plugin-api`, `karbeat-plugin-types`, `karbeat-macros`, `karbeat-utils`, `karbeat-host`, `karbeat-host-api`): Licensed under **Apache-2.0 OR MIT**. 
-- **Audio streaming** (`karat-audio`), **DSP building blocks** (`karbeat-dsp`), and the **Signalsmith Stretch wrapper** (`karbeat-stretcher`): Licensed under **MIT**. 
-- **Music analysis** (`karbeat-analysis`): Licensed under **GPLv3**. 
-- **Plugin format executors** (`karbeat-vst3`, `karbeat-clap`, `karbeat-lv2`): Licensed under **GPLv3**.
-- **Core Application** (`karbeat-core`, `karbeat-core-api`, `karbeat-audio`, `karbeat-flutter-ffi`, Flutter UI) and **First-Party Plugins** (`karbeat-plugins`): Licensed under **GPLv3 with a Linking Exception**. This allows you to dynamically link and run closed-source, proprietary plugins inside the DigiDAW audio engine. See [LICENSE-EXCEPTION.txt](LICENSE-EXCEPTION.txt).
+- **Plugin API and shared crates** (`karbeat-plugin-api`, `karbeat-plugin-types`, `karbeat-macros`, `karbeat-utils`): Licensed under **Apache-2.0 OR MIT**.
+- **Audio streaming** (`karat-audio`), **DSP building blocks** (`karbeat-dsp`), and the **Signalsmith Stretch wrapper** (`karbeat-stretcher`): Licensed under **MIT**.
+- **The rest of DigiDAW's own code**: Licensed under **GPLv3 with a plugin exception**. This covers:
+  - the application (`karbeat-core`, `karbeat-core-api`, `karbeat-audio`, `karbeat-analysis`, `karbeat-settings`, `karbeat-l10n`, `karbeat-flutter-ffi`, and the Flutter UI)
+  - plugin hosting (`karbeat-host`, `karbeat-host-api`, `karbeat-vst3`, `karbeat-clap`, `karbeat-lv2`)
+  - the first-party plugins (`karbeat-plugins`)
+  - the development MCP server (`karbeat-mcp`)
+
+The exception lets DigiDAW load and run plugins under any license, including proprietary ones. DigiDAW's own code stays under GPLv3. See [LICENSE-EXCEPTION.txt](LICENSE-EXCEPTION.txt).
 
 See [LICENSE.txt](LICENSE.txt) for the full license text.
 

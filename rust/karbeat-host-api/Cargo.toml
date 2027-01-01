@@ -2,7 +2,7 @@
 name = "karbeat-host-api"
 version.workspace = true
 edition.workspace = true
-license = "Apache-2.0 OR MIT"
+license = "GPL-3.0-only"
 description = "3rd-party plugin hosting implementation for Karbeat, including VST3, LV2, and CLAP support"
 
 [dependencies]

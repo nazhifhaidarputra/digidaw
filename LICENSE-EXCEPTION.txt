@@ -1,1 +1,45 @@
-As a special exception to the GPLv3, the copyright holders of Karbeat grant you permission to dynamically link the Karbeat audio engine with independent plugin modules, regardless of the license terms of these independent modules, and to copy and distribute the resulting combined work under terms of your choice. All other modifications to Karbeat must still be distributed under the GPLv3.
+DigiDAW Plugin Exception
+
+Additional permission under section 7 of the GNU General Public License,
+version 3 ("GPLv3")
+
+
+1. Definitions
+
+"DigiDAW" means every part of this project that its copyright holders license
+under GPLv3. The source code also calls it Karbeat.
+
+An "Independent Plugin" is a plugin that DigiDAW can load and that contains no
+code copied or adapted from DigiDAW. Using the interfaces through which DigiDAW
+loads and runs plugins does not stop a plugin from being independent.
+Independent Plugins include:
+
+  a) modules in a plugin format that DigiDAW hosts, such as VST3, CLAP, or LV2;
+
+  b) community plugin packages made for DigiDAW, including their WebAssembly
+     code, audio graph, presets, and user interface;
+
+  c) other modules that DigiDAW links dynamically.
+
+
+2. Permission
+
+You may combine DigiDAW, or a modified version of it, with Independent Plugins
+by dynamically linking, loading, or running them, whatever their license terms
+are. GPLv3 does not apply to an Independent Plugin because of that combination.
+
+You may convey the resulting combination and license the Independent Plugins in
+it under terms of your choice, as long as you convey DigiDAW itself, including
+any changes you made to it, under GPLv3.
+
+
+3. Limits
+
+This exception gives no permission to convey DigiDAW, or a modified version of
+it, under terms other than GPLv3.
+
+
+4. Modified versions
+
+If you modify DigiDAW, you may extend this exception to your version, but you
+do not have to. To leave it out, remove this exception from your version.
