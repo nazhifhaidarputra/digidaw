@@ -1,0 +1,108 @@
+; Stereo feedback delay with linear interpolation, one sample at a time.
+; The same math as `DelayDsp` in karbeat-dsp, with parameters that do not change during a block.
+;
+; The ring buffers of the two channels follow each other in memory.
+
+const max_feedback: f64 = 0.95
+
+global rings: ptr = 0
+global capacity: i32 = 0
+global write_position: i32 = 0
+
+; `frames` is the length of one channel's ring buffer.
+export fn prepare(start: ptr, frames: i32) -> void:
+    rings = start
+    capacity = frames
+    call reset()
+end_fn
+
+export fn reset() -> void:
+    bytes = mul capacity, 16
+    zero rings, bytes
+    write_position = 0
+end_fn
+
+export fn process(
+    left: ptr,
+    right: ptr,
+    frames: i32,
+    sample_rate: f64,
+    delay_ms: f64,
+    feedback: f64,
+    dry: f64,
+    wet: f64
+) -> void:
+    length = capacity
+    length_f: f64 = cast length
+    write = write_position
+    left_ring = rings
+    right_ring = addr rings, length, f64
+
+    longest: f64 = sub length_f, 2.0
+    delay = mul delay_ms, sample_rate
+    delay = mul delay, 0.001
+    delay = clamp delay, 1.0, longest
+    amount = clamp feedback, 0.0, max_feedback
+
+    loop each_frame: frame in 0..frames:
+        write_f: f64 = cast write
+        read = sub write_f, delay
+        if lt read, 0.0:
+            read = add read, length_f
+        end_if
+
+        whole = floor read
+        fraction = sub read, whole
+        earlier: i32 = cast whole
+
+        ; Adding the length can round up to exactly the length.
+        if ge earlier, length:
+            earlier = 0
+        end_if
+        later = add earlier, 1
+        if eq later, length:
+            later = 0
+        end_if
+
+        ; Left channel
+        left_earlier: f64 = load left_ring, earlier
+        left_later: f64 = load left_ring, later
+        left_delayed = sub left_later, left_earlier
+        left_delayed = mul left_delayed, fraction
+        left_delayed = add left_earlier, left_delayed
+
+        left_in: f64 = load left, frame
+        left_dry = mul left_in, dry
+        left_wet = mul left_delayed, wet
+        left_out = add left_dry, left_wet
+        store left, frame, left_out
+
+        left_return = mul left_delayed, amount
+        left_return = add left_in, left_return
+        store left_ring, write, left_return
+
+        ; Right channel
+        right_earlier: f64 = load right_ring, earlier
+        right_later: f64 = load right_ring, later
+        right_delayed = sub right_later, right_earlier
+        right_delayed = mul right_delayed, fraction
+        right_delayed = add right_earlier, right_delayed
+
+        right_in: f64 = load right, frame
+        right_dry = mul right_in, dry
+        right_wet = mul right_delayed, wet
+        right_out = add right_dry, right_wet
+        store right, frame, right_out
+
+        right_return = mul right_delayed, amount
+        right_return = add right_in, right_return
+        store right_ring, write, right_return
+
+        write = add write, 1
+        if eq write, length:
+            write = 0
+        end_if
+    end_loop
+
+    write_position = write
+end_fn

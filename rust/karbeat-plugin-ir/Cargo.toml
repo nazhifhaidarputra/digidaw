@@ -1,0 +1,12 @@
+[package]
+name = "karbeat-plugin-ir"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+description = "Lexer, parser, and type checker for Digidaw IR, the text format community plugins compile to"
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true

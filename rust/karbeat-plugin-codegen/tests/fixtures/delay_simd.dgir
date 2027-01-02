@@ -1,0 +1,103 @@
+; The delay from delay.dgir, with the left and right channel in the two lanes of a vector.
+;
+; One ring buffer holds both channels: left, right, left, right.
+
+const max_feedback: f64 = 0.95
+
+global ring: ptr = 0
+global capacity: i32 = 0
+global write_position: i32 = 0
+
+; `frames` is the length of the ring buffer. Each frame has two samples.
+export fn prepare(start: ptr, frames: i32) -> void:
+    ring = start
+    capacity = frames
+    call reset()
+end_fn
+
+export fn reset() -> void:
+    bytes = mul capacity, 16
+    zero ring, bytes
+    write_position = 0
+end_fn
+
+export fn process(
+    left: ptr,
+    right: ptr,
+    frames: i32,
+    sample_rate: f64,
+    delay_ms: f64,
+    feedback: f64,
+    dry: f64,
+    wet: f64
+) -> void:
+    length = capacity
+    length_f: f64 = cast length
+    write = write_position
+    samples = ring
+
+    longest: f64 = sub length_f, 2.0
+    delay = mul delay_ms, sample_rate
+    delay = mul delay, 0.001
+    delay = clamp delay, 1.0, longest
+    amount = clamp feedback, 0.0, max_feedback
+
+    amounts = vsplat amount
+    dries = vsplat dry
+    wets = vsplat wet
+
+    loop each_frame: frame in 0..frames:
+        write_f: f64 = cast write
+        read = sub write_f, delay
+        if lt read, 0.0:
+            read = add read, length_f
+        end_if
+
+        whole = floor read
+        fraction = sub read, whole
+        fractions = vsplat fraction
+        earlier: i32 = cast whole
+
+        ; Adding the length can round up to exactly the length.
+        if ge earlier, length:
+            earlier = 0
+        end_if
+        later = add earlier, 1
+        if eq later, length:
+            later = 0
+        end_if
+
+        earlier = mul earlier, 2
+        later = mul later, 2
+        before: v2f64 = vload samples, earlier
+        after: v2f64 = vload samples, later
+        delayed = vsub after, before
+        delayed = vmul delayed, fractions
+        delayed = vadd before, delayed
+
+        left_in: f64 = load left, frame
+        right_in: f64 = load right, frame
+        input = vsplat left_in
+        input = vreplace input, 1, right_in
+
+        dry_part = vmul input, dries
+        wet_part = vmul delayed, wets
+        output = vadd dry_part, wet_part
+        left_out = vextract output, 0
+        right_out = vextract output, 1
+        store left, frame, left_out
+        store right, frame, right_out
+
+        returned = vmul delayed, amounts
+        returned = vadd input, returned
+        target = mul write, 2
+        vstore samples, target, returned
+
+        write = add write, 1
+        if eq write, length:
+            write = 0
+        end_if
+    end_loop
+
+    write_position = write
+end_fn

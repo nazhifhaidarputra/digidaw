@@ -17,6 +17,8 @@ members = [
     "karbeat-settings",
     "karbeat-l10n",
     "karbeat-mcp",
+    "karbeat-plugin-ir",
+    "karbeat-plugin-codegen",
 ]
 
 [workspace.package]
@@ -38,6 +40,7 @@ karbeat-clap = { path = "karbeat-clap" }
 karbeat-lv2 = { path = "karbeat-lv2" }
 karbeat-plugin-api = { path = "karbeat-plugin-api" }
 karbeat-plugins = { path = "karbeat-plugins" }
+karbeat-plugin-ir = { path = "karbeat-plugin-ir" }
 karbeat-utils = { path = "karbeat-utils" }
 karat-audio = { path = "karat-audio", version = "0.1.0", default-features = false }
 karbeat-macros = { path = "karbeat-macros" }
@@ -107,6 +110,10 @@ shuttle = "0.9.4"
 jiff = {version = "0.2.37", features=["serde"]}
 ignore = "0.4.34"
 notify-debouncer-full = "0.7.0"
+wasm-encoder = { version = "0.264.0", default-features = false, features = ["std"] }
+# Tests and benchmarks of karbeat-plugin-codegen only.
+wasmparser = { version = "0.264.0", default-features = false, features = ["std", "validate", "features", "simd"] }
+wasmtime = { version = "52.0.1", default-features = false, features = ["cranelift", "runtime", "std"] }
 
 [profile.dev]
 debug = 1

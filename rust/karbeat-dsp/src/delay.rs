@@ -368,8 +368,14 @@ impl<T: DelayMode + 'static> DelayDsp<T> {
     pub fn read(&self, channel: usize, delay_samples: f64) -> f64 {
         let buffer = &self.ring_buffers[channel];
         let capacity = buffer.len();
-        let read_position =
+        let mut read_position =
             (self.write_position as f64 - delay_samples).rem_euclid(capacity as f64);
+
+        // A position just below zero can round up to the capacity itself, one past the end.
+        if read_position >= capacity as f64 {
+            read_position = 0.0;
+        }
+
         let earlier_index = read_position.floor() as usize;
         let later_index = (earlier_index + 1) % capacity;
         let fraction = read_position - earlier_index as f64;
@@ -803,6 +809,34 @@ mod tests {
         delay.process_block(&mut [&mut audio]);
 
         assert_close(audio[5000], 1.0);
+    }
+
+    #[test]
+    fn a_read_just_before_the_ring_start_wraps_to_its_first_sample() {
+        let mut delay = DelayDsp::<SimpleDelayMode>::default();
+        delay.prepare(1000, 1);
+        delay.write(0, 1.0);
+        for _ in 0..3 {
+            delay.advance();
+        }
+
+        assert_eq!(delay.read(0, 3.0_f64.next_up()), 1.0);
+    }
+
+    /// The smoother stops a tiny bit above its target, so the delay never becomes whole.
+    #[test]
+    fn a_delay_can_be_turned_down_to_a_few_milliseconds() {
+        const SAMPLE_RATE: u32 = 48_000;
+        let mut delay = FeedbackDelayDsp::default();
+        configure_delay(&mut delay.delay, 1000.0, 0.5);
+        delay.prepare(SAMPLE_RATE, 1);
+        delay.delay.delay_ms.set_base(5.0);
+
+        // The problem appears once the write position has wrapped around.
+        let mut audio = vec![0.1; SAMPLE_RATE as usize * (MAX_DELAY_SECONDS + 1)];
+        delay.process_block(&mut [&mut audio]);
+
+        assert!(audio.iter().all(|sample| sample.is_finite()));
     }
 
     #[test]

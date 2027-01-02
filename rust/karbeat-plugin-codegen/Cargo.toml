@@ -1,0 +1,27 @@
+[package]
+name = "karbeat-plugin-codegen"
+version.workspace = true
+edition.workspace = true
+license = "MIT"
+description = "Compiler from Digidaw IR to WebAssembly"
+
+[dependencies]
+karbeat-plugin-ir.workspace = true
+thiserror.workspace = true
+wasm-encoder.workspace = true
+
+[dev-dependencies]
+bytemuck.workspace = true
+criterion.workspace = true
+fastrand.workspace = true
+karbeat-dsp.workspace = true
+karbeat-plugin-types.workspace = true
+wasmparser.workspace = true
+wasmtime.workspace = true
+
+[[bench]]
+name = "delay"
+harness = false
+
+[lints]
+workspace = true
